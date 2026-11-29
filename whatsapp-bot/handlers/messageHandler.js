@@ -55,7 +55,21 @@ export async function messageHandler(sock, update) {
       // Save media immediately, before its temporary WhatsApp media key expires.
       await cacheIncomingMedia(sock, m);
 
-      // Send the private welcome message once per direct chat.
+      // Secondary WhatsApp numbers are contact-only in private chats.
+      if (process.env.BOT_ROLE === 'relay' && !jid.endsWith('@g.us') && !jid.endsWith('@broadcast') &&
+          (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'))) {
+        await sock.sendMessage(jid, {
+          text: `🌌 WABAM — خدمة التواصل
+
+هذا الرقم مخصص للمجموعات فقط ولا يستقبل المحادثات الخاصة.
+
+للتواصل مع المطور:
+📞 ${process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184'}`
+        });
+        continue;
+      }
+
+      // Primary number keeps its one-time private welcome message.
       if (!jid.endsWith('@g.us') && !jid.endsWith('@broadcast') &&
           (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'))) {
         const privateDb = getDB();
@@ -69,7 +83,7 @@ export async function messageHandler(sock, update) {
 
 مرحبًا بك 👋
 للاستفسارات أو التواصل مع إدارة البوت:
-📞 ${process.env.CONTACT_NUMBER || '01032219184'}
+📞 ${process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184'}
 
 نتمنى لك تجربة ممتعة مع WABAM 🍥`
           });
