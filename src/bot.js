@@ -170,14 +170,14 @@ function normalizeEpisodeDigits(value) {
 function detectEpisodeNumber(fileName, caption = '') {
   const source = normalizeEpisodeDigits([fileName, caption].filter(Boolean).join(' '));
   const patterns = [
-    /(?:^|[^a-z0-9])s\\d{1,3}\\s*[-_. ]*e(?:p)?\\s*0*(\\d{1,5})(?=$|[^0-9])/i,
-    /(?:episode|ep|الحلقة|الحلقه|حلقة)\\s*[-_. #]*0*(\\d{1,5})(?=$|[^0-9])/i
+    /(?:^|[^a-z0-9])s\d{1,3}\s*[-_. ]*e(?:p)?\s*0*(\d{1,5})(?=$|[^0-9])/i,
+    /(?:episode|ep|الحلقة|الحلقه|حلقة)\s*[-_. #]*0*(\d{1,5})(?=$|[^0-9])/i
   ];
   for (const pattern of patterns) {
     const match = source.match(pattern);
     if (match) return String(Number(match[1]));
   }
-  const numbers = [...source.matchAll(/(?:^|[^0-9])(\\d{1,5})(?=$|[^0-9])/g)]
+  const numbers = [...source.matchAll(/(?:^|[^0-9])(\d{1,5})(?=$|[^0-9])/g)]
     .map(match => Number(match[1]))
     .filter(number => number > 0 && ![480, 576, 720, 1080, 1440, 2160, 2020, 2021, 2022, 2023, 2024, 2025, 2026].includes(number));
   return numbers.length ? String(numbers[numbers.length - 1]) : null;
@@ -384,7 +384,7 @@ async function handleAdminMedia(ctx) {
   if (state.step === 'episode-upload') {
     const episodeNo = detectEpisodeNumber(media.fileName, ctx.message?.caption || '');
     if (!episodeNo) {
-      return ctx.reply('⚠️ لم أستطع تحديد رقم الحلقة من اسم الملف.\\nسمِّ الملف مثل Episode 12 أو الحلقة 12 ثم أعد إرساله، أو اكتب رقم الحلقة في وصف الملف.');
+      return ctx.reply('⚠️ لم أستطع تحديد رقم الحلقة من اسم الملف.\nسمِّ الملف مثل Episode 12 أو الحلقة 12 ثم أعد إرساله، أو اكتب رقم الحلقة في وصف الملف.');
     }
     const anime = library[state.animeName];
     const section = anime && normalizeSection(anime.sections?.[state.sectionName]);
@@ -397,7 +397,7 @@ async function handleAdminMedia(ctx) {
     anime.sections[state.sectionName] = section;
     writeLibrary(library);
     pendingInput.delete(ctx.from.id);
-    return ctx.reply('✅ تم استخراج رقم الحلقة تلقائيًا وحفظها.\\n🍥 ' + state.animeName + '\\n📁 ' + state.sectionName + '\\n🎬 الحلقة ' + episodeNo, { reply_markup: animeAdminKeyboard() });
+    return ctx.reply('✅ تم استخراج رقم الحلقة تلقائيًا وحفظها.\n🍥 ' + state.animeName + '\n📁 ' + state.sectionName + '\n🎬 الحلقة ' + episodeNo, { reply_markup: animeAdminKeyboard() });
   }
 
   return false;
@@ -511,7 +511,7 @@ bot.callbackQuery(/^anime:episode:section:(\d+):(\d+)$/, async ctx => {
   const section = anime && entries(anime[1].sections)[Number(ctx.match[2])];
   if (!section) return ctx.reply('❌ القسم غير موجود.');
   pendingInput.set(ctx.from.id, { step: 'episode-upload', animeName: anime[0], sectionName: section[0] });
-  await ctx.reply('🎬 ابعت ملف الحلقة إلى ' + anime[0] + ' — ' + section[0] + '.\\nسأستخرج رقم الحلقة تلقائيًا من اسم الملف أو وصفه، مثل: Episode 12 أو الحلقة 12 أو S01E12.');
+  await ctx.reply('🎬 ابعت ملف الحلقة إلى ' + anime[0] + ' — ' + section[0] + '.\nسأستخرج رقم الحلقة تلقائيًا من اسم الملف أو وصفه، مثل: Episode 12 أو الحلقة 12 أو S01E12.');
 });
 bot.callbackQuery('anime:skip-photo', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
