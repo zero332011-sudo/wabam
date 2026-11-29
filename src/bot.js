@@ -87,6 +87,7 @@ bot.use(async (ctx, next) => {
 });
 configureWhatsApp(config);
 const waitingForNumber = new Set();
+const publishSelections = new Map();
 const pendingInput = new Map();
 const libraryFile = path.resolve(config.dataDir, 'shared', 'anime-library.json');
 const whatsappDbFile = path.resolve(config.dataDir, 'whatsapp', 'database', 'data.json');
@@ -100,7 +101,7 @@ function readTelegramSettings() {
       requiredLinks: Array.isArray(value?.requiredLinks) ? value.requiredLinks.filter(item => item && typeof item.url === 'string' && typeof item.title === 'string') : [],
       publishChannels: Array.isArray(value?.publishChannels) ? value.publishChannels.filter(item => item && item.id && ['channel', 'group', 'supergroup'].includes(item.type)) : []
     };
-  } catch { return { verificationEnabled: false, requiredLinks: [] }; }
+  } catch { return { verificationEnabled: false, requiredLinks: [], publishChannels: [] }; }
 }
 function writeTelegramSettings(value) {
   fs.mkdirSync(path.dirname(telegramSettingsFile), { recursive: true });
@@ -387,45 +388,67 @@ async function requestInput(ctx, type, prompt) {
   await ctx.reply(prompt + '\n\nأرسل البيانات في رسالة واحدة. اكتب /cancel للإلغاء.');
 }
 
-async function publishEpisodeToChannels(ctx, anime, section, episode) {
-  const settings = readTelegramSettings();
-  const channels = settings.publishChannels || [];
-  if (!channels.length) return ctx.reply('⚠️ لا توجد وجهات مسجلة للنشر. افتح «📡 وجهات النشر» وأضف قناة أو مجموعة.');
-  const caption = frameMessage('🍥 ' + anime + '\n📁 ' + section + '\n🎬 الحلقة ' + episode.number + '\n🌌 WABAM');
-  const results = [];
-  for (const channel of channels) {
-    try {
-      if (episode.media?.fileId) {
-        const opts = { caption };
-        if (episode.media.type === 'photo') await bot.api.sendPhoto(channel.id, episode.media.fileId, opts);
-        else if (episode.media.type === 'video') await bot.api.sendVideo(channel.id, episode.media.fileId, opts);
-        else if (episode.media.type === 'animation') await bot.api.sendAnimation(channel.id, episode.media.fileId, opts);
-        else if (episode.media.type === 'audio') await bot.api.sendAudio(channel.id, episode.media.fileId, opts);
-        else if (episode.media.type === 'voice') await bot.api.sendVoice(channel.id, episode.media.fileId, opts);
-        else await bot.api.sendDocument(channel.id, episode.media.fileId, opts);
-      } else if (episode.url && /^https?:\/\//i.test(episode.url)) {
-        await bot.api.sendMessage(channel.id, caption + '\n\n▶️ مشاهدة الحلقة:\n' + episode.url, { disable_web_page_preview: false });
-      } else {
-        results.push({ title: channel.title || channel.username || channel.id, ok: false, reason: 'الحلقة ليس لها ملف أو رابط' });
-        continue;
+async function sendEpisodeToDestination(chatId, episode, caption) {
+  if (episode.media?.fileId) {
+    const media = episode.media, opts = { caption };
+    if (media.type === 'photo') return bot.api.sendPhoto(chatId, media.fileId, opts);
+    if (media.type === 'video') return bot.api.sendVideo(chatId, media.fileId, opts);
+    if (media.type === 'animation') return bot.api.sendAnimation(chatId, media.fileId, opts);
+    if (media.type === 'audio') return bot.api.sendAudio(chatId, media.fileId, opts);
+    if (media.type === 'voice') return bot.api.sendVoice(chatId, media.fileId, opts);
+    return bot.api.sendDocument(chatId, media.fileId, opts);
+  }
+  if (episode.url && /^https?:\/\//i.test(episode.url)) {
+    return bot.api.sendMessage(chatId, caption + '\n\n▶️ مشاهدة الحلقة:\n' + episode.url);
+  }
+  throw new Error('الحلقة ليس لها ملف أو رابط');
+}
+async function publishEpisodesToChannels(ctx, anime, section, episodes) {
+  const destinations = readTelegramSettings().publishChannels || [];
+  if (!destinations.length) return ctx.reply('⚠️ لا توجد وجهات مسجلة للنشر. أضف البوت إلى قناة أو مجموعة أولًا.');
+  let success = 0;
+  const failures = [];
+  for (const destination of destinations) {
+    for (const episode of episodes) {
+      const caption = frameMessage('🍥 ' + anime + '\n📁 ' + section + '\n🎬 الحلقة ' + episode.number + '\n🌌 WABAM');
+      try {
+        await sendEpisodeToDestination(destination.id, episode, caption);
+        success++;
+      } catch (error) {
+        failures.push('• ' + (destination.title || destination.username || destination.id) + ' — الحلقة ' + episode.number + ': ' + (error?.description || error?.message || 'تعذر الإرسال'));
       }
-      results.push({ title: channel.title || channel.username || channel.id, ok: true });
-    } catch (error) {
-      results.push({ title: channel.title || channel.username || channel.id, ok: false, reason: error?.description || error?.message || 'تعذر الإرسال' });
     }
   }
-  const ok = results.filter(x => x.ok).length;
-  const failed = results.filter(x => !x.ok);
-  const report = ['📢 نتيجة نشر الحلقة', '🍥 ' + anime, '📁 ' + section, '🎬 الحلقة ' + episode.number, '', '✅ تم النشر في: ' + ok + ' وجهة من ' + channels.length];
-  if (failed.length) report.push('', '⚠️ لم يتم النشر في:', ...failed.map(x => '• ' + x.title + ': ' + x.reason));
+  const total = destinations.length * episodes.length;
+  const report = ['📢 نتيجة نشر الحلقات', '🍥 ' + anime, '📁 ' + section, '🎬 الحلقات: ' + episodes.map(item => item.number).join('، '), '', '✅ تم الإرسال: ' + success + ' من ' + total + ' عملية نشر', '📡 عدد الوجهات: ' + destinations.length];
+  if (failures.length) report.push('', '⚠️ تعذر النشر في:', ...failures.slice(0, 25));
   return ctx.reply(report.join('\n'), { reply_markup: animeAdminKeyboard() });
 }
+async function publishEpisodeToChannels(ctx, anime, section, episode) {
+  return publishEpisodesToChannels(ctx, anime, section, [episode]);
+}
+
 function publishAnimePicker(prefix) {
   const items = entries(readLibrary());
   const kb = new InlineKeyboard();
   items.forEach(([name], i) => kb.text('🍥 ' + name, prefix + i).row());
   kb.text('↩️ إدارة الأنمي', 'admin:anime');
   return { items, keyboard: kb };
+}
+
+function renderPublishEpisodePicker(animeIndex, sectionIndex, selected = new Set()) {
+  const anime = entries(readLibrary())[animeIndex];
+  const section = anime && entries(anime[1].sections || {})[sectionIndex];
+  if (!anime || !section) return null;
+  const episodes = normalizeSection(section[1]).episodes;
+  const kb = new InlineKeyboard();
+  episodes.forEach((episode, index) => {
+    kb.text((selected.has(index) ? '☑️ ' : '⬜ ') + 'الحلقة ' + episode.number,
+      'publish:episode:toggle:' + animeIndex + ':' + sectionIndex + ':' + index).row();
+  });
+  kb.text('📢 نشر المحدد (' + selected.size + ')', 'publish:episodes:send:' + animeIndex + ':' + sectionIndex).row();
+  kb.text('↩️ الأقسام', 'publish:anime:' + animeIndex);
+  return { anime, section, episodes, keyboard: kb };
 }
 
 async function showAnimeAdmin(ctx) {
@@ -512,8 +535,9 @@ async function handleAdminInput(ctx, value) {
     section.episodes.sort((a, b) => Number(a.number) - Number(b.number));
     anime.sections[state.sectionName] = section;
     writeLibrary(library);
-    pendingInput.delete(ctx.from.id);
-    return ctx.reply('✅ تم حفظ رابط الحلقة.\n🍥 ' + state.animeName + '\n📁 ' + state.sectionName + '\n🎬 الحلقة ' + episodeNo, { reply_markup: animeAdminKeyboard() });
+    state.uploadedCount = Number(state.uploadedCount || 0) + 1;
+    pendingInput.set(ctx.from.id, state);
+    return ctx.reply('✅ تم حفظ رابط الحلقة ' + episodeNo + '.\n📦 إجمالي الدفعة: ' + state.uploadedCount + '\nأرسل المزيد أو /done لإنهاء الإضافة.');
   }
   if (state.step === 'anime-name') {
     const name = value.trim();
@@ -597,9 +621,7 @@ async function handleAdminMedia(ctx) {
   }
   if (state.step === 'episode-upload' || state.step === 'episode-media') {
     const episodeNo = state.episodeNo || detectEpisodeNumber(media.fileName, ctx.message?.caption || '');
-    if (!episodeNo) {
-      return ctx.reply('⚠️ لم أستطع تحديد رقم الحلقة من اسم الملف.\nسمِّ الملف مثل Episode 12 أو الحلقة 12 ثم أعد إرساله، أو اكتب رقم الحلقة في وصف الملف.');
-    }
+    if (!episodeNo) return ctx.reply('⚠️ لم أستطع تحديد رقم الحلقة من اسم الملف. أعد تسميته مثل Episode 12 أو اكتب الرقم في وصف الملف.');
     const anime = library[state.animeName];
     const section = anime && normalizeSection(anime.sections?.[state.sectionName]);
     if (!section) return ctx.reply('❌ القسم لم يعد موجودًا.');
@@ -611,9 +633,11 @@ async function handleAdminMedia(ctx) {
     section.episodes.sort((a, b) => Number(a.number) - Number(b.number));
     anime.sections[state.sectionName] = section;
     writeLibrary(library);
-    pendingInput.delete(ctx.from.id);
-    return ctx.reply('✅ تم استخراج رقم الحلقة تلقائيًا وحفظها.\n🍥 ' + state.animeName + '\n📁 ' + state.sectionName + '\n🎬 الحلقة ' + episodeNo, { reply_markup: animeAdminKeyboard() });
+    state.uploadedCount = Number(state.uploadedCount || 0) + 1;
+    pendingInput.set(ctx.from.id, state);
+    return ctx.reply('✅ تم حفظ الحلقة ' + episodeNo + ' تلقائيًا.\n🍥 ' + state.animeName + '\n📁 ' + state.sectionName + '\n📦 إجمالي الدفعة: ' + state.uploadedCount + '\nأرسل الحلقة التالية أو /done لإنهاء الإضافة.');
   }
+
 
   return false;
 }
@@ -640,7 +664,15 @@ bot.command('admin', showAdmin);
 bot.command('cancel', async ctx => {
   pendingInput.delete(ctx.from.id);
   waitingForNumber.delete(ctx.from.id);
+  publishSelections.delete(ctx.from.id);
   await ctx.reply('تم إلغاء العملية.');
+});
+bot.command('done', async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  const state = pendingInput.get(ctx.from.id);
+  if (state?.step !== 'episode-upload') return ctx.reply('لا توجد دفعة حلقات مفتوحة حاليًا.');
+  pendingInput.delete(ctx.from.id);
+  await ctx.reply('✅ انتهت إضافة الحلقات.\n🍥 ' + state.animeName + '\n📁 ' + state.sectionName + '\n🎬 عدد الحلقات المحفوظة: ' + Number(state.uploadedCount || 0), { reply_markup: animeAdminKeyboard() });
 });
 
 bot.callbackQuery('home', async ctx => { await ctx.answerCallbackQuery(); await showHome(ctx); });
@@ -678,15 +710,45 @@ bot.callbackQuery(/^publish:anime:(\d+)$/, async ctx => {
 bot.callbackQuery(/^publish:section:(\d+):(\d+)$/, async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
-  const anime = entries(readLibrary())[Number(ctx.match[1])];
-  const section = anime && entries(anime[1].sections || {})[Number(ctx.match[2])];
-  if (!section) return ctx.reply('❌ القسم غير موجود.');
+  const animeIndex = Number(ctx.match[1]), sectionIndex = Number(ctx.match[2]);
+  const picker = renderPublishEpisodePicker(animeIndex, sectionIndex);
+  if (!picker) return ctx.reply('❌ القسم غير موجود.');
+  if (!picker.episodes.length) return ctx.reply('🎬 لا توجد حلقات في هذا القسم.');
+  publishSelections.set(ctx.from.id, { animeIndex, sectionIndex, selected: new Set() });
+  await ctx.reply('🎬 اختر حلقة أو أكثر بالضغط عليها، ثم اضغط «نشر المحدد».', { reply_markup: picker.keyboard });
+});
+bot.callbackQuery(/^publish:episode:toggle:(\d+):(\d+):(\d+)$/, async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  const animeIndex = Number(ctx.match[1]), sectionIndex = Number(ctx.match[2]), episodeIndex = Number(ctx.match[3]);
+  const state = publishSelections.get(ctx.from.id);
+  if (!state || state.animeIndex !== animeIndex || state.sectionIndex !== sectionIndex) {
+    return ctx.answerCallbackQuery({ text: 'افتح اختيار الحلقات من جديد.' });
+  }
+  const picker = renderPublishEpisodePicker(animeIndex, sectionIndex, state.selected);
+  if (!picker?.episodes[episodeIndex]) return ctx.answerCallbackQuery({ text: 'الحلقة غير موجودة.' });
+  if (state.selected.has(episodeIndex)) state.selected.delete(episodeIndex);
+  else state.selected.add(episodeIndex);
+  publishSelections.set(ctx.from.id, state);
+  await ctx.answerCallbackQuery();
+  const updated = renderPublishEpisodePicker(animeIndex, sectionIndex, state.selected);
+  await ctx.reply('🎬 تم تحديد ' + state.selected.size + ' حلقة. اختر المزيد أو اضغط «نشر المحدد».', { reply_markup: updated.keyboard });
+});
+bot.callbackQuery(/^publish:episodes:send:(\d+):(\d+)$/, async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  const state = publishSelections.get(ctx.from.id);
+  const animeIndex = Number(ctx.match[1]), sectionIndex = Number(ctx.match[2]);
+  if (!state || state.animeIndex !== animeIndex || state.sectionIndex !== sectionIndex || !state.selected.size) {
+    return ctx.answerCallbackQuery({ text: 'حدد حلقة واحدة على الأقل.' });
+  }
+  await ctx.answerCallbackQuery({ text: 'جارٍ نشر الحلقات المحددة...' });
+  const anime = entries(readLibrary())[animeIndex];
+  const section = anime && entries(anime[1].sections || {})[sectionIndex];
+  if (!anime || !section) return ctx.reply('❌ الأنمي أو القسم غير موجود.');
   const episodes = normalizeSection(section[1]).episodes;
-  if (!episodes.length) return ctx.reply('🎬 لا توجد حلقات في هذا القسم.');
-  const kb = new InlineKeyboard();
-  episodes.forEach((episode, i) => kb.text('▶️ الحلقة ' + episode.number, 'publish:episode:' + ctx.match[1] + ':' + ctx.match[2] + ':' + i).row());
-  kb.text('↩️ الأقسام', 'publish:anime:' + ctx.match[1]);
-  await ctx.reply('🎬 اختر رقم الحلقة التي تريد نشرها في القنوات:', { reply_markup: kb });
+  const selected = [...state.selected].sort((a, b) => a - b).map(index => episodes[index]).filter(Boolean);
+  publishSelections.delete(ctx.from.id);
+  if (!selected.length) return ctx.reply('❌ لم يتم العثور على الحلقات المحددة.');
+  await publishEpisodesToChannels(ctx, anime[0], section[0], selected);
 });
 bot.callbackQuery(/^publish:episode:(\d+):(\d+):(\d+)$/, async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
@@ -868,7 +930,7 @@ bot.callbackQuery(/^anime:episode:section:(\d+):(\d+)$/, async ctx => {
   const section = anime && entries(anime[1].sections)[Number(ctx.match[2])];
   if (!section) return ctx.reply('❌ القسم غير موجود.');
   pendingInput.set(ctx.from.id, { step: 'episode-upload', animeName: anime[0], sectionName: section[0] });
-  await ctx.reply('🎬 ابعت ملف الحلقة إلى ' + anime[0] + ' — ' + section[0] + '.\nأو أرسل رابطها بهذه الصيغة: الحلقة 4 | https://example.com/episode\nسأستخرج رقم الحلقة من الاسم أو النص.');
+  await ctx.reply('🎬 ابعت كل الحلقات التي تريد إضافتها إلى ' + anime[0] + ' — ' + section[0] + '، واحدة وراء الأخرى أو كألبوم.\nسأستخرج رقم كل حلقة من اسم الملف تلقائيًا. ويمكنك إرسال رابط حلقة بهذه الصيغة: الحلقة 4 | https://example.com/episode\nبعد الانتهاء أرسل /done.');
 });
 bot.callbackQuery('anime:skip-photo', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
@@ -1020,18 +1082,33 @@ bot.on('my_chat_member', async ctx => {
   const status = ctx.myChatMember?.new_chat_member?.status;
   const settings = readTelegramSettings();
   settings.publishChannels ||= [];
+  settings.requiredLinks ||= [];
   const eligible = chat.type === 'channel'
     ? ['administrator', 'creator'].includes(status)
     : ['member', 'administrator', 'creator'].includes(status);
   if (eligible) {
     settings.publishChannels = settings.publishChannels.filter(item => String(item.id) !== String(chat.id));
     settings.publishChannels.push({ id: chat.id, type: chat.type, title: chat.title || chat.username || String(chat.id), username: chat.username || '' });
+    let joinUrl = chat.username ? 'https://t.me/' + chat.username : (chat.invite_link || '');
+    if (!joinUrl) {
+      try { const invite = await bot.api.createChatInviteLink(chat.id); joinUrl = invite.invite_link; }
+      catch (error) {
+        console.warn('Could not create invite link for automatic subscription:', chat.title || chat.id, error?.description || error?.message || error);
+      }
+    }
+    if (joinUrl) {
+      settings.requiredLinks = settings.requiredLinks.filter(item => String(item.chatId) !== String(chat.id));
+      settings.requiredLinks.push({ title: chat.title || chat.username || String(chat.id), url: joinUrl, chatId: String(chat.id), autoGenerated: true });
+    } else {
+      console.warn('Publishing destination registered but no join URL is available for subscription:', chat.title || chat.id);
+    }
     writeTelegramSettings(settings);
-    console.log('Telegram publish destination registered:', chat.title || chat.id, chat.type);
+    console.log('Telegram destination registered:', chat.title || chat.id, chat.type);
   } else if (['left', 'kicked'].includes(status)) {
-    const before = settings.publishChannels.length;
+    const beforePublish = settings.publishChannels.length, beforeLinks = settings.requiredLinks.length;
     settings.publishChannels = settings.publishChannels.filter(item => String(item.id) !== String(chat.id));
-    if (settings.publishChannels.length !== before) writeTelegramSettings(settings);
+    settings.requiredLinks = settings.requiredLinks.filter(item => !(item.autoGenerated && String(item.chatId) === String(chat.id)));
+    if (settings.publishChannels.length !== beforePublish || settings.requiredLinks.length !== beforeLinks) writeTelegramSettings(settings);
   }
 });
 
