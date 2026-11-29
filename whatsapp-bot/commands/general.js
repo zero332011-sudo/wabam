@@ -24,13 +24,13 @@ const primaryLine = () => process.env.PRIMARY_BOT_NUMBER ? `\\n\\n⭐ الرقم
 const menuFrame = (title, subtitle, sections) => [
   '🌌═══════════════════════',
   '                       ✨ WABAM ✨',
-  \`      📋 \${title}\`,
-  \`         \${subtitle}\`,
+  `      📋 ${title}`,
+  `         ${subtitle}`,
   ' ═══════════════════════',
   '',
   ...sections.flatMap((section, index) => [
-    \`\${section.icon} ── \${section.title} ──\`,
-    ...section.lines.map(line => \`┊ \${line}\`),
+    `${section.icon} ── ${section.title} ──`,
+    ...section.lines.map(line => `┊ ${line}`),
     ...(index < sections.length - 1 ? [''] : [])
   ]),
   '',
@@ -86,7 +86,7 @@ export async function generalCommand(sock, m, text) {
     await sock.sendMessage(jid, {
       text: menuFrame('البنك والمحفظة', 'إدارة أموالك', [
         { icon: '🏦', title: 'الخدمات البنكية', lines: ['🏦 .بنك — عرض البنك وقائمة الخدمات', '💵 .محفظه — عرض رصيد المحفظة', '💸 .تحويل مبلغ-@شخص — تحويل الأموال'] },
-        { icon: '💰', title: 'رصيدك الحالي', lines: [\`🏦 البنك: \${infinite ? '∞' : user.bank} ج\`, \`💵 المحفظة: \${infinite ? '∞' : user.wallet} ج\`, \`💎 الإجمالي: \${infinite ? '∞' : Number(user.bank || 0) + Number(user.wallet || 0)} ج\`] }
+        { icon: '💰', title: 'رصيدك الحالي', lines: [`🏦 البنك: ${infinite ? '∞' : user.bank} ج`, `💵 المحفظة: ${infinite ? '∞' : user.wallet} ج`, `💎 الإجمالي: ${infinite ? '∞' : Number(user.bank || 0) + Number(user.wallet || 0)} ج`] }
       ])
     });
     return true;
