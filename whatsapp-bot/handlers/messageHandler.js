@@ -7,6 +7,7 @@ import { getDB, getUser, saveDB } from '../database/db.js';
 import { rememberOwnerIdentity } from '../utils/permissions.js';
 import { animeMessage } from '../commands/anime.js';
 import { cacheIncomingMedia } from '../system/media.js';
+import { isMuted } from '../system/warnings.js';
 
 function activityPeriods(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -28,6 +29,28 @@ export async function messageHandler(sock, update) {
     rememberOwnerIdentity(m);
 
     try {
+      // Enforce deletion-based member/group mute before counting or processing messages.
+      if (jid.endsWith('@g.us')) {
+        const sender = m.key.participant || jid;
+        const currentDB = getDB();
+        const memberMuted = isMuted(sender, jid);
+        const groupMuted = Boolean(currentDB.groups[jid]?.messageMute);
+        let groupAdmin = false;
+        if (groupMuted) {
+          try {
+            const meta = await sock.groupMetadata(jid);
+            const p = meta.participants.find(x => x.id === sender || x.lid === sender ||
+              (x.phoneNumber && x.phoneNumber.split('@')[0] === sender.split('@')[0]));
+            groupAdmin = Boolean(p && ['admin', 'superadmin'].includes(p.admin));
+          } catch (error) { console.error('تعذر التحقق من مشرفي المجموعة أثناء الكتم:', error?.message || error); }
+        }
+        if (memberMuted || (groupMuted && !groupAdmin)) {
+          try { await sock.sendMessage(jid, { delete: m.key }); }
+          catch (error) { console.error('تعذر حذف رسالة مكتومة؛ تأكد أن البوت مشرف:', error?.message || error); }
+          continue;
+        }
+      }
+
       // Save media immediately, before its temporary WhatsApp media key expires.
       await cacheIncomingMedia(sock, m);
 
