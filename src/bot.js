@@ -309,6 +309,7 @@ const animeAdminKeyboard = () => new InlineKeyboard()
   .text('📢 نشر حلقة', 'publish:anime').row()
   .text('📡 وجهات النشر', 'publish:channels').row()
   .text('🔗 الروابط والتحقق من الاشتراك', 'admin:links').row()
+  .text('📱 إدارة واتساب', 'admin:whatsapp').row()
   .text('🗑️ حذف أنمي', 'anime:delete').row()
   .text('↩️ القائمة الرئيسية', 'home');
 function animePicker(prefix) {
