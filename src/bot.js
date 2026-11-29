@@ -33,23 +33,21 @@ bot.use(async (ctx, next) => {
     const inputInProgress = isOwner && ctx.message && (pendingInput.has(ctx.from.id) || waitingForNumber.has(ctx.from.id));
     let target = null;
 
-    if (isOwner && callbackMessage) {
-      target = { chatId: callbackMessage.chat.id, messageId: callbackMessage.message_id };
-      adminPanels.set(ctx.from.id, target);
+    if (callbackMessage) {
+      target = { chatId: callbackMessage.chat.id, messageId: callbackMessage.message_id, hasCaption: Boolean(callbackMessage.caption) };
+      if (isOwner) adminPanels.set(ctx.from.id, target);
     } else if (inputInProgress) {
       target = adminPanels.get(ctx.from.id) || null;
     }
 
-    // Callback navigation and admin prompts edit the existing panel instead of sending a new message.
-    // Long multi-part reports and non-text replies retain their normal send behavior.
+    // Every inline menu is updated in place for all users; photo menus keep their photo and edit the caption.
     if (target && typeof framed === 'string' && framed.length <= 3500) {
       try {
+        if (target.hasCaption) return await ctx.api.editMessageCaption(target.chatId, target.messageId, { caption: framed, ...(other || {}) });
         return await ctx.api.editMessageText(target.chatId, target.messageId, framed, other || {});
       } catch (error) {
-        if (/message is not modified/i.test(String(error?.description || error?.message || error))) {
-          return true;
-        }
-        console.error('Telegram panel edit failed:', error?.description || error?.message || error);
+        if (/message is not modified/i.test(String(error?.description || error?.message || error))) return true;
+        console.error('Telegram menu edit failed:', error?.description || error?.message || error);
       }
     }
 
@@ -59,6 +57,32 @@ bot.use(async (ctx, next) => {
     }
     return sent;
   };
+  await next();
+});
+
+// Vapor-style transition for every inline keyboard in the bot.
+// Telegram does not expose native animated buttons, so the menu is briefly transformed
+// into a two-frame particle effect, then the selected handler replaces it with the next screen.
+bot.use(async (ctx, next) => {
+  const message = ctx.callbackQuery?.message;
+  if (message?.chat?.id && message?.message_id && (message.text || message.caption)) {
+    const chatId = message.chat.id;
+    const messageId = message.message_id;
+    const isCaption = Boolean(message.caption);
+    const frames = isCaption
+      ? ['✨  ·  ✦  ·  ✨', '💨  ⋰  ⋱  🌫️']
+      : ['✨  ·  ✦  ·  ✨', '💨  ⋰  ⋱  🌫️'];
+    try {
+      for (const frame of frames) {
+        if (isCaption) await ctx.api.editMessageCaption(chatId, messageId, { caption: frame, reply_markup: { inline_keyboard: [] } });
+        else await ctx.api.editMessageText(chatId, messageId, frame, { reply_markup: { inline_keyboard: [] } });
+        await new Promise(resolve => setTimeout(resolve, 220));
+      }
+    } catch (error) {
+      // A stale or non-editable message should not block the actual button action.
+      console.debug('Menu vapor animation skipped:', error?.description || error?.message || error);
+    }
+  }
   await next();
 });
 configureWhatsApp(config);
