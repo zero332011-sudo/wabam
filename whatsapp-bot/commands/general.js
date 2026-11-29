@@ -46,7 +46,7 @@ const mainMenu = () => menuFrame('القائمة الرئيسية', 'أوامر 
   { icon: '💍', title: 'الترفيه', lines: ['💍 .زواج — اختيار عضوين', '💔 .طلاق — اختيار عضوين', '📊 .احصائيات — إحصائيات الجروب'] },
   { icon: '🕌', title: 'الصلاة', lines: ['🌅 .صلاه — مواقيت سوهاج'] },
   { icon: '🍥', title: 'الأنمي', lines: ['🍥 .انمي — مكتبة الأنمي'] },
-  { icon: '🏅', title: 'الرتب', lines: ['🏅 .ترقيه — ترقية عضو برقم الرتبة'] }
+  { icon: '🏅', title: 'الرتب', lines: ['🏅 .ترقيه — ترقية عضو برقم الرتبة من 1 إلى 50\n┊ 📜 .الرتب — عرض الرتب الخمسين'] }
 ]);
 
 const gamesMenu = () => menuFrame('قائمة الألعاب', 'التحديات والترفيه', [
@@ -167,7 +167,7 @@ export async function generalCommand(sock, m, text) {
 
   if (cmd === '.احصائيات') {
     if (!hasRankPermission(sender)) {
-      await sock.sendMessage(jid, { text: '⛔ صلاحية الإحصائيات للرتب من 17 إلى 20 والمطورين فقط.' });
+      await sock.sendMessage(jid, { text: '⛔ صلاحية الإحصائيات للرتب من 43 إلى 50 والمطورين فقط.' });
       return true;
     }
     if (!jid.endsWith('@g.us')) {
@@ -192,10 +192,10 @@ export async function generalCommand(sock, m, text) {
     const target = getTargetJid(m) || m.key.participantPn || m.key.participantAlt || sender;
     const user = getUser(target);
     const developer = isDeveloper(target);
-    if (developer) { user.rank = 20; db.users[target] = user; saveDB(db); }
+    if (developer) { user.rank = 50; db.users[target] = user; saveDB(db); }
     const rank = developer ? 'الإمبراطور 👑' : (ranks[Number(user.rank)] || 'غير محددة');
     const infinite = developer;
-    const caption = `👤 بطاقة العضو\n━━━━━━━━━━━━━━\n🏷️ اللقب: ${user.nickname}\n📱 الرقم/المعرف: ${target.split('@')[0]}\n👑 الرتبة: ${rank} (${developer ? 20 : user.rank}/20)\n⭐ XP: ${user.xp || 0}\n━━━━━━━━━━━━━━\n🏦 البنك: ${infinite ? '∞' : user.bank} ج\n💵 المحفظة: ${infinite ? '∞' : user.wallet} ج`;
+    const caption = `👤 بطاقة العضو\n━━━━━━━━━━━━━━\n🏷️ اللقب: ${user.nickname}\n📱 الرقم/المعرف: ${target.split('@')[0]}\n👑 الرتبة: ${rank} (${developer ? 50 : user.rank}/50)\n⭐ XP: ${user.xp || 0}\n━━━━━━━━━━━━━━\n🏦 البنك: ${infinite ? '∞' : user.bank} ج\n💵 المحفظة: ${infinite ? '∞' : user.wallet} ج`;
 
     await sock.sendMessage(jid, { text: caption, mentions: [target] });
     return true;

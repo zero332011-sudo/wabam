@@ -23,7 +23,7 @@ export async function ownerTools(sock, m, text) {
   const cmd = commands.find(x => trimmed.startsWith(x));
   if (!cmd) return false;
   if (!isBotManager(sender)) {
-    await sock.sendMessage(jid, { text: '⛔ الصلاحية للرتب من 17 إلى 20 والمطورين فقط.' });
+    await sock.sendMessage(jid, { text: '⛔ الصلاحية للرتب من 43 إلى 50 والمطورين فقط.' });
     return true;
   }
   const db = getDB(), ctx = m.message?.extendedTextMessage?.contextInfo, val = trimmed.slice(cmd.length).trim();
