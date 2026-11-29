@@ -8,7 +8,7 @@ import { rememberOwnerIdentity } from '../utils/permissions.js';
 import { animeMessage } from '../commands/anime.js';
 import { cacheIncomingMedia } from '../system/media.js';
 import { isMuted } from '../system/warnings.js';
-import { isBotManager, isDeveloper as isDeveloperIdentity } from '../utils/permissions.js';
+import { isDeveloper } from '../utils/permissions.js';
 
 function activityPeriods(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -58,8 +58,7 @@ export async function messageHandler(sock, update) {
       // الأرقام الفرعية تظل مخصصة للتواصل فقط في الخاص لغير المطور؛ المطور يستطيع إدارة البوت منها.
       const privateSender = m.key.participant || jid;
       if (process.env.BOT_ROLE === 'relay' && !jid.endsWith('@g.us') && !jid.endsWith('@broadcast') &&
-          (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid')) && !isBotManager(privateSender) &&
-          !isDeveloperIdentity(privateSender)) {
+          (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid')) && !isDeveloper(privateSender)) {
         await sock.sendMessage(jid, {
           text: `🌌 WABAM — خدمة التواصل
 
