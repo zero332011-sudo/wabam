@@ -285,8 +285,11 @@ async function showSubscriptionGate(ctx, result) {
   if (result?.unavailable) message += '\n\n⚠️ تعذر التحقق من الاشتراك في «' + (result.link?.title || 'أحد الروابط') + '». تأكد أن البوت مشرف في القناة أو المجموعة وأن معرّفها صحيح.';
   await ctx.reply(message, { reply_markup: subscriptionKeyboard(settings) });
 }
-const mainKeyboard = () => new InlineKeyboard()
-  .text('🍥 الأنمي', 'library:home');
+const mainKeyboard = (isOwner = false) => {
+  const kb = new InlineKeyboard().text('🍥 الأنمي', 'library:home');
+  if (isOwner) kb.row().text('📱 إدارة واتساب', 'admin:whatsapp');
+  return kb;
+};
 const whatsappKeyboard = () => new InlineKeyboard()
   .text('➕ ربط رقم واتساب', 'wa:pair').row()
   .text('📱 الأرقام المرتبطة', 'wa:list').row()
@@ -326,7 +329,7 @@ const ownerDeny = async ctx => {
   await ctx.reply('⛔ هذه الوظيفة للمالك فقط.');
 };
 async function showHome(ctx) {
-  await ctx.reply('🍥 مرحبًا بك في مكتبة الأنمي!\nاختر الأنمي لمشاهدة الأقسام والحلقات:', { reply_markup: mainKeyboard() });
+  await ctx.reply('🍥 مرحبًا بك في مكتبة الأنمي!\nاختر الأنمي لمشاهدة الأقسام والحلقات:', { reply_markup: mainKeyboard(ownerOnly(ctx)) });
 }
 async function showAdmin(ctx) {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
