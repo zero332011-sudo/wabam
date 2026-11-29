@@ -142,9 +142,6 @@ async function sendTelegramMedia(ctx, media, caption) {
 const ownerOnly = ctx => ctx.from?.id === config.ownerId;
 const mainKeyboard = () => new InlineKeyboard()
   .text('🍥 الأنمي', 'library:home');
-const adminKeyboard = () => new InlineKeyboard()
-  .text('🍥 إدارة الأنمي', 'admin:anime').row()
-  .text('↩️ القائمة الرئيسية', 'home');
 const whatsappKeyboard = () => new InlineKeyboard()
   .text('➕ ربط رقم واتساب', 'wa:pair').row()
   .text('📱 الأرقام المرتبطة', 'wa:list').row()
@@ -371,11 +368,6 @@ bot.callbackQuery('admin:whatsapp', async ctx => {
   await ctx.reply('📱 إدارة خدمة الواتساب — الربط والتحكم من هنا فقط:', { reply_markup: whatsappKeyboard() });
 });
 bot.callbackQuery('admin:weekly', async ctx => { await ctx.answerCallbackQuery(); await showWeeklyStats(ctx); });
-bot.callbackQuery('admin:general', async ctx => {
-  if (!ownerOnly(ctx)) return ownerDeny(ctx);
-  await ctx.answerCallbackQuery();
-  await ctx.reply('⚙️ الإدارة العامة\n• إدارة المطورين تتم من إعدادات المالك.\n• الكلمات والإيموجيات والملصقات المحظورة تدار من أوامر المطور في واتساب.\n• الجوائز والإحصائيات تعمل تلقائيًا وفق إعدادات الاستضافة.', { reply_markup: adminKeyboard() });
-});
 bot.callbackQuery('anime:add', async ctx => { await ctx.answerCallbackQuery(); await requestInput(ctx, 'anime-name', '➕ اكتب اسم الأنمي الجديد.'); });
 bot.callbackQuery('anime:section', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
