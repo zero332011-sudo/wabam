@@ -5,7 +5,7 @@ const dataRoot = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH |
 const dir = path.join(dataRoot, 'database');
 const file = path.join(dir, 'data.json');
 const defaults = () => ({
-  schemaVersion: 2,
+  schemaVersion: 3,
   users: {}, groups: {}, developers: [], ownerJids: [], botName: '', messageStats: {}, welcomedPrivate: [],
   communityAwards: { lastDailyRun: '', lastWeeklyRun: '', dailySent: {}, weeklySent: {} },
   muted: {}, blockedWords: [], blockedEmojis: [], blockedStickers: [], anime: {},
@@ -19,7 +19,7 @@ let cache = null;
 function normalize(data = {}) {
   const base = defaults();
   const users = data.users || {};
-  // ترحيل الرتب القديمة مرة واحدة: في النسخة السابقة كان 0 أعلى رتبة و17 أقلها.
+  // ترحيل الرتب القديمة من نظام 20 رتبة إلى نظام 50 رتبة مع الحفاظ على ترتيب الأعضاء.
   if (Number(data.schemaVersion || 1) < 2) {
     for (const user of Object.values(users)) {
       const oldRank = Number(user?.rank);
@@ -27,8 +27,16 @@ function normalize(data = {}) {
       else user.rank = 1;
     }
   }
+  if (Number(data.schemaVersion || 1) < 3) {
+    for (const user of Object.values(users)) {
+      const oldRank = Number(user?.rank);
+      user.rank = Number.isInteger(oldRank) && oldRank > 0 && oldRank <= 20
+        ? Math.max(1, Math.min(50, Math.round(oldRank * 2.5)))
+        : 1;
+    }
+  }
   return {
-    ...base, ...data, schemaVersion: 2,
+    ...base, ...data, schemaVersion: 3,
     users, groups: data.groups || {},
     developers: data.developers || [], ownerJids: data.ownerJids || [],
     botName: data.botName || '', messageStats: data.messageStats || {}, welcomedPrivate: data.welcomedPrivate || [],
@@ -82,7 +90,7 @@ export function getUser(jid) {
     const configuredDeveloperId = String(process.env.DEVELOPER_ID || '69033026138303').replace(/\D/g, '');
     const developer = owner || numberOf(jid) === normalizedDeveloper || numberOf(jid) === configuredDeveloperId || db.developers.some(x => numberOf(x) === numberOf(jid));
     db.users[jid] = {
-      jid, nickname: 'عضو جديد', rank: owner || developer ? 20 : 1,
+      jid, nickname: 'عضو جديد', rank: owner || developer ? 50 : 1,
       bank: developer ? 100 : 40, wallet: 0, hearts: 3, warnings: 0, xp: 0, xpMessageCount: 0
     };
     saveDB(db);
