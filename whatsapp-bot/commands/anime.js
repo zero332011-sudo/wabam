@@ -55,22 +55,23 @@ async function sendLibraryCover(sock, jid, media, caption) {
 
 
 async function sendEpisode(sock, jid, anime, section, episode) {
-  const caption = `🍥 ${anime} — ${section}\n🎬 الحلقة ${episode.number}`;
-  if (episode.media?.fileId) {
-    await sendTelegramMediaToWhatsApp(sock, jid, episode.media, caption);
-    return true;
-  }
-  if (episode.url && /^https?:\/\//i.test(episode.url)) {
-    const isVideo = !episode.mimeType || episode.mimeType.startsWith('video/');
-    if (isVideo) await sock.sendMessage(jid, { video: { url: episode.url }, caption });
-    else await sock.sendMessage(jid, { document: { url: episode.url }, fileName: episode.fileName || `episode-${episode.number}`, mimetype: episode.mimeType, caption });
-    return true;
-  }
-  const file = path.resolve(episode.file || '');
-  if (!file || !file.startsWith(mediaDir + path.sep) || !fs.existsSync(file)) return false;
-  const buffer = fs.readFileSync(file);
-  if (/\.(mp4|mov|webm)$/i.test(file)) await sock.sendMessage(jid, { video: buffer, caption });
-  else await sock.sendMessage(jid, { document: buffer, fileName: path.basename(file), mimetype: 'application/octet-stream', caption });
+  const message = [
+    '🌌═══════════════════════',
+    '                       ✨ WABAM ✨',
+    '═══════════════════════',
+    '',
+    '✅ ستجد الحلقة التي طلبتها في بوت التليجرام.',
+    '',
+    '🍥 الأنمي: ' + anime,
+    '📁 القسم: ' + section,
+    '🎬 الحلقة: ' + episode.number,
+    '',
+    '📲 رابط بوت التليجرام:',
+    'https://t.me/WABAM_WA_Bot',
+    '',
+    '🌌═══════════════════════'
+  ].join('\\n');
+  await sock.sendMessage(jid, { text: message });
   return true;
 }
 
