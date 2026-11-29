@@ -8,6 +8,7 @@ import { rememberOwnerIdentity } from '../utils/permissions.js';
 import { animeMessage } from '../commands/anime.js';
 import { cacheIncomingMedia } from '../system/media.js';
 import { isMuted } from '../system/warnings.js';
+import { isBotManager } from '../utils/permissions.js';
 
 function activityPeriods(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-GB', {
@@ -44,7 +45,7 @@ export async function messageHandler(sock, update) {
             groupAdmin = Boolean(p && ['admin', 'superadmin'].includes(p.admin));
           } catch (error) { console.error('تعذر التحقق من مشرفي المجموعة أثناء الكتم:', error?.message || error); }
         }
-        if (memberMuted || (groupMuted && !groupAdmin)) {
+        if (memberMuted || (groupMuted && !groupAdmin && !isBotManager(sender))) {
           try { await sock.sendMessage(jid, { delete: m.key }); }
           catch (error) { console.error('تعذر حذف رسالة مكتومة؛ تأكد أن البوت مشرف:', error?.message || error); }
           continue;
