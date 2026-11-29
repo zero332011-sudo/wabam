@@ -74,7 +74,7 @@ export async function rankCommand(sock, m, text) {
       return true;
     }
     if (!Number.isInteger(number) || number < 1 || number > 50) {
-      await sock.sendMessage(jid, { text: '❌ رقم الرتبة يجب أن يكون من 1 إلى 50. مثال: .ترقيه-@شخص-20' });
+      await sock.sendMessage(jid, { text: '❌ رقم الرتبة يجب أن يكون من 1 إلى 50. مثال: .ترقيه-@شخص-50' });
       return true;
     }
     if (isDeveloper(target)) {
