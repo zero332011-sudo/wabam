@@ -167,7 +167,7 @@ export async function generalCommand(sock, m, text) {
 
   if (cmd === '.احصائيات') {
     if (!hasRankPermission(sender)) {
-      await sock.sendMessage(jid, { text: '⛔ صلاحية الإحصائيات للرتب من 17 إلى 20 والمطورين فقط.' });
+      await sock.sendMessage(jid, { text: '⛔ صلاحية الإحصائيات للرتب من 43 إلى 50 والمطورين فقط.' });
       return true;
     }
     if (!jid.endsWith('@g.us')) {
