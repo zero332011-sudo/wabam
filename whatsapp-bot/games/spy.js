@@ -180,7 +180,7 @@ export async function spyMessage(sock, m, text) {
     }
     const number = Number(value.split(/\\s+/)[1]);
     if (!Number.isInteger(number) || number < 1 || number > game.players.size) {
-      await sock.sendMessage(jid, 'اكتب رقمًا صحيحًا من قائمة المشاركين.');
+      await sock.sendMessage(jid, { text: 'اكتب رقمًا صحيحًا من قائمة المشاركين.' });
       return true;
     }
     const target = [...game.players][number - 1];
