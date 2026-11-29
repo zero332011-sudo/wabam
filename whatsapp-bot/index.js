@@ -109,24 +109,50 @@ async function startBot() {
       });
     });
 
-    // Welcome every newly added member in the WhatsApp group.
+    // ترحيب موسّع: صورة العضو الجديد + منشن جماعي لكل أعضاء المجموعة.
     sock.ev.on('group-participants.update', async update => {
       if (!['add', 'invite'].includes(update.action)) return;
       const groupJid = update.id;
-      const participants = (update.participants || []).filter(Boolean);
-      if (!groupJid?.endsWith('@g.us') || participants.length === 0) return;
+      const newcomers = (update.participants || []).filter(id => typeof id === 'string' && id);
+      if (!groupJid?.endsWith('@g.us') || newcomers.length === 0) return;
       try {
-        const mentions = participants;
-        const names = mentions.map(id => '@' + String(id).split('@')[0].split(':')[0]);
-        await sock.sendMessage(groupJid, {
-          text: [
-            '🌟 عضو جديد انضم إلى عائلة WABAM!',
-            '',
-            'أهلاً وسهلاً ' + names.join('، '),
-            'نتمنى لكم وقتًا ممتعًا ومشاركة جميلة معنا 🍥'
-          ].join('\n'),
-          mentions
-        });
+        const metadata = await sock.groupMetadata(groupJid);
+        const mentions = [...new Set([
+          ...metadata.participants.map(member => member.id || member.lid).filter(Boolean),
+          ...newcomers
+        ])];
+        const newcomerTags = newcomers.map(id => '@' + String(id).split('@')[0].split(':')[0]);
+        const everyoneTags = mentions.map(id => '@' + String(id).split('@')[0].split(':')[0]);
+        const caption = [
+          '🌌═══════════════════════',
+          '          ✨ WABAM ✨',
+          '      🎉 عضو جديد في العائلة 🎉',
+          '═══════════════════════',
+          '',
+          '🌸 أهلاً وسهلاً ونورتوا المجموعة!',
+          '👤 العضو الجديد: ' + newcomerTags.join('، '),
+          '',
+          '📢 ' + everyoneTags.join(' '),
+          '💬 رحّبوا بالعضو الجديد وخلّوه يحس إنه وسط عيلته ❤️',
+          '🍥 نتمنى لك وقتًا ممتعًا ومشاركة جميلة مع WABAM!',
+          '',
+          '🌌═══════════════════════'
+        ].join('\\n');
+        let profilePicture = null;
+        try {
+          profilePicture = await sock.profilePictureUrl(newcomers[0], 'image');
+        } catch {
+          // قد تمنع إعدادات الخصوصية عرض صورة الملف الشخصي.
+        }
+        if (profilePicture) {
+          await sock.sendMessage(groupJid, {
+            image: { url: profilePicture },
+            caption,
+            mentions
+          });
+        } else {
+          await sock.sendMessage(groupJid, { text: caption, mentions });
+        }
       } catch (error) {
         console.error('Group welcome:', groupJid, error?.message || error);
       }
