@@ -6,6 +6,9 @@ import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppIn
 
 const bot = new Bot(config.token);
 
+// Track the single Telegram panel message used for menu navigation and admin input.
+const adminPanels = new Map();
+
 // Keep every Telegram text reply visually consistent without changing its content or actions.
 function frameMessage(value) {
   const content = String(value ?? '').trim();
@@ -23,11 +26,39 @@ function frameMessage(value) {
 
 bot.use(async (ctx, next) => {
   const originalReply = ctx.reply.bind(ctx);
-  ctx.reply = (text, other, ...rest) => originalReply(
-    typeof text === 'string' ? frameMessage(text) : text,
-    other,
-    ...rest
-  );
+  ctx.reply = async (text, other, ...rest) => {
+    const framed = typeof text === 'string' ? frameMessage(text) : text;
+    const isOwner = ctx.from?.id === config.ownerId;
+    const callbackMessage = ctx.callbackQuery?.message;
+    const inputInProgress = isOwner && ctx.message && (pendingInput.has(ctx.from.id) || waitingForNumber.has(ctx.from.id));
+    let target = null;
+
+    if (isOwner && callbackMessage) {
+      target = { chatId: callbackMessage.chat.id, messageId: callbackMessage.message_id };
+      adminPanels.set(ctx.from.id, target);
+    } else if (inputInProgress) {
+      target = adminPanels.get(ctx.from.id) || null;
+    }
+
+    // Callback navigation and admin prompts edit the existing panel instead of sending a new message.
+    // Long multi-part reports and non-text replies retain their normal send behavior.
+    if (target && typeof framed === 'string' && framed.length <= 3500) {
+      try {
+        return await ctx.api.editMessageText(target.chatId, target.messageId, framed, other || {});
+      } catch (error) {
+        if (/message is not modified/i.test(String(error?.description || error?.message || error))) {
+          return true;
+        }
+        console.error('Telegram panel edit failed:', error?.description || error?.message || error);
+      }
+    }
+
+    const sent = await originalReply(framed, other, ...rest);
+    if (isOwner && !ctx.callbackQuery && ctx.message?.text?.startsWith('/admin') && sent?.message_id) {
+      adminPanels.set(ctx.from.id, { chatId: sent.chat.id, messageId: sent.message_id });
+    }
+    return sent;
+  };
   await next();
 });
 configureWhatsApp(config);
@@ -234,7 +265,10 @@ async function requestInput(ctx, type, prompt) {
 }
 async function showAnimeAdmin(ctx) {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
-  await ctx.reply('🍥 إدارة مكتبة الأنمي\nكل أنمي وقسم له صورة، والحلقات تُحفظ كوسائط فعلية وليس كرابط.', { reply_markup: animeAdminKeyboard() });
+  const sent = await ctx.reply('🍥 إدارة مكتبة الأنمي\nكل أنمي وقسم له صورة، والحلقات تُحفظ كوسائط فعلية وليس كرابط.', { reply_markup: animeAdminKeyboard() });
+  if (!ctx.callbackQuery && sent?.message_id) {
+    adminPanels.set(ctx.from.id, { chatId: sent.chat.id, messageId: sent.message_id });
+  }
 }
 async function handleAdminInput(ctx, value) {
   const state = pendingInput.get(ctx.from.id);
