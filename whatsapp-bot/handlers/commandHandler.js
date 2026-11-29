@@ -12,6 +12,13 @@ import { isDeveloper } from '../utils/permissions.js';
 
 export async function commandHandler(sock, m, text) {
   if (!text.startsWith('.')) return false;
+  const jid = m.key.remoteJid;
+  const sender = m.key.participant || jid;
+  // الأوامر في المحادثات الخاصة للمطورين فقط؛ تظل أوامر المجموعات خاضعة لصلاحياتها المعتادة.
+  if (!jid.endsWith('@g.us') && !isDeveloper(sender)) {
+    await sock.sendMessage(jid, { text: '⛔ أوامر WABAM في الخاص متاحة للمطور فقط. استخدم الأوامر داخل المجموعة حسب صلاحياتك.' }, { quoted: m });
+    return true;
+  }
   const trimmed = text.trim();
   const cmd = trimmed.split(/\s+/)[0];
 
