@@ -22,7 +22,7 @@ export function isDeveloper(jid) {
   return isOwner(jid) || (!!config.developerId && jidNumber(jid) === config.developerId) || (!!config.developerNumber && jidNumber(jid) === config.developerNumber) || db.developers.some(x => jidNumber(x) === jidNumber(jid) || x === jid);
 }
 export function hasRankPermission(jid) {
-  return isDeveloper(jid) || Number(getUser(jid).rank) >= 17;
+  return isDeveloper(jid) || Number(getUser(jid).rank) >= 43;
 }
 export function isBotManager(jid) {
   return hasRankPermission(jid);
