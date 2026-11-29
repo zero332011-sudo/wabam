@@ -2,7 +2,7 @@ import { Bot, InlineKeyboard } from 'grammy';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.js';
-import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppInstances, setPrimaryWhatsApp, setPairingNotifier, startWhatsApp, stopWhatsApp, restartWhatsApp } from './process-manager.js';
+import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppInstances, setPrimaryWhatsApp, setPairingNotifier, startWhatsApp, stopWhatsApp, restartWhatsApp, unlinkWhatsApp } from './process-manager.js';
 
 const bot = new Bot(config.token);
 configureWhatsApp(config);
@@ -96,6 +96,7 @@ const adminKeyboard = () => new InlineKeyboard()
 const whatsappKeyboard = () => new InlineKeyboard()
   .text('➕ ربط رقم واتساب', 'wa:pair').row()
   .text('📱 الأرقام المرتبطة', 'wa:list').row()
+  .text('🔓 إلغاء ربط رقم', 'wa:unlink').row()
   .text('⭐ اختيار الرقم الأساسي', 'wa:primary:choose').row()
   .text('📊 الحالة', 'wa:status').text('📜 السجلات', 'wa:logs').row()
   .text('⏹ إيقاف الكل', 'wa:stop').text('🔄 إعادة تشغيل الكل', 'wa:restart').row()
@@ -400,6 +401,43 @@ bot.callbackQuery('wa:list', async ctx => {
   const lines = items.map(x => (x.primary ? '⭐ الأساسي' : '📱 توجيهي') + ' — +' + x.number + ' — ' + (x.running ? '🟢 يعمل' : '⚪ متوقف'));
   await ctx.reply('📱 الأرقام المرتبطة\n\n' + (lines.join('\n') || 'لا توجد أرقام مرتبطة بعد.') + (primary ? '\n\n⭐ الرقم الأساسي الحالي: +' + primary : ''), { reply_markup: whatsappKeyboard() });
 });
+bot.callbackQuery('wa:unlink', async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  const items = listWhatsAppInstances(config);
+  if (!items.length) return ctx.reply('لا توجد أرقام مرتبطة لإلغاء ربطها.', { reply_markup: whatsappKeyboard() });
+  const kb = new InlineKeyboard();
+  for (const item of items) {
+    const label = (item.primary ? '⭐ الأساسي — ' : '📱 ') + '+' + item.number;
+    kb.text(label, 'wa:unlink:select:' + item.number).row();
+  }
+  kb.text('↩️ إدارة واتساب', 'admin:whatsapp');
+  await ctx.reply('🔓 اختر الرقم الذي تريد إلغاء ربطه:', { reply_markup: kb });
+});
+bot.callbackQuery(/^wa:unlink:select:(\d{10,15})$/, async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  const number = ctx.match[1];
+  const item = listWhatsAppInstances(config).find(x => x.number === number);
+  if (!item) return ctx.reply('❌ هذا الرقم لم يعد مرتبطًا.', { reply_markup: whatsappKeyboard() });
+  if (item.primary && listWhatsAppInstances(config).length > 1) {
+    return ctx.reply('⚠️ هذا هو الرقم الأساسي. غيّر الرقم الأساسي أولًا قبل إلغاء ربطه.', { reply_markup: whatsappKeyboard() });
+  }
+  await ctx.reply('⚠️ تأكيد إلغاء ربط الرقم +' + number + '؟\nسيتم إيقاف جلسته وحذف بيانات ربطه من الاستضافة.', {
+    reply_markup: new InlineKeyboard().text('✅ نعم، إلغاء الربط', 'wa:unlink:confirm:' + number).text('❌ تراجع', 'admin:whatsapp')
+  });
+});
+bot.callbackQuery(/^wa:unlink:confirm:(\d{10,15})$/, async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  try {
+    await unlinkWhatsApp(ctx.match[1], config);
+    await ctx.reply('✅ تم إلغاء ربط الرقم بنجاح: +' + ctx.match[1], { reply_markup: whatsappKeyboard() });
+  } catch (error) {
+    await ctx.reply('❌ تعذر إلغاء الربط: ' + error.message, { reply_markup: whatsappKeyboard() });
+  }
+});
+
 bot.callbackQuery('wa:primary:choose', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
