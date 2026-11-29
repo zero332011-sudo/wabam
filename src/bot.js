@@ -447,9 +447,9 @@ async function handleAdminInput(ctx, value) {
   const fields = value.split('|').map(x => x.trim());
   if (state.step === 'publish-add-channel') {
     const raw = fields[0] || '';
-    const linkedUsername = raw.match(/(?:https?:\\/\\/)?t\\.me\\/([A-Za-z0-9_]{5,})/i)?.[1];
+    const linkedUsername = raw.match(/(?:https?:\/\/)?t\.me\/([A-Za-z0-9_]{5,})/i)?.[1];
     const value = linkedUsername || raw;
-    const chatRef = /^-?\\d+$/.test(value) ? value : (/^[A-Za-z0-9_]{5,}$/.test(value.replace(/^@/, '')) ? '@' + value.replace(/^@/, '') : '');
+    const chatRef = /^-?\d+$/.test(value) ? value : (/^[A-Za-z0-9_]{5,}$/.test(value.replace(/^@/, '')) ? '@' + value.replace(/^@/, '') : '');
     if (!chatRef) return ctx.reply('❌ أرسل @username أو رابط قناة/مجموعة عامة، أو Chat ID للوجهة الخاصة.');
     try {
       const chat = await bot.api.getChat(chatRef);
