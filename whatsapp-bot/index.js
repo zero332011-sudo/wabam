@@ -7,6 +7,7 @@ import { messageHandler } from './handlers/messageHandler.js';
 import { config } from './config/settings.js';
 import { startPrayerSystem } from './system/prayer.js';
 import { startCommunityAwards } from './system/communityAwards.js';
+import { startBroadcastReceiver } from './system/broadcast.js';
 
 const PAIRING_DELAY_MS = 5_000;
 const PAIRING_RETRY_DELAY_MS = 10_000;
@@ -39,6 +40,27 @@ async function startBot() {
       connectTimeoutMs: 60_000,
       defaultQueryTimeoutMs: 60_000,
       keepAliveIntervalMs: 30_000
+    });
+
+    // Add the developer contact footer to every outgoing message from secondary numbers.
+    if (process.env.BOT_ROLE === 'relay') {
+      const originalSendMessage = sock.sendMessage.bind(sock);
+      sock.sendMessage = (jid, content, options) => {
+        const contact = process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184';
+        const footer = `\n\n━━━━━━━━━━━━━━━━\n👨‍💻 للتواصل مع المطور: ${contact}`;
+        if (content && typeof content === 'object') {
+          const next = { ...content };
+          if (typeof next.text === 'string' && !next.text.includes('للتواصل مع المطور:')) next.text += footer;
+          if (typeof next.caption === 'string' && !next.caption.includes('للتواصل مع المطور:')) next.caption += footer;
+          content = next;
+        }
+        return originalSendMessage(jid, content, options);
+      };
+    }
+    startBroadcastReceiver(sock, {
+      dataDir: process.env.DATA_DIR || '.',
+      instanceNumber,
+      contactNumber: process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184'
     });
 
     let pairingCodeRequested = false;

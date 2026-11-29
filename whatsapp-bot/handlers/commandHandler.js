@@ -7,10 +7,34 @@ import { animeCommand } from '../commands/anime.js';
 import { gamesCommand } from '../commands/games.js';
 import { ownerTools } from '../system/ownerTools.js';
 import { marriageCommand } from '../system/marriage.js';
+import { createBroadcast } from '../system/broadcast.js';
+import { isDeveloper } from '../utils/permissions.js';
 
 export async function commandHandler(sock, m, text) {
   if (!text.startsWith('.')) return false;
-  const cmd = text.trim().split(/\s+/)[0];
+  const trimmed = text.trim();
+  const cmd = trimmed.split(/\s+/)[0];
+
+  if (cmd === '.نشر') {
+    const jid = m.key.remoteJid;
+    const sender = m.key.participant || jid;
+    if (!isDeveloper(sender)) {
+      await sock.sendMessage(jid, { text: '⛔ أمر النشر للمطورين فقط.' });
+      return true;
+    }
+    const body = trimmed.slice('.نشر'.length).trim();
+    if (!body) {
+      await sock.sendMessage(jid, { text: '📢 اكتب الرسالة بعد الأمر مباشرة.\nمثال: .نشر إعلان جديد للجميع' });
+      return true;
+    }
+    await createBroadcast(body, {
+      sender: String(sender),
+      source: String(jid)
+    });
+    await sock.sendMessage(jid, { text: '✅ تم استلام رسالة النشر. سيقوم كل رقم واتساب بإرسالها إلى جميع المجموعات الموجودة لديه.' });
+    return true;
+  }
+
   const handlers = [
     () => adminCommand(sock, m, text),
     () => moderationCommand(sock, m, text),
