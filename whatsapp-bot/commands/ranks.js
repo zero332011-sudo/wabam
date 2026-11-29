@@ -22,7 +22,7 @@ export async function rankCommand(sock, m, text) {
       if (number % 10 === 1 && number !== 1) lines.push('');
     }
     lines.push('🌌 ═══════════════════════');
-    await sock.sendMessage(jid, { text: lines.join('\\n') });
+    await sock.sendMessage(jid, { text: lines.join('\n') });
     return true;
   }
 
@@ -55,7 +55,7 @@ export async function rankCommand(sock, m, text) {
 
   if (cmd === '.ترقيه' || trimmed.startsWith('.ترقيه-')) {
     if (!hasRankPermission(sender)) {
-      await sock.sendMessage(jid, { text: '⛔ صلاحية الترقية للرتب من 17 إلى 20 والمطورين فقط.' });
+      await sock.sendMessage(jid, { text: '⛔ صلاحية الترقية للرتب من 43 إلى 50 والمطورين فقط.' });
       return true;
     }
     let target = getTargetJid(m);
