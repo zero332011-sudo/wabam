@@ -137,7 +137,7 @@ async function startBot() {
           '🍥 نتمنى لك وقتًا ممتعًا ومشاركة جميلة مع WABAM!',
           '',
           '🌌═══════════════════════'
-        ].join('\\n');
+        ].join('\n');
         let profilePicture = null;
         try {
           profilePicture = await sock.profilePictureUrl(newcomers[0], 'image');
