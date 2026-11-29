@@ -390,9 +390,10 @@ async function handleAdminInput(ctx, value) {
     const anime = library[state.animeName];
     const section = anime && normalizeSection(anime.sections?.[state.sectionName]);
     if (!section) return ctx.reply('❌ القسم لم يعد موجودًا.');
-    const episode = { number: episodeNo, url: episodeUrl };
     const index = section.episodes.findIndex(item => String(item.number) === String(episodeNo));
-    if (index >= 0) section.episodes[index] = { ...section.episodes[index], ...episode };
+    const previous = index >= 0 ? section.episodes[index] : {};
+    const episode = { ...previous, number: episodeNo, url: episodeUrl };
+    if (index >= 0) section.episodes[index] = episode;
     else section.episodes.push(episode);
     section.episodes.sort((a, b) => Number(a.number) - Number(b.number));
     anime.sections[state.sectionName] = section;
@@ -488,8 +489,9 @@ async function handleAdminMedia(ctx) {
     const anime = library[state.animeName];
     const section = anime && normalizeSection(anime.sections?.[state.sectionName]);
     if (!section) return ctx.reply('❌ القسم لم يعد موجودًا.');
-    const episode = { number: episodeNo, media };
     const index = section.episodes.findIndex(item => String(item.number) === String(episodeNo));
+    const previous = index >= 0 ? section.episodes[index] : {};
+    const episode = { ...previous, number: episodeNo, media };
     if (index >= 0) section.episodes[index] = episode;
     else section.episodes.push(episode);
     section.episodes.sort((a, b) => Number(a.number) - Number(b.number));
@@ -812,7 +814,7 @@ bot.on('message', async ctx => {
   }
   if (pendingInput.has(ctx.from.id)) {
     const state = pendingInput.get(ctx.from.id);
-    if (['anime-photo', 'anime-image-only', 'section-photo', 'section-image-only', 'episode-upload', 'episode-media'].includes(state.step)) return handleAdminMedia(ctx);
+    if (['anime-photo', 'anime-image-only', 'section-photo', 'section-image-only', 'episode-media'].includes(state.step) || (state.step === 'episode-upload' && extractTelegramMedia(ctx.message))) return handleAdminMedia(ctx);
     if (ctx.message.text) return handleAdminInput(ctx, ctx.message.text.trim());
     return ctx.reply('⚠️ أرسل البيانات النصية أو الوسائط المطلوبة حسب الخطوة الحالية.');
   }
