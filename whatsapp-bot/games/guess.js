@@ -130,7 +130,7 @@ export async function guessMessage(sock, m, text) {
     db.users[pending.winner] = winnerUser;
     saveDB(db);
     await sock.sendMessage(jid, {
-      text: `🏆 @${pending.winner.split('@')[0]} جاوب صح: *${pending.answerName}*\\n💰 حصل على ${WIN_REWARD} ج.\\n💥 @${target.split('@')[0]} خسر محاولة واحدة باختيار الفائز.\\n\\n💥 المحاولات المتبقية:\\n${heartsLine(game)}`,
+      text: `🏆 @${pending.winner.split('@')[0]} جاوب صح: *${pending.answerName}*\n💰 حصل على ${WIN_REWARD} ج.\n💥 @${target.split('@')[0]} خسر محاولة واحدة باختيار الفائز.\n\n💥 المحاولات المتبقية:\n${heartsLine(game)}`,
       mentions: [...new Set([...game.participants, pending.winner, target])]
     });
     await nextRound(sock, jid, game);
@@ -182,7 +182,7 @@ export async function guessMessage(sock, m, text) {
     if (candidates.length) {
       game.pendingElimination = { winner: who, answerName: game.answerName };
       await sock.sendMessage(jid, {
-        text: `🏆 إجابة صحيحة يا @${who.split('@')[0]}!\\n🎯 الإجابة: ${game.answerName}\\n💰 بعد اختيارك هتاخد ${WIN_REWARD} ج.\\n\\n👇 اعمل منشن للشخص اللي تختاره عشان تخصم منه 💥 واحدة.`,
+        text: `🏆 إجابة صحيحة يا @${who.split('@')[0]}!\n🎯 الإجابة: ${game.answerName}\n💰 بعد اختيارك هتاخد ${WIN_REWARD} ج.\n\n👇 اعمل منشن للشخص اللي تختاره عشان تخصم منه 💥 واحدة.`,
         mentions: [...game.participants]
       });
       return true;
@@ -193,7 +193,7 @@ export async function guessMessage(sock, m, text) {
     db.users[who] = winnerUser;
     saveDB(db);
     await sock.sendMessage(jid, {
-      text: `🏆 إجابة صحيحة يا @${who.split('@')[0]}!\\n🎯 الإجابة: ${game.answerName}\\n💰 حصلت على ${WIN_REWARD} ج في محفظتك.\\nلا يوجد مشارك آخر لاختياره.\\n\\n💥 المحاولات المتبقية:\\n${heartsLine(game)}`,
+      text: `🏆 إجابة صحيحة يا @${who.split('@')[0]}!\n🎯 الإجابة: ${game.answerName}\n💰 حصلت على ${WIN_REWARD} ج في محفظتك.\nلا يوجد مشارك آخر لاختياره.\n\n💥 المحاولات المتبقية:\n${heartsLine(game)}`,
       mentions: [...game.participants]
     });
     await nextRound(sock, jid, game);
