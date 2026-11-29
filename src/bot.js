@@ -161,6 +161,27 @@ function extractTelegramMedia(message) {
   }
   return null;
 }
+function normalizeEpisodeDigits(value) {
+  return String(value || '').replace(/[٠-٩۰-۹]/g, digit => {
+    const code = digit.charCodeAt(0);
+    return String(code >= 0x06f0 ? code - 0x06f0 : code - 0x0660);
+  });
+}
+function detectEpisodeNumber(fileName, caption = '') {
+  const source = normalizeEpisodeDigits([fileName, caption].filter(Boolean).join(' '));
+  const patterns = [
+    /(?:^|[^a-z0-9])s\d{1,3}\s*[-_. ]*e(?:p)?\s*0*(\d{1,5})(?=$|[^0-9])/i,
+    /(?:episode|ep|الحلقة|الحلقه|حلقة)\s*[-_. #]*0*(\d{1,5})(?=$|[^0-9])/i
+  ];
+  for (const pattern of patterns) {
+    const match = source.match(pattern);
+    if (match) return String(Number(match[1]));
+  }
+  const numbers = [...source.matchAll(/(?:^|[^0-9])(\d{1,5})(?=$|[^0-9])/g)]
+    .map(match => Number(match[1]))
+    .filter(number => number > 0 && ![480, 576, 720, 1080, 1440, 2160, 2020, 2021, 2022, 2023, 2024, 2025, 2026].includes(number));
+  return numbers.length ? String(numbers[numbers.length - 1]) : null;
+}
 async function sendTelegramMedia(ctx, media, caption) {
   if (!media?.fileId) throw new Error('ملف الوسائط غير موجود.');
   if (media.type === 'photo') return ctx.replyWithPhoto(media.fileId, { caption });
@@ -300,12 +321,7 @@ async function handleAdminInput(ctx, value) {
     pendingInput.delete(ctx.from.id);
     return ctx.reply('✅ تمت إضافة القسم: ' + sectionName + '\n🖼️ لإضافة صورته استخدم زر «إضافة صورة قسم» المنفصل.', { reply_markup: animeAdminKeyboard() });
   }
-  if (state.step === 'episode-number') {
-    const episodeNo = value.trim();
-    if (!/^\d{1,5}$/.test(episodeNo)) return ctx.reply('❌ اكتب رقم الحلقة بالأرقام فقط.');
-    pendingInput.set(ctx.from.id, { step: 'episode-media', animeName: state.animeName, sectionName: state.sectionName, episodeNo });
-    return ctx.reply('🎬 ابعت ملف الحلقة الآن: فيديو أو صورة أو صوت أو مستند.');
-  }
+
   if (state.step === 'section-details') {
     const [animeName, sectionName] = fields;
     if (!animeName || !sectionName || !library[animeName]) return ctx.reply('❌ الصيغة: اسم الأنمي | اسم القسم، وتأكد أن الأنمي موجود.');
@@ -365,20 +381,25 @@ async function handleAdminMedia(ctx) {
     pendingInput.delete(ctx.from.id);
     return ctx.reply('✅ تمت إضافة صورة القسم: ' + state.sectionName + '\n📁 الحلقات الموجودة لم تتغير.', { reply_markup: animeAdminKeyboard() });
   }
-  if (state.step === 'episode-media') {
+  if (state.step === 'episode-upload' || state.step === 'episode-media') {
+    const episodeNo = state.episodeNo || detectEpisodeNumber(media.fileName, ctx.message?.caption || '');
+    if (!episodeNo) {
+      return ctx.reply('⚠️ لم أستطع تحديد رقم الحلقة من اسم الملف.\nسمِّ الملف مثل Episode 12 أو الحلقة 12 ثم أعد إرساله، أو اكتب رقم الحلقة في وصف الملف.');
+    }
     const anime = library[state.animeName];
     const section = anime && normalizeSection(anime.sections?.[state.sectionName]);
     if (!section) return ctx.reply('❌ القسم لم يعد موجودًا.');
-    const episode = { number: state.episodeNo, media };
-    const index = section.episodes.findIndex(item => String(item.number) === String(state.episodeNo));
+    const episode = { number: episodeNo, media };
+    const index = section.episodes.findIndex(item => String(item.number) === String(episodeNo));
     if (index >= 0) section.episodes[index] = episode;
     else section.episodes.push(episode);
     section.episodes.sort((a, b) => Number(a.number) - Number(b.number));
     anime.sections[state.sectionName] = section;
     writeLibrary(library);
     pendingInput.delete(ctx.from.id);
-    return ctx.reply('✅ تم حفظ الحلقة ' + state.episodeNo + ' كوسائط فعلية.', { reply_markup: animeAdminKeyboard() });
+    return ctx.reply('✅ تم استخراج رقم الحلقة تلقائيًا وحفظها.\n🍥 ' + state.animeName + '\n📁 ' + state.sectionName + '\n🎬 الحلقة ' + episodeNo, { reply_markup: animeAdminKeyboard() });
   }
+
   return false;
 }
 
@@ -489,8 +510,8 @@ bot.callbackQuery(/^anime:episode:section:(\d+):(\d+)$/, async ctx => {
   const anime = entries(readLibrary())[Number(ctx.match[1])];
   const section = anime && entries(anime[1].sections)[Number(ctx.match[2])];
   if (!section) return ctx.reply('❌ القسم غير موجود.');
-  pendingInput.set(ctx.from.id, { step: 'episode-number', animeName: anime[0], sectionName: section[0] });
-  await ctx.reply('🔢 اكتب رقم الحلقة التي تريد إضافتها إلى ' + anime[0] + ' — ' + section[0]);
+  pendingInput.set(ctx.from.id, { step: 'episode-upload', animeName: anime[0], sectionName: section[0] });
+  await ctx.reply('🎬 ابعت ملف الحلقة إلى ' + anime[0] + ' — ' + section[0] + '.\nسأستخرج رقم الحلقة تلقائيًا من اسم الملف أو وصفه، مثل: Episode 12 أو الحلقة 12 أو S01E12.');
 });
 bot.callbackQuery('anime:skip-photo', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
@@ -621,7 +642,7 @@ bot.on('message', async ctx => {
   }
   if (pendingInput.has(ctx.from.id)) {
     const state = pendingInput.get(ctx.from.id);
-    if (['anime-photo', 'anime-image-only', 'section-photo', 'section-image-only', 'episode-media'].includes(state.step)) return handleAdminMedia(ctx);
+    if (['anime-photo', 'anime-image-only', 'section-photo', 'section-image-only', 'episode-upload', 'episode-media'].includes(state.step)) return handleAdminMedia(ctx);
     if (ctx.message.text) return handleAdminInput(ctx, ctx.message.text.trim());
     return ctx.reply('⚠️ أرسل البيانات النصية أو الوسائط المطلوبة حسب الخطوة الحالية.');
   }
