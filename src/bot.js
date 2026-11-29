@@ -1091,7 +1091,7 @@ bot.on('my_chat_member', async ctx => {
     settings.publishChannels.push({ id: chat.id, type: chat.type, title: chat.title || chat.username || String(chat.id), username: chat.username || '' });
     let joinUrl = chat.username ? 'https://t.me/' + chat.username : (chat.invite_link || '');
     if (!joinUrl) {
-      try { joinUrl = await bot.api.exportChatInviteLink(chat.id); }
+      try { const invite = await bot.api.createChatInviteLink(chat.id); joinUrl = invite.invite_link; }
       catch (error) {
         console.warn('Could not create invite link for automatic subscription:', chat.title || chat.id, error?.description || error?.message || error);
       }
