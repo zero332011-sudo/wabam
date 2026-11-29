@@ -98,7 +98,7 @@ function readTelegramSettings() {
     return {
       verificationEnabled: Boolean(value?.verificationEnabled),
       requiredLinks: Array.isArray(value?.requiredLinks) ? value.requiredLinks.filter(item => item && typeof item.url === 'string' && typeof item.title === 'string') : [],
-      publishChannels: Array.isArray(value?.publishChannels) ? value.publishChannels.filter(item => item && item.id && item.type === 'channel') : []
+      publishChannels: Array.isArray(value?.publishChannels) ? value.publishChannels.filter(item => item && item.id && ['channel', 'group', 'supergroup'].includes(item.type)) : []
     };
   } catch { return { verificationEnabled: false, requiredLinks: [] }; }
 }
@@ -306,7 +306,7 @@ const animeAdminKeyboard = () => new InlineKeyboard()
   .text('🖼️ ضبط صور الأنمي والأقسام', 'anime:section:image').row()
   .text('🎬 إضافة حلقة', 'anime:episode').row()
   .text('📢 نشر حلقة', 'publish:anime').row()
-  .text('📡 قنوات النشر', 'publish:channels').row()
+  .text('📡 وجهات النشر', 'publish:channels').row()
   .text('🔗 الروابط والتحقق من الاشتراك', 'admin:links').row()
   .text('🗑️ حذف أنمي', 'anime:delete').row()
   .text('↩️ القائمة الرئيسية', 'home');
@@ -390,7 +390,7 @@ async function requestInput(ctx, type, prompt) {
 async function publishEpisodeToChannels(ctx, anime, section, episode) {
   const settings = readTelegramSettings();
   const channels = settings.publishChannels || [];
-  if (!channels.length) return ctx.reply('⚠️ لا توجد قنوات مسجلة للنشر. افتح «📡 قنوات النشر» وأضف قناة أو أضف البوت مشرفًا في القناة.');
+  if (!channels.length) return ctx.reply('⚠️ لا توجد وجهات مسجلة للنشر. افتح «📡 وجهات النشر» وأضف قناة أو مجموعة.');
   const caption = frameMessage('🍥 ' + anime + '\n📁 ' + section + '\n🎬 الحلقة ' + episode.number + '\n🌌 WABAM');
   const results = [];
   for (const channel of channels) {
@@ -416,7 +416,7 @@ async function publishEpisodeToChannels(ctx, anime, section, episode) {
   }
   const ok = results.filter(x => x.ok).length;
   const failed = results.filter(x => !x.ok);
-  const report = ['📢 نتيجة نشر الحلقة', '🍥 ' + anime, '📁 ' + section, '🎬 الحلقة ' + episode.number, '', '✅ تم النشر في: ' + ok + ' قناة من ' + channels.length];
+  const report = ['📢 نتيجة نشر الحلقة', '🍥 ' + anime, '📁 ' + section, '🎬 الحلقة ' + episode.number, '', '✅ تم النشر في: ' + ok + ' وجهة من ' + channels.length];
   if (failed.length) report.push('', '⚠️ لم يتم النشر في:', ...failed.map(x => '• ' + x.title + ': ' + x.reason));
   return ctx.reply(report.join('\n'), { reply_markup: animeAdminKeyboard() });
 }
@@ -446,26 +446,32 @@ async function handleAdminInput(ctx, value) {
   const library = readLibrary();
   const fields = value.split('|').map(x => x.trim());
   if (state.step === 'publish-add-channel') {
-    const value = fields[0] || '';
-    const username = value.match(/(?:https?:\/\/)?t\.me\/([A-Za-z0-9_]{5,})/i)?.[1] || value.replace(/^@/, '');
-    const chatRef = /^-100\d+$/.test(username) ? username : ( /^[A-Za-z0-9_]{5,}$/.test(username) ? '@' + username : '' );
-    if (!chatRef) return ctx.reply('❌ أرسل @username أو رابط قناة عامة، أو Chat ID لقناة خاصة يبدأ بـ -100.');
+    const raw = fields[0] || '';
+    const linkedUsername = raw.match(/(?:https?:\/\/)?t\.me\/([A-Za-z0-9_]{5,})/i)?.[1];
+    const value = linkedUsername || raw;
+    const chatRef = /^-?\d+$/.test(value) ? value : (/^[A-Za-z0-9_]{5,}$/.test(value.replace(/^@/, '')) ? '@' + value.replace(/^@/, '') : '');
+    if (!chatRef) return ctx.reply('❌ أرسل @username أو رابط قناة/مجموعة عامة، أو Chat ID للوجهة الخاصة.');
     try {
       const chat = await bot.api.getChat(chatRef);
+      if (!['channel', 'group', 'supergroup'].includes(chat.type)) return ctx.reply('❌ الوجهة لازم تكون قناة أو مجموعة تليجرام.');
       const me = await bot.api.getMe();
       const member = await bot.api.getChatMember(chat.id, me.id);
-      if (chat.type !== 'channel' || !['administrator', 'creator'].includes(member.status) || member.can_post_messages === false) {
-        return ctx.reply('⚠️ البوت ليس مشرفًا في هذه القناة. أضفه مشرفًا مع صلاحية نشر الرسائل ثم أعد المحاولة.');
-      }
+      const isChannel = chat.type === 'channel';
+      const canSend = isChannel
+        ? ['administrator', 'creator'].includes(member.status) && member.can_post_messages !== false
+        : !['left', 'kicked'].includes(member.status) && member.can_send_messages !== false;
+      if (!canSend) return ctx.reply(isChannel
+        ? '⚠️ البوت ليس مشرفًا في القناة أو لا يملك صلاحية النشر.'
+        : '⚠️ البوت ليس عضوًا في المجموعة أو لا يملك صلاحية إرسال الرسائل.');
       const settings = readTelegramSettings();
       settings.publishChannels ||= [];
       settings.publishChannels = settings.publishChannels.filter(item => String(item.id) !== String(chat.id));
-      settings.publishChannels.push({ id: chat.id, type: 'channel', title: chat.title || username, username: chat.username || username });
+      settings.publishChannels.push({ id: chat.id, type: chat.type, title: chat.title || chat.username || String(chat.id), username: chat.username || '' });
       writeTelegramSettings(settings);
       pendingInput.delete(ctx.from.id);
-      return ctx.reply('✅ تمت إضافة قناة النشر: ' + (chat.title || username), { reply_markup: publishChannelsKeyboard(settings) });
+      return ctx.reply('✅ تمت إضافة وجهة النشر (' + (isChannel ? 'قناة' : 'مجموعة') + '): ' + (chat.title || chat.username || chat.id), { reply_markup: publishChannelsKeyboard(settings) });
     } catch (error) {
-      return ctx.reply('❌ تعذر إضافة القناة: ' + (error?.description || error?.message || 'تأكد من الرابط وصلاحيات البوت.'));
+      return ctx.reply('❌ تعذر إضافة الوجهة: ' + (error?.description || error?.message || 'تأكد من الرابط وأن البوت موجود في الوجهة.'));
     }
   }
   if (state.step === 'link-add') {
@@ -696,28 +702,28 @@ bot.callbackQuery(/^publish:episode:(\d+):(\d+):(\d+)$/, async ctx => {
 });
 function publishChannelsKeyboard(settings = readTelegramSettings()) {
   return new InlineKeyboard()
-    .text('➕ إضافة قناة', 'publish:channel:add').row()
-    .text('📋 عرض القنوات', 'publish:channel:list').row()
+    .text('➕ إضافة قناة أو مجموعة', 'publish:channel:add').row()
+    .text('📋 عرض وجهات النشر', 'publish:channel:list').row()
     .text('↩️ إدارة الأنمي', 'admin:anime');
 }
 bot.callbackQuery('publish:channels', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
   const settings = readTelegramSettings();
-  await ctx.reply('📡 قنوات نشر الحلقات\nالقنوات المسجلة: ' + (settings.publishChannels || []).length + '\n\nيجب أن يكون البوت مشرفًا وله صلاحية نشر الرسائل والوسائط.', { reply_markup: publishChannelsKeyboard(settings) });
+  await ctx.reply('📡 وجهات نشر الحلقات\\nالقنوات والمجموعات المسجلة: ' + (settings.publishChannels || []).length + '\\n\\nالقناة: يجب أن يكون البوت مشرفًا بصلاحية النشر. المجموعة: يجب أن يكون البوت عضوًا ويُسمح له بإرسال الرسائل والوسائط.', { reply_markup: publishChannelsKeyboard(settings) });
 });
 bot.callbackQuery('publish:channel:add', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
   pendingInput.set(ctx.from.id, { step: 'publish-add-channel' });
-  await ctx.reply('➕ أرسل @username القناة أو رابطها العام على تليجرام.\nتأكد أن البوت مشرف في القناة ولديه صلاحية النشر. يمكن أيضًا إضافة البوت مشرفًا إلى قناة جديدة وسيتم اكتشافها تلقائيًا.');
+  await ctx.reply('➕ أرسل @username أو رابط قناة/مجموعة عامة، أو Chat ID للوجهة الخاصة.\\nأضف البوت إلى المجموعة واسمح له بإرسال الرسائل، أو اجعله مشرفًا في القناة بصلاحية النشر.');
 });
 bot.callbackQuery('publish:channel:list', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
   const channels = readTelegramSettings().publishChannels || [];
-  if (!channels.length) return ctx.reply('📡 لا توجد قنوات مسجلة حتى الآن.', { reply_markup: publishChannelsKeyboard() });
-  await ctx.reply('📡 قنوات النشر:\n\n' + channels.map((c, i) => (i + 1) + '. ' + (c.title || c.username || c.id) + '\n' + (c.username ? '@' + c.username : 'قناة خاصة') + '\n🆔 ' + c.id).join('\n\n'), { reply_markup: publishChannelsKeyboard() });
+  if (!channels.length) return ctx.reply('📡 لا توجد وجهات نشر مسجلة حتى الآن.', { reply_markup: publishChannelsKeyboard() });
+  await ctx.reply('📡 وجهات النشر:\\n\\n' + channels.map((c, i) => (i + 1) + '. ' + (c.title || c.username || c.id) + '\\n' + (c.type === 'channel' ? '📢 قناة' : '👥 مجموعة') + '\\n' + (c.username ? '@' + c.username : 'خاصة') + '\\n🆔 ' + c.id).join('\\n\\n'), { reply_markup: publishChannelsKeyboard() });
 });
 
 bot.callbackQuery('admin:links', async ctx => {
@@ -1010,15 +1016,18 @@ bot.on('message', async ctx => {
 
 bot.on('my_chat_member', async ctx => {
   const chat = ctx.chat;
-  if (chat?.type !== 'channel') return;
+  if (!['channel', 'group', 'supergroup'].includes(chat?.type)) return;
   const status = ctx.myChatMember?.new_chat_member?.status;
   const settings = readTelegramSettings();
   settings.publishChannels ||= [];
-  if (['administrator', 'creator'].includes(status)) {
+  const eligible = chat.type === 'channel'
+    ? ['administrator', 'creator'].includes(status)
+    : ['member', 'administrator', 'creator'].includes(status);
+  if (eligible) {
     settings.publishChannels = settings.publishChannels.filter(item => String(item.id) !== String(chat.id));
-    settings.publishChannels.push({ id: chat.id, type: 'channel', title: chat.title || chat.username || String(chat.id), username: chat.username || '' });
+    settings.publishChannels.push({ id: chat.id, type: chat.type, title: chat.title || chat.username || String(chat.id), username: chat.username || '' });
     writeTelegramSettings(settings);
-    console.log('Telegram publish channel registered:', chat.title || chat.id);
+    console.log('Telegram publish destination registered:', chat.title || chat.id, chat.type);
   } else if (['left', 'kicked'].includes(status)) {
     const before = settings.publishChannels.length;
     settings.publishChannels = settings.publishChannels.filter(item => String(item.id) !== String(chat.id));
