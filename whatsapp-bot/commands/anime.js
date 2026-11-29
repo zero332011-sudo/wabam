@@ -85,8 +85,19 @@ export async function animeCommand(sock, m, text) {
     }
     selections.set(jid + ':' + sender, { step: 'anime', animeNames: names });
     await sock.sendMessage(jid, {
-      text: '🍥 مكتبة الأنمي\n\n' + names.map((name, i) => `${i + 1}. ${name}`).join('\n') +
-        '\n\n🔢 أرسل رقم الأنمي الذي تريده.'
+      text: [
+        '🌌═══════════════════════',
+        '                       ✨ WABAM ✨',
+        '         🍥 مكتبة الأنمي',
+        ' ═══════════════════════',
+        '',
+        '🍥 ── الأنميات المتاحة ──',
+        ...names.map((name, i) => \`┊ \${i + 1}. 🍥 \${name}\`),
+        '',
+        '🔢 أرسل رقم الأنمي الذي تريده.',
+        '',
+        ' ═══════════════════════'
+      ].join('\n')
     });
     return true;
   }
@@ -194,7 +205,19 @@ export async function animeMessage(sock, m, text) {
     const sections = Object.entries(getTargetLibrary()[name]?.sections || {});
     if (!sections.length) { selections.delete(key); await sock.sendMessage(jid, { text: '📁 لا توجد أقسام لهذا الأنمي حتى الآن.' }); return true; }
     selections.set(key, { step: 'section', anime: name, sections });
-    const caption = '🍥 ' + name + '\n\n' + sections.map(([s], i) => `${i + 1}. 📁 ${s}`).join('\n') + '\n\n🔢 أرسل رقم القسم.';
+    const caption = [
+      '🌌═══════════════════════',
+      '                       ✨ WABAM ✨',
+      \`         🍥 \${name}\`,
+      ' ═══════════════════════',
+      '',
+      '📁 ── الأقسام المتاحة ──',
+      ...sections.map(([s], i) => \`┊ \${i + 1}. 📁 \${s}\`),
+      '',
+      '🔢 أرسل رقم القسم.',
+      '',
+      ' ═══════════════════════'
+    ].join('\n');
     const cover = getTargetLibrary()[name]?.image;
     if (cover?.fileId) await sendLibraryCover(sock, jid, cover, caption);
     else await sock.sendMessage(jid, { text: caption });
@@ -206,7 +229,20 @@ export async function animeMessage(sock, m, text) {
     const episodes = getEpisodes(selected[1]);
     if (!episodes.length) { selections.delete(key); await sock.sendMessage(jid, { text: '🎬 لا توجد حلقات في هذا القسم.' }); return true; }
     selections.set(key, { step: 'episode', anime: state.anime, section: selected[0], episodes });
-    const caption = '📺 ' + state.anime + ' — ' + selected[0] + '\n\n' + episodes.map((e, i) => `${i + 1}. ▶️ الحلقة ${e.number}`).join('\n') + '\n\n🔢 أرسل رقم الحلقة.';
+    const caption = [
+      '🌌═══════════════════════',
+      '                       ✨ WABAM ✨',
+      \`         📺 \${state.anime}\`,
+      \`         📁 \${selected[0]}\`,
+      ' ═══════════════════════',
+      '',
+      '🎬 ── الحلقات المتاحة ──',
+      ...episodes.map((e, i) => \`┊ \${i + 1}. ▶️ الحلقة \${e.number}\`),
+      '',
+      '🔢 أرسل رقم الحلقة.',
+      '',
+      ' ═══════════════════════'
+    ].join('\n');
     const sectionData = selected[1];
     if (!Array.isArray(sectionData) && sectionData?.image?.fileId) await sendLibraryCover(sock, jid, sectionData.image, caption);
     else await sock.sendMessage(jid, { text: caption });
