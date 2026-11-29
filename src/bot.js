@@ -66,6 +66,20 @@ const waitingForNumber = new Set();
 const pendingInput = new Map();
 const libraryFile = path.resolve(config.dataDir, 'shared', 'anime-library.json');
 const whatsappDbFile = path.resolve(config.dataDir, 'whatsapp', 'database', 'data.json');
+const telegramSettingsFile = path.resolve(config.dataDir, 'shared', 'telegram-settings.json');
+
+function readTelegramSettings() {
+  try {
+    const value = JSON.parse(fs.readFileSync(telegramSettingsFile, 'utf8'));
+    return { verificationEnabled: Boolean(value?.verificationEnabled), requiredLinks: Array.isArray(value?.requiredLinks) ? value.requiredLinks.filter(item => item && typeof item.url === 'string' && typeof item.title === 'string') : [] };
+  } catch { return { verificationEnabled: false, requiredLinks: [] }; }
+}
+function writeTelegramSettings(value) {
+  fs.mkdirSync(path.dirname(telegramSettingsFile), { recursive: true });
+  const temp = telegramSettingsFile + '.tmp';
+  fs.writeFileSync(temp, JSON.stringify(value, null, 2));
+  fs.renameSync(temp, telegramSettingsFile);
+}
 
 const libraryBackupFile = libraryFile + '.bak';
 function readLibrary() {
@@ -192,6 +206,43 @@ async function sendTelegramMedia(ctx, media, caption) {
   return ctx.replyWithDocument(media.fileId, { caption });
 }
 const ownerOnly = ctx => ctx.from?.id === config.ownerId;
+function linksAdminKeyboard(settings = readTelegramSettings()) {
+  return new InlineKeyboard()
+    .text(settings.verificationEnabled ? '🟢 إيقاف التحقق' : '🔴 تشغيل التحقق', 'links:toggle').row()
+    .text('➕ إضافة رابط اشتراك', 'links:add').row()
+    .text('📋 عرض الروابط', 'links:list').row()
+    .text('🗑️ حذف رابط', 'links:delete').row()
+    .text('↩️ إدارة الأنمي', 'admin:anime');
+}
+function subscriptionKeyboard(settings) {
+  const kb = new InlineKeyboard();
+  for (const link of settings.requiredLinks) kb.url('🔗 ' + link.title.slice(0, 48), link.url).row();
+  kb.text('🔄 التحقق من الاشتراك', 'sub:verify');
+  return kb;
+}
+async function checkRequiredSubscriptions(userId) {
+  const settings = readTelegramSettings();
+  if (!settings.verificationEnabled) return { ok: true, settings };
+  for (const link of settings.requiredLinks) {
+    if (!link.chatId) return { ok: false, unavailable: true, link, settings };
+    try {
+      const member = await bot.api.getChatMember(link.chatId, userId);
+      const joined = ['creator', 'administrator', 'member'].includes(member.status) || (member.status === 'restricted' && member.is_member === true);
+      if (!joined) return { ok: false, link, settings };
+    } catch (error) {
+      console.error('Telegram membership check failed:', link.title, error?.description || error?.message || error);
+      return { ok: false, unavailable: true, link, settings };
+    }
+  }
+  return { ok: true, settings };
+}
+async function showSubscriptionGate(ctx, result) {
+  const settings = result?.settings || readTelegramSettings();
+  let message = '🔒 لازم تشترك في القنوات أو المجموعات المطلوبة قبل استخدام مكتبة الأنمي.';
+  if (!settings.requiredLinks.length) message += '\nلا توجد روابط اشتراك مضافة حاليًا. تواصل مع إدارة البوت.';
+  if (result?.unavailable) message += '\n\n⚠️ تعذر التحقق من الاشتراك في «' + (result.link?.title || 'أحد الروابط') + '». تأكد أن البوت مشرف في القناة أو المجموعة وأن معرّفها صحيح.';
+  await ctx.reply(message, { reply_markup: subscriptionKeyboard(settings) });
+}
 const mainKeyboard = () => new InlineKeyboard()
   .text('🍥 الأنمي', 'library:home');
 const whatsappKeyboard = () => new InlineKeyboard()
@@ -213,6 +264,7 @@ const animeAdminKeyboard = () => new InlineKeyboard()
   .text('📁 إضافة قسم', 'anime:section').row()
   .text('🖼️ ضبط صور الأنمي والأقسام', 'anime:section:image').row()
   .text('🎬 إضافة حلقة', 'anime:episode').row()
+  .text('🔗 الروابط والتحقق من الاشتراك', 'admin:links').row()
   .text('🗑️ حذف أنمي', 'anime:delete').row()
   .text('↩️ القائمة الرئيسية', 'home');
 function animePicker(prefix) {
@@ -275,9 +327,16 @@ async function sendEpisode(ctx, animeIndex, sectionIndex, episodeIndex) {
   const episode = data && data.episodes[episodeIndex];
   if (!episode) return ctx.reply('❌ الحلقة غير متاحة.');
   const caption = frameMessage('🍥 ' + anime[0] + ' — ' + section[0] + '\n🎬 الحلقة ' + episode.number);
-  if (episode.media?.fileId) return sendTelegramMedia(ctx, episode.media, caption);
-  if (/^https?:\/\//i.test(String(episode.url || ''))) return ctx.replyWithVideo(episode.url, { caption });
-  return ctx.reply('⚠️ الحلقة لا تحتوي على ملف وسائط.');
+  const validUrl = /^https?:\/\//i.test(String(episode.url || '')) ? String(episode.url) : '';
+  if (episode.media?.fileId) {
+    try { return await sendTelegramMedia(ctx, episode.media, caption); }
+    catch (error) {
+      console.error('Stored Telegram episode media failed:', error?.description || error?.message || error);
+      if (!validUrl) throw error;
+    }
+  }
+  if (validUrl) return ctx.reply(caption + '\n\n🔗 رابط الحلقة:\n' + validUrl, { reply_markup: new InlineKeyboard().url('▶️ فتح الحلقة', validUrl) });
+  return ctx.reply('⚠️ الحلقة لا تحتوي على ملف وسائط أو رابط بديل.');
 }
 async function requestInput(ctx, type, prompt) {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
@@ -286,7 +345,7 @@ async function requestInput(ctx, type, prompt) {
 }
 async function showAnimeAdmin(ctx) {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
-  const sent = await ctx.reply('🍥 إدارة مكتبة الأنمي\nكل أنمي وقسم له صورة، والحلقات تُحفظ كوسائط فعلية وليس كرابط.', { reply_markup: animeAdminKeyboard() });
+  const sent = await ctx.reply('🍥 إدارة مكتبة الأنمي\nكل أنمي وقسم له صورة، ويمكن حفظ الحلقة كملف أو كرابط مباشر.', { reply_markup: animeAdminKeyboard() });
   if (!ctx.callbackQuery && sent?.message_id) {
     adminPanels.set(ctx.from.id, { chatId: sent.chat.id, messageId: sent.message_id });
   }
@@ -301,6 +360,46 @@ async function handleAdminInput(ctx, value) {
   }
   const library = readLibrary();
   const fields = value.split('|').map(x => x.trim());
+  if (state.step === 'link-add') {
+    const [title, rawUrl, rawChatId] = fields;
+    if (!title || !rawUrl) return ctx.reply('❌ الصيغة: اسم الرابط | رابط تليجرام | @username أو Chat ID');
+    let parsed;
+    try { parsed = new URL(rawUrl); } catch { return ctx.reply('❌ الرابط غير صحيح. أرسل رابطًا يبدأ بـ https:// أو http://'); }
+    if (!['http:', 'https:'].includes(parsed.protocol)) return ctx.reply('❌ نوع الرابط غير مدعوم.');
+    let chatId = rawChatId || '';
+    if (!chatId && parsed.hostname.toLowerCase() === 't.me') {
+      const match = parsed.pathname.match(/^\/([A-Za-z0-9_]{5,})\/?$/);
+      if (match) chatId = '@' + match[1];
+    }
+    if (!chatId || !(/^@[A-Za-z0-9_]{5,}$/.test(chatId) || /^-100\d+$/.test(chatId))) {
+      return ctx.reply('⚠️ أرسل مع الرابط معرّف القناة أو المجموعة أيضًا.\nالصيغة: اسم الرابط | https://t.me/username | @username\nللرابط الخاص: اسم الرابط | رابط الدعوة | -1001234567890\nويجب أن يكون البوت مشرفًا في القناة أو المجموعة.');
+    }
+    const settings = readTelegramSettings();
+    settings.requiredLinks.push({ title: title.slice(0, 60), url: parsed.toString(), chatId });
+    writeTelegramSettings(settings);
+    pendingInput.delete(ctx.from.id);
+    return ctx.reply('✅ تمت إضافة رابط الاشتراك: ' + title + '\nسيظهر للمستخدمين، وسيُفحص اشتراكهم فيه عند تفعيل التحقق.', { reply_markup: linksAdminKeyboard(settings) });
+  }
+  if (state.step === 'episode-upload') {
+    const urlMatch = value.match(/https?:\/\/[^\s]+/i);
+    if (!urlMatch) return ctx.reply('🎬 أرسل ملف الحلقة، أو أرسل رابطها بهذه الصيغة:\nالحلقة 4 | https://example.com/episode');
+    const episodeNo = detectEpisodeNumber(value);
+    if (!episodeNo) return ctx.reply('⚠️ اكتب رقم الحلقة مع الرابط، مثل:\nالحلقة 4 | https://example.com/episode');
+    let episodeUrl;
+    try { episodeUrl = new URL(urlMatch[0].replace(/[),.]+$/, '')).toString(); } catch { return ctx.reply('❌ رابط الحلقة غير صحيح.'); }
+    const anime = library[state.animeName];
+    const section = anime && normalizeSection(anime.sections?.[state.sectionName]);
+    if (!section) return ctx.reply('❌ القسم لم يعد موجودًا.');
+    const episode = { number: episodeNo, url: episodeUrl };
+    const index = section.episodes.findIndex(item => String(item.number) === String(episodeNo));
+    if (index >= 0) section.episodes[index] = { ...section.episodes[index], ...episode };
+    else section.episodes.push(episode);
+    section.episodes.sort((a, b) => Number(a.number) - Number(b.number));
+    anime.sections[state.sectionName] = section;
+    writeLibrary(library);
+    pendingInput.delete(ctx.from.id);
+    return ctx.reply('✅ تم حفظ رابط الحلقة.\n🍥 ' + state.animeName + '\n📁 ' + state.sectionName + '\n🎬 الحلقة ' + episodeNo, { reply_markup: animeAdminKeyboard() });
+  }
   if (state.step === 'anime-name') {
     const name = value.trim();
     if (!name || name.length > 80) return ctx.reply('❌ اكتب اسم أنمي صحيحًا لا يتجاوز 80 حرفًا.');
@@ -407,6 +506,19 @@ setPairingNotifier(async (chatId, code, number) => {
   await bot.api.sendMessage(chatId, frameMessage('🔐 رمز ربط الرقم +' + number + ':\n\n' + code + '\n\nافتح واتساب ← الأجهزة المرتبطة ← ربط جهاز ← الربط باستخدام رقم الهاتف. أدخل الرمز كما هو. لا تشاركه مع أحد.'));
 });
 
+bot.use(async (ctx, next) => {
+  if (!ctx.from || ownerOnly(ctx)) return next();
+  const settings = readTelegramSettings();
+  if (!settings.verificationEnabled) return next();
+  if (ctx.callbackQuery?.data === 'sub:verify') return next();
+  const result = await checkRequiredSubscriptions(ctx.from.id);
+  if (result.ok) return next();
+  if (ctx.callbackQuery) {
+    try { await ctx.answerCallbackQuery({ text: 'اشترك في الروابط المطلوبة ثم اضغط تحقق.' }); } catch {}
+  }
+  await showSubscriptionGate(ctx, result);
+});
+
 bot.command(['start', 'help'], showHome);
 bot.command('admin', showAdmin);
 bot.command('cancel', async ctx => {
@@ -427,6 +539,64 @@ bot.callbackQuery(/^lib:e:(\d+):(\d+):(\d+)$/, async ctx => {
 
 bot.callbackQuery('admin:home', async ctx => { await ctx.answerCallbackQuery(); await showAdmin(ctx); });
 bot.callbackQuery('admin:anime', async ctx => { await ctx.answerCallbackQuery(); await showAnimeAdmin(ctx); });
+bot.callbackQuery('admin:links', async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  const settings = readTelegramSettings();
+  await ctx.reply('🔗 إدارة روابط الاشتراك\nالحالة: ' + (settings.verificationEnabled ? '🟢 التحقق مفعّل' : '🔴 التحقق متوقف') + '\nعدد الروابط: ' + settings.requiredLinks.length, { reply_markup: linksAdminKeyboard(settings) });
+});
+bot.callbackQuery('links:toggle', async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  const settings = readTelegramSettings();
+  if (!settings.verificationEnabled && !settings.requiredLinks.length) return ctx.reply('⚠️ أضف رابط اشتراك واحدًا على الأقل قبل تشغيل التحقق.', { reply_markup: linksAdminKeyboard(settings) });
+  if (!settings.verificationEnabled && settings.requiredLinks.some(link => !link.chatId)) return ctx.reply('⚠️ يوجد رابط بدون معرّف قناة/مجموعة. عدّله أو احذفه قبل تشغيل التحقق.', { reply_markup: linksAdminKeyboard(settings) });
+  settings.verificationEnabled = !settings.verificationEnabled;
+  writeTelegramSettings(settings);
+  await ctx.reply(settings.verificationEnabled ? '🟢 تم تشغيل التحقق من الاشتراك.' : '🔴 تم إيقاف التحقق. الروابط محفوظة ولن تُحذف.', { reply_markup: linksAdminKeyboard(settings) });
+});
+bot.callbackQuery('links:add', async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  pendingInput.set(ctx.from.id, { step: 'link-add' });
+  await ctx.reply('➕ أرسل الرابط بهذا الشكل:\nاسم الرابط | رابط تليجرام | @username أو Chat ID\nمثال: قناة الأنمي | https://t.me/mychannel | @mychannel\nللرابط الخاص أرسل معرّف المجموعة الذي يبدأ بـ -100. يجب أن يكون البوت مشرفًا ليقدر يتحقق من الاشتراك.');
+});
+bot.callbackQuery('links:list', async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  const settings = readTelegramSettings();
+  if (!settings.requiredLinks.length) return ctx.reply('📋 لا توجد روابط مضافة حاليًا.', { reply_markup: linksAdminKeyboard(settings) });
+  const kb = new InlineKeyboard();
+  settings.requiredLinks.forEach(link => kb.url('🔗 ' + link.title.slice(0, 48), link.url).row());
+  kb.text('↩️ إدارة الروابط', 'admin:links');
+  await ctx.reply('📋 روابط الاشتراك المضافة:\n\n' + settings.requiredLinks.map((link, index) => (index + 1) + '. ' + link.title + '\n' + link.url + '\nمعرّف التحقق: ' + link.chatId).join('\n\n'), { reply_markup: kb });
+});
+bot.callbackQuery('links:delete', async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  const settings = readTelegramSettings();
+  if (!settings.requiredLinks.length) return ctx.reply('لا توجد روابط لحذفها.', { reply_markup: linksAdminKeyboard(settings) });
+  const kb = new InlineKeyboard();
+  settings.requiredLinks.forEach((link, index) => kb.text('🗑️ ' + link.title.slice(0, 48), 'links:delete:' + index).row());
+  kb.text('↩️ إدارة الروابط', 'admin:links');
+  await ctx.reply('اختر الرابط الذي تريد حذفه:', { reply_markup: kb });
+});
+bot.callbackQuery(/^links:delete:(\d+)$/, async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  const settings = readTelegramSettings();
+  const index = Number(ctx.match[1]);
+  if (!settings.requiredLinks[index]) return ctx.reply('❌ الرابط غير موجود.');
+  const [removed] = settings.requiredLinks.splice(index, 1);
+  writeTelegramSettings(settings);
+  await ctx.reply('🗑️ تم حذف الرابط: ' + removed.title, { reply_markup: linksAdminKeyboard(settings) });
+});
+bot.callbackQuery('sub:verify', async ctx => {
+  const result = await checkRequiredSubscriptions(ctx.from.id);
+  await ctx.answerCallbackQuery({ text: result.ok ? '✅ تم التحقق من اشتراكك.' : '❌ لم يكتمل الاشتراك بعد.' });
+  if (result.ok) return showHome(ctx);
+  return showSubscriptionGate(ctx, result);
+});
 bot.callbackQuery('admin:whatsapp', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
@@ -511,7 +681,7 @@ bot.callbackQuery(/^anime:episode:section:(\d+):(\d+)$/, async ctx => {
   const section = anime && entries(anime[1].sections)[Number(ctx.match[2])];
   if (!section) return ctx.reply('❌ القسم غير موجود.');
   pendingInput.set(ctx.from.id, { step: 'episode-upload', animeName: anime[0], sectionName: section[0] });
-  await ctx.reply('🎬 ابعت ملف الحلقة إلى ' + anime[0] + ' — ' + section[0] + '.\nسأستخرج رقم الحلقة تلقائيًا من اسم الملف أو وصفه، مثل: Episode 12 أو الحلقة 12 أو S01E12.');
+  await ctx.reply('🎬 ابعت ملف الحلقة إلى ' + anime[0] + ' — ' + section[0] + '.\nأو أرسل رابطها بهذه الصيغة: الحلقة 4 | https://example.com/episode\nسأستخرج رقم الحلقة من الاسم أو النص.');
 });
 bot.callbackQuery('anime:skip-photo', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
