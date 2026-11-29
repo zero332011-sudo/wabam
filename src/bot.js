@@ -435,12 +435,13 @@ async function handleAdminInput(ctx, value) {
   if (state.step === 'publish-add-channel') {
     const value = fields[0] || '';
     const username = value.match(/(?:https?:\/\/)?t\.me\/([A-Za-z0-9_]{5,})/i)?.[1] || value.replace(/^@/, '');
-    if (!/^[A-Za-z0-9_]{5,}$/.test(username)) return ctx.reply('❌ أرسل @username صحيحًا أو رابط القناة العامة.');
+    const chatRef = /^-100\d+$/.test(username) ? username : ( /^[A-Za-z0-9_]{5,}$/.test(username) ? '@' + username : '' );
+    if (!chatRef) return ctx.reply('❌ أرسل @username أو رابط قناة عامة، أو Chat ID لقناة خاصة يبدأ بـ -100.');
     try {
-      const chat = await bot.api.getChat('@' + username);
+      const chat = await bot.api.getChat(chatRef);
       const me = await bot.api.getMe();
       const member = await bot.api.getChatMember(chat.id, me.id);
-      if (chat.type !== 'channel' || !['administrator', 'creator'].includes(member.status)) {
+      if (chat.type !== 'channel' || !['administrator', 'creator'].includes(member.status) || member.can_post_messages === false) {
         return ctx.reply('⚠️ البوت ليس مشرفًا في هذه القناة. أضفه مشرفًا مع صلاحية نشر الرسائل ثم أعد المحاولة.');
       }
       const settings = readTelegramSettings();
