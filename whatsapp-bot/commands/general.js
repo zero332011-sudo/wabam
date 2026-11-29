@@ -50,9 +50,9 @@ const mainMenu = () => menuFrame('القائمة الرئيسية', 'أوامر 
 ]);
 
 const gamesMenu = () => menuFrame('قائمة الألعاب', 'التحديات والترفيه', [
-  { icon: '🎮', title: 'الألعاب المتاحة', lines: ['🎯 .خمن — تخمين شخصية أنمي خلال 30 ثانية', '❎ .xo — لعبة إكس أو بين عضوين'] },
+  { icon: '🎮', title: 'الألعاب المتاحة', lines: ['🎯 .خمن — تخمين شخصية أنمي خلال 30 ثانية', '❎ .xo — لعبة إكس أو بين عضوين', '🕵️ .الجاسوس — لعبة اكتشاف الجاسوس (تسجيل دقيقة + 5 دقائق تصويت)'] },
   { icon: '🏆', title: 'الجوائز', lines: ['🏆 جائزة الفوز في كل لعبة: 20 ج', '❤️ القلوب خاصة بلعبة التخمين فقط'] },
-  { icon: '✋', title: 'طريقة المشاركة', lines: ['✋ أرسل «تم» أو استخدم المنشن/الرد'] }
+  { icon: '✋', title: 'طريقة المشاركة', lines: ['✋ أرسل «تم» أو استخدم المنشن/الرد', '🕵️ في الجاسوس: .تصويت رقم ثم .كلمه رقم'] }
 ]);
 
 export async function generalCommand(sock, m, text) {
@@ -150,18 +150,13 @@ export async function generalCommand(sock, m, text) {
       return true;
     }
     let target = getTargetJid(m);
-    if (!target && args[2] && /^\+?\d{8,15}$/.test(args[2])) {
-      target = args[2].replace(/\D/g, '') + '@s.whatsapp.net';
-    }
+    if (!target && args[2] && /^\+?\d{8,15}$/.test(args[2])) target = args[2].replace(/\D/g, '') + '@s.whatsapp.net';
     if (!target) {
       await sock.sendMessage(jid, { text: '📌 اعمل منشن للعضو أو رد على رسالته.\nمثال: .منشن 5 @عضو' });
       return true;
     }
     const mention = '@' + target.split('@')[0].split(':')[0];
-    await sock.sendMessage(jid, {
-      text: '📢 تنبيه للمجموعة\n' + Array(count).fill(mention).join(' '),
-      mentions: Array(count).fill(target)
-    });
+    await sock.sendMessage(jid, { text: '📢 تنبيه للمجموعة\n' + Array(count).fill(mention).join(' '), mentions: Array(count).fill(target) });
     return true;
   }
 
@@ -177,14 +172,9 @@ export async function generalCommand(sock, m, text) {
     const stats = db.messageStats?.[jid] || { total: 0, members: {}, daily: {} };
     const today = stats.daily?.[cairoDateKey()] || { total: 0, members: {} };
     const top = Object.entries(today.members || {}).sort((a, b) => b[1] - a[1]).slice(0, 3);
-    const lines = top.length
-      ? top.map(([id, count], index) => `${['🥇','🥈','🥉'][index]} @${id.split('@')[0]} — ${count} رسالة`).join('\n')
-      : 'لا توجد بيانات نشاط اليوم بعد.';
+    const lines = top.length ? top.map(([id, count], index) => `${['🥇','🥈','🥉'][index]} @${id.split('@')[0]} — ${count} رسالة`).join('\n') : 'لا توجد بيانات نشاط اليوم بعد.';
     const date = new Date().toLocaleDateString('ar-EG', { timeZone: config.timezone });
-    await sock.sendMessage(jid, {
-      text: `📊 إحصائيات النشاط\n📅 التاريخ: ${date}\n💬 إجمالي رسائل المجموعة: ${stats.total || 0}\n📨 رسائل اليوم: ${today.total || 0}\n🏆 أكثر 3 أعضاء نشاطًا اليوم:\n${lines}`,
-      mentions: top.map(([id]) => id)
-    });
+    await sock.sendMessage(jid, { text: `📊 إحصائيات النشاط\n📅 التاريخ: ${date}\n💬 إجمالي رسائل المجموعة: ${stats.total || 0}\n📨 رسائل اليوم: ${today.total || 0}\n🏆 أكثر 3 أعضاء نشاطًا اليوم:\n${lines}`, mentions: top.map(([id]) => id) });
     return true;
   }
 
@@ -194,9 +184,7 @@ export async function generalCommand(sock, m, text) {
     const developer = isDeveloper(target);
     if (developer) { user.rank = 50; db.users[target] = user; saveDB(db); }
     const rank = developer ? 'الإمبراطور 👑' : (ranks[Number(user.rank)] || 'غير محددة');
-    const infinite = developer;
-    const caption = `👤 بطاقة العضو\n━━━━━━━━━━━━━━\n🏷️ اللقب: ${user.nickname}\n📱 الرقم/المعرف: ${target.split('@')[0]}\n👑 الرتبة: ${rank} (${developer ? 50 : user.rank}/50)\n⭐ XP: ${user.xp || 0}\n━━━━━━━━━━━━━━\n🏦 البنك: ${infinite ? '∞' : user.bank} ج\n💵 المحفظة: ${infinite ? '∞' : user.wallet} ج`;
-
+    const caption = `👤 بطاقة العضو\n━━━━━━━━━━━━━━\n🏷️ اللقب: ${user.nickname}\n📱 الرقم/المعرف: ${target.split('@')[0]}\n👑 الرتبة: ${rank} (${developer ? 50 : user.rank}/50)\n⭐ XP: ${user.xp || 0}\n━━━━━━━━━━━━━━\n🏦 البنك: ${developer ? '∞' : user.bank} ج\n💵 المحفظة: ${developer ? '∞' : user.wallet} ج`;
     await sock.sendMessage(jid, { text: caption, mentions: [target] });
     return true;
   }
