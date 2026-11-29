@@ -5,6 +5,31 @@ import { config } from './config.js';
 import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppInstances, setPrimaryWhatsApp, setPairingNotifier, startWhatsApp, stopWhatsApp, restartWhatsApp, unlinkWhatsApp } from './process-manager.js';
 
 const bot = new Bot(config.token);
+
+// Keep every Telegram text reply visually consistent without changing its content or actions.
+function frameMessage(value) {
+  const content = String(value ?? '').trim();
+  if (!content || content.startsWith('╭━━━━━━━━━━━━━━━━━━━━━━╮')) return content;
+  return [
+    '╭━━━━━━━━━━━━━━━━━━━━━━╮',
+    '        🌌 W A B A M',
+    '╰━━━━━━━━━━━━━━━━━━━━━━╯',
+    '',
+    content,
+    '',
+    '━━━━━━━━━━━━━━━━━━━━━━━━'
+  ].join('\\n');
+}
+
+bot.use(async (ctx, next) => {
+  const originalReply = ctx.reply.bind(ctx);
+  ctx.reply = (text, other, ...rest) => originalReply(
+    typeof text === 'string' ? frameMessage(text) : text,
+    other,
+    ...rest
+  );
+  await next();
+});
 configureWhatsApp(config);
 const waitingForNumber = new Set();
 const pendingInput = new Map();
@@ -149,7 +174,7 @@ async function showAnime(ctx, animeIndex) {
   const kb = new InlineKeyboard();
   sections.forEach(([name], i) => kb.text('📁 ' + name, 'lib:s:' + animeIndex + ':' + i).row());
   kb.text('↩️ مكتبة الأنمي', 'library:home');
-  const caption = '🍥 ' + anime[0] + '\nاختر القسم:';
+  const caption = frameMessage('🍥 ' + anime[0] + '\nاختر القسم:');
   if (anime[1].image?.fileId) return ctx.replyWithPhoto(anime[1].image.fileId, { caption, reply_markup: kb });
   return ctx.reply(caption, { reply_markup: kb });
 }
@@ -162,7 +187,7 @@ async function showSection(ctx, animeIndex, sectionIndex) {
   const kb = new InlineKeyboard();
   data.episodes.forEach((episode, i) => kb.text('▶️ الحلقة ' + episode.number, 'lib:e:' + animeIndex + ':' + sectionIndex + ':' + i).row());
   kb.text('↩️ الأقسام', 'lib:a:' + animeIndex);
-  const caption = '📺 ' + anime[0] + ' — ' + section[0] + '\nاختر رقم الحلقة:';
+  const caption = frameMessage('📺 ' + anime[0] + ' — ' + section[0] + '\nاختر رقم الحلقة:');
   if (data.image?.fileId) return ctx.replyWithPhoto(data.image.fileId, { caption, reply_markup: kb });
   return ctx.reply(caption, { reply_markup: kb });
 }
@@ -172,7 +197,7 @@ async function sendEpisode(ctx, animeIndex, sectionIndex, episodeIndex) {
   const data = section && normalizeSection(section[1]);
   const episode = data && data.episodes[episodeIndex];
   if (!episode) return ctx.reply('❌ الحلقة غير متاحة.');
-  const caption = '🍥 ' + anime[0] + ' — ' + section[0] + '\n🎬 الحلقة ' + episode.number;
+  const caption = frameMessage('🍥 ' + anime[0] + ' — ' + section[0] + '\n🎬 الحلقة ' + episode.number);
   if (episode.media?.fileId) return sendTelegramMedia(ctx, episode.media, caption);
   if (/^https?:\/\//i.test(String(episode.url || ''))) return ctx.replyWithVideo(episode.url, { caption });
   return ctx.reply('⚠️ الحلقة لا تحتوي على ملف وسائط.');
@@ -284,7 +309,7 @@ async function handleAdminMedia(ctx) {
 }
 
 setPairingNotifier(async (chatId, code, number) => {
-  await bot.api.sendMessage(chatId, '🔐 رمز ربط الرقم +' + number + ':\n\n' + code + '\n\nافتح واتساب ← الأجهزة المرتبطة ← ربط جهاز ← الربط باستخدام رقم الهاتف. أدخل الرمز كما هو. لا تشاركه مع أحد.');
+  await bot.api.sendMessage(chatId, frameMessage('🔐 رمز ربط الرقم +' + number + ':\n\n' + code + '\n\nافتح واتساب ← الأجهزة المرتبطة ← ربط جهاز ← الربط باستخدام رقم الهاتف. أدخل الرمز كما هو. لا تشاركه مع أحد.'));
 });
 
 bot.command(['start', 'help'], showHome);
