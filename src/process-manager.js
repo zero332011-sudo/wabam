@@ -82,10 +82,10 @@ async function spawnOne(number, config) {
   const instanceDir = path.join(dataDir, 'instances', number);
   await mkdir(instanceDir, { recursive: true });
   const oldAuthDir = path.join(dataDir, 'auth_info_baileys');
-  const newAuthDir = path.join(instanceDir, 'auth_info_baileys');
-  if (store.primaryNumber === number && fs.existsSync(oldAuthDir) && !fs.existsSync(newAuthDir)) {
-    fs.cpSync(oldAuthDir, newAuthDir, { recursive: true });
-    logLine(number, 'تم نقل جلسة واتساب القديمة إلى مجلد الرقم المستقل.');
+  // Remove the obsolete shared auth folder. Per-number sessions remain untouched.
+  if (store.primaryNumber === number && fs.existsSync(oldAuthDir)) {
+    await fs.promises.rm(oldAuthDir, { recursive: true, force: true });
+    logLine(number, 'تم حذف مجلد جلسة واتساب القديم المشترك؛ جلسات الأرقام المستقلة لم تتأثر.');
   }
   await mkdir(sharedDir, { recursive: true });
   pairingChats.set(number, instance.chatId || null);
