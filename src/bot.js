@@ -36,16 +36,47 @@ const pendingInput = new Map();
 const libraryFile = path.resolve(config.dataDir, 'shared', 'anime-library.json');
 const whatsappDbFile = path.resolve(config.dataDir, 'whatsapp', 'database', 'data.json');
 
+const libraryBackupFile = libraryFile + '.bak';
 function readLibrary() {
-  try {
-    const value = JSON.parse(fs.readFileSync(libraryFile, 'utf8'));
-    return value && typeof value === 'object' ? value : {};
-  } catch { return {}; }
+  const readValid = file => {
+    const value = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!value || typeof value !== 'object' || Array.isArray(value)) throw new Error('صيغة ملف مكتبة الأنمي غير صحيحة.');
+    return value;
+  };
+  if (fs.existsSync(libraryFile)) {
+    try { return readValid(libraryFile); }
+    catch (primaryError) {
+      if (fs.existsSync(libraryBackupFile)) {
+        try {
+          const backup = readValid(libraryBackupFile);
+          fs.copyFileSync(libraryBackupFile, libraryFile);
+          console.error('تم استرجاع مكتبة الأنمي من النسخة الاحتياطية:', primaryError.message);
+          return backup;
+        } catch (backupError) {
+          throw new Error('تعذر قراءة مكتبة الأنمي والنسخة الاحتياطية؛ أوقفت الحفظ لحماية الحلقات: ' + backupError.message);
+        }
+      }
+      throw new Error('ملف مكتبة الأنمي تالف ولا توجد نسخة احتياطية. أوقفت الحفظ حتى لا تضيع الحلقات: ' + primaryError.message);
+    }
+  }
+  if (fs.existsSync(libraryBackupFile)) {
+    const backup = readValid(libraryBackupFile);
+    fs.copyFileSync(libraryBackupFile, libraryFile);
+    console.error('تم استرجاع مكتبة الأنمي من النسخة الاحتياطية بعد فقد الملف الأساسي.');
+    return backup;
+  }
+  return {};
 }
 function writeLibrary(value) {
   fs.mkdirSync(path.dirname(libraryFile), { recursive: true });
-  fs.writeFileSync(libraryFile + '.tmp', JSON.stringify(value, null, 2));
-  fs.renameSync(libraryFile + '.tmp', libraryFile);
+  if (fs.existsSync(libraryFile)) {
+    // Keep the last known-good library before replacing the active JSON file.
+    JSON.parse(fs.readFileSync(libraryFile, 'utf8'));
+    fs.copyFileSync(libraryFile, libraryBackupFile);
+  }
+  const temp = libraryFile + '.tmp';
+  fs.writeFileSync(temp, JSON.stringify(value, null, 2));
+  fs.renameSync(temp, libraryFile);
 }
 function entries(obj) { return Object.entries(obj || {}); }
 function readWhatsAppDb() {
@@ -110,13 +141,9 @@ async function sendTelegramMedia(ctx, media, caption) {
 }
 const ownerOnly = ctx => ctx.from?.id === config.ownerId;
 const mainKeyboard = () => new InlineKeyboard()
-  .text('🍥 مكتبة الأنمي', 'library:home').row()
-  .text('⚙️ لوحة الإدارة', 'admin:home');
+  .text('🍥 الأنمي', 'library:home');
 const adminKeyboard = () => new InlineKeyboard()
-  .text('1️⃣ إدارة الأنمي', 'admin:anime').row()
-  .text('2️⃣ إدارة الواتساب', 'admin:whatsapp').row()
-  .text('📊 إحصائيات الأسبوع لكل الجروبات', 'admin:weekly').row()
-  .text('3️⃣ الإدارة العامة', 'admin:general').row()
+  .text('🍥 إدارة الأنمي', 'admin:anime').row()
   .text('↩️ القائمة الرئيسية', 'home');
 const whatsappKeyboard = () => new InlineKeyboard()
   .text('➕ ربط رقم واتساب', 'wa:pair').row()
@@ -135,9 +162,10 @@ const whatsappNumbersKeyboard = (items, prefix = 'wa:primary:set:') => {
 const animeAdminKeyboard = () => new InlineKeyboard()
   .text('➕ إضافة أنمي', 'anime:add').row()
   .text('📁 إضافة قسم', 'anime:section').row()
+  .text('🖼️ إضافة صورة قسم', 'anime:section:image').row()
   .text('🎬 إضافة حلقة', 'anime:episode').row()
   .text('🗑️ حذف أنمي', 'anime:delete').row()
-  .text('↩️ لوحة الإدارة', 'admin:home');
+  .text('↩️ القائمة الرئيسية', 'home');
 function animePicker(prefix) {
   const anime = entries(readLibrary());
   const kb = new InlineKeyboard();
@@ -152,11 +180,11 @@ const ownerDeny = async ctx => {
   await ctx.reply('⛔ هذه الوظيفة للمالك فقط.');
 };
 async function showHome(ctx) {
-  await ctx.reply('🌌 WABAM\nمرحبًا بك! اختر الخدمة:', { reply_markup: mainKeyboard() });
+  await ctx.reply('🍥 مرحبًا بك في مكتبة الأنمي!\nاختر الأنمي لمشاهدة الأقسام والحلقات:', { reply_markup: mainKeyboard() });
 }
 async function showAdmin(ctx) {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
-  await ctx.reply('⚙️ لوحة إدارة WABAM\nاختر القسم:', { reply_markup: adminKeyboard() });
+  await showAnimeAdmin(ctx);
 }
 async function showLibrary(ctx) {
   const anime = entries(readLibrary());
@@ -232,10 +260,14 @@ async function handleAdminInput(ctx, value) {
   if (state.step === 'section-name') {
     const sectionName = value.trim();
     if (!sectionName || sectionName.length > 80) return ctx.reply('❌ اكتب اسم قسم صحيحًا لا يتجاوز 80 حرفًا.');
-    pendingInput.set(ctx.from.id, { step: 'section-photo', animeName: state.animeName, sectionName });
-    return ctx.reply('🖼️ صورة القسم اختيارية. ابعتها الآن أو اضغط تخطي.', {
-      reply_markup: new InlineKeyboard().text('⏭️ تخطي الصورة', 'anime:skip-section-photo')
-    });
+    const anime = library[state.animeName];
+    if (!anime) return ctx.reply('❌ الأنمي لم يعد موجودًا.');
+    anime.sections ||= {};
+    // Create the section without touching any episodes already stored under that name.
+    anime.sections[sectionName] = normalizeSection(anime.sections[sectionName]);
+    writeLibrary(library);
+    pendingInput.delete(ctx.from.id);
+    return ctx.reply('✅ تمت إضافة القسم: ' + sectionName + '\n🖼️ لإضافة صورته استخدم زر «إضافة صورة قسم» المنفصل.', { reply_markup: animeAdminKeyboard() });
   }
   if (state.step === 'episode-number') {
     const episodeNo = value.trim();
@@ -280,7 +312,8 @@ async function handleAdminMedia(ctx) {
     pendingInput.delete(ctx.from.id);
     return ctx.reply('✅ تمت إضافة الأنمي وصورته: ' + state.name, { reply_markup: animeAdminKeyboard() });
   }
-  if (state.step === 'section-photo') {
+  if (state.step === 'section-photo' || state.step === 'section-image-only') {
+    if (state.step === 'section-image-only' && media.type !== 'photo') return ctx.reply('⚠️ أرسل صورة فقط لهذا القسم.');
     const anime = library[state.animeName];
     if (!anime) return ctx.reply('❌ الأنمي لم يعد موجودًا.');
     anime.sections ||= {};
@@ -289,7 +322,7 @@ async function handleAdminMedia(ctx) {
     anime.sections[state.sectionName] = section;
     writeLibrary(library);
     pendingInput.delete(ctx.from.id);
-    return ctx.reply('✅ تمت إضافة القسم وصورته: ' + state.sectionName, { reply_markup: animeAdminKeyboard() });
+    return ctx.reply('✅ تمت إضافة صورة القسم: ' + state.sectionName + '\n📁 الحلقات الموجودة لم تتغير.', { reply_markup: animeAdminKeyboard() });
   }
   if (state.step === 'episode-media') {
     const anime = library[state.animeName];
@@ -358,6 +391,34 @@ bot.callbackQuery(/^anime:section:pick:(\d+)$/, async ctx => {
   if (!item) return ctx.reply('❌ الأنمي غير موجود.');
   pendingInput.set(ctx.from.id, { step: 'section-name', animeName: item[0] });
   await ctx.reply('📁 اكتب اسم القسم الجديد داخل: ' + item[0]);
+});
+bot.callbackQuery('anime:section:image', async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  const picker = animePicker('anime:section:image:anime:');
+  if (!picker.anime.length) return ctx.reply('لا توجد أنميات بعد. أضف أنمي أولًا.', { reply_markup: picker.keyboard });
+  await ctx.reply('🖼️ اختر الأنمي الذي تريد إضافة صورة لأحد أقسامه:', { reply_markup: picker.keyboard });
+});
+bot.callbackQuery(/^anime:section:image:anime:(\d+)$/, async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  const anime = entries(readLibrary())[Number(ctx.match[1])];
+  if (!anime) return ctx.reply('❌ الأنمي غير موجود.');
+  const sections = entries(anime[1].sections);
+  if (!sections.length) return ctx.reply('📁 هذا الأنمي ليس لديه أقسام بعد.');
+  const kb = new InlineKeyboard();
+  sections.forEach(([name], i) => kb.text('📁 ' + name, 'anime:section:image:pick:' + ctx.match[1] + ':' + i).row());
+  kb.text('↩️ إدارة الأنمي', 'admin:anime');
+  await ctx.reply('📁 اختر القسم الذي تريد إضافة صورته:', { reply_markup: kb });
+});
+bot.callbackQuery(/^anime:section:image:pick:(\d+):(\d+)$/, async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  const anime = entries(readLibrary())[Number(ctx.match[1])];
+  const section = anime && entries(anime[1].sections)[Number(ctx.match[2])];
+  if (!section) return ctx.reply('❌ القسم غير موجود.');
+  pendingInput.set(ctx.from.id, { step: 'section-image-only', animeName: anime[0], sectionName: section[0] });
+  await ctx.reply('🖼️ أرسل صورة القسم: ' + section[0] + '\nلن يتم تغيير أو حذف أي حلقة موجودة.');
 });
 bot.callbackQuery('anime:episode', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
@@ -516,7 +577,7 @@ bot.on('message', async ctx => {
   }
   if (pendingInput.has(ctx.from.id)) {
     const state = pendingInput.get(ctx.from.id);
-    if (['anime-photo', 'section-photo', 'episode-media'].includes(state.step)) return handleAdminMedia(ctx);
+    if (['anime-photo', 'section-photo', 'section-image-only', 'episode-media'].includes(state.step)) return handleAdminMedia(ctx);
     if (ctx.message.text) return handleAdminInput(ctx, ctx.message.text.trim());
     return ctx.reply('⚠️ أرسل البيانات النصية أو الوسائط المطلوبة حسب الخطوة الحالية.');
   }
