@@ -110,7 +110,7 @@ async function startBot() {
       }
     });
 
-    sock.ev.on('connection.update', ({ connection, lastDisconnect, qr }) => {
+    sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
       console.log('حالة اتصال واتساب:', connection || (qr ? 'QR/جاهز لطلب الرمز' : 'تحديث'));
       if ((connection === 'connecting' || qr) && !state.creds.registered) {
         requestPairingCode().catch(error => console.error('Pairing code:', error?.message || error));
