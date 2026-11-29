@@ -9,7 +9,7 @@ const defaults = () => ({
   users: {}, groups: {}, developers: [], ownerJids: [], botName: '', messageStats: {}, welcomedPrivate: [],
   communityAwards: { lastDailyRun: '', lastWeeklyRun: '', dailySent: {}, weeklySent: {} },
   muted: {}, blockedWords: [], blockedEmojis: [], blockedStickers: [], anime: {},
-  games: {}, marriages: {}, transfers: [], mediaCache: {}
+  games: {}, marriages: {}, transfers: [], mediaCache: {}, stickerArchive: []
 });
 
 fs.mkdirSync(dir, { recursive: true });
@@ -44,7 +44,8 @@ function normalize(data = {}) {
     muted: data.muted || {}, anime: data.anime || {}, games: data.games || {},
     blockedWords: data.blockedWords || [], blockedEmojis: data.blockedEmojis || [],
     blockedStickers: data.blockedStickers || [], marriages: data.marriages || {},
-    transfers: data.transfers || [], mediaCache: data.mediaCache || {}
+    transfers: data.transfers || [], mediaCache: data.mediaCache || {},
+    stickerArchive: Array.isArray(data.stickerArchive) ? data.stickerArchive.filter(item => item && typeof item.filePath === 'string' && typeof item.channelJid === 'string') : []
   };
 }
 
