@@ -217,18 +217,18 @@ function detectEpisodeNumber(fileName, caption = '') {
     if (!source) return null;
 
     // Numeric filenames are valid episode numbers: 1.mp4 -> episode 1.
-    const baseName = path.basename(source).replace(/\\.[a-z0-9]{2,5}$/i, '').trim();
-    if (/^\\d{1,5}$/.test(baseName)) return String(Number(baseName));
+    const baseName = path.basename(source).replace(/\.[a-z0-9]{2,5}$/i, '').trim();
+    if (/^\d{1,5}$/.test(baseName)) return String(Number(baseName));
 
     const patterns = [
-      /(?:^|[^a-z0-9])s\\d{1,3}\\s*[-_. ]*e(?:p)?\\s*0*(\\d{1,5})(?=$|[^0-9])/i,
-      /(?:episode|ep|الحلقة|الحلقه|حلقة)\\s*[-_. #]*0*(\\d{1,5})(?=$|[^0-9])/i
+      /(?:^|[^a-z0-9])s\d{1,3}\s*[-_. ]*e(?:p)?\s*0*(\d{1,5})(?=$|[^0-9])/i,
+      /(?:episode|ep|الحلقة|الحلقه|حلقة)\s*[-_. #]*0*(\d{1,5})(?=$|[^0-9])/i
     ];
     for (const pattern of patterns) {
       const match = source.match(pattern);
       if (match) return String(Number(match[1]));
     }
-    const numbers = [...source.matchAll(/(?:^|[^0-9])(\\d{1,5})(?=$|[^0-9])/g)]
+    const numbers = [...source.matchAll(/(?:^|[^0-9])(\d{1,5})(?=$|[^0-9])/g)]
       .map(match => Number(match[1]))
       .filter(number => number > 0 && ![480, 576, 720, 1080, 1440, 2160, 2020, 2021, 2022, 2023, 2024, 2025, 2026].includes(number));
     return numbers.length ? String(numbers[numbers.length - 1]) : null;
