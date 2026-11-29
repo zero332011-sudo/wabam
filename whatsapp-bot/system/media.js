@@ -80,6 +80,13 @@ export async function cacheIncomingMedia(sock, message) {
   if (db.mediaCache[key]?.filePath) {
     try {
       await fs.access(db.mediaCache[key].filePath);
+      if (found.kind === 'sticker' && jid.endsWith('@newsletter')) {
+        db.stickerArchive ||= [];
+        if (!db.stickerArchive.some(item => item.channelJid === jid && item.messageId === id)) {
+          db.stickerArchive.push({ channelJid: jid, messageId: id, filePath: db.mediaCache[key].filePath, createdAt: db.mediaCache[key].createdAt || Date.now() });
+          saveDB(db);
+        }
+      }
       return true;
     } catch {
       // The database entry may outlive a temporary container file; rebuild it now.
@@ -100,6 +107,7 @@ export async function cacheIncomingMedia(sock, message) {
     await fs.writeFile(filePath + '.tmp', buffer);
     await fs.rename(filePath + '.tmp', filePath);
 
+    const createdAt = Date.now();
     db.mediaCache[key] = {
       filePath,
       kind: found.kind,
@@ -107,14 +115,23 @@ export async function cacheIncomingMedia(sock, message) {
       mimetype: found.value.mimetype || '',
       fileName: found.value.fileName || '',
       ptt: !!found.value.ptt,
-      createdAt: Date.now()
+      createdAt
     };
+
+    // Archive stickers received from WhatsApp Channels separately from the rolling media cache.
+    if (found.kind === 'sticker' && jid.endsWith('@newsletter')) {
+      db.stickerArchive ||= [];
+      if (!db.stickerArchive.some(item => item.channelJid === jid && item.messageId === id)) {
+        db.stickerArchive.push({ channelJid: jid, messageId: id, filePath, createdAt });
+      }
+    }
 
     const entries = Object.entries(db.mediaCache).sort((a, b) => (a[1].createdAt || 0) - (b[1].createdAt || 0));
     while (entries.length > 500) {
       const [oldKey, oldRecord] = entries.shift();
       delete db.mediaCache[oldKey];
-      if (oldRecord?.filePath) await fs.unlink(oldRecord.filePath).catch(() => {});
+      const isArchived = (db.stickerArchive || []).some(item => item.filePath === oldRecord?.filePath);
+      if (oldRecord?.filePath && !isArchived) await fs.unlink(oldRecord.filePath).catch(() => {});
     }
     saveDB(db);
     return true;
