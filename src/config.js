@@ -1,4 +1,5 @@
 import 'dotenv/config';
+import path from 'node:path';
 
 const token = process.env.BOT_TOKEN?.trim();
 const ownerId = Number(process.env.OWNER_TELEGRAM_ID);
@@ -8,6 +9,6 @@ if (!Number.isSafeInteger(ownerId) || ownerId <= 0) throw new Error('OWNER_TELEG
 export const config = {
   token,
   ownerId,
-  dataDir: process.env.WABAM_DATA_DIR || './data',
+  dataDir: path.resolve(process.env.WABAM_DATA_DIR || './data'),
   whatsappOwnerNumber: String(process.env.WA_OWNER_NUMBER || '').replace(/\\D/g, '')
 };
