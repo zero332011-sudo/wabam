@@ -21,42 +21,44 @@ function cairoDateKey(date = new Date()) {
 
 const primaryLine = () => process.env.PRIMARY_BOT_NUMBER ? `\\n\\n⭐ الرقم الأساسي لـ WABAM: +${process.env.PRIMARY_BOT_NUMBER}\\n🔗 https://wa.me/${process.env.PRIMARY_BOT_NUMBER}` : '';
 
-const commandHub = name => [
-  `🌌 ${name}`,
+const menuFrame = (title, subtitle, sections) => [
+  '🌌═══════════════════════',
+  '                       ✨ WABAM ✨',
+  `      📋 ${title}`,
+  `         ${subtitle}`,
+  ' ═══════════════════════',
+  '',
+  ...sections.flatMap((section, index) => [
+    `${section.icon} ── ${section.title} ──`,
+    ...section.lines.map(line => `┊ ${line}`),
+    ...(index < sections.length - 1 ? [''] : [])
+  ]),
+  '',
+  ' ═══════════════════════'
+].join('\n');
+
+const commandHub = () => [
+  '           🌌 WABAM',
   '📋 القائمة الرئيسية',
   '',
   '👤 .رئيسيه — أوامر الأعضاء',
   '🎮 .الألعاب — قائمة الألعاب',
   '🏦 .بنك — البنك والمحفظة'
-].join('\\n');
-
-const mainMenu = name => [
-  `🌌 ${name}`,
-  '📋 القائمة الرئيسية — أوامر الأعضاء',
-  '',
-  '👤 .معلومات — عرض بطاقة العضو',
-  '🏷️ .لقب — تغيير لقب العضو',
-  '💍 .زواج — اختيار عضوين للزواج الترفيهي',
-  '💔 .طلاق — اختيار عضوين للطلاق الترفيهي',
-  '📊 .احصائيات — عرض إحصائيات المجموعة',
-  '',
-  '🌅 .صلاه — عرض مواقيت الصلاة في سوهاج',
-  '',
-  '🍥 .انمي — فتح مكتبة الأنمي',
-  '',
-  '🏅 .ترقيه — ترقية عضو باستخدام رقم الرتبة'
 ].join('\n');
 
-const gamesMenu = [
-  '🎮 قائمة الألعاب',
-  '',
-  '🎯 .خمن — تخمين شخصية أنمي خلال 30 ثانية',
-  '❎ .xo — لعبة إكس أو بين عضوين',
-  '',
-  '🏆 جائزة الفوز في كل لعبة: 20 ج',
-  '✋ المشاركة بإرسال «تم» أو بالمنشن/الرد',
-  '❤️ القلوب خاصة بلعبة التخمين فقط'
-].join('\n');
+const mainMenu = () => menuFrame('القائمة الرئيسية', 'أوامر الأعضاء', [
+  { icon: '👤', title: 'بطاقتك', lines: ['👤 .معلومات — بطاقة العضو', '🏷️ .لقبي — تغيير لقبك (أول مرة مجانًا، ثم 50 ج)'] },
+  { icon: '💍', title: 'الترفيه', lines: ['💍 .زواج — اختيار عضوين', '💔 .طلاق — اختيار عضوين', '📊 .احصائيات — إحصائيات الجروب'] },
+  { icon: '🕌', title: 'الصلاة', lines: ['🌅 .صلاه — مواقيت سوهاج'] },
+  { icon: '🍥', title: 'الأنمي', lines: ['🍥 .انمي — مكتبة الأنمي'] },
+  { icon: '🏅', title: 'الرتب', lines: ['🏅 .ترقيه — ترقية عضو برقم الرتبة'] }
+]);
+
+const gamesMenu = () => menuFrame('قائمة الألعاب', 'التحديات والترفيه', [
+  { icon: '🎮', title: 'الألعاب المتاحة', lines: ['🎯 .خمن — تخمين شخصية أنمي خلال 30 ثانية', '❎ .xo — لعبة إكس أو بين عضوين'] },
+  { icon: '🏆', title: 'الجوائز', lines: ['🏆 جائزة الفوز في كل لعبة: 20 ج', '❤️ القلوب خاصة بلعبة التخمين فقط'] },
+  { icon: '✋', title: 'طريقة المشاركة', lines: ['✋ أرسل «تم» أو استخدم المنشن/الرد'] }
+]);
 
 export async function generalCommand(sock, m, text) {
   const jid = m.key.remoteJid;
@@ -71,29 +73,21 @@ export async function generalCommand(sock, m, text) {
     return true;
   }
   if (['.رئيسية', '.رئيسيه'].includes(trimmed)) {
-    await sock.sendMessage(jid, { text: mainMenu(botName) });
+    await sock.sendMessage(jid, { text: mainMenu() });
     return true;
   }
   if (trimmed === '.الألعاب' || trimmed === '.الالعاب') {
-    await sock.sendMessage(jid, { text: gamesMenu });
+    await sock.sendMessage(jid, { text: gamesMenu() });
     return true;
   }
   if (trimmed === '.بنك') {
     const user = getUser(sender);
     const infinite = isDeveloper(sender);
     await sock.sendMessage(jid, {
-      text: [
-        '🏦 قائمة البنك والمحفظة',
-        '',
-        '🏦 .بنك — عرض البنك وقائمة الخدمات',
-        '💵 .محفظه — عرض رصيد المحفظة',
-        '💸 .تحويل مبلغ-@شخص — تحويل الأموال',
-        '',
-        '💰 رصيدك الحالي',
-        `🏦 البنك: ${infinite ? '∞' : user.bank} ج`,
-        `💵 المحفظة: ${infinite ? '∞' : user.wallet} ج`,
-        `💎 الإجمالي: ${infinite ? '∞' : Number(user.bank || 0) + Number(user.wallet || 0)} ج`
-      ].join('\n')
+      text: menuFrame('البنك والمحفظة', 'إدارة أموالك', [
+        { icon: '🏦', title: 'الخدمات البنكية', lines: ['🏦 .بنك — عرض البنك وقائمة الخدمات', '💵 .محفظه — عرض رصيد المحفظة', '💸 .تحويل مبلغ-@شخص — تحويل الأموال'] },
+        { icon: '💰', title: 'رصيدك الحالي', lines: [`🏦 البنك: ${infinite ? '∞' : user.bank} ج`, `💵 المحفظة: ${infinite ? '∞' : user.wallet} ج`, `💎 الإجمالي: ${infinite ? '∞' : Number(user.bank || 0) + Number(user.wallet || 0)} ج`] }
+      ])
     });
     return true;
   }
@@ -103,19 +97,12 @@ export async function generalCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '⛔ هذه القائمة للمطورين فقط.' });
       return true;
     }
-    const lines = [
-      '👑 قائمة المطور — WABAM',
-      '👨‍💻 .اضافه مطور @عضو',
-      '🚫 .اضافه كلمه كلمة | .حذف كلمه كلمة',
-      '😀 .اضافه ايموجي 😀 | .حذف ايموجي 😀',
-      '🏷️ .اضافه ملصق | .حذف ملصق (بالرد على الملصق)',
-      '🔇 .كتم-@عضو | 🔊 .فك كتم-@عضو | 🚪 .طرد-@عضو',
-      '🔒 .كتمل الجروب | 🔓 .فك الجروب'
-    ];
-    lines.push('📢 .منشن 1-10 @عضو — تكرار الإشارة داخل المجموعة');
-    lines.push('🖼️ .عرض — إعادة إرسال الوسائط المحفوظة');
-    lines.push('✏️ .اسم الاسم الجديد — تغيير اسم البوت');
-    await sock.sendMessage(jid, { text: lines.join('\n') });
+    await sock.sendMessage(jid, { text: menuFrame('لوحة المطور', 'أوامر الإدارة والتحكم', [
+      { icon: '👑', title: 'إدارة المطورين', lines: ['👨‍💻 .اضافه مطور @عضو'] },
+      { icon: '🧩', title: 'إدارة المحتوى', lines: ['🚫 .اضافه كلمه كلمة | .حذف كلمه كلمة', '😀 .اضافه ايموجي 😀 | .حذف ايموجي 😀', '🏷️ .اضافه ملصق | .حذف ملصق (بالرد على الملصق)'] },
+      { icon: '🛡️', title: 'إدارة المجموعة', lines: ['🔇 .كتم-@عضو | 🔊 .فك كتم-@عضو | 🚪 .طرد-@عضو', '🔒 .كتمل الجروب | 🔓 .فك الجروب', '📢 .منشن 1-10 @عضو — تكرار الإشارة داخل المجموعة'] },
+      { icon: '⚙️', title: 'إعدادات البوت', lines: ['🖼️ .عرض — إعادة إرسال الوسائط المحفوظة', '✏️ .اسم الاسم الجديد — تغيير اسم البوت'] }
+    ]) });
     return true;
   }
 
