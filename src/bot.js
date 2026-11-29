@@ -414,7 +414,7 @@ bot.callbackQuery('wa:unlink', async ctx => {
   kb.text('↩️ إدارة واتساب', 'admin:whatsapp');
   await ctx.reply('🔓 اختر الرقم الذي تريد إلغاء ربطه:', { reply_markup: kb });
 });
-bot.callbackQuery(/^wa:unlink:select:(\\d{10,15})$/, async ctx => {
+bot.callbackQuery(/^wa:unlink:select:(\d{10,15})$/, async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
   const number = ctx.match[1];
@@ -427,7 +427,7 @@ bot.callbackQuery(/^wa:unlink:select:(\\d{10,15})$/, async ctx => {
     reply_markup: new InlineKeyboard().text('✅ نعم، إلغاء الربط', 'wa:unlink:confirm:' + number).text('❌ تراجع', 'admin:whatsapp')
   });
 });
-bot.callbackQuery(/^wa:unlink:confirm:(\\d{10,15})$/, async ctx => {
+bot.callbackQuery(/^wa:unlink:confirm:(\d{10,15})$/, async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
   try {
