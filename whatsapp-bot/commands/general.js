@@ -21,19 +21,14 @@ function cairoDateKey(date = new Date()) {
 
 const primaryLine = () => process.env.PRIMARY_BOT_NUMBER ? `\\n\\n⭐ الرقم الأساسي لـ WABAM: +${process.env.PRIMARY_BOT_NUMBER}\\n🔗 https://wa.me/${process.env.PRIMARY_BOT_NUMBER}` : '';
 
-const commandHub = name => {
-  const now = new Date();
-  const date = now.toLocaleDateString('ar-EG', { timeZone: config.timezone, weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' });
-  const time = now.toLocaleTimeString('ar-EG', { timeZone: config.timezone, hour: '2-digit', minute: '2-digit', second: '2-digit' });
-  return [
-    `🌌 ${name}`,
-    '📋 القائمة الرئيسية',
-    `📅 التاريخ: ${date}`,
-    `🕒 الوقت: ${time}`,
-    '',
-    '👤 .رئيسيه — أوامر الأعضاء'
-  ].join('\n');
-};
+const commandHub = name => [
+  `🌌 ${name}`,
+  '📋 القائمة الرئيسية',
+  '',
+  '👤 .رئيسيه — أوامر الأعضاء',
+  '🎮 .الألعاب — قائمة الألعاب',
+  '🏦 .بنك — البنك والمحفظة'
+].join('\\n');
 
 const mainMenu = name => [
   `🌌 ${name}`,
