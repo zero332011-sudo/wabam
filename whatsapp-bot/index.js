@@ -47,7 +47,7 @@ async function startBot() {
       const originalSendMessage = sock.sendMessage.bind(sock);
       sock.sendMessage = (jid, content, options) => {
         const contact = process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184';
-        const footer = `\\n\\n━━━━━━━━━━━━━━━━\\n👨‍💻 للتواصل مع المطور: ${contact}`;
+        const footer = `\n\n━━━━━━━━━━━━━━━━\n👨‍💻 للتواصل مع المطور: ${contact}`;
         if (content && typeof content === 'object') {
           const next = { ...content };
           if (typeof next.text === 'string' && !next.text.includes('للتواصل مع المطور:')) next.text += footer;
