@@ -210,19 +210,32 @@ function normalizeEpisodeDigits(value) {
   });
 }
 function detectEpisodeNumber(fileName, caption = '') {
-  const source = normalizeEpisodeDigits([fileName, caption].filter(Boolean).join(' '));
-  const patterns = [
-    /(?:^|[^a-z0-9])s\d{1,3}\s*[-_. ]*e(?:p)?\s*0*(\d{1,5})(?=$|[^0-9])/i,
-    /(?:episode|ep|الحلقة|الحلقه|حلقة)\s*[-_. #]*0*(\d{1,5})(?=$|[^0-9])/i
-  ];
-  for (const pattern of patterns) {
-    const match = source.match(pattern);
-    if (match) return String(Number(match[1]));
-  }
-  const numbers = [...source.matchAll(/(?:^|[^0-9])(\d{1,5})(?=$|[^0-9])/g)]
-    .map(match => Number(match[1]))
-    .filter(number => number > 0 && ![480, 576, 720, 1080, 1440, 2160, 2020, 2021, 2022, 2023, 2024, 2025, 2026].includes(number));
-  return numbers.length ? String(numbers[numbers.length - 1]) : null;
+  // Prefer the uploaded file's own name. A caption or earlier instruction
+  // must not override a filename that is simply "1".
+  const detectFromSource = value => {
+    const source = normalizeEpisodeDigits(String(value || '').trim());
+    if (!source) return null;
+
+    // Numeric filenames are valid episode numbers: 1.mp4 -> episode 1.
+    const baseName = path.basename(source).replace(/\\.[a-z0-9]{2,5}$/i, '').trim();
+    if (/^\\d{1,5}$/.test(baseName)) return String(Number(baseName));
+
+    const patterns = [
+      /(?:^|[^a-z0-9])s\\d{1,3}\\s*[-_. ]*e(?:p)?\\s*0*(\\d{1,5})(?=$|[^0-9])/i,
+      /(?:episode|ep|الحلقة|الحلقه|حلقة)\\s*[-_. #]*0*(\\d{1,5})(?=$|[^0-9])/i
+    ];
+    for (const pattern of patterns) {
+      const match = source.match(pattern);
+      if (match) return String(Number(match[1]));
+    }
+    const numbers = [...source.matchAll(/(?:^|[^0-9])(\\d{1,5})(?=$|[^0-9])/g)]
+      .map(match => Number(match[1]))
+      .filter(number => number > 0 && ![480, 576, 720, 1080, 1440, 2160, 2020, 2021, 2022, 2023, 2024, 2025, 2026].includes(number));
+    return numbers.length ? String(numbers[numbers.length - 1]) : null;
+  };
+
+  // Filename wins; caption is only a fallback when the filename has no number.
+  return detectFromSource(fileName) || detectFromSource(caption);
 }
 async function sendTelegramMedia(ctx, media, caption) {
   if (!media?.fileId) throw new Error('ملف الوسائط غير موجود.');
