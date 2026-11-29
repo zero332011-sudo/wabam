@@ -1,10 +1,13 @@
 import { startGuess, addGuessParticipant, leaveGuess, stopGuess } from '../games/guess.js';
 import { startXO, addXOInvite, playXO } from '../games/xo.js';
+import { startSpy, spyMessage } from '../games/spy.js';
 import { getTargetJid } from '../utils/helpers.js';
 
 export async function gamesCommand(sock, m, text) {
   const parts = text.trim().split(/\s+/);
   const cmd = parts[0];
+  if (cmd === '.الجاسوس') return startSpy(sock, m);
+  if (cmd === '.تصويت' || cmd === '.كلمه') return spyMessage(sock, m, text);
   if (cmd === '.خمن') return startGuess(sock, m, getTargetJid(m));
   if (cmd === '.xo' || cmd === '.اكس') return startXO(sock, m, getTargetJid(m));
   if (cmd === '.انهاء') {
