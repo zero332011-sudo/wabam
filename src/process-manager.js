@@ -156,6 +156,25 @@ export async function setPrimaryWhatsApp(number, config = activeConfig) {
   for (const item of numbers) await spawnOne(item, config);
   return listWhatsAppInstances(config);
 }
+export async function unlinkWhatsApp(number, config = activeConfig) {
+  const value = digits(number);
+  const store = readStore(config);
+  if (!store.instances[value]) throw new Error('الرقم غير موجود ضمن الأرقام المرتبطة.');
+  if (store.primaryNumber === value && Object.keys(store.instances).length > 1) {
+    throw new Error('غيّر الرقم الأساسي إلى رقم آخر أولًا.');
+  }
+  await stopOne(value);
+  delete store.instances[value];
+  if (store.primaryNumber === value) {
+    store.primaryNumber = Object.keys(store.instances)[0] || '';
+  }
+  writeStore(store, config);
+  const instanceDir = path.join(path.resolve(config.dataDir, 'whatsapp'), 'instances', value);
+  await fs.promises.rm(instanceDir, { recursive: true, force: true });
+  pairingChats.delete(value);
+  logs.delete(value);
+  return { number: value, primaryNumber: store.primaryNumber };
+}
 export function getStatus() {
   const instances = listWhatsAppInstances();
   return { running: instances.some(x => x.running), count: instances.length, primaryNumber: getPrimaryNumber(), instances };
