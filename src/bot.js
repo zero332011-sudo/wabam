@@ -381,8 +381,8 @@ async function handleAdminMedia(ctx) {
     pendingInput.delete(ctx.from.id);
     return ctx.reply('✅ تمت إضافة صورة القسم: ' + state.sectionName + '\n📁 الحلقات الموجودة لم تتغير.', { reply_markup: animeAdminKeyboard() });
   }
-  if (state.step === 'episode-upload') {
-    const episodeNo = detectEpisodeNumber(media.fileName, ctx.message?.caption || '');
+  if (state.step === 'episode-upload' || state.step === 'episode-media') {
+    const episodeNo = state.episodeNo || detectEpisodeNumber(media.fileName, ctx.message?.caption || '');
     if (!episodeNo) {
       return ctx.reply('⚠️ لم أستطع تحديد رقم الحلقة من اسم الملف.\nسمِّ الملف مثل Episode 12 أو الحلقة 12 ثم أعد إرساله، أو اكتب رقم الحلقة في وصف الملف.');
     }
@@ -642,7 +642,7 @@ bot.on('message', async ctx => {
   }
   if (pendingInput.has(ctx.from.id)) {
     const state = pendingInput.get(ctx.from.id);
-    if (['anime-photo', 'anime-image-only', 'section-photo', 'section-image-only', 'episode-upload'].includes(state.step)) return handleAdminMedia(ctx);
+    if (['anime-photo', 'anime-image-only', 'section-photo', 'section-image-only', 'episode-upload', 'episode-media'].includes(state.step)) return handleAdminMedia(ctx);
     if (ctx.message.text) return handleAdminInput(ctx, ctx.message.text.trim());
     return ctx.reply('⚠️ أرسل البيانات النصية أو الوسائط المطلوبة حسب الخطوة الحالية.');
   }
