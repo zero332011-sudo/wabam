@@ -73,7 +73,7 @@ export async function rankCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '🏅 اعمل منشن أو رد على العضو، ثم اكتب: .ترقيه-20' });
       return true;
     }
-    if (!Number.isInteger(number) || number < 0 || number > 50) {
+    if (!Number.isInteger(number) || number < 1 || number > 50) {
       await sock.sendMessage(jid, { text: '❌ رقم الرتبة يجب أن يكون من 1 إلى 50. مثال: .ترقيه-@شخص-20' });
       return true;
     }
@@ -92,9 +92,7 @@ export async function rankCommand(sock, m, text) {
     db.users[target] = user;
     saveDB(db);
     await sock.sendMessage(jid, {
-      text: number === 0
-        ? `🔰 تمت إزالة رتبة @${target.split('@')[0]} وإعادته إلى رتبة البداية.`
-        : `🎉 تمت ترقية @${target.split('@')[0]}!\n👑 الرتبة: ${ranks[number]}\n🔢 رقم الرتبة: ${number}/50`,
+      text: `🎉 تمت ترقية @${target.split('@')[0]}!\n👑 الرتبة: ${ranks[number]}\n🔢 رقم الرتبة: ${number}/50`,
       mentions: [target]
     });
     return true;
