@@ -1,6 +1,7 @@
 import makeWASocket, { DisconnectReason, useMultiFileAuthState } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import path from 'node:path';
+import fs from 'node:fs/promises';
 import 'dotenv/config';
 import { messageHandler } from './handlers/messageHandler.js';
 import { config } from './config/settings.js';
@@ -138,7 +139,14 @@ async function startBot() {
           statusCode,
           message: lastDisconnect?.error?.message || 'لا توجد تفاصيل إضافية'
         });
-        if (statusCode !== DisconnectReason.loggedOut) {
+        if (statusCode === DisconnectReason.loggedOut) {
+          try {
+            await fs.rm(authDir, { recursive: true, force: true });
+            console.error('❌ تم تسجيل الخروج من واتساب؛ حُذفت ملفات جلسة هذا الرقم فقط. أعد ربطه من لوحة تليجرام للحصول على رمز جديد.');
+          } catch (error) {
+            console.error('❌ تم تسجيل الخروج، لكن تعذر حذف ملفات الجلسة:', error?.message || error);
+          }
+        } else {
           console.log('🔁 ستتم محاولة الاتصال من جديد بعد 30 ثانية...');
           setTimeout(() => {
             startBot().catch(error => {
@@ -146,8 +154,6 @@ async function startBot() {
               console.error('فشل إعادة الاتصال:', error?.stack || error);
             });
           }, RECONNECT_DELAY_MS);
-        } else {
-          console.error('❌ تم تسجيل الخروج من واتساب. لا تحذف ملفات الجلسة إلا إذا تأكدت أنها تالفة؛ أعد ربط الجهاز من جديد عند الحاجة.');
         }
       }
     });
