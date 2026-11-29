@@ -26,7 +26,7 @@ export async function createBroadcast(message, meta = {}) {
 
 export function startBroadcastReceiver(sock, options = {}) {
   const dataDir = path.resolve(options.dataDir || process.env.DATA_DIR || '.');
-  const number = String(options.instanceNumber || process.env.INSTANCE_NUMBER || 'default').replace(/\\D/g, '') || 'default';
+  const number = String(options.instanceNumber || process.env.INSTANCE_NUMBER || 'default').replace(/\D/g, '') || 'default';
   const broadcastFile = path.join(dataDir, 'shared', 'broadcast.json');
   const stateFile = path.join(dataDir, 'instances', number, 'broadcast-state.json');
   let stopped = false;
@@ -52,7 +52,7 @@ export function startBroadcastReceiver(sock, options = {}) {
         if (stopped) break;
         try {
           await sock.sendMessage(groupId, {
-            text: `📢 إعلان من إدارة WABAM\\n━━━━━━━━━━━━━━━━\\n\\n${payload.message}`
+            text: `📢 إعلان من إدارة WABAM\n━━━━━━━━━━━━━━━━\n\n${payload.message}`
           });
           await delay(350);
         } catch (error) {
