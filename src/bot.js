@@ -18,7 +18,7 @@ function frameMessage(value) {
     content,
     '',
     '━━━━━━━━━━━━━━━━━━━━━━━━'
-  ].join('\\n');
+  ].join('\n');
 }
 
 bot.use(async (ctx, next) => {
