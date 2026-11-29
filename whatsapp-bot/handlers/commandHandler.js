@@ -13,7 +13,7 @@ import { isDeveloper } from '../utils/permissions.js';
 export async function commandHandler(sock, m, text) {
   if (!text.startsWith('.')) return false;
   const trimmed = text.trim();
-  const cmd = trimmed.split(/\\s+/)[0];
+  const cmd = trimmed.split(/\s+/)[0];
 
   if (cmd === '.نشر') {
     const jid = m.key.remoteJid;
@@ -24,7 +24,7 @@ export async function commandHandler(sock, m, text) {
     }
     const body = trimmed.slice('.نشر'.length).trim();
     if (!body) {
-      await sock.sendMessage(jid, { text: '📢 اكتب الرسالة بعد الأمر مباشرة.\\nمثال: .نشر إعلان جديد للجميع' });
+      await sock.sendMessage(jid, { text: '📢 اكتب الرسالة بعد الأمر مباشرة.\nمثال: .نشر إعلان جديد للجميع' });
       return true;
     }
     await createBroadcast(body, {
