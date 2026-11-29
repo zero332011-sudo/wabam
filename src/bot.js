@@ -74,8 +74,8 @@ bot.use(async (ctx, next) => {
       : ['✨  ·  ✦  ·  ✨', '💨  ⋰  ⋱  🌫️'];
     try {
       for (const frame of frames) {
-        if (isCaption) await ctx.api.editMessageCaption(chatId, messageId, { caption: frame });
-        else await ctx.api.editMessageText(chatId, messageId, frame);
+        if (isCaption) await ctx.api.editMessageCaption(chatId, messageId, { caption: frame, reply_markup: { inline_keyboard: [] } });
+        else await ctx.api.editMessageText(chatId, messageId, frame, { reply_markup: { inline_keyboard: [] } });
         await new Promise(resolve => setTimeout(resolve, 220));
       }
     } catch (error) {
