@@ -70,7 +70,7 @@ async function sendEpisode(sock, jid, anime, section, episode) {
     'https://t.me/WABAM_WA_Bot',
     '',
     '🌌═══════════════════════'
-  ].join('\\n');
+  ].join('\n');
   await sock.sendMessage(jid, { text: message });
   return true;
 }
