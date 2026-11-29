@@ -8,23 +8,30 @@ export async function rankCommand(sock, m, text) {
   const trimmed = text.trim();
   const cmd = trimmed.split(/\s+/)[0];
 
-  if (cmd === '.لقب') {
-    const name = trimmed.slice('.لقب'.length).trim();
+  if (cmd === '.لقب' || cmd === '.لقبي') {
+    const name = trimmed.slice(cmd.length).trim();
     if (!name) {
-      await sock.sendMessage(jid, { text: '🏷️ اكتب اللقب الجديد: .لقب اللقب (التكلفة 50 ج من المحفظة).' });
+      await sock.sendMessage(jid, { text: '🏷️ اكتب لقبك الجديد: .لقبي اللقب' });
       return true;
     }
     const db = getDB();
     const user = getUser(sender);
-    if (!isDeveloper(sender) && user.wallet < 50) {
-      await sock.sendMessage(jid, { text: '❌ تحتاج إلى 50 ج في المحفظة لتغيير لقبك.' });
+    // الأعضاء الذين لديهم لقب مخصص بالفعل يعتبرون قد استخدموا التغيير المجاني سابقًا.
+    const freeChangeUsed = user.nicknameChangeFreeUsed === true ||
+      (user.nicknameChangeFreeUsed !== false && user.nickname && user.nickname !== 'عضو جديد');
+    const cost = freeChangeUsed ? 50 : 0;
+    if (cost && Number(user.wallet || 0) < cost) {
+      await sock.sendMessage(jid, { text: '❌ تحتاج إلى 50 ج في المحفظة لتغيير لقبك مرة أخرى.' });
       return true;
     }
-    if (!isDeveloper(sender)) user.wallet -= 50;
+    if (cost) user.wallet = Number(user.wallet || 0) - cost;
     user.nickname = name.slice(0, 30);
+    user.nicknameChangeFreeUsed = true;
     db.users[sender] = user;
     saveDB(db);
-    await sock.sendMessage(jid, { text: `🏷️ تم تغيير لقبك بنجاح إلى: ${user.nickname}\n💰 تكلفة العملية: ${isDeveloper(sender) ? 0 : 50} ج` });
+    await sock.sendMessage(jid, {
+      text: \`🏷️ تم تغيير لقبك بنجاح إلى: \${user.nickname}\n💰 تكلفة العملية: \${cost === 0 ? 'مجانًا (أول مرة)' : '50 ج'}\${cost ? \`\n💵 المتبقي في محفظتك: \${user.wallet} ج\` : ''}\`
+    });
     return true;
   }
 
