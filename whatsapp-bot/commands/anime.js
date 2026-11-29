@@ -110,8 +110,11 @@ export async function animeCommand(sock, m, text) {
     }
     const episodes = getEpisodes(sectionRecord);
     if (cmd === '.حلقات') {
-      const list = episodes.map(e => typeof e === 'string' ? path.basename(e) : 'الحلقة ' + e.number).join('\n');
-      await sock.sendMessage(jid, { text: list ? '📺 حلقات ' + anime + ' - ' + section + '\n' + list : 'لا توجد حلقات مضافة لهذا القسم.' });
+      const list = episodes.map(e => typeof e === 'string' ? path.basename(e) : '🎬 الحلقة ' + e.number).join('\n');
+      const caption = list
+        ? ['🌌═══════════════════════', '                       ✨ WABAM ✨', '          📺 قائمة الحلقات', ' ═══════════════════════', '', '🍥 ── ' + anime + ' ──', '📁 القسم: ' + section, ...list.split('\n').map(line => '┊ ' + line), '', '🔢 اختر الحلقة بالأمر: .حلقه ' + anime + '|' + section + '|رقم الحلقة', '', ' ═══════════════════════'].join('\n')
+        : '🌌═══════════════════════\n                       ✨ WABAM ✨\n          📺 قائمة الحلقات\n ═══════════════════════\n\nلا توجد حلقات مضافة لهذا القسم.\n\n ═══════════════════════';
+      await sock.sendMessage(jid, { text: caption });
       return true;
     }
     const item = episodes.find(e => String(typeof e === 'string' ? path.parse(e).name : e.number) === String(episodeNo));

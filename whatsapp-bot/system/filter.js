@@ -33,12 +33,18 @@ export async function filterMessage(sock, m, text) {
   const badEmoji = (db.blockedEmojis || []).some(e => e && String(text || '').includes(e));
   const badSticker = !!hash && (db.blockedStickers || []).includes(hash);
   if (!badWord && !badEmoji && !badSticker) return false;
+  // احذف الرسالة المخالفة أولًا، ثم أرسل تنبيهًا في المجموعة مع منشن العضو وردًّا على رسالته.
+  try {
+    await sock.sendMessage(jid, { delete: m.key });
+  } catch (error) {
+    console.error('تعذر حذف الرسالة المسيئة؛ تأكد أن البوت مشرف:', error?.message || error);
+  }
   const result = addWarning(jid, sender);
   await sock.sendMessage(jid, {
     text: result.muted
       ? `🔇 @${sender.split('@')[0]} تم كتمه 30 دقيقة بعد 3 إنذارات.`
       : `⚠️ @${sender.split('@')[0]} ممنوع استخدام الشتائم أو المحتوى المحظور. الإنذار ${result.warnings}/3`,
     mentions: [sender]
-  });
+  }, { quoted: m });
   return true;
 }
