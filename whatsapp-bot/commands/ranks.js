@@ -30,7 +30,7 @@ export async function rankCommand(sock, m, text) {
     db.users[sender] = user;
     saveDB(db);
     await sock.sendMessage(jid, {
-      text: \`🏷️ تم تغيير لقبك بنجاح إلى: \${user.nickname}\n💰 تكلفة العملية: \${cost === 0 ? 'مجانًا (أول مرة)' : '50 ج'}\${cost ? \`\n💵 المتبقي في محفظتك: \${user.wallet} ج\` : ''}\`
+      text: `🏷️ تم تغيير لقبك بنجاح إلى: ${user.nickname}\n💰 تكلفة العملية: ${cost === 0 ? 'مجانًا (أول مرة)' : '50 ج'}${cost ? `\n💵 المتبقي في محفظتك: ${user.wallet} ج` : ''}`
     });
     return true;
   }
