@@ -159,7 +159,7 @@ const whatsappNumbersKeyboard = (items, prefix = 'wa:primary:set:') => {
 const animeAdminKeyboard = () => new InlineKeyboard()
   .text('➕ إضافة أنمي', 'anime:add').row()
   .text('📁 إضافة قسم', 'anime:section').row()
-  .text('🖼️ إضافة صورة قسم', 'anime:section:image').row()
+  .text('🖼️ ضبط صور الأنمي والأقسام', 'anime:section:image').row()
   .text('🎬 إضافة حلقة', 'anime:episode').row()
   .text('🗑️ حذف أنمي', 'anime:delete').row()
   .text('↩️ القائمة الرئيسية', 'home');
@@ -309,6 +309,16 @@ async function handleAdminMedia(ctx) {
     pendingInput.delete(ctx.from.id);
     return ctx.reply('✅ تمت إضافة الأنمي وصورته: ' + state.name, { reply_markup: animeAdminKeyboard() });
   }
+  if (state.step === 'anime-image-only') {
+    if (media.type !== 'photo') return ctx.reply('⚠️ أرسل صورة فقط للأنمي.');
+    const anime = library[state.animeName];
+    if (!anime) return ctx.reply('❌ الأنمي غير موجود.');
+    anime.image = media;
+    anime.sections ||= {};
+    writeLibrary(library);
+    pendingInput.delete(ctx.from.id);
+    return ctx.reply('✅ تمت إضافة صورة الأنمي نفسه: ' + state.animeName + '\n📁 الأقسام والحلقات لم تتغير.', { reply_markup: animeAdminKeyboard() });
+  }
   if (state.step === 'section-photo' || state.step === 'section-image-only') {
     if (state.step === 'section-image-only' && media.type !== 'photo') return ctx.reply('⚠️ أرسل صورة فقط لهذا القسم.');
     const anime = library[state.animeName];
@@ -389,19 +399,27 @@ bot.callbackQuery('anime:section:image', async ctx => {
   await ctx.answerCallbackQuery();
   const picker = animePicker('anime:section:image:anime:');
   if (!picker.anime.length) return ctx.reply('لا توجد أنميات بعد. أضف أنمي أولًا.', { reply_markup: picker.keyboard });
-  await ctx.reply('🖼️ اختر الأنمي الذي تريد إضافة صورة لأحد أقسامه:', { reply_markup: picker.keyboard });
+  await ctx.reply('🖼️ اختر الأنمي لضبط صورته أو صور أحد أقسامه:', { reply_markup: picker.keyboard });
 });
 bot.callbackQuery(/^anime:section:image:anime:(\d+)$/, async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
   const anime = entries(readLibrary())[Number(ctx.match[1])];
   if (!anime) return ctx.reply('❌ الأنمي غير موجود.');
+  const kb = new InlineKeyboard()
+    .text('🍥 إضافة أو تغيير صورة الأنمي نفسه', 'anime:section:image:cover:' + ctx.match[1]).row();
   const sections = entries(anime[1].sections);
-  if (!sections.length) return ctx.reply('📁 هذا الأنمي ليس لديه أقسام بعد.');
-  const kb = new InlineKeyboard();
-  sections.forEach(([name], i) => kb.text('📁 ' + name, 'anime:section:image:pick:' + ctx.match[1] + ':' + i).row());
+  sections.forEach(([name], i) => kb.text('📁 صورة قسم: ' + name, 'anime:section:image:pick:' + ctx.match[1] + ':' + i).row());
   kb.text('↩️ إدارة الأنمي', 'admin:anime');
-  await ctx.reply('📁 اختر القسم الذي تريد إضافة صورته:', { reply_markup: kb });
+  await ctx.reply('🖼️ اختر مكان الصورة. اختيار القسم اختياري؛ يمكنك وضع صورة للأنمي نفسه دون اختيار أي قسم.', { reply_markup: kb });
+});
+bot.callbackQuery(/^anime:section:image:cover:(\d+)$/, async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  const anime = entries(readLibrary())[Number(ctx.match[1])];
+  if (!anime) return ctx.reply('❌ الأنمي غير موجود.');
+  pendingInput.set(ctx.from.id, { step: 'anime-image-only', animeName: anime[0] });
+  await ctx.reply('🍥 أرسل صورة الأنمي نفسه: ' + anime[0] + '\nلن تحتاج إلى اختيار قسم، ولن تتأثر الأقسام أو الحلقات.');
 });
 bot.callbackQuery(/^anime:section:image:pick:(\d+):(\d+)$/, async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
@@ -569,7 +587,7 @@ bot.on('message', async ctx => {
   }
   if (pendingInput.has(ctx.from.id)) {
     const state = pendingInput.get(ctx.from.id);
-    if (['anime-photo', 'section-photo', 'section-image-only', 'episode-media'].includes(state.step)) return handleAdminMedia(ctx);
+    if (['anime-photo', 'anime-image-only', 'section-photo', 'section-image-only', 'episode-media'].includes(state.step)) return handleAdminMedia(ctx);
     if (ctx.message.text) return handleAdminInput(ctx, ctx.message.text.trim());
     return ctx.reply('⚠️ أرسل البيانات النصية أو الوسائط المطلوبة حسب الخطوة الحالية.');
   }
