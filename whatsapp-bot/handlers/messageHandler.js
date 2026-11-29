@@ -8,7 +8,7 @@ import { rememberOwnerIdentity } from '../utils/permissions.js';
 import { animeMessage } from '../commands/anime.js';
 import { cacheIncomingMedia } from '../system/media.js';
 import { isMuted } from '../system/warnings.js';
-import { isDeveloper } from '../utils/permissions.js';
+import { isBotManager, isDeveloper } from '../utils/permissions.js';
 
 function activityPeriods(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-GB', {
