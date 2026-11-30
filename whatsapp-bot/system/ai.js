@@ -48,7 +48,7 @@ function isReplyToBot(sock, context) {
 
 function getTrigger(sock, message, text) {
   const context = getContext(message);
-  const phrase = text.match(/^\s*بوت\s+الموضوع\b[\s:،-]*/i);
+  const phrase = text.match(/^\s*بوت\s+الموضوع(?=\s|$|[،:!؟-])[\s:،-]*/iu);
   if (phrase) return text.slice(phrase[0].length).trim();
   if (isBotMentioned(sock, context) || isReplyToBot(sock, context)) {
     return text.replace(/@\d{5,16}/g, '').trim();
@@ -75,8 +75,7 @@ async function generateReply(history) {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) throw new Error('AI_NOT_CONFIGURED');
   const model = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
-  const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/' +
-    encodeURIComponent(model) + ':generateContent';
+  const endpoint = 'https://generativelanguage.googleapis.com/v1beta/interactions';
   const response = await fetch(endpoint, {
     method: 'POST',
     headers: {
@@ -84,16 +83,10 @@ async function generateReply(history) {
       'x-goog-api-key': apiKey
     },
     body: JSON.stringify({
-      systemInstruction: {
-        parts: [{
-          text: 'أنت مساعد WABAM داخل مجموعات واتساب. تحدث بعفوية واحترام باللهجة المصرية عندما يناسب السياق، وافهم العربية الفصحى والأخطاء الإملائية. أجب عن الأسئلة العامة والدراسة والأنمي والألعاب. اجعل الرد واضحًا ومناسبًا للمراهقين. لا تقدم محتوى جنسيًا أو وصفًا تفصيليًا لإيذاء النفس أو العنف، ولا تشجع على تحديات خطرة أو مخالفة القانون. لا تدّع أنك إنسان أو أنك نفذت أفعالًا خارج المحادثة. لا تخترع معلومات عند عدم التأكد.'
-        }]
-      },
-      contents: history,
-      generationConfig: {
-        temperature: 0.7,
-        maxOutputTokens: 700
-      }
+      model,
+      store: false,
+      system_instruction: 'أنت مساعد WABAM داخل مجموعات واتساب. تحدث بعفوية واحترام باللهجة المصرية عندما يناسب السياق، وافهم العربية الفصحى والأخطاء الإملائية. أجب عن الأسئلة العامة والدراسة والأنمي والألعاب. اجعل الرد واضحًا ومناسبًا للمراهقين. لا تقدم محتوى جنسيًا أو وصفًا تفصيليًا لإيذاء النفس أو العنف، ولا تشجع على تحديات خطرة أو مخالفة القانون. لا تدّع أنك إنسان أو أنك نفذت أفعالًا خارج المحادثة. لا تخترع معلومات عند عدم التأكد.',
+      input: history
     }),
     signal: AbortSignal.timeout(25000)
   });
@@ -104,10 +97,15 @@ async function generateReply(history) {
     throw error;
   }
   const data = await response.json();
-  const answer = (data.candidates?.[0]?.content?.parts || [])
-    .map(part => part.text || '').join('').trim();
+  const steps = Array.isArray(data.steps) ? data.steps : [];
+  const answer = String(data.output_text || steps
+    .filter(step => step.type === 'model_output')
+    .flatMap(step => step.content || [])
+    .filter(part => part.type === 'text')
+    .map(part => part.text || '')
+    .join('')).trim();
   if (!answer) throw new Error('EMPTY_AI_RESPONSE');
-  return answer.slice(0, 3500);
+  return { answer: answer.slice(0, 3500), steps };
 }
 
 export async function aiCommand(sock, message, text) {
@@ -221,17 +219,21 @@ export async function aiMessage(sock, message, text) {
   saveDB(db);
 
   try {
-    const history = Array.isArray(db.aiConversations[conversationKey])
-      ? db.aiConversations[conversationKey].slice(-HISTORY_LIMIT)
+    const turns = Array.isArray(db.aiConversations[conversationKey])
+      ? db.aiConversations[conversationKey].slice(-(HISTORY_LIMIT / 2))
       : [];
-    const requestHistory = [...history, { role: 'user', parts: [{ text: prompt }] }];
-    const answer = await generateReply(requestHistory);
+    const userStep = { type: 'user_input', content: prompt };
+    const requestHistory = [
+      ...turns.flatMap(turn => [turn.user, ...(turn.steps || [])]),
+      userStep
+    ];
+    const result = await generateReply(requestHistory);
     db.aiConversations[conversationKey] = [
-      ...requestHistory,
-      { role: 'model', parts: [{ text: answer }] }
-    ].slice(-HISTORY_LIMIT);
+      ...turns,
+      { user: userStep, steps: result.steps }
+    ].slice(-(HISTORY_LIMIT / 2));
     saveDB(db);
-    await sock.sendMessage(jid, { text: answer }, { quoted: message });
+    await sock.sendMessage(jid, { text: result.answer }, { quoted: message });
   } catch (error) {
     console.error('WABAM Gemini:', error?.message || error);
     let reply = '❌ حصلت مشكلة أثناء الاتصال بالذكاء الاصطناعي. حاول مرة تانية بعد قليل.';
