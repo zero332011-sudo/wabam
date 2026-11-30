@@ -174,7 +174,7 @@ async function startBot() {
           startPrayerSystem(sock);
         }
         if (process.env.BOT_ROLE !== 'relay' && !stopCommunityAwards) stopCommunityAwards = startCommunityAwards(sock);
-        if (!stickerChannelSetupStarted) {
+        if (process.env.BOT_ROLE !== 'relay' && !stickerChannelSetupStarted) {
           stickerChannelSetupStarted = true;
           followStickerSourceChannel(sock).catch(error => {
             console.error('Sticker channel setup:', error?.stack || error?.message || error);
