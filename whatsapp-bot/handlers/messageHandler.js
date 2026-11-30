@@ -8,6 +8,7 @@ import { getDB, getUser, saveDB } from '../database/db.js';
 import { rememberOwnerIdentity } from '../utils/permissions.js';
 import { animeMessage } from '../commands/anime.js';
 import { cacheIncomingMedia } from '../system/media.js';
+import { cacheNewsletterPost } from '../system/newsletterRelay.js';
 import { isMuted } from '../system/warnings.js';
 import { isBotManager, isDeveloper } from '../utils/permissions.js';
 
@@ -47,6 +48,7 @@ export async function messageHandler(sock, update) {
         }
       }
       await cacheIncomingMedia(sock, m);
+      cacheNewsletterPost(m);
       const privateSender = m.key.participant || jid;
       if (process.env.BOT_ROLE === 'relay' && !jid.endsWith('@g.us') && !jid.endsWith('@broadcast') &&
           (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid')) && !isDeveloper(privateSender)) {

@@ -57,7 +57,7 @@ function cacheDirectory() {
   return path.resolve(process.env.MEDIA_CACHE_DIR || path.join(root, 'media-cache'));
 }
 
-async function sendPayload(sock, jid, record, buffer) {
+export async function sendPayload(sock, jid, record, buffer) {
   const caption = record.caption || '';
   if (record.kind === 'image') return sock.sendMessage(jid, { image: buffer, caption });
   if (record.kind === 'video' || record.kind === 'ptv') return sock.sendMessage(jid, { video: buffer, caption });

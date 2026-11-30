@@ -4,7 +4,6 @@ import { ranks, config } from '../config/settings.js';
 import { isDeveloper, hasRankPermission, isOwner } from '../utils/permissions.js';
 import { showMedia } from '../system/media.js';
 import { getPrayerSchedule } from '../system/prayer.js';
-import fs from 'node:fs/promises';
 function formatPrayerTime(value) {
   const [h, m] = String(value).slice(0, 5).split(':').map(Number);
   const suffix = h >= 12 ? 'مساءً' : 'صباحًا';
@@ -95,7 +94,7 @@ export async function generalCommand(sock, m, text) {
     }
     await sock.sendMessage(jid, { text: menuFrame('لوحة المطور', 'أوامر الإدارة والتحكم', [
       { icon: '👑', title: 'إدارة المطورين', lines: ['👨‍💻 .اضافه مطور @عضو'] },
-      { icon: '🧩', title: 'إدارة المحتوى', lines: ['🚫 .اضافه كلمه كلمة | .حذف كلمه كلمة', '😀 .اضافه ايموجي 😀 | .حذف ايموجي 😀', '🏷️ .اضافه ملصق | .حذف ملصق (بالرد على الملصق)', '🎴 .ملصق — إرسال الملصقات التي جُمعت من قنوات واتساب'] },
+      { icon: '🧩', title: 'إدارة المحتوى', lines: ['🚫 .اضافه كلمه كلمة | .حذف كلمه كلمة', '😀 .اضافه ايموجي 😀 | .حذف ايموجي 😀', '🏷️ .اضافه ملصق | .حذف ملصق (بالرد على الملصق)', '🎴 .ملصق — اختيار منشور من قناة وإرساله إلى مجموعة'] },
       { icon: '🛡️', title: 'إدارة المجموعة', lines: ['🔇 .كتم-@عضو | 🔊 .فك كتم-@عضو | 🚪 .طرد-@عضو', '🔒 .كتمل الجروب | 🔓 .فك الجروب', '📢 .منشن 1-10 @عضو — تكرار الإشارة داخل المجموعة'] },
       { icon: '⚙️', title: 'إعدادات البوت', lines: ['🖼️ .عرض — إعادة إرسال الوسائط المحفوظة', '✏️ .اسم الاسم الجديد — تغيير اسم البوت'] }
     ]) });
@@ -125,35 +124,6 @@ export async function generalCommand(sock, m, text) {
 
   if (cmd === '.حاله') {
     await sock.sendMessage(jid, { text: '🟢 البوت يعمل\n⏱️ مدة التشغيل: ' + Math.floor(process.uptime()) + ' ثانية' });
-    return true;
-  }
-  if (cmd === '.ملصق') {
-    if (!isDeveloper(sender)) {
-      await sock.sendMessage(jid, { text: '⛔ أمر الملصقات للمطورين فقط.' });
-      return true;
-    }
-    if (!jid.endsWith('@s.whatsapp.net') && !jid.endsWith('@lid')) {
-      await sock.sendMessage(jid, { text: '📩 استخدم .ملصق في الخاص مع البوت حتى تصلك الملصقات.' });
-      return true;
-    }
-    const stickers = [...(db.stickerArchive || [])].sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-    if (!stickers.length) {
-      await sock.sendMessage(jid, { text: '🎴 لم تُحفظ ملصقات من قنوات واتساب بعد. أضف رقم البوت إلى قناة الملصقات، وسيحفظ الملصقات الجديدة التي يستطيع استقبالها.' });
-      return true;
-    }
-    await sock.sendMessage(jid, { text: '🎴 جارٍ إرسال ' + stickers.length + ' ملصق محفوظ من قنوات واتساب...' });
-    let sent = 0, failed = 0;
-    for (const item of stickers) {
-      try {
-        const sticker = await fs.readFile(item.filePath);
-        await sock.sendMessage(jid, { sticker });
-        sent++;
-      } catch (error) {
-        failed++;
-        console.error('Send archived sticker:', item.messageId, error?.message || error);
-      }
-    }
-    await sock.sendMessage(jid, { text: '✅ انتهى إرسال الملصقات.\n🎴 تم الإرسال: ' + sent + '\n⚠️ تعذر إرسال: ' + failed });
     return true;
   }
   if (cmd === '.عرض') {

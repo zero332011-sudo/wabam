@@ -9,7 +9,7 @@ const defaults = () => ({
   users: {}, groups: {}, developers: [], ownerJids: [], botName: '', messageStats: {}, welcomedPrivate: [],
   communityAwards: { lastDailyRun: '', lastWeeklyRun: '', dailySent: {}, weeklySent: {} },
   muted: {}, blockedWords: [], blockedEmojis: [], blockedStickers: [], anime: {},
-  games: {}, marriages: {}, transfers: [], mediaCache: {}, stickerArchive: []
+  games: {}, marriages: {}, transfers: [], mediaCache: {}, stickerArchive: [], newsletterArchive: [], newsletterRegistry: [], relayGroups: []
 });
 
 fs.mkdirSync(dir, { recursive: true });
@@ -45,7 +45,10 @@ function normalize(data = {}) {
     blockedWords: data.blockedWords || [], blockedEmojis: data.blockedEmojis || [],
     blockedStickers: data.blockedStickers || [], marriages: data.marriages || {},
     transfers: data.transfers || [], mediaCache: data.mediaCache || {},
-    stickerArchive: Array.isArray(data.stickerArchive) ? data.stickerArchive.filter(item => item && typeof item.filePath === 'string' && typeof item.channelJid === 'string') : []
+    stickerArchive: Array.isArray(data.stickerArchive) ? data.stickerArchive.filter(item => item && typeof item.filePath === 'string' && typeof item.channelJid === 'string') : [],
+    newsletterArchive: Array.isArray(data.newsletterArchive) ? data.newsletterArchive.filter(item => item && typeof item.channelJid === 'string' && typeof item.messageId === 'string') : [],
+    newsletterRegistry: Array.isArray(data.newsletterRegistry) ? data.newsletterRegistry : [],
+    relayGroups: Array.isArray(data.relayGroups) ? data.relayGroups : []
   };
 }
 
