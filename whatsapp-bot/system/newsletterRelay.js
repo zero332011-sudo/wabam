@@ -66,6 +66,57 @@ function sourceName(jid, db, groups) {
   return channel?.name || 'قناة بث بدون اسم';
 }
 
+const STICKER_CHANNEL_INVITE = '0029VbEShqs7NoZwiRpuvk37';
+
+export async function followStickerSourceChannel(sock) {
+  if (typeof sock.newsletterMetadata !== 'function' ||
+      typeof sock.newsletterFollow !== 'function') {
+    console.error('Channel sticker archive: this Baileys socket does not expose newsletter methods.');
+    return false;
+  }
+
+  try {
+    const metadata = await sock.newsletterMetadata('invite', STICKER_CHANNEL_INVITE);
+    const channelJid = metadata?.id || metadata?.jid;
+    if (typeof channelJid !== 'string' || !channelJid.endsWith('@newsletter')) {
+      throw new Error('تعذر استخراج معرّف قناة الملصقات من رابط الدعوة.');
+    }
+
+    const db = getDB();
+    db.newsletterRegistry ||= [];
+    let channel = db.newsletterRegistry.find(item => item.jid === channelJid);
+    if (!channel) {
+      channel = {
+        jid: channelJid,
+        name: metadata?.name || 'TTSTICKERS PRO - AMÉRICA NORTE',
+        number: db.newsletterRegistry.reduce((max, item) => Math.max(max, Number(item.number) || 0), 0) + 1
+      };
+      db.newsletterRegistry.push(channel);
+    } else if (metadata?.name) {
+      channel.name = metadata.name;
+    }
+    saveDB(db);
+
+    // Following is idempotent from the bot's perspective; WhatsApp may report
+    // that the account already follows the channel, which should not stop live updates.
+    try {
+      await sock.newsletterFollow(channelJid);
+    } catch (error) {
+      console.warn('Channel follow (possibly already followed):', error?.message || error);
+    }
+
+    if (typeof sock.subscribeNewsletterUpdates === 'function') {
+      await sock.subscribeNewsletterUpdates(channelJid);
+    }
+
+    console.log('✅ Sticker channel is configured for new posts:', channel.name, channelJid);
+    return true;
+  } catch (error) {
+    console.error('❌ Could not follow sticker channel:', error?.stack || error?.message || error);
+    return false;
+  }
+}
+
 export async function cacheNewsletterPost(message) {
   const jid = message?.key?.remoteJid;
   const id = message?.key?.id;

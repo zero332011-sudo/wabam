@@ -7,7 +7,6 @@ import { spyMessage } from '../games/spy.js';
 import { getDB, getUser, saveDB } from '../database/db.js';
 import { rememberOwnerIdentity } from '../utils/permissions.js';
 import { animeMessage } from '../commands/anime.js';
-import { aiMessage } from '../system/ai.js';
 import { cacheIncomingMedia } from '../system/media.js';
 import { cacheNewsletterPost } from '../system/newsletterRelay.js';
 import { isMuted } from '../system/warnings.js';
@@ -36,6 +35,9 @@ export async function messageHandler(sock, update) {
     } catch (error) {
       console.error('Sticker/media archive:', error?.stack || error?.message || error);
     }
+
+    // Channel posts are archived above and must not enter normal chat command handling.
+    if (jid.endsWith('@newsletter')) continue;
 
     // Outgoing messages are archived above, but must not be processed as commands.
     if (m.key.fromMe) continue;
@@ -115,7 +117,6 @@ ${process.env.BOT_ROLE === 'relay' ? 'للتواصل مع المطور لربط 
       if (text && await animeMessage(sock, m, text)) continue;
       if (text && await xoMessage(sock, m, text)) continue;
       if (text && await guessMessage(sock, m, text)) continue;
-      if (text && await aiMessage(sock, m, text)) continue;
       if (text) await commandHandler(sock, m, text);
     } catch (error) { console.error('Message handler:', error); }
   }

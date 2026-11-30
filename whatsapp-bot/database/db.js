@@ -9,7 +9,7 @@ const defaults = () => ({
   users: {}, groups: {}, developers: [], ownerJids: [], botName: '', messageStats: {}, welcomedPrivate: [],
   communityAwards: { lastDailyRun: '', lastWeeklyRun: '', dailySent: {}, weeklySent: {} },
   muted: {}, blockedWords: [], blockedEmojis: [], blockedStickers: [], anime: {},
-  games: {}, marriages: {}, transfers: [], mediaCache: {}, stickerArchive: [], newsletterArchive: [], newsletterRegistry: [], relayGroups: [], aiConversations: {}, aiUsage: {}
+  games: {}, marriages: {}, transfers: [], mediaCache: {}, stickerArchive: [], newsletterArchive: [], newsletterRegistry: [], relayGroups: []
 });
 
 fs.mkdirSync(dir, { recursive: true });
@@ -18,7 +18,13 @@ let cache = null;
 
 function normalize(data = {}) {
   const base = defaults();
+  // Drop legacy AI conversation history and usage counters when loading old databases.
+  const { aiConversations: _legacyAiConversations, aiUsage: _legacyAiUsage, ...safeData } = data;
   const users = data.users || {};
+  const groups = data.groups || {};
+  for (const group of Object.values(groups)) {
+    if (group && typeof group === 'object') delete group.aiEnabled;
+  }
   // ترحيل الرتب القديمة من نظام 20 رتبة إلى نظام 50 رتبة مع الحفاظ على ترتيب الأعضاء.
   if (Number(data.schemaVersion || 1) < 2) {
     for (const user of Object.values(users)) {
@@ -36,8 +42,8 @@ function normalize(data = {}) {
     }
   }
   return {
-    ...base, ...data, schemaVersion: 3,
-    users, groups: data.groups || {},
+    ...base, ...safeData, schemaVersion: 3,
+    users, groups,
     developers: data.developers || [], ownerJids: data.ownerJids || [],
     botName: data.botName || '', messageStats: data.messageStats || {}, welcomedPrivate: data.welcomedPrivate || [],
     communityAwards: { ...base.communityAwards, ...(data.communityAwards || {}) },
@@ -48,8 +54,7 @@ function normalize(data = {}) {
     stickerArchive: Array.isArray(data.stickerArchive) ? data.stickerArchive.filter(item => item && typeof item.filePath === 'string' && typeof (item.sourceJid || item.channelJid) === 'string') : [],
     newsletterArchive: Array.isArray(data.newsletterArchive) ? data.newsletterArchive.filter(item => item && typeof item.channelJid === 'string' && typeof item.messageId === 'string') : [],
     newsletterRegistry: Array.isArray(data.newsletterRegistry) ? data.newsletterRegistry : [],
-    relayGroups: Array.isArray(data.relayGroups) ? data.relayGroups : [],
-    aiConversations: data.aiConversations || {}, aiUsage: data.aiUsage || {}
+    relayGroups: Array.isArray(data.relayGroups) ? data.relayGroups : []
   };
 }
 

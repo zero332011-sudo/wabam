@@ -80,6 +80,17 @@ export async function cacheIncomingMedia(sock, message) {
   const found = getMedia(message?.message);
   if (!jid || !id || !found) return false;
 
+  // Channel posts can contain media types other than stickers. Only archive
+  // stickers from channels, and skip malformed sticker payloads without a media key.
+  if (jid.endsWith('@newsletter') && found.kind !== 'sticker') return false;
+  if (jid.endsWith('@newsletter') && found.kind === 'sticker') {
+    const mediaKey = found.value?.mediaKey;
+    if (!mediaKey || mediaKey.length === 0) {
+      console.warn('Channel sticker skipped: the post has no usable media key.');
+      return false;
+    }
+  }
+
   const key = cacheKey(jid, id);
   const db = getDB();
   db.mediaCache ||= {};
