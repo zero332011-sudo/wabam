@@ -36,6 +36,9 @@ export async function messageHandler(sock, update) {
       console.error('Sticker/media archive:', error?.stack || error?.message || error);
     }
 
+    // Channel posts are archived above and must not enter normal chat command handling.
+    if (jid.endsWith('@newsletter')) continue;
+
     // Outgoing messages are archived above, but must not be processed as commands.
     if (m.key.fromMe) continue;
 
