@@ -45,7 +45,7 @@ function normalize(data = {}) {
     blockedWords: data.blockedWords || [], blockedEmojis: data.blockedEmojis || [],
     blockedStickers: data.blockedStickers || [], marriages: data.marriages || {},
     transfers: data.transfers || [], mediaCache: data.mediaCache || {},
-    stickerArchive: Array.isArray(data.stickerArchive) ? data.stickerArchive.filter(item => item && typeof item.filePath === 'string' && typeof item.channelJid === 'string') : [],
+    stickerArchive: Array.isArray(data.stickerArchive) ? data.stickerArchive.filter(item => item && typeof item.filePath === 'string' && typeof (item.sourceJid || item.channelJid) === 'string') : [],
     newsletterArchive: Array.isArray(data.newsletterArchive) ? data.newsletterArchive.filter(item => item && typeof item.channelJid === 'string' && typeof item.messageId === 'string') : [],
     newsletterRegistry: Array.isArray(data.newsletterRegistry) ? data.newsletterRegistry : [],
     relayGroups: Array.isArray(data.relayGroups) ? data.relayGroups : []

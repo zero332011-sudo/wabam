@@ -1,119 +1,91 @@
 import fs from 'node:fs/promises';
 import { getDB, saveDB } from '../database/db.js';
-import { getText } from '../utils/helpers.js';
 import { isDeveloper } from '../utils/permissions.js';
 import { sendPayload } from './media.js';
 
-const mediaKey = (jid, id) => String(jid) + ':' + String(id);
-
-export function cacheNewsletterPost(message) {
-  const jid = message?.key?.remoteJid;
-  const id = message?.key?.id;
-  if (!jid?.endsWith('@newsletter') || !id || !message?.message) return false;
-
-  const db = getDB();
-  db.newsletterRegistry ||= [];
-  db.newsletterArchive ||= [];
-
-  let channel = db.newsletterRegistry.find(item => item.jid === jid);
-  if (!channel) {
-    channel = { jid, name: '', number: db.newsletterRegistry.reduce((max, item) => Math.max(max, Number(item.number) || 0), 0) + 1 };
-    db.newsletterRegistry.push(channel);
+function stickerEntries(db) {
+  const byPath = new Map();
+  for (const item of db.stickerArchive || []) {
+    const sourceJid = item.sourceJid || item.channelJid || '';
+    if (!item.filePath || !sourceJid) continue;
+    byPath.set(item.filePath, { sourceJid, filePath: item.filePath, createdAt: Number(item.createdAt || 0), messageId: item.messageId || '' });
   }
+  for (const [key, record] of Object.entries(db.mediaCache || {})) {
+    if (record?.kind !== 'sticker' || !record.filePath) continue;
+    const sourceJid = record.sourceJid || key.slice(0, key.indexOf(':'));
+    if (!sourceJid) continue;
+    byPath.set(record.filePath, { sourceJid, filePath: record.filePath, createdAt: Number(record.createdAt || 0), messageId: record.messageId || '' });
+  }
+  return [...byPath.values()].sort((a, b) => a.createdAt - b.createdAt);
+}
 
-  if (db.newsletterArchive.some(item => item.channelJid === jid && item.messageId === id)) return true;
-
-  const key = mediaKey(jid, id);
-  const media = db.mediaCache?.[key];
-  const text = getText(message);
-  db.newsletterArchive.push({
-    channelJid: jid,
-    messageId: id,
-    text: text || '',
-    mediaKey: media?.filePath ? key : '',
-    createdAt: Number(message.messageTimestamp || 0) * 1000 || Date.now()
-  });
-
-  // Keep a bounded archive so the persistent host volume cannot grow without limit.
-  db.newsletterArchive.sort((a, b) => (a.createdAt || 0) - (b.createdAt || 0));
-  while (db.newsletterArchive.length > 500) db.newsletterArchive.shift();
+async function refreshGroups(sock, db) {
+  db.relayGroups ||= [];
+  let active = [];
+  try {
+    if (typeof sock.groupFetchAllParticipating === 'function') {
+      const result = await sock.groupFetchAllParticipating();
+      active = Object.entries(result || {}).map(([jid, meta]) => ({ jid, name: meta?.subject || meta?.name || db.groups?.[jid]?.name || '' }));
+    }
+  } catch (error) { console.error('Fetch participating groups:', error?.message || error); }
+  if (!active.length) {
+    for (const jid of Object.keys(db.groups || {})) {
+      try {
+        const meta = await sock.groupMetadata(jid);
+        active.push({ jid, name: meta?.subject || db.groups?.[jid]?.name || '' });
+      } catch {}
+    }
+  }
+  for (const item of active) {
+    let saved = db.relayGroups.find(x => x.jid === item.jid);
+    if (!saved) {
+      saved = { jid: item.jid, number: db.relayGroups.reduce((max, x) => Math.max(max, Number(x.number) || 0), 0) + 1, name: '' };
+      db.relayGroups.push(saved);
+    }
+    if (item.name) saved.name = item.name;
+    db.groups[item.jid] ||= {};
+    if (item.name) db.groups[item.jid].name = item.name;
+  }
   saveDB(db);
-  return true;
+  return active.map(item => db.relayGroups.find(x => x.jid === item.jid)).filter(Boolean).sort((a, b) => a.number - b.number);
 }
 
 async function refreshChannelNames(sock, db) {
   for (const channel of db.newsletterRegistry || []) {
     try {
       if (typeof sock.newsletterMetadata !== 'function') continue;
-      const metadata = await sock.newsletterMetadata('jid', channel.jid);
-      if (metadata?.name) channel.name = metadata.name;
-    } catch (error) {
-      console.error('Newsletter metadata:', channel.jid, error?.message || error);
-    }
+      const meta = await sock.newsletterMetadata('jid', channel.jid);
+      if (meta?.name) channel.name = meta.name;
+    } catch (error) { console.error('Newsletter metadata:', error?.message || error); }
   }
 }
 
-async function refreshGroups(sock, db) {
-  db.relayGroups ||= [];
-  let activeGroups = [];
-  try {
-    if (typeof sock.groupFetchAllParticipating === 'function') {
-      const result = await sock.groupFetchAllParticipating();
-      activeGroups = Object.entries(result || {}).map(([jid, metadata]) => ({
-        jid,
-        name: metadata?.subject || metadata?.name || db.groups?.[jid]?.name || ''
-      }));
-    }
-  } catch (error) {
-    console.error('Fetch participating groups:', error?.message || error);
-  }
-
-  if (!activeGroups.length) {
-    for (const jid of Object.keys(db.groups || {})) {
-      try {
-        const metadata = await sock.groupMetadata(jid);
-        activeGroups.push({ jid, name: metadata?.subject || db.groups?.[jid]?.name || '' });
-      } catch {}
-    }
-  }
-
-  for (const group of activeGroups) {
-    let saved = db.relayGroups.find(item => item.jid === group.jid);
-    if (!saved) {
-      saved = {
-        jid: group.jid,
-        number: db.relayGroups.reduce((max, item) => Math.max(max, Number(item.number) || 0), 0) + 1,
-        name: ''
-      };
-      db.relayGroups.push(saved);
-    }
-    if (group.name) saved.name = group.name;
-    db.groups[group.jid] ||= {};
-    if (group.name) db.groups[group.jid].name = group.name;
-  }
-  saveDB(db);
-  return activeGroups.map(group => db.relayGroups.find(item => item.jid === group.jid)).filter(Boolean)
-    .sort((a, b) => a.number - b.number);
+function sourceName(jid, db, groups) {
+  if (jid.endsWith('@g.us')) return groups.find(x => x.jid === jid)?.name || db.groups?.[jid]?.name || 'مجموعة بدون اسم';
+  const channel = (db.newsletterRegistry || []).find(x => x.jid === jid);
+  return channel?.name || 'قناة بث بدون اسم';
 }
 
-function channelPosts(db, channelJid) {
-  return (db.newsletterArchive || [])
-    .filter(item => item.channelJid === channelJid)
-    .sort((a, b) => (b.createdAt || 0) - (a.createdAt || 0));
-}
-
-function channelLabel(channel) {
-  return channel.name || channel.jid;
+export async function cacheNewsletterPost(message) {
+  const jid = message?.key?.remoteJid;
+  const id = message?.key?.id;
+  if (!jid?.endsWith('@newsletter') || !id || !message?.message) return false;
+  const db = getDB();
+  db.newsletterRegistry ||= [];
+  if (!db.newsletterRegistry.some(x => x.jid === jid)) {
+    db.newsletterRegistry.push({ jid, name: '', number: db.newsletterRegistry.reduce((max, x) => Math.max(max, Number(x.number) || 0), 0) + 1 });
+    saveDB(db);
+  }
+  return true;
 }
 
 export async function newsletterRelayCommand(sock, message, text) {
   const jid = message.key.remoteJid;
   const sender = message.key.participant || jid;
   const args = text.trim().split(/\s+/).slice(1);
-
   if (!text.trim().startsWith('.ملصق')) return false;
   if (!isDeveloper(sender)) {
-    await sock.sendMessage(jid, { text: '⛔ أمر نقل منشورات القنوات للمطورين فقط.' });
+    await sock.sendMessage(jid, { text: '⛔ أمر تجميع الملصقات للمطورين فقط.' });
     return true;
   }
   if (!jid.endsWith('@s.whatsapp.net') && !jid.endsWith('@lid')) {
@@ -122,105 +94,68 @@ export async function newsletterRelayCommand(sock, message, text) {
   }
 
   const db = getDB();
+  db.stickerArchive ||= [];
   db.newsletterRegistry ||= [];
-  db.newsletterArchive ||= [];
   db.relayGroups ||= [];
   await refreshChannelNames(sock, db);
   const groups = await refreshGroups(sock, db);
-  const channels = [...db.newsletterRegistry].sort((a, b) => a.number - b.number);
+  const stickers = stickerEntries(db);
+  const counts = new Map();
+  for (const item of stickers) counts.set(item.sourceJid, (counts.get(item.sourceJid) || 0) + 1);
 
-  if (args.length === 0) {
-    const channelLines = channels.length
-      ? channels.map(channel => {
-          const count = channelPosts(db, channel.jid).length;
-          return `📡 ${channel.number}. ${channelLabel(channel)} — ${count} منشور محفوظ`;
-        })
-      : ['لا توجد قنوات محفوظة حتى الآن. يجب أن تصل منشورات القناة إلى البوت أولًا.'];
+  if (args.length === 0 || args[0] === 'تحديث') {
+    const sourceJids = [...new Set(stickers.map(x => x.sourceJid))];
+    const sourceLines = sourceJids.length
+      ? sourceJids.map((source, index) => '📥 ' + (index + 1) + '. ' + sourceName(source, db, groups) + ' — ' + counts.get(source) + ' ملصق')
+      : ['لا توجد ملصقات محفوظة حاليًا.'];
     const groupLines = groups.length
-      ? groups.map(group => `👥 ${group.number}. ${group.name || 'مجموعة بدون اسم'}`)
-      : ['لا توجد مجموعات نشطة تمكّن البوت من الوصول إليها.'];
-    await sock.sendMessage(jid, {
-      text: [
-        '🎴 WABAM — نقل منشورات القنوات',
-        '',
-        '📡 القنوات التي وصلت منها منشورات:',
-        ...channelLines,
-        '',
-        '📬 المجموعات المتاح الإرسال إليها:',
-        ...groupLines,
-        '',
-        '📌 عرض منشورات قناة: .ملصق رقم-القناة',
-        '📤 إرسال منشور: .ملصق رقم-القناة رقم-المنشور رقم-المجموعة',
-        'مثال: .ملصق 1 2 3'
-      ].join('\n')
-    });
+      ? groups.map(group => '👥 ' + group.number + '. ' + (group.name || 'مجموعة بدون اسم'))
+      : ['لا توجد مجموعات نشطة يمكن الإرسال إليها.'];
+    await sock.sendMessage(jid, { text: [
+      '🎴 WABAM — جامع الملصقات', '',
+      '📦 إجمالي الملصقات المحفوظة: ' + stickers.length,
+      '📥 مصادر الملصقات:', ...sourceLines, '',
+      '📬 اختر مجموعة الإرسال:', ...groupLines, '',
+      '📤 لإرسال كل الملصقات إلى مجموعة: .ملصق رقم-المجموعة',
+      'مثال: .ملصق 2',
+      '🔄 لتحديث القوائم: .ملصق تحديث'
+    ].join('\n') });
     return true;
   }
 
-  const channelNumber = Number(args[0]);
-  if (!Number.isInteger(channelNumber) || channelNumber < 1) {
-    await sock.sendMessage(jid, { text: '⚠️ اكتب رقم القناة الظاهر في القائمة. مثال: .ملصق 1' });
+  if (args.length !== 1 || !/^\d+$/.test(args[0])) {
+    await sock.sendMessage(jid, { text: '⚠️ الصيغة: .ملصق رقم-المجموعة — لإرسال كل الملصقات المحفوظة.' });
     return true;
   }
-  const channel = channels.find(item => Number(item.number) === channelNumber);
-  if (!channel) {
-    await sock.sendMessage(jid, { text: '❌ رقم القناة غير موجود. اكتب .ملصق لعرض القائمة.' });
-    return true;
-  }
-
-  const posts = channelPosts(db, channel.jid);
-  if (args.length === 1) {
-    if (!posts.length) {
-      await sock.sendMessage(jid, { text: '📭 لا توجد منشورات محفوظة لهذه القناة حتى الآن.' });
-      return true;
-    }
-    const lines = posts.slice(0, 20).map((post, index) => {
-      const media = post.mediaKey ? db.mediaCache?.[post.mediaKey] : null;
-      const type = media?.kind === 'sticker' ? '🎴 ملصق' : media ? '📎 وسائط' : '📝 نص';
-      const preview = (post.text || '').replace(/\s+/g, ' ').slice(0, 65);
-      return `${index + 1}. ${type}${preview ? ' — ' + preview : ''}`;
-    });
-    await sock.sendMessage(jid, {
-      text: `📡 منشورات قناة: ${channelLabel(channel)}\n\n${lines.join('\n')}\n\n📤 للإرسال: .ملصق ${channel.number} رقم-المنشور رقم-المجموعة`
-    });
-    return true;
-  }
-
-  if (args.length !== 3 || !/^\d+$/.test(args[1]) || !/^\d+$/.test(args[2])) {
-    await sock.sendMessage(jid, { text: '⚠️ الصيغة: .ملصق رقم-القناة رقم-المنشور رقم-المجموعة' });
-    return true;
-  }
-  const postNumber = Number(args[1]);
-  const groupNumber = Number(args[2]);
-  const post = posts[postNumber - 1];
-  const group = groups.find(item => Number(item.number) === groupNumber);
-  if (!post) {
-    await sock.sendMessage(jid, { text: '❌ رقم المنشور غير موجود. اعرض منشورات القناة بالأمر .ملصق ' + channel.number });
-    return true;
-  }
+  const group = groups.find(x => Number(x.number) === Number(args[0]));
   if (!group) {
     await sock.sendMessage(jid, { text: '❌ رقم المجموعة غير موجود أو أن البوت لم يعد عضوًا فيها. اكتب .ملصق لتحديث القائمة.' });
     return true;
   }
-
-  try {
-    const media = post.mediaKey ? db.mediaCache?.[post.mediaKey] : null;
-    if (media?.filePath) {
-      const buffer = await fs.readFile(media.filePath);
-      const sent = await sendPayload(sock, group.jid, { ...media, caption: post.text || media.caption || '' }, buffer);
-      if (!sent) throw new Error('نوع الوسائط غير مدعوم');
-    } else if (post.text) {
-      await sock.sendMessage(group.jid, { text: post.text });
-    } else {
-      await sock.sendMessage(jid, { text: '⚠️ المنشور محفوظ لكن محتواه غير مدعوم أو لم تعد وسائطه متاحة.' });
-      return true;
-    }
-    await sock.sendMessage(jid, {
-      text: `✅ تم نسخ المنشور وإرساله إلى المجموعة.\n📡 القناة: ${channelLabel(channel)}\n📬 المجموعة: ${group.name || group.jid}\n🔢 المنشور: ${postNumber}`
-    });
-  } catch (error) {
-    console.error('Newsletter relay:', error?.message || error);
-    await sock.sendMessage(jid, { text: '❌ تعذر إرسال المنشور. قد تكون وسائطه غير متاحة أو نوعه غير مدعوم.' });
+  if (!stickers.length) {
+    await sock.sendMessage(jid, { text: '📭 لا توجد ملصقات محفوظة للإرسال.' });
+    return true;
   }
+
+  let sent = 0;
+  let skipped = 0;
+  for (const item of stickers) {
+    try {
+      const buffer = await fs.readFile(item.filePath);
+      await sendPayload(sock, group.jid, { kind: 'sticker' }, buffer);
+      sent++;
+      await new Promise(resolve => setTimeout(resolve, 250));
+    } catch (error) {
+      skipped++;
+      console.error('Sticker relay:', item.filePath, error?.message || error);
+    }
+  }
+  await sock.sendMessage(jid, { text: [
+    '✅ انتهى إرسال الملصقات.',
+    '📬 المجموعة: ' + (group.name || group.jid),
+    '🎴 تم الإرسال: ' + sent,
+    '⚠️ تعذر إرسالها: ' + skipped,
+    '📦 إجمالي المحفوظ: ' + stickers.length
+  ].join('\n') });
   return true;
 }

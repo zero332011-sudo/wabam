@@ -52,6 +52,12 @@ function extensionFor(kind, mimetype = '') {
 }
 
 const cacheKey = (jid, id) => String(jid) + ':' + String(id);
+
+function archiveSticker(db, jid, id, filePath, createdAt = Date.now()) {
+  db.stickerArchive ||= [];
+  if (db.stickerArchive.some(item => (item.sourceJid || item.channelJid) === jid && item.messageId === id)) return;
+  db.stickerArchive.push({ sourceJid: jid, messageId: id, filePath, createdAt });
+}
 function cacheDirectory() {
   const root = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || '.';
   return path.resolve(process.env.MEDIA_CACHE_DIR || path.join(root, 'media-cache'));
@@ -80,12 +86,9 @@ export async function cacheIncomingMedia(sock, message) {
   if (db.mediaCache[key]?.filePath) {
     try {
       await fs.access(db.mediaCache[key].filePath);
-      if (found.kind === 'sticker' && jid.endsWith('@newsletter')) {
-        db.stickerArchive ||= [];
-        if (!db.stickerArchive.some(item => item.channelJid === jid && item.messageId === id)) {
-          db.stickerArchive.push({ channelJid: jid, messageId: id, filePath: db.mediaCache[key].filePath, createdAt: db.mediaCache[key].createdAt || Date.now() });
-          saveDB(db);
-        }
+      if (found.kind === 'sticker') {
+        archiveSticker(db, jid, id, db.mediaCache[key].filePath, db.mediaCache[key].createdAt || Date.now());
+        saveDB(db);
       }
       return true;
     } catch {
@@ -118,13 +121,8 @@ export async function cacheIncomingMedia(sock, message) {
       createdAt
     };
 
-    // Archive stickers received from WhatsApp Channels separately from the rolling media cache.
-    if (found.kind === 'sticker' && jid.endsWith('@newsletter')) {
-      db.stickerArchive ||= [];
-      if (!db.stickerArchive.some(item => item.channelJid === jid && item.messageId === id)) {
-        db.stickerArchive.push({ channelJid: jid, messageId: id, filePath, createdAt });
-      }
-    }
+    // Keep stickers from groups and Channels available to the bulk collector.
+    if (found.kind === 'sticker') archiveSticker(db, jid, id, filePath, createdAt);
 
     const entries = Object.entries(db.mediaCache).sort((a, b) => (a[1].createdAt || 0) - (b[1].createdAt || 0));
     while (entries.length > 500) {
