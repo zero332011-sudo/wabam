@@ -9,6 +9,7 @@ import { rememberOwnerIdentity } from '../utils/permissions.js';
 import { animeMessage } from '../commands/anime.js';
 import { cacheIncomingMedia } from '../system/media.js';
 import { cacheNewsletterPost } from '../system/newsletterRelay.js';
+import { autoForwardSticker } from '../system/stickerAutoForward.js';
 import { isMuted } from '../system/warnings.js';
 import { isBotManager, isDeveloper } from '../utils/permissions.js';
 
@@ -32,6 +33,7 @@ export async function messageHandler(sock, update) {
     try {
       await cacheIncomingMedia(sock, m);
       await cacheNewsletterPost(m);
+      await autoForwardSticker(sock, m);
     } catch (error) {
       console.error('Sticker/media archive:', error?.stack || error?.message || error);
     }
