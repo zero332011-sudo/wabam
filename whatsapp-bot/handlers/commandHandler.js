@@ -10,6 +10,7 @@ import { marriageCommand } from '../system/marriage.js';
 import { createBroadcast } from '../system/broadcast.js';
 import { isDeveloper } from '../utils/permissions.js';
 import { newsletterRelayCommand } from '../system/newsletterRelay.js';
+import { aiCommand } from '../commands/ai.js';
 
 export async function commandHandler(sock, m, text) {
   if (!text.startsWith('.')) return false;
@@ -45,6 +46,7 @@ export async function commandHandler(sock, m, text) {
 
   const handlers = [
     () => newsletterRelayCommand(sock, m, text),
+    () => aiCommand(sock, m, text),
     () => adminCommand(sock, m, text),
     () => moderationCommand(sock, m, text),
     () => ownerTools(sock, m, text),
