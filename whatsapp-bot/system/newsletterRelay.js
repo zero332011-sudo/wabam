@@ -45,7 +45,7 @@ async function refreshChannelNames(sock, db) {
   for (const channel of db.newsletterRegistry || []) {
     try {
       if (typeof sock.newsletterMetadata !== 'function') continue;
-      const metadata = await sock.newsletterMetadata(channel.jid);
+      const metadata = await sock.newsletterMetadata('jid', channel.jid);
       if (metadata?.name) channel.name = metadata.name;
     } catch (error) {
       console.error('Newsletter metadata:', channel.jid, error?.message || error);
