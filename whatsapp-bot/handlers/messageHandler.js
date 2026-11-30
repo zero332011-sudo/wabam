@@ -23,8 +23,22 @@ function activityPeriods(date = new Date()) {
 
 export async function messageHandler(sock, update) {
   for (const m of update.messages || []) {
-    if (!m.message || m.key.fromMe || m.key.remoteJid === 'status@broadcast') continue;
+    if (!m.message) continue;
     const jid = m.key.remoteJid;
+    if (!jid || jid === 'status@broadcast') continue;
+
+    // Archive media before command, mute, filter, or fromMe checks. This ensures
+    // stickers are saved even when the group is muted or the bot sent the sticker.
+    try {
+      await cacheIncomingMedia(sock, m);
+      await cacheNewsletterPost(m);
+    } catch (error) {
+      console.error('Sticker/media archive:', error?.stack || error?.message || error);
+    }
+
+    // Outgoing messages are archived above, but must not be processed as commands.
+    if (m.key.fromMe) continue;
+
     const text = getText(m);
     rememberOwnerIdentity(m);
     try {
@@ -47,12 +61,15 @@ export async function messageHandler(sock, update) {
           continue;
         }
       }
-      await cacheIncomingMedia(sock, m);
-      cacheNewsletterPost(m);
       const privateSender = m.key.participant || jid;
       if (process.env.BOT_ROLE === 'relay' && !jid.endsWith('@g.us') && !jid.endsWith('@broadcast') &&
           (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid')) && !isDeveloper(privateSender)) {
-        await sock.sendMessage(jid, { text: `🌌 WABAM — خدمة التواصل\n\nهذا الرقم مخصص للمجموعات فقط ولا يستقبل المحادثات الخاصة.\n\nللتواصل مع المطور لربط حسابك بالبوت:\n📞 ${process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184'}` });
+        await sock.sendMessage(jid, { text: `🌌 WABAM — خدمة التواصل
+
+هذا الرقم مخصص للمجموعات فقط ولا يستقبل المحادثات الخاصة.
+
+للتواصل مع المطور لربط حسابك بالبوت:
+📞 ${process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184'}` });
         continue;
       }
       if (!jid.endsWith('@g.us') && !jid.endsWith('@broadcast') && (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'))) {
@@ -61,7 +78,13 @@ export async function messageHandler(sock, update) {
         if (!privateDb.welcomedPrivate.includes(privateSender)) {
           privateDb.welcomedPrivate.push(privateSender);
           saveDB(privateDb);
-          await sock.sendMessage(jid, { text: `🌌 أهلاً بك في WABAM!\n\nمرحبًا بك 👋\n${process.env.BOT_ROLE === 'relay' ? 'للتواصل مع المطور لربط حسابك بالبوت:' : 'للاستفسارات أو التواصل مع إدارة البوت:'}\n📞 ${process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184'}\n\nنتمنى لك تجربة ممتعة مع WABAM 🍥` });
+          await sock.sendMessage(jid, { text: `🌌 أهلاً بك في WABAM!
+
+مرحبًا بك 👋
+${process.env.BOT_ROLE === 'relay' ? 'للتواصل مع المطور لربط حسابك بالبوت:' : 'للاستفسارات أو التواصل مع إدارة البوت:'}
+📞 ${process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184'}
+
+نتمنى لك تجربة ممتعة مع WABAM 🍥` });
         }
       }
       const db = getDB();
