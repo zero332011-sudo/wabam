@@ -57,8 +57,12 @@ function normalize(data = {}) {
 export function getDB() {
   if (cache) return cache;
   try {
-    cache = normalize(JSON.parse(fs.readFileSync(file, 'utf8')));
-    if (cache.schemaVersion === 2) {
+    const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
+    cache = normalize(stored);
+    const hasLegacyStickerData = ['blockedStickers', 'stickerArchive', 'newsletterArchive', 'newsletterRegistry', 'relayGroups']
+      .some(key => Object.prototype.hasOwnProperty.call(stored, key)) ||
+      Object.values(stored.mediaCache || {}).some(record => record?.kind === 'sticker');
+    if (cache.schemaVersion !== Number(stored.schemaVersion || 1) || hasLegacyStickerData) {
       fs.writeFileSync(file, JSON.stringify(cache, null, 2));
     }
   } catch (error) {
