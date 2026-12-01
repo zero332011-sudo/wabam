@@ -190,6 +190,26 @@ export async function stopWhatsApp() {
   await Promise.all(numbers.map(stopOne));
   return numbers.length > 0;
 }
+
+export async function resetAllWhatsAppSessions(config = activeConfig) {
+  if (!config) throw new Error('إعدادات WABAM غير جاهزة.');
+  const numbers = [...new Set([
+    ...Object.keys(readStore(config).instances),
+    ...children.keys()
+  ])];
+  await Promise.all(numbers.map(stopOne));
+
+  const whatsappDir = path.resolve(config.dataDir, 'whatsapp');
+  await fs.promises.rm(path.join(whatsappDir, 'instances'), { recursive: true, force: true });
+  await fs.promises.rm(path.join(whatsappDir, 'auth_info_baileys'), { recursive: true, force: true });
+  await mkdir(path.join(whatsappDir, 'instances'), { recursive: true });
+  writeStore({ primaryNumber: '', instances: {} }, config);
+
+  pairingChats.clear();
+  logs.clear();
+  return numbers.length;
+}
+
 export async function restartWhatsApp(config = activeConfig) {
   const store = readStore(config);
   const numbers = Object.keys(store.instances);
