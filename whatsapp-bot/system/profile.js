@@ -1,4 +1,4 @@
-import { getUser } from '../database/db.js';
+import { getDB, getUser, saveDB } from '../database/db.js';
 import { ranks } from '../config/settings.js';
 import { isDeveloper } from '../utils/permissions.js';
 
@@ -31,7 +31,6 @@ export async function sendProfile(sock, message, target) {
 }
 
 export function updateNickname(jid, nickname) {
-  const { getDB, saveDB } = require('../database/db.js');
   const db = getDB();
   db.users[jid] ||= { jid, nickname: 'عضو جديد', rank: 1, bank: 40, wallet: 0, hearts: 3, warnings: 0 };
   db.users[jid].nickname = nickname;
