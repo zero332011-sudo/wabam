@@ -2,7 +2,7 @@ import { Bot, InlineKeyboard } from 'grammy';
 import fs from 'node:fs';
 import path from 'node:path';
 import { config } from './config.js';
-import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppInstances, setPrimaryWhatsApp, setPairingNotifier, startWhatsApp, stopWhatsApp, restartWhatsApp, unlinkWhatsApp } from './process-manager.js';
+import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppInstances, setPrimaryWhatsApp, setPairingNotifier, startWhatsApp, stopWhatsApp, restartWhatsApp, unlinkWhatsApp, resetAllWhatsAppSessions } from './process-manager.js';
 
 const bot = new Bot(config.token);
 
@@ -243,6 +243,7 @@ const whatsappKeyboard = () => new InlineKeyboard()
   .text('⭐ اختيار الرقم الأساسي', 'wa:primary:choose').row()
   .text('📊 الحالة', 'wa:status').text('📜 السجلات', 'wa:logs').row()
   .text('⏹ إيقاف الكل', 'wa:stop').text('🔄 إعادة تشغيل الكل', 'wa:restart').row()
+  .text('🧹 مسح كل الجلسات', 'wa:reset').row()
   .text('↩️ لوحة الإدارة', 'admin:home');
 const whatsappNumbersKeyboard = (items, prefix = 'wa:primary:set:') => {
   const kb = new InlineKeyboard();
@@ -999,6 +1000,25 @@ bot.callbackQuery('wa:stop', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
   await ctx.reply(await stopWhatsApp() ? '⏹ تم إيقاف جميع أرقام واتساب.' : 'ℹ️ لا توجد أرقام تعمل حاليًا.', { reply_markup: whatsappKeyboard() });
+});
+
+bot.callbackQuery('wa:reset', async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  await ctx.reply(
+    '⚠️ تأكيد مسح جميع جلسات واتساب؟\\nسيتم إيقاف كل الأرقام وحذف بيانات تسجيل الدخول المحفوظة وسجل الأرقام المرتبطة. لن تُحذف مكتبة الأنمي أو قاعدة بياناتها. ستحتاج إلى ربط الأرقام من جديد.',
+    { reply_markup: new InlineKeyboard().text('🧹 نعم، امسح كل الجلسات', 'wa:reset:confirm').text('❌ إلغاء', 'admin:whatsapp') }
+  );
+});
+bot.callbackQuery('wa:reset:confirm', async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  try {
+    const count = await resetAllWhatsAppSessions(config);
+    await ctx.reply('✅ اكتملت إعادة ضبط جلسات واتساب. تم مسح بيانات الجلسات وسجل الأرقام (' + count + ' رقم). اربط الأرقام من جديد من زر «ربط رقم واتساب».', { reply_markup: whatsappKeyboard() });
+  } catch (error) {
+    await ctx.reply('❌ تعذر إكمال مسح الجلسات: ' + (error?.message || error), { reply_markup: whatsappKeyboard() });
+  }
 });
 
 bot.on('message', async ctx => {
