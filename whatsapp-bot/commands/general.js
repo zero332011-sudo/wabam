@@ -4,6 +4,8 @@ import { ranks, config } from '../config/settings.js';
 import { isDeveloper, hasRankPermission, isOwner } from '../utils/permissions.js';
 import { showMedia } from '../system/media.js';
 import { getPrayerSchedule } from '../system/prayer.js';
+import { sendProfile } from '../system/profile.js';
+import { consumeInfoAccess } from '../system/infoAccess.js';
 function formatPrayerTime(value) {
   const [h, m] = String(value).slice(0, 5).split(':').map(Number);
   const suffix = h >= 12 ? 'مساءً' : 'صباحًا';
@@ -46,13 +48,15 @@ const mainMenu = () => menuFrame('القائمة الرئيسية', 'أوامر 
   { icon: '💍', title: 'الترفيه', lines: ['💍 .زواج — اختيار عضوين', '💔 .طلاق — اختيار عضوين', '📊 .احصائيات — إحصائيات الجروب'] },
   { icon: '🕌', title: 'الصلاة', lines: ['🌅 .صلاه — مواقيت سوهاج'] },
   { icon: '🍥', title: 'الأنمي', lines: ['🍥 .انمي — مكتبة الأنمي'] },
-  { icon: '🏅', title: 'الرتب', lines: ['🏅 .ترقيه — ترقية عضو برقم الرتبة من 1 إلى 50\n┊ 📜 .الرتب — عرض الرتب الخمسين'] }
+  { icon: '🏅', title: 'الرتب', lines: ['🏅 .ترقيه — ترقية عضو برقم الرتبة من 1 إلى 50\n┊ 📜 .الرتب — عرض الرتب العشر تحت الإمبراطور\n┊ ⭐ .رتبتي — عرض رتبتك ونقاطك'] },
+  { icon: '📈', title: 'التفاعل والإنجازات', lines: ['⭐ .نقاطي — نقاط خبرتك', '🏆 .متصدرين — أفضل 10 أعضاء نشاطًا', '🎖️ .انجازاتي — إنجازاتك', '🎁 .مكافأة — مكافأة يومية'] },
+  { icon: '🛡️', title: 'المجموعة', lines: ['📜 .قوانين — عرض قوانين المجموعة', '🔎 .كشف — معلومات عضو بالرد أو المنشن', '🚫 .ممنوعات — قائمة الكلمات والرموز الممنوعة', '🍥 .سؤال — سؤال أنمي', '👋 .ترحيب تشغيل/إيقاف — إعداد الترحيب', '🔗 .رابط — رابط دعوة المشرفين', '🧹 .تنظيف — حذف آخر رسائل WABAM'] }
 ]);
 
 const gamesMenu = () => menuFrame('قائمة الألعاب', 'التحديات والترفيه', [
-  { icon: '🎮', title: 'الألعاب المتاحة', lines: ['🎯 .خمن — تخمين شخصية أنمي خلال 30 ثانية', '❎ .xo — لعبة إكس أو بين عضوين', '🕵️ .الجاسوس — لعبة اكتشاف الجاسوس (تسجيل دقيقة + 5 دقائق تصويت)'] },
+  { icon: '🎮', title: 'الألعاب المتاحة', lines: ['🎯 .خمن — اكتب اسم شخصية الأنمي من التلميح', '❎ .اكس — لعبة إكس أو بين عضوين'] },
   { icon: '🏆', title: 'الجوائز', lines: ['🏆 جائزة الفوز في كل لعبة: 20 ج', '❤️ القلوب خاصة بلعبة التخمين فقط'] },
-  { icon: '✋', title: 'طريقة المشاركة', lines: ['✋ أرسل «تم» أو استخدم المنشن/الرد', '🕵️ في الجاسوس: .تصويت رقم ثم .كلمه رقم'] }
+  { icon: '✋', title: 'طريقة المشاركة', lines: ['✋ اكتب «تم» للانضمام بعد منشنك في دعوة اللعبة', '💥 بعد الإجابة الصحيحة يختار الفائز لاعبًا ليخسر قلبًا واحدًا'] }
 ]);
 
 export async function generalCommand(sock, m, text) {
@@ -94,9 +98,9 @@ export async function generalCommand(sock, m, text) {
     }
     await sock.sendMessage(jid, { text: menuFrame('لوحة المطور', 'أوامر الإدارة والتحكم', [
       { icon: '👑', title: 'إدارة المطورين', lines: ['👨‍💻 .اضافه مطور @عضو'] },
-      { icon: '🧩', title: 'إدارة المحتوى', lines: ['🚫 .اضافه كلمه كلمة | .حذف كلمه كلمة', '😀 .اضافه ايموجي 😀 | .حذف ايموجي 😀'] },
-      { icon: '🛡️', title: 'إدارة المجموعة', lines: ['🔇 .كتم-@عضو | 🔊 .فك كتم-@عضو | 🚪 .طرد-@عضو', '🔒 .كتمل الجروب | 🔓 .فك الجروب', '📢 .منشن 1-10 @عضو — تكرار الإشارة داخل المجموعة'] },
-      { icon: '⚙️', title: 'إعدادات البوت', lines: ['🖼️ .عرض — إعادة إرسال الوسائط المحفوظة', '✏️ .اسم الاسم الجديد — تغيير اسم البوت'] }
+      { icon: '🧩', title: 'إدارة المحتوى والقوانين', lines: ['🚫 .اضافه كلمه كلمة | .حذف كلمه كلمة', '😀 .اضافه ايموجي 😀 | .حذف ايموجي 😀', '📜 .قوانين تعديل قانون 1 | قانون 2 — تعديل قوانين الجروب', '♻️ .قوانين افتراضي — استرجاع القوانين الافتراضية'] },
+      { icon: '🛡️', title: 'إدارة المجموعة', lines: ['🔇 .كتم-@عضو | 🔊 .فك كتم-@عضو | 🚪 .طرد-@عضو', '🔒 .كتمل الجروب | 🔓 .فك الجروب', '📢 .منشن — منشن جماعي لكل أعضاء الجروب', '📜 .قوانين تعديل ... — تخصيص قوانين الجروب'] },
+      { icon: '⚙️', title: 'إعدادات البوت', lines: ['🖼️ .عرض — إعادة إرسال الوسائط المحفوظة', '✏️ .اسم الاسم الجديد — تغيير اسم البوت', '📜 .قوانين تعديل قانون 1 | قانون 2 — تعديل القوانين داخل الجروب'] }
     ]) });
     return true;
   }
@@ -179,8 +183,18 @@ export async function generalCommand(sock, m, text) {
   }
 
   if (cmd === '.معلومات') {
+    if (jid.endsWith('@g.us')) {
+      const target = getTargetJid(m);
+      if (!target) {
+        await sock.sendMessage(jid, { text: '👤 استخدم .معلومات بالرد على رسالة العضو أو مع منشن له.' }, { quoted: m });
+        return true;
+      }
+      await sendProfile(sock, m, target);
+      return true;
+    }
+
     if (!jid.endsWith('@s.whatsapp.net') && !jid.endsWith('@lid')) {
-      await sock.sendMessage(jid, { text: '📩 أمر .معلومات يعمل في الخاص فقط. أرسل للبوت: .معلومات الرقم' }, { quoted: m });
+      await sock.sendMessage(jid, { text: '📩 استخدم أمر .معلومات في الخاص مع رقم الهاتف المطلوب.' }, { quoted: m });
       return true;
     }
 
@@ -189,12 +203,17 @@ export async function generalCommand(sock, m, text) {
     if (number.startsWith('00')) number = number.slice(2);
     else if (number.startsWith('0')) number = '20' + number.slice(1);
     if (!/^\d{8,15}$/.test(number)) {
-      await sock.sendMessage(jid, { text: '⚠️ اكتب رقمًا صحيحًا بعد الأمر.\nمثال: .معلومات 2010xxxxxxxx' }, { quoted: m });
+      await sock.sendMessage(jid, { text: '⚠️ اكتب رقم واتساب الدولي بعد الأمر.\nمثال: .معلومات 2010xxxxxxxx' }, { quoted: m });
+      return true;
+    }
+
+    if (!isDeveloper(sender) && !consumeInfoAccess(sender)) {
+      await sock.sendMessage(jid, { text: '🔒 أمر المعلومات في الخاص يحتاج كود استخدام لمرة واحدة.\n👨‍💻 تواصل مع المطور للحصول على كود خاص بك.' }, { quoted: m });
       return true;
     }
 
     if (typeof sock.onWhatsApp !== 'function') {
-      await sock.sendMessage(jid, { text: '❌ فحص أرقام واتساب غير متاح حاليًا في اتصال البوت.' });
+      await sock.sendMessage(jid, { text: '❌ فحص أرقام واتساب غير متاح حاليًا.' });
       return true;
     }
 
@@ -205,34 +224,31 @@ export async function generalCommand(sock, m, text) {
         await sock.sendMessage(jid, { text: `❌ الرقم +${number} لا يظهر كحساب واتساب متاح.` }, { quoted: m });
         return true;
       }
-
       const target = account.jid;
       const targetNumber = target.split('@')[0].split(':')[0].replace(/\D/g, '') || number;
       const savedEntry = Object.entries(db.users || {}).find(([key]) =>
         key.split('@')[0].split(':')[0].replace(/\D/g, '') === targetNumber
       );
       const savedUser = savedEntry?.[1];
+      const developer = isDeveloper(target);
       const lines = [
-        '🔎 معلومات الرقم',
-        '━━━━━━━━━━━━━━',
+        '🔎 ═══ معلومات واتساب ═══',
         '📱 الرقم: +' + targetNumber,
         '🟢 حساب واتساب: موجود',
-        '🆔 المعرف: ' + target
+        '🆔 معرف واتساب: ' + target,
+        '👑 الصفة: ' + (developer ? 'المطور 👑' : 'عضو')
       ];
       if (savedUser) {
-        const developer = isDeveloper(target);
-        const rank = developer ? 'الإمبراطور 👑' : (ranks[Number(savedUser.rank)] || 'غير محددة');
         lines.push(
           '━━━━━━━━━━━━━━',
-          '🌌 بطاقة WABAM المحفوظة',
+          '🌌 بطاقة WABAM',
           '🏷️ اللقب: ' + (savedUser.nickname || 'عضو'),
-          '👑 الرتبة: ' + rank,
-          '⭐ XP: ' + (savedUser.xp || 0)
+          '👑 الرتبة: ' + (developer ? 'المطور 👑' : (ranks[Number(savedUser.rank)] || 'غير محددة')),
+          '⭐ نقاط الخبرة: ' + Number(savedUser.xp || 0)
         );
       } else {
-        lines.push('ℹ️ لا توجد بطاقة عضوية محفوظة لهذا الرقم في قاعدة بيانات WABAM.');
+        lines.push('ℹ️ لا توجد بطاقة عضوية محفوظة لهذا الرقم في WABAM.');
       }
-
       let picture = null;
       try { picture = await sock.profilePictureUrl(target, 'image'); } catch {}
       const response = lines.join('\n');

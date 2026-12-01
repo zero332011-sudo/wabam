@@ -8,6 +8,7 @@ import { config } from './config/settings.js';
 import { startPrayerSystem } from './system/prayer.js';
 import { startCommunityAwards } from './system/communityAwards.js';
 import { startBroadcastReceiver } from './system/broadcast.js';
+import { trackBotMessages } from './system/messageTracker.js';
 
 const PAIRING_DELAY_MS = 5_000;
 const PAIRING_RETRY_DELAY_MS = 10_000;
@@ -63,6 +64,7 @@ async function startBot() {
         return originalSendMessage(jid, content, options);
       };
     }
+    trackBotMessages(sock);
     startBroadcastReceiver(sock, {
       dataDir: process.env.DATA_DIR || '.',
       instanceNumber,
@@ -116,48 +118,43 @@ async function startBot() {
     });
 
     // ترحيب موسّع: صورة العضو الجديد + منشن جماعي لكل أعضاء المجموعة.
+    // رسالة ترحيب مستقلة لكل عضو جديد، مع احترام إعداد الترحيب لكل مجموعة.
     sock.ev.on('group-participants.update', async update => {
       if (!['add', 'invite'].includes(update.action)) return;
       const groupJid = update.id;
-      const newcomers = (update.participants || []).filter(id => typeof id === 'string' && id);
+      const newcomers = [...new Set((update.participants || []).filter(id => typeof id === 'string' && id))];
       if (!groupJid?.endsWith('@g.us') || newcomers.length === 0) return;
       try {
-        const metadata = await sock.groupMetadata(groupJid);
-        const mentions = [...new Set([
-          ...metadata.participants.map(member => member.id || member.lid).filter(Boolean),
-          ...newcomers
-        ])];
-        const newcomerTags = newcomers.map(id => '@' + String(id).split('@')[0].split(':')[0]);
-        const everyoneTags = mentions.map(id => '@' + String(id).split('@')[0].split(':')[0]);
-        const caption = [
-          '🌌═══════════════════════',
-          '          ✨ WABAM ✨',
-          '      🎉 عضو جديد في العائلة 🎉',
-          '═══════════════════════',
-          '',
-          '🌸 أهلاً وسهلاً ونورتوا المجموعة!',
-          '👤 العضو الجديد: ' + newcomerTags.join('، '),
-          '',
-          '📢 ' + everyoneTags.join(' '),
-          '💬 رحّبوا بالعضو الجديد وخلّوه يحس إنه وسط عيلته ❤️',
-          '🍥 نتمنى لك وقتًا ممتعًا ومشاركة جميلة مع WABAM!',
-          '',
-          '🌌═══════════════════════'
-        ].join('\n');
-        let profilePicture = null;
+        const db = (await import('./database/db.js')).getDB();
+        if (db.groups?.[groupJid]?.welcomeEnabled === false) return;
+        let groupName = 'مجموعة WABAM';
         try {
-          profilePicture = await sock.profilePictureUrl(newcomers[0], 'image');
-        } catch {
-          // قد تمنع إعدادات الخصوصية عرض صورة الملف الشخصي.
-        }
-        if (profilePicture) {
-          await sock.sendMessage(groupJid, {
-            image: { url: profilePicture },
-            caption,
-            mentions
-          });
-        } else {
-          await sock.sendMessage(groupJid, { text: caption, mentions });
+          const metadata = await sock.groupMetadata(groupJid);
+          groupName = metadata.subject || groupName;
+        } catch {}
+        for (const newcomer of newcomers) {
+          const tag = '@' + String(newcomer).split('@')[0].split(':')[0];
+          const caption = [
+            '🌌╔══════════════════════╗',
+            '        ✨ WABAM ✨',
+            '🌌╚══════════════════════╝',
+            '',
+            '🎊 نورت عائلتنا!',
+            '👤 العضو الجديد: ' + tag,
+            '🏠 المجموعة: ' + groupName,
+            '',
+            '💬 نتمنى لك وقتًا ممتعًا ومشاركة جميلة.',
+            '🤝 أهلًا بك بيننا، وخليك دايمًا جزء من العيلة!',
+            '',
+            '🌠━━━━━━━━━━━━━━━━━━'
+          ].join('\\n');
+          let profilePicture = null;
+          try { profilePicture = await sock.profilePictureUrl(newcomer, 'image'); } catch {}
+          if (profilePicture) {
+            await sock.sendMessage(groupJid, { image: { url: profilePicture }, caption, mentions: [newcomer] });
+          } else {
+            await sock.sendMessage(groupJid, { text: caption, mentions: [newcomer] });
+          }
         }
       } catch (error) {
         console.error('Group welcome:', groupJid, error?.message || error);

@@ -1,4 +1,5 @@
 import { generalCommand } from '../commands/general.js';
+import { groupFeaturesCommand } from '../commands/groupFeatures.js';
 import { adminCommand } from '../commands/admin.js';
 import { moderationCommand } from '../commands/moderation.js';
 import { economyCommand } from '../commands/economy.js';
@@ -15,7 +16,8 @@ export async function commandHandler(sock, m, text) {
   const jid = m.key.remoteJid;
   const sender = m.key.participant || jid;
   // الأوامر في المحادثات الخاصة للمطورين فقط؛ تظل أوامر المجموعات خاضعة لصلاحياتها المعتادة.
-  if (!jid.endsWith('@g.us') && !isDeveloper(sender)) {
+  const privateCommand = text.trim().split(/\s+/)[0];
+  if (!jid.endsWith('@g.us') && !isDeveloper(sender) && privateCommand !== '.معلومات') {
     await sock.sendMessage(jid, { text: '⛔ أوامر WABAM في الخاص متاحة للمطور فقط. استخدم الأوامر داخل المجموعة حسب صلاحياتك.' }, { quoted: m });
     return true;
   }
@@ -45,6 +47,7 @@ export async function commandHandler(sock, m, text) {
   const handlers = [
     () => adminCommand(sock, m, text),
     () => moderationCommand(sock, m, text),
+    () => groupFeaturesCommand(sock, m, text),
     () => ownerTools(sock, m, text),
     () => economyCommand(sock, m, text),
     () => rankCommand(sock, m, text),

@@ -10,6 +10,7 @@ import { animeMessage } from '../commands/anime.js';
 import { cacheIncomingMedia } from '../system/media.js';
 import { isMuted } from '../system/warnings.js';
 import { isBotManager, isDeveloper } from '../utils/permissions.js';
+import { redeemInfoCode } from '../system/infoAccess.js';
 
 function activityPeriods(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: process.env.TIMEZONE || 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
@@ -59,6 +60,10 @@ export async function messageHandler(sock, update) {
         }
       }
       const privateSender = m.key.participant || jid;
+      if (!jid.endsWith('@g.us') && text && redeemInfoCode(privateSender, text)) {
+        await sock.sendMessage(jid, { text: '✅ تم تفعيل صلاحية أمر .معلومات لك بنجاح!\n🎟️ لديك استخدام واحد فقط، وبعده تنتهي الصلاحية.' }, { quoted: m });
+        continue;
+      }
       if (process.env.BOT_ROLE === 'relay' && !jid.endsWith('@g.us') && !jid.endsWith('@broadcast') &&
           (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid')) && !isDeveloper(privateSender)) {
         await sock.sendMessage(jid, { text: `🌌 WABAM — خدمة التواصل

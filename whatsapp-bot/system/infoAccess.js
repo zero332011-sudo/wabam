@@ -1,0 +1,43 @@
+import fs from 'node:fs';
+import path from 'node:path';
+
+const file = process.env.INFO_ACCESS_FILE || path.resolve(process.env.DATA_DIR || '.', '..', 'shared', 'info-access.json');
+
+function readStore() {
+  try {
+    const value = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return {
+      codes: value?.codes && typeof value.codes === 'object' ? value.codes : {},
+      users: value?.users && typeof value.users === 'object' ? value.users : {}
+    };
+  } catch { return { codes: {}, users: {} }; }
+}
+function writeStore(value) {
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const temp = file + '.tmp';
+  fs.writeFileSync(temp, JSON.stringify(value, null, 2));
+  fs.renameSync(temp, file);
+}
+
+export function redeemInfoCode(sender, rawCode) {
+  const code = String(rawCode || '').trim().toUpperCase();
+  if (!/^[A-F0-9]{8}$/.test(code)) return false;
+  const store = readStore();
+  const entry = store.codes[code];
+  if (!entry || entry.usedBy) return false;
+  entry.usedBy = sender;
+  entry.usedAt = Date.now();
+  store.users[sender] = { remaining: 1, grantedAt: Date.now() };
+  writeStore(store);
+  return true;
+}
+
+export function consumeInfoAccess(sender) {
+  const store = readStore();
+  const access = store.users[sender];
+  if (!access || Number(access.remaining) < 1) return false;
+  access.remaining = Number(access.remaining) - 1;
+  access.usedAt = Date.now();
+  writeStore(store);
+  return true;
+}
