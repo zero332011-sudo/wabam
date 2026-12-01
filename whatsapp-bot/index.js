@@ -1,4 +1,4 @@
-import makeWASocket, { DisconnectReason, useMultiFileAuthState } from '@whiskeysockets/baileys';
+import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion, useMultiFileAuthState } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import path from 'node:path';
 import fs from 'node:fs/promises';
@@ -32,7 +32,24 @@ async function startBot() {
     const instanceNumber = String(process.env.INSTANCE_NUMBER || phoneNumber).replace(/\D/g, '');
     const authDir = path.join(dataRoot, 'instances', instanceNumber, 'auth_info_baileys');
     const { state, saveCreds } = await useMultiFileAuthState(authDir);
+
+    // Fetch the current WhatsApp Web version before opening the socket.
+    // A stale bundled default can be rejected by WhatsApp with HTTP 405.
+    let waVersion;
+    try {
+      const latest = await fetchLatestBaileysVersion();
+      if (Array.isArray(latest?.version) && latest.version.length === 3) {
+        waVersion = latest.version;
+        console.log(`🌐 إصدار WhatsApp Web المستخدم: ${waVersion.join('.')} (آخر إصدار معروف: ${Boolean(latest.isLatest)})`);
+      } else {
+        console.warn('⚠️ تعذر التحقق من إصدار WhatsApp Web؛ سيتم استخدام الإصدار الافتراضي المرفق مع Baileys.');
+      }
+    } catch (error) {
+      console.warn('⚠️ فشل جلب إصدار WhatsApp Web الحالي؛ سيتم استخدام الإصدار الافتراضي المرفق مع Baileys:', error?.message || error);
+    }
+
     const sock = makeWASocket({
+      ...(waVersion ? { version: waVersion } : {}),
       auth: state,
       logger: pino({ level: 'warn' }),
       markOnlineOnConnect: false,
