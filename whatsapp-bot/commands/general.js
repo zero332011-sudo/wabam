@@ -147,8 +147,8 @@ export async function generalCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '📢 استخدم الأمر داخل المجموعة فقط.' });
       return true;
     }
-    const args = trimmed.split(/\\s+/);
-    const count = args[1] && /^\\d+$/.test(args[1]) ? Number(args[1]) : 1;
+    const args = trimmed.split(/\s+/);
+    const count = args[1] && /^\d+$/.test(args[1]) ? Number(args[1]) : 1;
     if (!Number.isInteger(count) || count < 1 || count > 10) {
       await sock.sendMessage(jid, { text: '⚠️ الحد المسموح من 1 إلى 10 تنبيهات جماعية.' });
       return true;
@@ -161,9 +161,9 @@ export async function generalCommand(sock, m, text) {
         return true;
       }
       const mentionLine = members.map(id => '@' + id.split('@')[0].split(':')[0]).join(' ');
-      const textLines = Array(count).fill(mentionLine).join('\\n');
+      const textLines = Array(count).fill(mentionLine).join('\n');
       await sock.sendMessage(jid, {
-        text: '📢 تنبيه جماعي — @الكل\\n━━━━━━━━━━━━━━━━\\n' + textLines,
+        text: '📢 تنبيه جماعي — @الكل\n━━━━━━━━━━━━━━━━\n' + textLines,
         mentions: members
       });
     } catch (error) {
