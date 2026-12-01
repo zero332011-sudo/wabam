@@ -53,11 +53,11 @@ export async function checkPrayer(sock) {
         const meta = await sock.groupMetadata(jid);
         const members = (meta.participants || []).map(x => x.id).filter(Boolean);
         if (!members.length) continue;
-        const mentions = members.flatMap(id => [id, id, id]);
+        const mentions = members;
         const mentionLine = members.map(id => '@' + id.split('@')[0]).join(' ');
         await sock.sendMessage(jid, {
           text: [
-            '🕌 حان الآن موعد صلاة ' + prayer[1] + ' بتوقيت ' + config.prayerCityLabel + '، الساعة ' + formatClock(now) + '. تقبل الله منكم.',
+            '🕌 حان الآن موعد صلاة ' + prayer[1] + ' بتوقيت ' + config.prayerCityLabel + '، الساعة ' + formatClock(now) + '. تقبل الله منكم.\\n📢 @الكل',
             '',
             mentionLine,
             mentionLine,
