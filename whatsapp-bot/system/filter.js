@@ -26,13 +26,10 @@ export async function filterMessage(sock, m, text) {
   if (!jid.endsWith('@g.us') || isDeveloper(sender)) return false;
   if (isMuted(sender, jid)) return true;
   const db = getDB(), tokens = normalizedTokens(text), compact = tokens.join('');
-  const sticker = m.message?.stickerMessage;
-  const hash = sticker?.fileSha256 ? Buffer.from(sticker.fileSha256).toString('base64') : null;
   const blocked = [...DEFAULT_BLOCKED_WORDS, ...(db.blockedWords || [])].map(normalize).filter(Boolean);
   const badWord = blocked.some(word => word.length <= 3 ? tokens.includes(word) : compact.includes(word));
   const badEmoji = (db.blockedEmojis || []).some(e => e && String(text || '').includes(e));
-  const badSticker = !!hash && (db.blockedStickers || []).includes(hash);
-  if (!badWord && !badEmoji && !badSticker) return false;
+  if (!badWord && !badEmoji) return false;
   // احذف الرسالة المخالفة أولًا، ثم أرسل تنبيهًا في المجموعة مع منشن العضو وردًّا على رسالته.
   try {
     await sock.sendMessage(jid, { delete: m.key });
