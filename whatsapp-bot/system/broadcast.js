@@ -26,11 +26,12 @@ export async function createBroadcast(message, meta = {}) {
 
 export function startBroadcastReceiver(sock, options = {}) {
   const dataDir = path.resolve(options.dataDir || process.env.DATA_DIR || '.');
-  const number = String(options.instanceNumber || process.env.INSTANCE_NUMBER || 'default').replace(/\D/g, '') || 'default';
+  const number = String(options.instanceNumber || process.env.INSTANCE_NUMBER || 'default').replace(/\\D/g, '') || 'default';
   const broadcastFile = path.join(dataDir, 'shared', 'broadcast.json');
   const stateFile = path.join(dataDir, 'instances', number, 'broadcast-state.json');
   let stopped = false;
   let busy = false;
+  let connected = false;
 
   async function readJson(file, fallback) {
     try { return JSON.parse(await fs.readFile(file, 'utf8')); }
@@ -38,7 +39,8 @@ export function startBroadcastReceiver(sock, options = {}) {
   }
 
   async function poll() {
-    if (stopped || busy) return;
+    // Do not query WhatsApp while Baileys is connecting or its socket is closed.
+    if (stopped || busy || !connected) return;
     busy = true;
     try {
       const payload = await readJson(broadcastFile, null);
@@ -49,7 +51,7 @@ export function startBroadcastReceiver(sock, options = {}) {
       const groups = await sock.groupFetchAllParticipating();
       const groupIds = Object.keys(groups || {}).filter(id => id.endsWith('@g.us'));
       for (const groupId of groupIds) {
-        if (stopped) break;
+        if (stopped || !connected) break;
         try {
           await sock.sendMessage(groupId, {
             text: `📢 إعلان من إدارة WABAM\n━━━━━━━━━━━━━━━━\n\n${payload.message}`
@@ -60,23 +62,31 @@ export function startBroadcastReceiver(sock, options = {}) {
         }
       }
 
+      // If the connection dropped mid-send, leave this broadcast pending for the next open.
+      if (!connected || stopped) return;
       await fs.mkdir(path.dirname(stateFile), { recursive: true });
       const temp = stateFile + '.tmp';
       await fs.writeFile(temp, JSON.stringify({ lastBroadcastId: payload.id, sentAt: new Date().toISOString(), groups: groupIds.length }, null, 2));
       await fs.rename(temp, stateFile);
       console.log(`📢 تم تنفيذ النشر ${payload.id} على ${groupIds.length} مجموعة للرقم ${number}`);
     } catch (error) {
-      console.error('Broadcast receiver:', error?.message || error);
+      if (connected && !stopped) console.error('Broadcast receiver:', error?.message || error);
     } finally {
       busy = false;
     }
   }
 
+  const onConnectionUpdate = ({ connection }) => {
+    connected = connection === 'open';
+    if (connected) poll();
+  };
+  sock.ev.on('connection.update', onConnectionUpdate);
+
   const timer = setInterval(poll, 4000);
   timer.unref?.();
-  poll();
   return () => {
     stopped = true;
     clearInterval(timer);
+    sock.ev.off?.('connection.update', onConnectionUpdate);
   };
 }
