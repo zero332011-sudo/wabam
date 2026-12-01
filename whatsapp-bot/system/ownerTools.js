@@ -19,7 +19,7 @@ export async function ownerTools(sock, m, text) {
     await sock.sendMessage(jid, { text: '✅ تم تغيير اسم البوت إلى: ' + db.botName });
     return true;
   }
-  const commands = ['.اضافه ايموجي', '.اضافه ملصق', '.حذف ايموجي', '.حذف ملصق', '.اضافه كلمه', '.حذف كلمه'];
+  const commands = ['.اضافه ايموجي', '.حذف ايموجي', '.اضافه كلمه', '.حذف كلمه'];
   const cmd = commands.find(x => trimmed.startsWith(x));
   if (!cmd) return false;
   if (!isBotManager(sender)) {
@@ -27,18 +27,7 @@ export async function ownerTools(sock, m, text) {
     return true;
   }
   const db = getDB(), ctx = m.message?.extendedTextMessage?.contextInfo, val = trimmed.slice(cmd.length).trim();
-  if (cmd.includes('ملصق')) {
-    const sticker = ctx?.quotedMessage?.stickerMessage;
-    if (!sticker?.fileSha256) {
-      await sock.sendMessage(jid, { text: '🏷️ رد على الملصق نفسه بالأمر حتى أحفظ بصمته.' });
-      return true;
-    }
-    const hash = Buffer.from(sticker.fileSha256).toString('base64');
-    db.blockedStickers ||= [];
-    if (cmd.startsWith('.اضافه')) {
-      if (!db.blockedStickers.includes(hash)) db.blockedStickers.push(hash);
-    } else db.blockedStickers = db.blockedStickers.filter(x => x !== hash);
-  } else if (cmd.includes('كلمه')) {
+  if (cmd.includes('كلمه')) {
     if (!val) {
       await sock.sendMessage(jid, { text: '🚫 اكتب الكلمة بعد الأمر.' });
       return true;
