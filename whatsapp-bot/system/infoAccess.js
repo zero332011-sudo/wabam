@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const file = process.env.INFO_ACCESS_FILE || path.resolve(process.env.DATA_DIR || '.', 'shared', 'info-access.json');
+const file = process.env.INFO_ACCESS_FILE || path.resolve(process.env.DATA_DIR || '.', '..', 'shared', 'info-access.json');
 
 function readStore() {
   try {
