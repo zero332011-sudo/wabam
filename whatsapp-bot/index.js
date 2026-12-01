@@ -1,4 +1,4 @@
-import makeWASocket, { DisconnectReason, useMultiFileAuthState } from '@whiskeysockets/baileys';
+import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion, useMultiFileAuthState } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import path from 'node:path';
 import fs from 'node:fs/promises';
@@ -34,12 +34,27 @@ async function startBot() {
     const authDir = path.join(dataRoot, 'instances', instanceNumber, 'auth_info_baileys');
     const { state, saveCreds } = await useMultiFileAuthState(authDir);
 
-    // Baileys v7 ships a maintained WhatsApp Web version. Use its bundled
-    // default rather than scraping sw.js on every boot (the page format changes).
-    const versionSource = 'baileys-v7-bundled-default';
-    console.log('🌐 استخدام إصدار WhatsApp Web المضمّن مع Baileys v7.');
+    // Resolve the current WhatsApp Web version through Baileys v6's
+    // maintained version endpoint. If it is temporarily unavailable, let
+    // Baileys use its bundled default instead of blocking startup.
+    let waVersion;
+    let versionSource = 'baileys-bundled-default';
+    try {
+      const latest = await fetchLatestBaileysVersion();
+      if (Array.isArray(latest?.version) && latest.version.length === 3 &&
+          latest.version.every(value => Number.isSafeInteger(value) && value > 0)) {
+        waVersion = latest.version;
+        versionSource = 'baileys-latest-version';
+        console.log(`🌐 إصدار WhatsApp Web: ${waVersion.join('.')} | المصدر: Baileys`);
+      } else {
+        console.warn('⚠️ إصدار WhatsApp Web الذي أعاده Baileys غير صالح؛ سيتم استخدام الإصدار المضمّن.');
+      }
+    } catch (error) {
+      console.warn('⚠️ تعذر جلب إصدار WhatsApp Web من Baileys؛ سيتم استخدام الإصدار المضمّن:', error?.message || error);
+    }
 
     const sock = makeWASocket({
+      ...(waVersion ? { version: waVersion } : {}),
       auth: state,
       logger: pino({ level: 'warn' }),
       markOnlineOnConnect: false,
@@ -192,7 +207,7 @@ async function startBot() {
           message: lastDisconnect?.error?.message || 'لا توجد تفاصيل إضافية'
         });
         if (statusCode === 405) {
-          console.error('⚠️ خطأ 405: ستتم إعادة المحاولة بمصدر إصدار بديل، مع الاحتفاظ بملفات الجلسة.');
+          console.error('⚠️ خطأ 405: ستتم إعادة المحاولة بعد فحص إصدار WhatsApp Web من Baileys مجددًا، مع الاحتفاظ بملفات الجلسة.');
         }
         if (statusCode === DisconnectReason.loggedOut || statusCode === 516) {
           // A rejected pairing can leave partially written credentials. Keep them
