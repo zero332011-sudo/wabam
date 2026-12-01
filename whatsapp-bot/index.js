@@ -80,7 +80,7 @@ async function resolveWhatsAppVersion() {
   return null;
 }
 
-async function startBot({ preferLiveVersion = false } = {}) {
+async function startBot() {
   if (starting) return;
   starting = true;
 
@@ -95,8 +95,7 @@ async function startBot({ preferLiveVersion = false } = {}) {
     const authDir = path.join(dataRoot, 'instances', instanceNumber, 'auth_info_baileys');
     const { state, saveCreds } = await useMultiFileAuthState(authDir);
 
-    // Prefer the version maintained by Baileys. If it cannot confirm a
-    // current version, fall back to Baileys' own WhatsApp Web version helper.
+    // Resolve the live WhatsApp Web revision before opening the socket.
     const resolvedVersion = await resolveWhatsAppVersion();
     if (!resolvedVersion?.version) {
       starting = false;
@@ -106,9 +105,7 @@ async function startBot({ preferLiveVersion = false } = {}) {
     }
     const waVersion = resolvedVersion.version;
     const versionSource = resolvedVersion.source;
-    console.log(waVersion
-      ? `🌐 إصدار واتساب المستخدم: ${waVersion.join('.')} | المصدر: ${versionSource}`
-      : '⚠️ لم يتأكد أي مصدر من إصدار حديث؛ سيتم استخدام الإصدار الافتراضي المضمّن في Baileys.');
+    console.log(`🌐 إصدار واتساب المستخدم: ${waVersion.join('.')} | المصدر: ${versionSource}`);
 
     const sock = makeWASocket({
       ...(waVersion ? { version: waVersion } : {}),
