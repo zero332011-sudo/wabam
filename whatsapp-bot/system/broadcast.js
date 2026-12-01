@@ -26,7 +26,7 @@ export async function createBroadcast(message, meta = {}) {
 
 export function startBroadcastReceiver(sock, options = {}) {
   const dataDir = path.resolve(options.dataDir || process.env.DATA_DIR || '.');
-  const number = String(options.instanceNumber || process.env.INSTANCE_NUMBER || 'default').replace(/\\D/g, '') || 'default';
+  const number = String(options.instanceNumber || process.env.INSTANCE_NUMBER || 'default').replace(/\D/g, '') || 'default';
   const broadcastFile = path.join(dataDir, 'shared', 'broadcast.json');
   const stateFile = path.join(dataDir, 'instances', number, 'broadcast-state.json');
   let stopped = false;
@@ -39,7 +39,6 @@ export function startBroadcastReceiver(sock, options = {}) {
   }
 
   async function poll() {
-    // Do not query WhatsApp while Baileys is connecting or its socket is closed.
     if (stopped || busy || !connected) return;
     busy = true;
     try {
@@ -62,7 +61,6 @@ export function startBroadcastReceiver(sock, options = {}) {
         }
       }
 
-      // If the connection dropped mid-send, leave this broadcast pending for the next open.
       if (!connected || stopped) return;
       await fs.mkdir(path.dirname(stateFile), { recursive: true });
       const temp = stateFile + '.tmp';
