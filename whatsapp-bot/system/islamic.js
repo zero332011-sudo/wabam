@@ -1,0 +1,177 @@
+import { getDB, saveDB } from '../database/db.js';
+
+const QURAN_API = 'https://api.alquran.cloud/v1';
+const TAFSIR_API = 'https://quranenc.com/api/v1/translation/sura/arabic_muyassar/';
+const PAGE_SIZE = 3200;
+
+const surahs = [
+['الفاتحة',7],['البقرة',286],['آل عمران',200],['النساء',176],['المائدة',120],['الأنعام',165],['الأعراف',206],['الأنفال',75],['التوبة',129],['يونس',109],
+['هود',123],['يوسف',111],['الرعد',43],['إبراهيم',52],['الحجر',99],['النحل',128],['الإسراء',111],['الكهف',110],['مريم',98],['طه',135],
+['الأنبياء',112],['الحج',78],['المؤمنون',118],['النور',64],['الفرقان',77],['الشعراء',227],['النمل',93],['القصص',88],['العنكبوت',69],['الروم',60],
+['لقمان',34],['السجدة',30],['الأحزاب',73],['سبأ',54],['فاطر',45],['يس',83],['الصافات',182],['ص',88],['الزمر',75],['غافر',85],
+['فصلت',54],['الشورى',53],['الزخرف',89],['الدخان',59],['الجاثية',37],['الأحقاف',35],['محمد',38],['الفتح',29],['الحجرات',18],['ق',45],
+['الذاريات',60],['الطور',49],['النجم',62],['القمر',55],['الرحمن',78],['الواقعة',96],['الحديد',29],['المجادلة',22],['الحشر',24],['الممتحنة',13],
+['الصف',14],['الجمعة',11],['المنافقون',11],['التغابن',18],['الطلاق',12],['التحريم',12],['الملك',30],['القلم',52],['الحاقة',52],['المعارج',44],
+['نوح',28],['الجن',28],['المزمل',20],['المدثر',56],['القيامة',40],['الإنسان',31],['المرسلات',50],['النبأ',40],['النازعات',46],['عبس',42],
+['التكوير',29],['الانفطار',19],['المطففين',36],['الانشقاق',25],['البروج',22],['الطارق',17],['الأعلى',19],['الغاشية',26],['الفجر',30],['البلد',20],
+['الشمس',15],['الليل',21],['الضحى',11],['الشرح',8],['التين',8],['العلق',19],['القدر',5],['البينة',8],['الزلزلة',8],['العاديات',11],
+['القارعة',11],['التكاثر',8],['العصر',3],['الهمزة',9],['الفيل',5],['قريش',4],['الماعون',7],['الكوثر',3],['الكافرون',6],['النصر',3],
+['المسد',5],['الإخلاص',4],['الفلق',5],['الناس',6]
+];
+
+const hadiths = [
+['إنما الأعمال بالنيات، وإنما لكل امرئ ما نوى.','صحيح البخاري (1)، وصحيح مسلم (1907) — متفق عليه.'],
+['من كان يؤمن بالله واليوم الآخر فليقل خيرًا أو ليصمت.','صحيح البخاري (6018)، وصحيح مسلم (47) — متفق عليه.'],
+['لا يؤمن أحدكم حتى يحب لأخيه ما يحب لنفسه.','صحيح البخاري (13)، وصحيح مسلم (45) — متفق عليه.'],
+['الطهور شطر الإيمان.','صحيح مسلم (223).'],
+['الكلمة الطيبة صدقة.','صحيح البخاري (2989)، وصحيح مسلم (1009).'],
+['أحب الأعمال إلى الله أدومها وإن قل.','صحيح البخاري (6464)، وصحيح مسلم (783).'],
+['من صلى علي صلاة صلى الله عليه بها عشرًا.','صحيح مسلم (408).'],
+['يسروا ولا تعسروا، وبشروا ولا تنفروا.','صحيح البخاري (69)، وصحيح مسلم (1734).'],
+['الدين النصيحة.','صحيح مسلم (55).'],
+['من لا يرحم لا يُرحم.','صحيح البخاري (5997)، وصحيح مسلم (2318).'],
+['اتق الله حيثما كنت، وأتبع السيئة الحسنة تمحها، وخالق الناس بخلق حسن.','سنن الترمذي (1987) — قال الترمذي: حسن صحيح.'],
+['من سلك طريقًا يلتمس فيه علمًا سهل الله له به طريقًا إلى الجنة.','صحيح مسلم (2699).']
+];
+
+const duas = [
+['دعاء الاستيقاظ','الحمد لله الذي أحيانا بعدما أماتنا وإليه النشور.','صحيح البخاري (6312).'],
+['دعاء النوم','باسمك اللهم أموت وأحيا.','صحيح البخاري (6324).'],
+['دعاء الخروج من المنزل','بسم الله، توكلت على الله، ولا حول ولا قوة إلا بالله.','سنن أبي داود (5095)، والترمذي (3426).'],
+['دعاء الكرب','لا إله إلا الله العظيم الحليم، لا إله إلا الله رب السماوات والأرض ورب العرش العظيم.','صحيح البخاري (6346)، وصحيح مسلم (2730).'],
+['دعاء الهم والحزن','اللهم إني أعوذ بك من الهم والحزن، والعجز والكسل، والجبن والبخل، وضلع الدين وغلبة الرجال.','صحيح البخاري (6369).'],
+['دعاء طلب العلم','رَبِّ زِدْنِي عِلْمًا.','القرآن الكريم — سورة طه، الآية 114.'],
+['دعاء الوالدين','رَبِّ ارْحَمْهُمَا كَمَا رَبَّيَانِي صَغِيرًا.','القرآن الكريم — سورة الإسراء، الآية 24.'],
+['دعاء المغفرة','رَبَّنَا ظَلَمْنَا أَنْفُسَنَا وَإِنْ لَمْ تَغْفِرْ لَنَا وَتَرْحَمْنَا لَنَكُونَنَّ مِنَ الْخَاسِرِينَ.','القرآن الكريم — سورة الأعراف، الآية 23.'],
+['دعاء الإفطار','ذهب الظمأ وابتلت العروق وثبت الأجر إن شاء الله.','سنن أبي داود (2357) — حسنه بعض أهل العلم.'],
+['دعاء بعد الطعام','الحمد لله الذي أطعمني هذا ورزقنيه من غير حول مني ولا قوة.','سنن أبي داود (4023)، والترمذي (3458).'],
+['سيد الاستغفار','اللهم أنت ربي لا إله إلا أنت، خلقتني وأنا عبدك، وأنا على عهدك ووعدك ما استطعت، أعوذ بك من شر ما صنعت، أبوء لك بنعمتك علي، وأبوء بذنبي، فاغفر لي؛ فإنه لا يغفر الذنوب إلا أنت.','صحيح البخاري (6306).'],
+['دعاء جامع','رَبَّنَا آتِنَا فِي الدُّنْيَا حَسَنَةً وَفِي الْآخِرَةِ حَسَنَةً وَقِنَا عَذَابَ النَّارِ.','القرآن الكريم — سورة البقرة، الآية 201.'],
+['دعاء الثبات','يا مقلب القلوب، ثبت قلبي على دينك.','سنن الترمذي (2140) — حديث حسن.']
+];
+
+async function getJson(url) {
+  const response = await fetch(url, { signal: AbortSignal.timeout(20000), headers: { accept: 'application/json' } });
+  if (!response.ok) throw new Error('HTTP ' + response.status);
+  return response.json();
+}
+function saveSession(sender, session) {
+  const db = getDB(); db.islamicSessions ||= {}; db.islamicSessions[sender] = session; saveDB(db);
+}
+function clearSession(sender) {
+  const db = getDB(); if (db.islamicSessions) delete db.islamicSessions[sender]; saveDB(db);
+}
+function getSession(sender) { return getDB().islamicSessions?.[sender] || null; }
+function splitText(value) {
+  const result = []; let current = '';
+  for (const line of value.split('\n')) {
+    if (current.length + line.length + 1 > PAGE_SIZE && current) { result.push(current); current = ''; }
+    if (line.length > PAGE_SIZE) {
+      for (let i = 0; i < line.length; i += PAGE_SIZE) result.push(line.slice(i, i + PAGE_SIZE));
+    } else current += (current ? '\n' : '') + line;
+  }
+  if (current) result.push(current);
+  return result;
+}
+async function sendLong(sock, jid, value, quoted) {
+  const pages = splitText(value);
+  for (let i = 0; i < pages.length; i++) {
+    const prefix = pages.length > 1 ? '📖 الجزء ' + (i + 1) + '/' + pages.length + '\n\n' : '';
+    await sock.sendMessage(jid, { text: prefix + pages[i] }, i === 0 && quoted ? { quoted } : {});
+  }
+}
+function surahList() {
+  return surahs.map((item, i) => String(i + 1).padStart(3, '0') + ' — ' + item[0] + ' (' + item[1] + ' آية)').join('\n');
+}
+function packageMenu() {
+  return ['🌌 WABAM | الباقات','اختر الباقة بكتابة رقمها:','','1️⃣ — 🌿 طاعة الله','🕌 الصلاة والأذكار والصيام','📖 القرآن الكريم كاملًا','📚 تفسير القرآن','🤲 الأدعية والأحاديث','🏆 الإنجازات والتقارير','','اكتب 1 لعرض التفاصيل والاشتراك.'].join('\n');
+}
+function packageDetails() {
+  return ['🌿 باقة طاعة الله','🆓 مجانية','','1. 🕌 نظام الصلاة ومواقيتها والتذكير.','2. 📿 الأذكار اليومية والمتنوعة.','3. 🌙 متابعة الصيام والتذكير به.','4. 📊 سجل الإنجازات والتقارير.','5. 📖 القرآن الكريم — السور والآيات كاملة.','6. 📚 تفسير القرآن — التفسير الميسر.','7. 🤲 أدعية متنوعة موثقة.','8. 📜 أحاديث نبوية مع مصادرها.','','اكتب 1 للاشتراك، أو 0 للإلغاء.'].join('\n');
+}
+async function showSurah(sock, jid, number, tafsir, quoted) {
+  const info = surahs[number - 1];
+  if (!tafsir) {
+    const json = await getJson(QURAN_API + '/surah/' + number + '/quran-uthmani');
+    if (json.code !== 200 || !Array.isArray(json.data?.ayahs) || json.data.ayahs.length !== info[1]) throw new Error('Incomplete Quran response');
+    const verses = json.data.ayahs.map(a => a.text + ' ۝' + a.numberInSurah).join('\n');
+    await sendLong(sock, jid, '📖 سورة ' + info[0] + '\nعدد الآيات: ' + info[1] + '\nالمصدر: AlQuran Cloud — quran-uthmani\n\n' + verses, quoted);
+    return;
+  }
+  const json = await getJson(TAFSIR_API + number);
+  if (!Array.isArray(json.result) || json.result.length !== info[1]) throw new Error('Incomplete tafsir response');
+  const explanation = json.result.map(a => '﴿' + info[0] + ' — الآية ' + a.aya + '﴾\n' + a.translation + (a.footnotes ? '\n\nالحواشي: ' + a.footnotes : '')).join('\n\n━━━━━━━━━━━━━━\n\n');
+  await sendLong(sock, jid, '📚 تفسير سورة ' + info[0] + '\nالتفسير الميسر — QuranEnc.com\n\n' + explanation + '\n\nالمصدر: QuranEnc.com — arabic_muyassar', quoted);
+}
+
+export async function islamicMessage(sock, m, text) {
+  const jid = m.key.remoteJid;
+  if (!jid || jid.endsWith('@g.us') || !(jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'))) return false;
+  const sender = m.key.participant || jid;
+  const trimmed = String(text || '').trim();
+  const cmd = trimmed.split(/\s+/)[0];
+
+  if (trimmed === '.الباقات' || trimmed === '.الباقات المتوفرة') {
+    saveSession(sender, { mode: 'package-select' });
+    await sock.sendMessage(jid, { text: packageMenu() }, { quoted: m }); return true;
+  }
+  if (trimmed === '.الانظمة الي في الباقة' || trimmed === '.الأنظمة الي في الباقة' || trimmed === '.الانظمة في الباقة') {
+    const user = getDB().users?.[sender];
+    const details = packageDetails().replace('اكتب 1 للاشتراك، أو 0 للإلغاء.','هذه أنظمة باقتك الحالية.');
+    await sock.sendMessage(jid, { text: user?.islamicPackage?.active ? details : '🔒 لم تشترك في باقة بعد. اكتب .الباقات أولًا.' }, { quoted: m });
+    return true;
+  }
+  if (cmd === '.قرآن' || cmd === '.قران') {
+    saveSession(sender, { mode: 'quran-select' });
+    await sock.sendMessage(jid, { text: '📖 فهرس سور القرآن الكريم (114 سورة)\n\n' + surahList() + '\n\nاكتب رقم السورة لعرض آياتها كاملة.' }, { quoted: m }); return true;
+  }
+  if (trimmed === '.تفسير قرآن' || trimmed === '.تفسير قران') {
+    saveSession(sender, { mode: 'tafsir-select' });
+    await sock.sendMessage(jid, { text: '📚 فهرس سور القرآن الكريم للتفسير (114 سورة)\n\n' + surahList() + '\n\nاكتب رقم السورة لعرض تفسيرها.' }, { quoted: m }); return true;
+  }
+  if (cmd === '.حديث' || cmd === '.احاديث' || cmd === '.أحاديث') {
+    const item = hadiths[Math.floor(Math.random() * hadiths.length)];
+    await sock.sendMessage(jid, { text: '📜 حديث نبوي\n\n«' + item[0] + '»\n\n📚 المصدر: ' + item[1] }, { quoted: m }); return true;
+  }
+  if (cmd === '.دعاء' || cmd === '.ادعية' || cmd === '.أدعية') {
+    if (trimmed === '.دعاء عشوائي') {
+      const item = duas[Math.floor(Math.random() * duas.length)];
+      await sock.sendMessage(jid, { text: '🤲 ' + item[0] + '\n\n' + item[1] + '\n\n📚 المصدر: ' + item[2] }, { quoted: m }); return true;
+    }
+    saveSession(sender, { mode: 'dua-select' });
+    const list = duas.map((item, i) => (i + 1) + '. ' + item[0]).join('\n');
+    await sock.sendMessage(jid, { text: '🤲 الأدعية المتنوعة\n\n' + list + '\n\nاكتب رقم الدعاء، أو .دعاء عشوائي.' }, { quoted: m }); return true;
+  }
+
+  if (/^\d+$/.test(trimmed)) {
+    const session = getSession(sender);
+    if (!session) return false;
+    const number = Number(trimmed);
+    if (session.mode === 'package-select') {
+      if (number !== 1) { await sock.sendMessage(jid, { text: '⚠️ الاختيار المتاح حاليًا هو 1 — طاعة الله.' }, { quoted: m }); return true; }
+      saveSession(sender, { mode: 'package-confirm' });
+      await sock.sendMessage(jid, { text: packageDetails() }, { quoted: m }); return true;
+    }
+    if (session.mode === 'package-confirm') {
+      if (number !== 1) { clearSession(sender); await sock.sendMessage(jid, { text: 'تم إلغاء الاشتراك. يمكنك الرجوع إلى .الباقات في أي وقت.' }, { quoted: m }); return true; }
+      const db = getDB(); db.users[sender] ||= { jid: sender, nickname: 'عضو جديد' };
+      db.users[sender].islamicPackage = { id: 'taat-allah', name: 'طاعة الله', activatedAt: new Date().toISOString(), active: true };
+      saveDB(db); clearSession(sender);
+      await sock.sendMessage(jid, { text: '✅ تم تفعيل باقة 🌿 طاعة الله مجانًا.\n\n📖 .قرآن — قراءة السور كاملة\n📚 .تفسير قرآن — التفسير الميسر\n🤲 .دعاء — قائمة الأدعية\n📜 .حديث — حديث نبوي موثق\n🌌 أهلًا بك في WABAM.' }, { quoted: m }); return true;
+    }
+    if (session.mode === 'quran-select' || session.mode === 'tafsir-select') {
+      if (number < 1 || number > 114) { await sock.sendMessage(jid, { text: '⚠️ اكتب رقمًا من 1 إلى 114.' }, { quoted: m }); return true; }
+      clearSession(sender);
+      try { await showSurah(sock, jid, number, session.mode === 'tafsir-select', m); }
+      catch (error) { console.error('Islamic content:', error?.stack || error?.message || error); await sock.sendMessage(jid, { text: '❌ تعذر جلب المحتوى الآن. تحقق من اتصال الاستضافة وحاول مرة أخرى.' }, { quoted: m }); }
+      return true;
+    }
+    if (session.mode === 'dua-select') {
+      const item = duas[number - 1];
+      if (!item) { await sock.sendMessage(jid, { text: '⚠️ اختر رقمًا من 1 إلى ' + duas.length + '.' }, { quoted: m }); return true; }
+      clearSession(sender);
+      await sock.sendMessage(jid, { text: '🤲 ' + item[0] + '\n\n' + item[1] + '\n\n📚 المصدر: ' + item[2] }, { quoted: m }); return true;
+    }
+  }
+  return false;
+}
