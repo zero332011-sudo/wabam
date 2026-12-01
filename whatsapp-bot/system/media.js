@@ -29,7 +29,7 @@ function getContextInfo(message) {
   const unwrapped = unwrapMessage(message);
   for (const key of [
     'extendedTextMessage', 'imageMessage', 'videoMessage',
-    'documentMessage', 'audioMessage', 'stickerMessage'
+    'documentMessage', 'audioMessage'
   ]) {
     if (unwrapped[key]?.contextInfo) return unwrapped[key].contextInfo;
   }
@@ -114,8 +114,7 @@ export async function cacheIncomingMedia(sock, message) {
     while (entries.length > 500) {
       const [oldKey, oldRecord] = entries.shift();
       delete db.mediaCache[oldKey];
-      const isArchived = (db.stickerArchive || []).some(item => item.filePath === oldRecord?.filePath);
-      if (oldRecord?.filePath && !isArchived) await fs.unlink(oldRecord.filePath).catch(() => {});
+      if (oldRecord?.filePath) await fs.unlink(oldRecord.filePath).catch(() => {});
     }
     saveDB(db);
     return true;
