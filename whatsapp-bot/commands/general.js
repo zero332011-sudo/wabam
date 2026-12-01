@@ -42,7 +42,7 @@ const commandHub = () => menuFrame('القائمة الرئيسية', 'القو�
 ]);
 
 const mainMenu = () => menuFrame('القائمة الرئيسية', 'أوامر الأعضاء', [
-  { icon: '👤', title: 'بطاقتك', lines: ['👤 .معلومات — بطاقة العضو', '🏷️ .لقبي — تغيير لقبك (أول مرة مجانًا، ثم 50 ج)'] },
+  { icon: '👤', title: 'بطاقتك', lines: ['🔎 .معلومات الرقم — البحث عن رقم واتساب (في الخاص)', '🏷️ .لقبي — تغيير لقبك (أول مرة مجانًا، ثم 50 ج)'] },
   { icon: '💍', title: 'الترفيه', lines: ['💍 .زواج — اختيار عضوين', '💔 .طلاق — اختيار عضوين', '📊 .احصائيات — إحصائيات الجروب'] },
   { icon: '🕌', title: 'الصلاة', lines: ['🌅 .صلاه — مواقيت سوهاج'] },
   { icon: '🍥', title: 'الأنمي', lines: ['🍥 .انمي — مكتبة الأنمي'] },
@@ -202,7 +202,7 @@ export async function generalCommand(sock, m, text) {
       const matches = await sock.onWhatsApp(number);
       const account = Array.isArray(matches) ? matches.find(item => item?.exists && item?.jid) : null;
       if (!account) {
-        await sock.sendMessage(jid, { text: \`❌ الرقم +\${number} لا يظهر كحساب واتساب متاح.\` }, { quoted: m });
+        await sock.sendMessage(jid, { text: `❌ الرقم +${number} لا يظهر كحساب واتساب متاح.` }, { quoted: m });
         return true;
       }
 
