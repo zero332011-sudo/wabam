@@ -147,20 +147,29 @@ export async function generalCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '📢 استخدم الأمر داخل المجموعة فقط.' });
       return true;
     }
-    const args = trimmed.split(/\s+/);
-    const count = args[1] && /^\d+$/.test(args[1]) ? Number(args[1]) : 1;
+    const args = trimmed.split(/\\s+/);
+    const count = args[1] && /^\\d+$/.test(args[1]) ? Number(args[1]) : 1;
     if (!Number.isInteger(count) || count < 1 || count > 10) {
-      await sock.sendMessage(jid, { text: '⚠️ الحد المسموح من 1 إلى 10 إشارات في الرسالة الواحدة.' });
+      await sock.sendMessage(jid, { text: '⚠️ الحد المسموح من 1 إلى 10 تنبيهات جماعية.' });
       return true;
     }
-    let target = getTargetJid(m);
-    if (!target && args[2] && /^\+?\d{8,15}$/.test(args[2])) target = args[2].replace(/\D/g, '') + '@s.whatsapp.net';
-    if (!target) {
-      await sock.sendMessage(jid, { text: '📌 اعمل منشن للعضو أو رد على رسالته.\nمثال: .منشن 5 @عضو' });
-      return true;
+    try {
+      const meta = await sock.groupMetadata(jid);
+      const members = [...new Set((meta.participants || []).map(member => member.id || member.lid).filter(Boolean))];
+      if (!members.length) {
+        await sock.sendMessage(jid, { text: '❌ تعذر جلب أعضاء المجموعة لإرسال المنشن الجماعي.' });
+        return true;
+      }
+      const mentionLine = members.map(id => '@' + id.split('@')[0].split(':')[0]).join(' ');
+      const textLines = Array(count).fill(mentionLine).join('\\n');
+      await sock.sendMessage(jid, {
+        text: '📢 تنبيه جماعي — @الكل\\n━━━━━━━━━━━━━━━━\\n' + textLines,
+        mentions: members
+      });
+    } catch (error) {
+      console.error('Group-wide mention:', error?.message || error);
+      await sock.sendMessage(jid, { text: '❌ تعذر إرسال المنشن الجماعي. حاول مرة أخرى.' });
     }
-    const mention = '@' + target.split('@')[0].split(':')[0];
-    await sock.sendMessage(jid, { text: '📢 تنبيه للمجموعة\n' + Array(count).fill(mention).join(' '), mentions: Array(count).fill(target) });
     return true;
   }
 
