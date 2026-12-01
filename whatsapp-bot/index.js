@@ -25,35 +25,58 @@ function isValidWhatsAppVersion(version) {
 }
 
 async function resolveWhatsAppVersion(preferLiveVersion = false) {
+  // A valid version can still be useful even when Baileys marks it as not
+  // its newest known version. Do not discard it solely because isLatest=false.
   const getMaintainedVersion = async () => {
     const result = await fetchLatestBaileysVersion();
-    if (result?.isLatest && isValidWhatsAppVersion(result.version)) {
-      return { version: result.version, source: 'baileys-maintained' };
+    if (isValidWhatsAppVersion(result?.version)) {
+      return {
+        version: result.version,
+        source: result.isLatest ? 'baileys-maintained' : 'baileys-maintained-fallback',
+        isLatest: Boolean(result.isLatest)
+      };
     }
-    throw new Error(result?.error?.message || 'Baileys did not confirm a current maintained version');
+    throw new Error(result?.error?.message || 'Baileys returned no valid WhatsApp version');
   };
 
   const getLiveVersion = async () => {
     const result = await fetchLatestWaWebVersion({});
-    if (result?.isLatest && isValidWhatsAppVersion(result.version)) {
-      return { version: result.version, source: 'whatsapp-web-live' };
+    if (isValidWhatsAppVersion(result?.version)) {
+      return {
+        version: result.version,
+        source: result.isLatest ? 'whatsapp-web-live' : 'whatsapp-web-live-fallback',
+        isLatest: Boolean(result.isLatest)
+      };
     }
-    throw new Error(result?.error?.message || 'WhatsApp Web did not return a valid current version');
+    throw new Error(result?.error?.message || 'WhatsApp Web returned no valid version');
   };
 
   const resolvers = preferLiveVersion
     ? [getLiveVersion, getMaintainedVersion]
     : [getMaintainedVersion, getLiveVersion];
 
+  const candidates = [];
   for (const resolver of resolvers) {
     try {
-      return await resolver();
+      const candidate = await resolver();
+      if (!candidates.some(item => item.version.join('.') === candidate.version.join('.'))) {
+        candidates.push(candidate);
+      }
     } catch (error) {
-      console.warn('⚠️ تعذر اعتماد مصدر إصدار واتساب:', error?.message || error);
+      console.warn('⚠️ تعذر جلب إصدار واتساب من أحد المصادر:', error?.message || error);
     }
   }
 
-  return { version: null, source: 'baileys-bundled-default' };
+  const selected = candidates[0];
+  if (selected) {
+    if (!selected.isLatest) {
+      console.warn('⚠️ المصدر أعاد إصدارًا صالحًا لكنه ليس الأحدث المعروف لديه؛ سيتم تجربته بدل تجاهله.');
+    }
+    return selected;
+  }
+
+  // Let Baileys use the protocol version bundled with the installed package.
+  return { version: null, source: 'baileys-bundled-default', isLatest: false };
 }
 
 async function startBot({ preferLiveVersion = false } = {}) {
