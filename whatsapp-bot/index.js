@@ -1,4 +1,4 @@
-import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion, useMultiFileAuthState } from '@whiskeysockets/baileys';
+import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion, fetchLatestWaWebVersion, useMultiFileAuthState } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import path from 'node:path';
 import fs from 'node:fs/promises';
@@ -18,24 +18,45 @@ let starting = false;
 let prayerStarted = false;
 let stopCommunityAwards = null;
 
-async function fetchCurrentWhatsAppWebVersion() {
-  const response = await fetch('https://web.whatsapp.com/sw.js', {
-    headers: {
-      'sec-fetch-site': 'none',
-      'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
-    },
-    signal: AbortSignal.timeout(15_000)
-  });
-  if (!response.ok) throw new Error('WhatsApp Web version endpoint returned HTTP ' + response.status);
-  const script = await response.text();
-  const match = script.match(/c\s*l\s*i\s*e\s*n\s*t\s*_\s*r\s*e\s*v\s*i\s*s\s*i\s*o\s*n["']?\s*:\s*(\d+)/i);
-  if (!match) throw new Error('Could not find client_revision in WhatsApp Web sw.js');
-  const revision = Number(match[1]);
-  if (!Number.isSafeInteger(revision) || revision <= 0) throw new Error('Invalid WhatsApp Web client revision');
-  return [2, 3000, revision];
+function isValidWhatsAppVersion(version) {
+  return Array.isArray(version) &&
+    version.length === 3 &&
+    version.every(value => Number.isSafeInteger(value) && value > 0);
 }
 
-async function startBot() {
+async function resolveWhatsAppVersion(preferLiveVersion = false) {
+  const getMaintainedVersion = async () => {
+    const result = await fetchLatestBaileysVersion();
+    if (result?.isLatest && isValidWhatsAppVersion(result.version)) {
+      return { version: result.version, source: 'baileys-maintained' };
+    }
+    throw new Error(result?.error?.message || 'Baileys did not confirm a current maintained version');
+  };
+
+  const getLiveVersion = async () => {
+    const result = await fetchLatestWaWebVersion({});
+    if (result?.isLatest && isValidWhatsAppVersion(result.version)) {
+      return { version: result.version, source: 'whatsapp-web-live' };
+    }
+    throw new Error(result?.error?.message || 'WhatsApp Web did not return a valid current version');
+  };
+
+  const resolvers = preferLiveVersion
+    ? [getLiveVersion, getMaintainedVersion]
+    : [getMaintainedVersion, getLiveVersion];
+
+  for (const resolver of resolvers) {
+    try {
+      return await resolver();
+    } catch (error) {
+      console.warn('⚠️ تعذر اعتماد مصدر إصدار واتساب:', error?.message || error);
+    }
+  }
+
+  return { version: null, source: 'baileys-bundled-default' };
+}
+
+async function startBot({ preferLiveVersion = false } = {}) {
   if (starting) return;
   starting = true;
 
@@ -50,24 +71,14 @@ async function startBot() {
     const authDir = path.join(dataRoot, 'instances', instanceNumber, 'auth_info_baileys');
     const { state, saveCreds } = await useMultiFileAuthState(authDir);
 
-    // Read the revision advertised by WhatsApp Web itself. The Baileys
-    // repository's bundled version endpoint can lag behind and trigger 405.
-    let waVersion;
-    try {
-      waVersion = await fetchCurrentWhatsAppWebVersion();
-      console.log(`🌐 إصدار WhatsApp Web المباشر المستخدم: ${waVersion.join('.')}`);
-    } catch (directError) {
-      console.warn('⚠️ تعذر جلب إصدار WhatsApp Web المباشر:', directError?.message || directError);
-      try {
-        const latest = await fetchLatestBaileysVersion();
-        if (Array.isArray(latest?.version) && latest.version.length === 3) {
-          waVersion = latest.version;
-          console.warn(`⚠️ استخدام إصدار Baileys الاحتياطي: ${waVersion.join('.')} (قد يكون أقدم من إصدار واتساب)`);
-        }
-      } catch (fallbackError) {
-        console.warn('⚠️ فشل جلب الإصدار الاحتياطي أيضًا:', fallbackError?.message || fallbackError);
-      }
-    }
+    // Prefer the version maintained by Baileys. If it cannot confirm a
+    // current version, fall back to Baileys' own WhatsApp Web version helper.
+    const resolvedVersion = await resolveWhatsAppVersion(preferLiveVersion);
+    const waVersion = resolvedVersion.version;
+    const versionSource = resolvedVersion.source;
+    console.log(waVersion
+      ? `🌐 إصدار واتساب المستخدم: ${waVersion.join('.')} | المصدر: ${versionSource}`
+      : '⚠️ لم يتأكد أي مصدر من إصدار حديث؛ سيتم استخدام الإصدار الافتراضي المضمّن في Baileys.');
 
     const sock = makeWASocket({
       ...(waVersion ? { version: waVersion } : {}),
@@ -223,8 +234,12 @@ async function startBot() {
         const statusCode = lastDisconnect?.error?.output?.statusCode;
         console.error('⚠️ اتصال واتساب اتقفل:', {
           statusCode,
+          versionSource,
           message: lastDisconnect?.error?.message || 'لا توجد تفاصيل إضافية'
         });
+        if (statusCode === 405) {
+          console.error('⚠️ خطأ 405: ستتم إعادة المحاولة بمصدر إصدار بديل، مع الاحتفاظ بملفات الجلسة.');
+        }
         if (statusCode === DisconnectReason.loggedOut) {
           try {
             await fs.rm(authDir, { recursive: true, force: true });
@@ -233,9 +248,10 @@ async function startBot() {
             console.error('❌ تم تسجيل الخروج، لكن تعذر حذف ملفات الجلسة:', error?.message || error);
           }
         } else {
-          console.log('🔁 ستتم محاولة الاتصال من جديد بعد 30 ثانية...');
+          const preferAlternateVersion = statusCode === 405 && versionSource !== 'whatsapp-web-live';
+          console.log(`🔁 ستتم محاولة الاتصال من جديد بعد 30 ثانية${preferAlternateVersion ? ' مع تجربة مصدر إصدار بديل' : ''}...`);
           setTimeout(() => {
-            startBot().catch(error => {
+            startBot({ preferLiveVersion: preferAlternateVersion }).catch(error => {
               starting = false;
               console.error('فشل إعادة الاتصال:', error?.stack || error);
             });
