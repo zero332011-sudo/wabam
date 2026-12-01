@@ -57,7 +57,7 @@ export async function checkPrayer(sock) {
         const mentionLine = members.map(id => '@' + id.split('@')[0]).join(' ');
         await sock.sendMessage(jid, {
           text: [
-            '🕌 حان الآن موعد صلاة ' + prayer[1] + ' بتوقيت ' + config.prayerCityLabel + '، الساعة ' + formatClock(now) + '. تقبل الله منكم.\\n📢 @الكل',
+            '🕌 حان الآن موعد صلاة ' + prayer[1] + ' بتوقيت ' + config.prayerCityLabel + '، الساعة ' + formatClock(now) + '. تقبل الله منكم.\n📢 @الكل',
             '',
             mentionLine,
             mentionLine,
