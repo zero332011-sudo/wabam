@@ -197,16 +197,27 @@ async function startBot() {
         if (statusCode === 405) {
           console.error('⚠️ خطأ 405: ستتم إعادة المحاولة بمصدر إصدار بديل، مع الاحتفاظ بملفات الجلسة.');
         }
-        if (statusCode === DisconnectReason.loggedOut) {
-          try {
-            await fs.rm(authDir, { recursive: true, force: true });
-            console.error('❌ تم تسجيل الخروج من واتساب؛ حُذفت ملفات جلسة هذا الرقم فقط. أعد ربطه من لوحة تليجرام للحصول على رمز جديد.');
-          } catch (error) {
-            console.error('❌ تم تسجيل الخروج، لكن تعذر حذف ملفات الجلسة:', error?.message || error);
-          }
-        } else {
-          console.log('🔁 ستتم إعادة محاولة الاتصال بعد 30 ثانية مع إعادة جلب إصدار واتساب المباشر...');
+        if (statusCode === DisconnectReason.loggedOut || statusCode === 516) {
+          // A rejected pairing can leave partially written credentials. Keep them
+          // for diagnosis instead of deleting the only copy automatically.
+          console.error(
+            statusCode === 516
+              ? '⛔ واتساب رفض إكمال ربط الجهاز (516). تم الاحتفاظ بملفات الجلسة وإيقاف إعادة المحاولة التلقائية.'
+              : '⛔ واتساب رفض الجلسة (401). تم الاحتفاظ بملفات الجلسة وإيقاف إعادة المحاولة التلقائية.'
+          );
+        } else if (statusCode === DisconnectReason.restartRequired) {
+          console.log('🔄 واتساب طلب إعادة تشغيل الاتصال بعد الربط؛ ستتم إعادة المحاولة الآن.');
           setTimeout(() => {
+            starting = false;
+            startBot().catch(error => {
+              starting = false;
+              console.error('فشل إعادة الاتصال:', error?.stack || error);
+            });
+          }, 1_000);
+        } else {
+          console.log('🔁 ستتم إعادة محاولة الاتصال بعد 30 ثانية...');
+          setTimeout(() => {
+            starting = false;
             startBot().catch(error => {
               starting = false;
               console.error('فشل إعادة الاتصال:', error?.stack || error);
