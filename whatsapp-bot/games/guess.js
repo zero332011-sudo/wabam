@@ -1,6 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { getTargetJid, getMentioned, normalizeAnswer } from '../utils/helpers.js';
+import { getTargetJid, normalizeAnswer } from '../utils/helpers.js';
 import { getDB, getUser, saveDB } from '../database/db.js';
 
 const games = new Map();
@@ -41,16 +41,13 @@ function loadAliases() {
 }
 function getPool() {
   const aliases = loadAliases();
-  return Object.entries(aliases).filter(([, values]) => Array.isArray(values) && values.length);
+  return Object.entries(aliases).filter(([key, values]) => clues[key] && Array.isArray(values) && values.length);
 }
 function heartsLine(game) {
   return [...game.participants].map(id => {
     const count = Math.max(0, game.hearts[id] || 0);
     return '@' + id.split('@')[0] + ' ' + '💥'.repeat(count) + '🖤'.repeat(HEARTS - count);
   }).join('\n');
-}
-function allGameMembers(game) {
-  return [...new Set([...game.participants, ...game.invited])];
 }
 async function finish(sock, jid, game, winner) {
   clearTimeout(game.timer);
