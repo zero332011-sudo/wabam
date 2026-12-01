@@ -11,6 +11,7 @@ import { cacheIncomingMedia } from '../system/media.js';
 import { isMuted } from '../system/warnings.js';
 import { isBotManager, isDeveloper } from '../utils/permissions.js';
 import { redeemInfoCode } from '../system/infoAccess.js';
+import { islamicMessage } from '../system/islamic.js';
 
 function activityPeriods(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: process.env.TIMEZONE || 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
@@ -111,6 +112,7 @@ ${process.env.BOT_ROLE === 'relay' ? 'للتواصل مع المطور لربط 
         if (!db.groups[jid]) db.groups[jid] = { prayerEnabled: true };
         saveDB(db);
       }
+      if (text && await islamicMessage(sock, m, text)) continue;
       if (await filterMessage(sock, m, text)) continue;
       if (text && await spyMessage(sock, m, text)) continue;
       if (text && await animeMessage(sock, m, text)) continue;
