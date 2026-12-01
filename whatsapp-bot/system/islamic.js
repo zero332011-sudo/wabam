@@ -110,6 +110,11 @@ export async function islamicMessage(sock, m, text) {
   const sender = m.key.participant || jid;
   const trimmed = String(text || '').trim();
   const cmd = trimmed.split(/\s+/)[0];
+  const packageRequired = ['.قرآن', '.قران', '.تفسير', '.حديث', '.احاديث', '.أحاديث', '.دعاء', '.ادعية', '.أدعية'];
+  if (packageRequired.includes(cmd) && !getDB().users?.[sender]?.islamicPackage?.active) {
+    await sock.sendMessage(jid, { text: '🔒 هذه الخدمة ضمن باقة طاعة الله المجانية. اكتب .الباقات للاشتراك أولًا.' }, { quoted: m });
+    return true;
+  }
 
   if (trimmed === '.الباقات' || trimmed === '.الباقات المتوفرة') {
     saveSession(sender, { mode: 'package-select' });
