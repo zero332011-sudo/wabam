@@ -143,12 +143,16 @@ async function startBot() {
         const db = (await import('./database/db.js')).getDB();
         if (db.groups?.[groupJid]?.welcomeEnabled === false) return;
         let groupName = 'مجموعة WABAM';
+        let groupMembers = [];
         try {
           const metadata = await sock.groupMetadata(groupJid);
           groupName = metadata.subject || groupName;
+          groupMembers = [...new Set((metadata.participants || []).map(member => member.id || member.lid).filter(Boolean))];
         } catch {}
         for (const newcomer of newcomers) {
           const tag = '@' + String(newcomer).split('@')[0].split(':')[0];
+          const allMembers = [...new Set([...groupMembers, ...newcomers])];
+          const allTags = allMembers.map(id => '@' + String(id).split('@')[0].split(':')[0]).join(' ');
           const caption = [
             '🌌╔══════════════════════╗',
             '        ✨ WABAM ✨',
@@ -157,6 +161,8 @@ async function startBot() {
             '🎊 نورت عائلتنا!',
             '👤 العضو الجديد: ' + tag,
             '🏠 المجموعة: ' + groupName,
+            '📢 @الكل',
+            allTags,
             '',
             '💬 نتمنى لك وقتًا ممتعًا ومشاركة جميلة.',
             '🤝 أهلًا بك بيننا، وخليك دايمًا جزء من العيلة!',
@@ -166,9 +172,9 @@ async function startBot() {
           let profilePicture = null;
           try { profilePicture = await sock.profilePictureUrl(newcomer, 'image'); } catch {}
           if (profilePicture) {
-            await sock.sendMessage(groupJid, { image: { url: profilePicture }, caption, mentions: [newcomer] });
+            await sock.sendMessage(groupJid, { image: { url: profilePicture }, caption, mentions: allMembers });
           } else {
-            await sock.sendMessage(groupJid, { text: caption, mentions: [newcomer] });
+            await sock.sendMessage(groupJid, { text: caption, mentions: allMembers });
           }
         }
       } catch (error) {
