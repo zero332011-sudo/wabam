@@ -28,7 +28,7 @@ async function fetchCurrentWhatsAppWebVersion() {
   });
   if (!response.ok) throw new Error('WhatsApp Web version endpoint returned HTTP ' + response.status);
   const script = await response.text();
-  const match = script.match(/c\\s*l\\s*i\\s*e\\s*n\\s*t\\s*_\\s*r\\s*e\\s*v\\s*i\\s*s\\s*i\\s*o\\s*n["']?\\s*:\\s*(\\d+)/i);
+  const match = script.match(/c\s*l\s*i\s*e\s*n\s*t\s*_\s*r\s*e\s*v\s*i\s*s\s*i\s*o\s*n["']?\s*:\s*(\d+)/i);
   if (!match) throw new Error('Could not find client_revision in WhatsApp Web sw.js');
   const revision = Number(match[1]);
   if (!Number.isSafeInteger(revision) || revision <= 0) throw new Error('Invalid WhatsApp Web client revision');
