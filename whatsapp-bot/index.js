@@ -8,7 +8,6 @@ import { config } from './config/settings.js';
 import { startPrayerSystem } from './system/prayer.js';
 import { startCommunityAwards } from './system/communityAwards.js';
 import { startBroadcastReceiver } from './system/broadcast.js';
-import { followStickerSourceChannel } from './system/newsletterRelay.js';
 
 const PAIRING_DELAY_MS = 5_000;
 const PAIRING_RETRY_DELAY_MS = 10_000;
@@ -18,7 +17,6 @@ const RECONNECT_DELAY_MS = 30_000;
 let starting = false;
 let prayerStarted = false;
 let stopCommunityAwards = null;
-let stickerChannelSetupStarted = false;
 
 async function startBot() {
   if (starting) return;
@@ -174,19 +172,12 @@ async function startBot() {
           startPrayerSystem(sock);
         }
         if (process.env.BOT_ROLE !== 'relay' && !stopCommunityAwards) stopCommunityAwards = startCommunityAwards(sock);
-        if (process.env.BOT_ROLE !== 'relay' && !stickerChannelSetupStarted) {
-          stickerChannelSetupStarted = true;
-          followStickerSourceChannel(sock).catch(error => {
-            console.error('Sticker channel setup:', error?.stack || error?.message || error);
-          });
-        }
       }
 
       if (connection === 'close') {
         socketClosed = true;
         starting = false;
         prayerStarted = false;
-        stickerChannelSetupStarted = false;
         if (stopCommunityAwards) {
           stopCommunityAwards();
           stopCommunityAwards = null;
