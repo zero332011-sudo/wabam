@@ -8,8 +8,8 @@ const defaults = () => ({
   schemaVersion: 3,
   users: {}, groups: {}, developers: [], ownerJids: [], botName: '', messageStats: {}, welcomedPrivate: [],
   communityAwards: { lastDailyRun: '', lastWeeklyRun: '', dailySent: {}, weeklySent: {} },
-  muted: {}, blockedWords: [], blockedEmojis: [], blockedStickers: [], anime: {},
-  games: {}, marriages: {}, transfers: [], mediaCache: {}, stickerArchive: [], newsletterArchive: [], newsletterRegistry: [], relayGroups: []
+  muted: {}, blockedWords: [], blockedEmojis: [], anime: {},
+  games: {}, marriages: {}, transfers: [], mediaCache: {}
 });
 
 fs.mkdirSync(dir, { recursive: true });
@@ -19,7 +19,7 @@ let cache = null;
 function normalize(data = {}) {
   const base = defaults();
   // Drop legacy AI conversation history and usage counters when loading old databases.
-  const { aiConversations: _legacyAiConversations, aiUsage: _legacyAiUsage, ...safeData } = data;
+  const { aiConversations: _legacyAiConversations, aiUsage: _legacyAiUsage, blockedStickers: _oldBlockedStickers, stickerArchive: _oldStickerArchive, newsletterArchive: _oldNewsletterArchive, newsletterRegistry: _oldNewsletterRegistry, relayGroups: _oldRelayGroups, ...safeData } = data;
   const users = data.users || {};
   const groups = data.groups || {};
   for (const group of Object.values(groups)) {
@@ -49,20 +49,20 @@ function normalize(data = {}) {
     communityAwards: { ...base.communityAwards, ...(data.communityAwards || {}) },
     muted: data.muted || {}, anime: data.anime || {}, games: data.games || {},
     blockedWords: data.blockedWords || [], blockedEmojis: data.blockedEmojis || [],
-    blockedStickers: data.blockedStickers || [], marriages: data.marriages || {},
-    transfers: data.transfers || [], mediaCache: data.mediaCache || {},
-    stickerArchive: Array.isArray(data.stickerArchive) ? data.stickerArchive.filter(item => item && typeof item.filePath === 'string' && typeof (item.sourceJid || item.channelJid) === 'string') : [],
-    newsletterArchive: Array.isArray(data.newsletterArchive) ? data.newsletterArchive.filter(item => item && typeof item.channelJid === 'string' && typeof item.messageId === 'string') : [],
-    newsletterRegistry: Array.isArray(data.newsletterRegistry) ? data.newsletterRegistry : [],
-    relayGroups: Array.isArray(data.relayGroups) ? data.relayGroups : []
+    marriages: data.marriages || {},
+    transfers: data.transfers || [], mediaCache: Object.fromEntries(Object.entries(data.mediaCache || {}).filter(([, record]) => record?.kind !== 'sticker'))
   };
 }
 
 export function getDB() {
   if (cache) return cache;
   try {
-    cache = normalize(JSON.parse(fs.readFileSync(file, 'utf8')));
-    if (cache.schemaVersion === 2) {
+    const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
+    cache = normalize(stored);
+    const hasLegacyStickerData = ['blockedStickers', 'stickerArchive', 'newsletterArchive', 'newsletterRegistry', 'relayGroups']
+      .some(key => Object.prototype.hasOwnProperty.call(stored, key)) ||
+      Object.values(stored.mediaCache || {}).some(record => record?.kind === 'sticker');
+    if (cache.schemaVersion !== Number(stored.schemaVersion || 1) || hasLegacyStickerData) {
       fs.writeFileSync(file, JSON.stringify(cache, null, 2));
     }
   } catch (error) {

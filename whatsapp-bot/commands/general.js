@@ -42,7 +42,7 @@ const commandHub = () => menuFrame('القائمة الرئيسية', 'القو�
 ]);
 
 const mainMenu = () => menuFrame('القائمة الرئيسية', 'أوامر الأعضاء', [
-  { icon: '👤', title: 'بطاقتك', lines: ['👤 .معلومات — بطاقة العضو', '🏷️ .لقبي — تغيير لقبك (أول مرة مجانًا، ثم 50 ج)'] },
+  { icon: '👤', title: 'بطاقتك', lines: ['🔎 .معلومات الرقم — البحث عن رقم واتساب (في الخاص)', '🏷️ .لقبي — تغيير لقبك (أول مرة مجانًا، ثم 50 ج)'] },
   { icon: '💍', title: 'الترفيه', lines: ['💍 .زواج — اختيار عضوين', '💔 .طلاق — اختيار عضوين', '📊 .احصائيات — إحصائيات الجروب'] },
   { icon: '🕌', title: 'الصلاة', lines: ['🌅 .صلاه — مواقيت سوهاج'] },
   { icon: '🍥', title: 'الأنمي', lines: ['🍥 .انمي — مكتبة الأنمي'] },
@@ -94,7 +94,7 @@ export async function generalCommand(sock, m, text) {
     }
     await sock.sendMessage(jid, { text: menuFrame('لوحة المطور', 'أوامر الإدارة والتحكم', [
       { icon: '👑', title: 'إدارة المطورين', lines: ['👨‍💻 .اضافه مطور @عضو'] },
-      { icon: '🧩', title: 'إدارة المحتوى', lines: ['🚫 .اضافه كلمه كلمة | .حذف كلمه كلمة', '😀 .اضافه ايموجي 😀 | .حذف ايموجي 😀', '🏷️ .اضافه ملصق | .حذف ملصق (بالرد على الملصق)', '🎴 .ملصق — عرض الملصقات المحفوظة والمجموعات، ثم إرسالها كلها برقم المجموعة'] },
+      { icon: '🧩', title: 'إدارة المحتوى', lines: ['🚫 .اضافه كلمه كلمة | .حذف كلمه كلمة', '😀 .اضافه ايموجي 😀 | .حذف ايموجي 😀'] },
       { icon: '🛡️', title: 'إدارة المجموعة', lines: ['🔇 .كتم-@عضو | 🔊 .فك كتم-@عضو | 🚪 .طرد-@عضو', '🔒 .كتمل الجروب | 🔓 .فك الجروب', '📢 .منشن 1-10 @عضو — تكرار الإشارة داخل المجموعة'] },
       { icon: '⚙️', title: 'إعدادات البوت', lines: ['🖼️ .عرض — إعادة إرسال الوسائط المحفوظة', '✏️ .اسم الاسم الجديد — تغيير اسم البوت'] }
     ]) });
@@ -179,16 +179,71 @@ export async function generalCommand(sock, m, text) {
   }
 
   if (cmd === '.معلومات') {
-    const target = getTargetJid(m) || m.key.participantPn || m.key.participantAlt || sender;
-    const user = getUser(target);
-    const developer = isDeveloper(target);
-    if (developer) { user.rank = 50; db.users[target] = user; saveDB(db); }
-    const rank = developer ? 'الإمبراطور 👑' : (ranks[Number(user.rank)] || 'غير محددة');
-    const caption = `👤 بطاقة العضو\n━━━━━━━━━━━━━━\n🏷️ اللقب: ${user.nickname}\n📱 الرقم/المعرف: ${target.split('@')[0]}\n👑 الرتبة: ${rank} (${developer ? 50 : user.rank}/50)\n⭐ XP: ${user.xp || 0}\n━━━━━━━━━━━━━━\n🏦 البنك: ${developer ? '∞' : user.bank} ج\n💵 المحفظة: ${developer ? '∞' : user.wallet} ج`;
-    await sock.sendMessage(jid, { text: caption, mentions: [target] });
+    if (!jid.endsWith('@s.whatsapp.net') && !jid.endsWith('@lid')) {
+      await sock.sendMessage(jid, { text: '📩 أمر .معلومات يعمل في الخاص فقط. أرسل للبوت: .معلومات الرقم' }, { quoted: m });
+      return true;
+    }
+
+    const rawNumber = trimmed.split(/\s+/)[1] || '';
+    let number = rawNumber.replace(/\D/g, '');
+    if (number.startsWith('00')) number = number.slice(2);
+    else if (number.startsWith('0')) number = '20' + number.slice(1);
+    if (!/^\d{8,15}$/.test(number)) {
+      await sock.sendMessage(jid, { text: '⚠️ اكتب رقمًا صحيحًا بعد الأمر.\nمثال: .معلومات 2010xxxxxxxx' }, { quoted: m });
+      return true;
+    }
+
+    if (typeof sock.onWhatsApp !== 'function') {
+      await sock.sendMessage(jid, { text: '❌ فحص أرقام واتساب غير متاح حاليًا في اتصال البوت.' });
+      return true;
+    }
+
+    try {
+      const matches = await sock.onWhatsApp(number);
+      const account = Array.isArray(matches) ? matches.find(item => item?.exists && item?.jid) : null;
+      if (!account) {
+        await sock.sendMessage(jid, { text: `❌ الرقم +${number} لا يظهر كحساب واتساب متاح.` }, { quoted: m });
+        return true;
+      }
+
+      const target = account.jid;
+      const targetNumber = target.split('@')[0].split(':')[0].replace(/\D/g, '') || number;
+      const savedEntry = Object.entries(db.users || {}).find(([key]) =>
+        key.split('@')[0].split(':')[0].replace(/\D/g, '') === targetNumber
+      );
+      const savedUser = savedEntry?.[1];
+      const lines = [
+        '🔎 معلومات الرقم',
+        '━━━━━━━━━━━━━━',
+        '📱 الرقم: +' + targetNumber,
+        '🟢 حساب واتساب: موجود',
+        '🆔 المعرف: ' + target
+      ];
+      if (savedUser) {
+        const developer = isDeveloper(target);
+        const rank = developer ? 'الإمبراطور 👑' : (ranks[Number(savedUser.rank)] || 'غير محددة');
+        lines.push(
+          '━━━━━━━━━━━━━━',
+          '🌌 بطاقة WABAM المحفوظة',
+          '🏷️ اللقب: ' + (savedUser.nickname || 'عضو'),
+          '👑 الرتبة: ' + rank,
+          '⭐ XP: ' + (savedUser.xp || 0)
+        );
+      } else {
+        lines.push('ℹ️ لا توجد بطاقة عضوية محفوظة لهذا الرقم في قاعدة بيانات WABAM.');
+      }
+
+      let picture = null;
+      try { picture = await sock.profilePictureUrl(target, 'image'); } catch {}
+      const response = lines.join('\n');
+      if (picture) await sock.sendMessage(jid, { image: { url: picture }, caption: response }, { quoted: m });
+      else await sock.sendMessage(jid, { text: response }, { quoted: m });
+    } catch (error) {
+      console.error('Private number information:', error?.stack || error?.message || error);
+      await sock.sendMessage(jid, { text: '❌ تعذر جلب معلومات الرقم الآن. تأكد من الرقم وحاول لاحقًا.' }, { quoted: m });
+    }
     return true;
   }
-
   if ((cmd === '.تفعيل' || cmd === '.ايقاف') && trimmed.includes('الصلاة')) {
     if (!isDeveloper(sender)) {
       await sock.sendMessage(jid, { text: '⛔ للمطورين فقط.' });

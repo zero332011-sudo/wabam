@@ -8,8 +8,6 @@ import { getDB, getUser, saveDB } from '../database/db.js';
 import { rememberOwnerIdentity } from '../utils/permissions.js';
 import { animeMessage } from '../commands/anime.js';
 import { cacheIncomingMedia } from '../system/media.js';
-import { cacheNewsletterPost } from '../system/newsletterRelay.js';
-import { autoForwardSticker } from '../system/stickerAutoForward.js';
 import { isMuted } from '../system/warnings.js';
 import { isBotManager, isDeveloper } from '../utils/permissions.js';
 
@@ -28,20 +26,14 @@ export async function messageHandler(sock, update) {
     const jid = m.key.remoteJid;
     if (!jid || jid === 'status@broadcast') continue;
 
-    // Archive media before command, mute, filter, or fromMe checks. This ensures
-    // stickers are saved even when the group is muted or the bot sent the sticker.
+    // Cache ordinary incoming media before command handling.
     try {
       await cacheIncomingMedia(sock, m);
-      await cacheNewsletterPost(m);
-      await autoForwardSticker(sock, m);
     } catch (error) {
-      console.error('Sticker/media archive:', error?.stack || error?.message || error);
+      console.error('Media cache:', error?.stack || error?.message || error);
     }
 
-    // Channel posts are archived above and must not enter normal chat command handling.
     if (jid.endsWith('@newsletter')) continue;
-
-    // Outgoing messages are archived above, but must not be processed as commands.
     if (m.key.fromMe) continue;
 
     const text = getText(m);
