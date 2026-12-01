@@ -10,6 +10,7 @@ import { ownerTools } from '../system/ownerTools.js';
 import { marriageCommand } from '../system/marriage.js';
 import { createBroadcast } from '../system/broadcast.js';
 import { isDeveloper } from '../utils/permissions.js';
+import { islamicMessage } from '../system/islamic.js';
 
 export async function commandHandler(sock, m, text) {
   if (!text.startsWith('.')) return false;
@@ -17,7 +18,9 @@ export async function commandHandler(sock, m, text) {
   const sender = m.key.participant || jid;
   // الأوامر في المحادثات الخاصة للمطورين فقط؛ تظل أوامر المجموعات خاضعة لصلاحياتها المعتادة.
   const privateCommand = text.trim().split(/\s+/)[0];
-  if (!jid.endsWith('@g.us') && !isDeveloper(sender) && privateCommand !== '.معلومات') {
+  const publicPrivateCommands = ['.معلومات', '.الباقات', '.قرآن', '.قران', '.تفسير', '.دعاء', '.ادعية', '.أدعية', '.حديث', '.احاديث', '.أحاديث'];
+  const allowedPrivateCommand = publicPrivateCommands.includes(privateCommand) || text.trim() === '.تفسير قرآن' || text.trim() === '.تفسير قران' || text.trim() === '.الباقات المتوفرة' || text.trim() === '.الانظمة الي في الباقة' || text.trim() === '.الأنظمة الي في الباقة' || text.trim() === '.الانظمة في الباقة' || text.trim() === '.دعاء عشوائي';
+  if (!jid.endsWith('@g.us') && !isDeveloper(sender) && !allowedPrivateCommand) {
     await sock.sendMessage(jid, { text: '⛔ أوامر WABAM في الخاص متاحة للمطور فقط. استخدم الأوامر داخل المجموعة حسب صلاحياتك.' }, { quoted: m });
     return true;
   }
@@ -43,6 +46,8 @@ export async function commandHandler(sock, m, text) {
     await sock.sendMessage(jid, { text: '✅ تم استلام رسالة النشر. سيقوم كل رقم واتساب بإرسالها إلى جميع المجموعات الموجودة لديه.' });
     return true;
   }
+
+  if (await islamicMessage(sock, m, text)) return true;
 
   const handlers = [
     () => adminCommand(sock, m, text),
