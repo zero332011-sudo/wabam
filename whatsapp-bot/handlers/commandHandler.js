@@ -16,7 +16,7 @@ export async function commandHandler(sock, m, text) {
   const jid = m.key.remoteJid;
   const sender = m.key.participant || jid;
   // الأوامر في المحادثات الخاصة للمطورين فقط؛ تظل أوامر المجموعات خاضعة لصلاحياتها المعتادة.
-  const privateCommand = text.trim().split(/\\s+/)[0];
+  const privateCommand = text.trim().split(/\s+/)[0];
   if (!jid.endsWith('@g.us') && !isDeveloper(sender) && privateCommand !== '.معلومات') {
     await sock.sendMessage(jid, { text: '⛔ أوامر WABAM في الخاص متاحة للمطور فقط. استخدم الأوامر داخل المجموعة حسب صلاحياتك.' }, { quoted: m });
     return true;
