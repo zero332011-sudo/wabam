@@ -9,7 +9,7 @@ const defaults = () => ({
   users: {}, groups: {}, developers: [], ownerJids: [], botName: '', messageStats: {}, welcomedPrivate: [],
   communityAwards: { lastDailyRun: '', lastWeeklyRun: '', dailySent: {}, weeklySent: {} },
   muted: {}, blockedWords: [], blockedEmojis: [], anime: {},
-  games: {}, marriages: {}, transfers: [], mediaCache: {}
+  games: {}, marriages: {}, transfers: [], mediaCache: {}, islamicSessions: {}
 });
 
 fs.mkdirSync(dir, { recursive: true });
@@ -50,7 +50,7 @@ function normalize(data = {}) {
     muted: data.muted || {}, anime: data.anime || {}, games: data.games || {},
     blockedWords: data.blockedWords || [], blockedEmojis: data.blockedEmojis || [],
     marriages: data.marriages || {},
-    transfers: data.transfers || [], mediaCache: Object.fromEntries(Object.entries(data.mediaCache || {}).filter(([, record]) => record?.kind !== 'sticker'))
+    transfers: data.transfers || [], islamicSessions: data.islamicSessions || {}, mediaCache: Object.fromEntries(Object.entries(data.mediaCache || {}).filter(([, record]) => record?.kind !== 'sticker'))
   };
 }
 
