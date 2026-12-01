@@ -162,7 +162,7 @@ async function startBot() {
             '🤝 أهلًا بك بيننا، وخليك دايمًا جزء من العيلة!',
             '',
             '🌠━━━━━━━━━━━━━━━━━━'
-          ].join('\\n');
+          ].join('\n');
           let profilePicture = null;
           try { profilePicture = await sock.profilePictureUrl(newcomer, 'image'); } catch {}
           if (profilePicture) {
