@@ -1,4 +1,4 @@
-import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion, useMultiFileAuthState } from '@whiskeysockets/baileys';
+import makeWASocket, { DisconnectReason, useMultiFileAuthState } from '@whiskeysockets/baileys';
 import pino from 'pino';
 import path from 'node:path';
 import fs from 'node:fs/promises';
@@ -18,68 +18,6 @@ let starting = false;
 let prayerStarted = false;
 let stopCommunityAwards = null;
 
-function isValidWhatsAppVersion(version) {
-  return Array.isArray(version) &&
-    version.length === 3 &&
-    version.every(value => Number.isSafeInteger(value) && value > 0);
-}
-
-async function fetchLiveWhatsAppVersion() {
-  const response = await fetch('https://web.whatsapp.com/sw.js', {
-    headers: {
-      'sec-fetch-site': 'none',
-      'user-agent': 'Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
-    },
-    signal: AbortSignal.timeout(15_000)
-  });
-  if (!response.ok) throw new Error(`WhatsApp Web sw.js returned HTTP ${response.status}`);
-
-  const script = await response.text();
-  const patterns = [
-    /c\s*l\s*i\s*e\s*n\s*t\s*_?\s*r\s*e\s*v\s*i\s*s\s*i\s*o\s*n\s*["'\s]*[:=]\s*["']?(\d+)/i,
-    /clientRevision["'\s]*[:=]\s*["']?(\d+)/i,
-    /["']client_revision["']\s*,\s*(\d+)/i
-  ];
-  let revision = null;
-  for (const pattern of patterns) {
-    const match = script.match(pattern);
-    if (match?.[1]) {
-      revision = Number(match[1]);
-      break;
-    }
-  }
-  if (!Number.isSafeInteger(revision) || revision <= 0) {
-    throw new Error('لم يتم العثور على client_revision صالح داخل WhatsApp Web sw.js');
-  }
-
-  return [2, 3000, revision];
-}
-
-async function resolveWhatsAppVersion() {
-  // Prefer WhatsApp's live revision. The maintained Baileys manifest can lag
-  // behind Meta's current revision and may lead to HTTP 405 during pairing.
-  try {
-    const version = await fetchLiveWhatsAppVersion();
-    return { version, source: 'whatsapp-web-live' };
-  } catch (error) {
-    console.warn('⚠️ تعذر جلب إصدار WhatsApp Web المباشر:', error?.message || error);
-  }
-
-  // Only accept a maintained version when Baileys explicitly marks it latest.
-  // Never silently pass its stale bundled fallback into the pairing handshake.
-  try {
-    const result = await fetchLatestBaileysVersion();
-    if (result?.isLatest && isValidWhatsAppVersion(result.version)) {
-      return { version: result.version, source: 'baileys-maintained-confirmed' };
-    }
-    throw new Error(result?.error?.message || 'إصدار Baileys الاحتياطي غير مؤكد أو قديم');
-  } catch (error) {
-    console.warn('⚠️ لا يوجد إصدار واتساب موثوق حاليًا:', error?.message || error);
-  }
-
-  return null;
-}
-
 async function startBot() {
   if (starting) return;
   starting = true;
@@ -95,20 +33,12 @@ async function startBot() {
     const authDir = path.join(dataRoot, 'instances', instanceNumber, 'auth_info_baileys');
     const { state, saveCreds } = await useMultiFileAuthState(authDir);
 
-    // Resolve the live WhatsApp Web revision before opening the socket.
-    const resolvedVersion = await resolveWhatsAppVersion();
-    if (!resolvedVersion?.version) {
-      starting = false;
-      console.error('⛔ لم يتم إنشاء اتصال برقم واتساب لأن إصدار Web غير مؤكد؛ ستتم إعادة المحاولة بعد 30 ثانية.');
-      setTimeout(() => startBot().catch(error => console.error('إعادة محاولة جلب إصدار واتساب:', error?.message || error)), RECONNECT_DELAY_MS);
-      return;
-    }
-    const waVersion = resolvedVersion.version;
-    const versionSource = resolvedVersion.source;
-    console.log(`🌐 إصدار واتساب المستخدم: ${waVersion.join('.')} | المصدر: ${versionSource}`);
+    // Baileys v7 ships a maintained WhatsApp Web version. Use its bundled
+    // default rather than scraping sw.js on every boot (the page format changes).
+    const versionSource = 'baileys-v7-bundled-default';
+    console.log('🌐 استخدام إصدار WhatsApp Web المضمّن مع Baileys v7.');
 
     const sock = makeWASocket({
-      ...(waVersion ? { version: waVersion } : {}),
       auth: state,
       logger: pino({ level: 'warn' }),
       markOnlineOnConnect: false,
