@@ -1,6 +1,7 @@
 import { Bot, InlineKeyboard } from 'grammy';
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { config } from './config.js';
 import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppInstances, setPrimaryWhatsApp, setPairingNotifier, startWhatsApp, stopWhatsApp, restartWhatsApp, unlinkWhatsApp, resetAllWhatsAppSessions } from './process-manager.js';
 
@@ -38,6 +39,17 @@ const pendingInput = new Map();
 const libraryFile = path.resolve(config.dataDir, 'shared', 'anime-library.json');
 const whatsappDbFile = path.resolve(config.dataDir, 'whatsapp', 'database', 'data.json');
 const telegramSettingsFile = path.resolve(config.dataDir, 'shared', 'telegram-settings.json');
+const infoAccessFile = path.resolve(config.dataDir, 'shared', 'info-access.json');
+function readInfoAccess() {
+  try { const value = JSON.parse(fs.readFileSync(infoAccessFile, 'utf8')); return { codes: value?.codes || {}, users: value?.users || {} }; }
+  catch { return { codes: {}, users: {} }; }
+}
+function writeInfoAccess(value) {
+  fs.mkdirSync(path.dirname(infoAccessFile), { recursive: true });
+  const temp = infoAccessFile + '.tmp';
+  fs.writeFileSync(temp, JSON.stringify(value, null, 2));
+  fs.renameSync(temp, infoAccessFile);
+}
 
 function readTelegramSettings() {
   try {
@@ -258,7 +270,7 @@ const animeAdminKeyboard = () => new InlineKeyboard()
   .text('🎬 إضافة حلقة', 'anime:episode').row()
   .text('📢 نشر حلقة', 'publish:anime').row()
   .text('📡 وجهات النشر', 'publish:channels').row()
-  .text('🔗 الروابط والتحقق من الاشتراك', 'admin:links').row()
+  .text('🔗 الروابط والتحقق من الاشتراك', 'admin:links').row()\n  .text('🔐 إنشاء كود معلومات لمرة واحدة', 'admin:info-codes').row()
   .text('📱 إدارة واتساب', 'admin:whatsapp').row()
   .text('🗑️ حذف أنمي', 'anime:delete').row()
   .text('↩️ القائمة الرئيسية', 'home');
@@ -793,6 +805,16 @@ bot.callbackQuery('sub:verify', async ctx => {
   await ctx.answerCallbackQuery({ text: result.ok ? '✅ تم التحقق من اشتراكك.' : '❌ لم يكتمل الاشتراك بعد.' });
   if (result.ok) return showHome(ctx);
   return showSubscriptionGate(ctx, result);
+});
+bot.callbackQuery('admin:info-codes', async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  const store = readInfoAccess();
+  let code = crypto.randomBytes(4).toString('hex').toUpperCase();
+  while (store.codes[code]) code = crypto.randomBytes(4).toString('hex').toUpperCase();
+  store.codes[code] = { createdAt: Date.now(), usedBy: null };
+  writeInfoAccess(store);
+  await ctx.reply('🔐 تم إنشاء كود معلومات جديد.\n\nالكود: ' + code + '\n\n📌 صالح لشخص واحد فقط، ويمنحه استخدام أمر .معلومات مرة واحدة. أرسل الكود للشخص المقصود بشكل خاص.');
 });
 bot.callbackQuery('admin:whatsapp', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
