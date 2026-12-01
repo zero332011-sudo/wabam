@@ -7,7 +7,7 @@ export function trackBotMessages(sock) {
   const original = sock.sendMessage.bind(sock);
   sock.sendMessage = async (jid, content, options) => {
     const result = await original(jid, content, options);
-    if (String(jid).endsWith('@g.us') && result?.key?.id) {
+    if (String(jid).endsWith('@g.us') && !content?.delete && result?.key?.id) {
       const list = recentByGroup.get(jid) || [];
       list.push(result.key);
       while (list.length > LIMIT) list.shift();
