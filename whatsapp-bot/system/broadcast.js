@@ -56,7 +56,7 @@ export function startBroadcastReceiver(sock, options = {}) {
           const members = [...new Set((metadata.participants || []).map(member => member.id || member.lid).filter(Boolean))];
           const mentionLine = members.map(id => '@' + id.split('@')[0].split(':')[0]).join(' ');
           await sock.sendMessage(groupId, {
-            text: `📢 إعلان من إدارة WABAM — @الكل\\n━━━━━━━━━━━━━━━━\\n\\n${payload.message}${mentionLine ? '\\n\\n' + mentionLine : ''}`,
+            text: `📢 إعلان من إدارة WABAM — @الكل\n━━━━━━━━━━━━━━━━\n\n${payload.message}${mentionLine ? '\n\n' + mentionLine : ''}`,
             ...(members.length ? { mentions: members } : {})
           });
           await delay(350);
