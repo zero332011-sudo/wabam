@@ -36,9 +36,9 @@ async function fetchLiveWhatsAppVersion() {
 
   const script = await response.text();
   const patterns = [
-    /c\\s*l\\s*i\\s*e\\s*n\\s*t\\s*_?\\s*r\\s*e\\s*v\\s*i\\s*s\\s*i\\s*o\\s*n\\s*["'\\s]*[:=]\\s*["']?(\\d+)/i,
-    /clientRevision["'\\s]*[:=]\\s*["']?(\\d+)/i,
-    /["']client_revision["']\\s*,\\s*(\\d+)/i
+    /c\s*l\s*i\s*e\s*n\s*t\s*_?\s*r\s*e\s*v\s*i\s*s\s*i\s*o\s*n\s*["'\s]*[:=]\s*["']?(\d+)/i,
+    /clientRevision["'\s]*[:=]\s*["']?(\d+)/i,
+    /["']client_revision["']\s*,\s*(\d+)/i
   ];
   let revision = null;
   for (const pattern of patterns) {
