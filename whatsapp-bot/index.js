@@ -190,6 +190,7 @@ async function startBot() {
 
       if (connection === 'open') {
         starting = false;
+        try { await fs.unlink(`${authDir}.relink-attempted`); } catch {}
         console.log('✅ تم الاتصال بواتساب بنجاح');
         if (process.env.BOT_ROLE !== 'relay' && !prayerStarted) {
           prayerStarted = true;
@@ -215,14 +216,39 @@ async function startBot() {
         if (statusCode === 405) {
           console.error('⚠️ خطأ 405: ستتم إعادة المحاولة بعد فحص إصدار WhatsApp Web من Baileys مجددًا، مع الاحتفاظ بملفات الجلسة.');
         }
-        if (statusCode === DisconnectReason.loggedOut || statusCode === 516) {
-          // A rejected pairing can leave partially written credentials. Keep them
-          // for diagnosis instead of deleting the only copy automatically.
-          console.error(
-            statusCode === 516
-              ? '⛔ واتساب رفض إكمال ربط الجهاز (516). تم الاحتفاظ بملفات الجلسة وإيقاف إعادة المحاولة التلقائية.'
-              : '⛔ واتساب رفض الجلسة (401). تم الاحتفاظ بملفات الجلسة وإيقاف إعادة المحاولة التلقائية.'
-          );
+        if (statusCode === DisconnectReason.loggedOut) {
+          // Preserve the rejected credentials as a backup, then allow one fresh
+          // official pairing attempt. A marker prevents repeated reset loops.
+          const relinkMarker = `${authDir}.relink-attempted`;
+          let relinkAlreadyAttempted = false;
+          try {
+            await fs.access(relinkMarker);
+            relinkAlreadyAttempted = true;
+          } catch {}
+
+          if (!relinkAlreadyAttempted) {
+            const backupDir = `${authDir}.rejected-${Date.now()}`;
+            try {
+              await fs.writeFile(relinkMarker, new Date().toISOString(), 'utf8');
+              await fs.rename(authDir, backupDir);
+              await fs.mkdir(authDir, { recursive: true });
+              console.warn('🔐 تم حفظ الجلسة المرفوضة في نسخة احتياطية، وسيتم تجهيز جلسة جديدة لطلب رمز ربط رسمي مرة واحدة.');
+              setTimeout(() => {
+                starting = false;
+                startBot().catch(error => {
+                  starting = false;
+                  console.error('فشل بدء الربط الجديد:', error?.stack || error);
+                });
+              }, 1_500);
+              return;
+            } catch (error) {
+              console.error('❌ تعذر تجهيز جلسة ربط جديدة؛ لم يتم حذف النسخة القديمة:', error?.message || error);
+            }
+          }
+
+          console.error('⛔ واتساب رفض الجلسة (401). تم الاحتفاظ بنسختها الاحتياطية. لن تتكرر إعادة تهيئة الجلسة تلقائيًا.');
+        } else if (statusCode === 516) {
+          console.error('⛔ واتساب رفض إكمال ربط الجهاز (516). تم الاحتفاظ بملفات الجلسة وإيقاف إعادة المحاولة التلقائية.');
         } else if (statusCode === DisconnectReason.restartRequired) {
           console.log('🔄 واتساب طلب إعادة تشغيل الاتصال بعد الربط؛ ستتم إعادة المحاولة الآن.');
           setTimeout(() => {
