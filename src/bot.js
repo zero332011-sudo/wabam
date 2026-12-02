@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { config } from './config.js';
-import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppInstances, setPrimaryWhatsApp, setPairingNotifier, startWhatsApp, stopWhatsApp, restartWhatsApp, unlinkWhatsApp, resetAllWhatsAppSessions } from './process-manager.js';
+import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppInstances, setPrimaryWhatsApp, setPairingNotifier, resendPairingCode, startWhatsApp, stopWhatsApp, restartWhatsApp, unlinkWhatsApp, resetAllWhatsAppSessions } from './process-manager.js';
 
 const bot = new Bot(config.token);
 
@@ -603,8 +603,31 @@ async function handleAdminMedia(ctx) {
   return false;
 }
 
+const pairingResendAt = new Map();
 setPairingNotifier(async (chatId, code, number) => {
-  await bot.api.sendMessage(chatId, frameMessage('🔐 رمز ربط الرقم +' + number + ':\n\n' + code + '\n\nافتح واتساب ← الأجهزة المرتبطة ← ربط جهاز ← الربط باستخدام رقم الهاتف. أدخل الرمز كما هو. لا تشاركه مع أحد.'));
+  await bot.api.sendMessage(chatId, frameMessage('🔐 رمز ربط الرقم +' + number + ':\n\n' + code + '\n\nافتح واتساب ← الأجهزة المرتبطة ← ربط جهاز ← الربط باستخدام رقم الهاتف. أدخل الرمز كما هو. لا تشاركه مع أحد.'), {
+    reply_markup: new InlineKeyboard().text('🔄 إعادة إرسال رمز الربط', 'wa:pair:resend:' + number)
+  });
+});
+
+bot.callbackQuery(/^wa:pair:resend:(\d{10,15})$/, async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  const number = ctx.match[1];
+  const now = Date.now();
+  const last = pairingResendAt.get(number) || 0;
+  if (now - last < 15000) {
+    await ctx.answerCallbackQuery({ text: 'انتظر قليلًا قبل طلب رمز جديد.', show_alert: true });
+    return;
+  }
+  await ctx.answerCallbackQuery({ text: 'جارٍ طلب رمز ربط جديد...' });
+  pairingResendAt.set(number, now);
+  try {
+    await resendPairingCode(number, config);
+    await ctx.reply('🔄 أعدت تشغيل طلب الربط للرقم +' + number + '. سيصل الرمز الجديد هنا خلال لحظات.');
+  } catch (error) {
+    pairingResendAt.delete(number);
+    await ctx.reply('❌ تعذر طلب رمز جديد: ' + (error?.message || error));
+  }
 });
 
 bot.use(async (ctx, next) => {
