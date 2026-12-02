@@ -78,7 +78,7 @@ async function startBot() {
         // Secondary numbers keep the existing developer-contact footer.
         if (process.env.BOT_ROLE === 'relay' && content && typeof content === 'object') {
           const contact = process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184';
-          const footer = `\\n\\n━━━━━━━━━━━━━━━━\\n👨‍💻 للتواصل مع المطور لربط حسابك بالبوت: ${contact}`;
+          const footer = `\n\n━━━━━━━━━━━━━━━━\n👨‍💻 للتواصل مع المطور لربط حسابك بالبوت: \${contact}`;
           const next = { ...content };
           if (typeof next.text === 'string' && !next.text.includes('للتواصل مع المطور لربط حسابك بالبوت:')) next.text += footer;
           if (typeof next.caption === 'string' && !next.caption.includes('للتواصل مع المطور لربط حسابك بالبوت:')) next.caption += footer;
