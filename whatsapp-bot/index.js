@@ -1,4 +1,4 @@
-import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion, useMultiFileAuthState } from '@whiskeysockets/baileys';
+import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore, useMultiFileAuthState } from 'baileys';
 import pino from 'pino';
 import path from 'node:path';
 import fs from 'node:fs/promises';
@@ -56,10 +56,14 @@ async function startBot() {
       console.warn('⚠️ تعذر جلب إصدار WhatsApp Web من Baileys؛ سيتم استخدام الإصدار المضمّن:', error?.message || error);
     }
 
+    const waLogger = pino({ level: process.env.WA_LOG_LEVEL || 'warn' });
     const sock = makeWASocket({
       ...(waVersion ? { version: waVersion } : {}),
-      auth: state,
-      logger: pino({ level: 'warn' }),
+      auth: {
+        creds: state.creds,
+        keys: makeCacheableSignalKeyStore(state.keys, waLogger)
+      },
+      logger: waLogger,
       markOnlineOnConnect: false,
       syncFullHistory: false,
       connectTimeoutMs: 60_000,
@@ -156,9 +160,13 @@ async function startBot() {
     sock.ev.on('creds.update', saveCreds);
     sock.ev.on('messages.upsert', update => {
       const batch = update.messages || [];
+      const receivedCount = batch.filter(message =>
+        !message?.key?.fromMe && message?.key?.remoteJid !== 'status@broadcast'
+      ).length;
       const incomingCount = batch.filter(message =>
         message?.message && !message?.key?.fromMe && message?.key?.remoteJid !== 'status@broadcast'
       ).length;
+      const selfCount = batch.filter(message => message?.key?.fromMe).length;
       const commandCandidates = batch.filter(message => {
         if (!message?.message || message?.key?.fromMe || message?.key?.remoteJid === 'status@broadcast') return false;
         const body = message.message?.conversation ||
@@ -168,7 +176,7 @@ async function startBot() {
           message.message?.documentMessage?.caption || '';
         return String(body).trim().startsWith('.');
       }).length;
-      console.log(`[WA EVENT] type=${update.type || 'unknown'} batch=${batch.length} incoming=${incomingCount} commandCandidates=${commandCandidates}`);
+      console.log(`[WA EVENT] type=${update.type || 'unknown'} batch=${batch.length} received=${receivedCount} incoming=${incomingCount} self=${selfCount} commandCandidates=${commandCandidates}`);
       sendContext.run({ immediateReplies: true }, () => messageHandler(sock, update)).catch(error => {
         console.error('خطأ في معالجة الرسالة:', error?.stack || error);
       });
