@@ -4,7 +4,7 @@ import { jidNumber } from './helpers.js';
 
 export function rememberOwnerIdentity(message) {
   const key = message?.key || {};
-  const candidates = [key.participant, key.participantAlt, key.participantPn, key.remoteJidAlt]
+  const candidates = [key.participant, key.participantAlt, key.participantPn, key.remoteJidAlt, key.senderPn, key.senderLid]
     .filter(x => typeof x === 'string' && x.includes('@'));
   const trustedNumbers = [config.owner, config.developerNumber].filter(Boolean);
   if (!candidates.some(x => trustedNumbers.includes(jidNumber(x)))) return;
