@@ -35,6 +35,20 @@ async function startBot() {
     const dataRoot = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || '.';
     const instanceNumber = String(process.env.INSTANCE_NUMBER || phoneNumber).replace(/\D/g, '');
     const authDir = path.join(dataRoot, 'instances', instanceNumber, 'auth_info_baileys');
+    const authBackupDir = `${authDir}.backup-before-baileys7`;
+    await fs.mkdir(path.dirname(authDir), { recursive: true });
+    try {
+      await fs.access(authDir);
+      try {
+        await fs.access(authBackupDir);
+        console.log('🔐 توجد نسخة احتياطية سابقة لجلسة واتساب قبل ترقية Baileys 7.');
+      } catch {
+        await fs.cp(authDir, authBackupDir, { recursive: true, errorOnExist: true, force: false });
+        console.log('🔐 تم حفظ نسخة احتياطية من جلسة واتساب الحالية قبل ترقية Baileys 7.');
+      }
+    } catch (error) {
+      if (error?.code !== 'ENOENT') throw error;
+    }
     const { state, saveCreds } = await useMultiFileAuthState(authDir);
 
     // Resolve the current WhatsApp Web version through Baileys 7's
