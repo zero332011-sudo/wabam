@@ -155,6 +155,12 @@ async function startBot() {
 
     sock.ev.on('creds.update', saveCreds);
     sock.ev.on('messages.upsert', update => {
+      const incomingCount = (update.messages || []).filter(message =>
+        message?.message && !message?.key?.fromMe && message?.key?.remoteJid !== 'status@broadcast'
+      ).length;
+      if (incomingCount) {
+        console.log(`[WA EVENT] messages.upsert type=${update.type || 'unknown'} incoming=${incomingCount}`);
+      }
       sendContext.run({ immediateReplies: true }, () => messageHandler(sock, update)).catch(error => {
         console.error('خطأ في معالجة الرسالة:', error?.stack || error);
       });
