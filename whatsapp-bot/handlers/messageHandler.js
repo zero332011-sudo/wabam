@@ -65,17 +65,7 @@ export async function messageHandler(sock, update) {
         await sock.sendMessage(jid, { text: '✅ تم تفعيل صلاحية أمر .معلومات لك بنجاح!\n🎟️ لديك استخدام واحد فقط، وبعده تنتهي الصلاحية.' }, { quoted: m });
         continue;
       }
-      if (process.env.BOT_ROLE === 'relay' && !jid.endsWith('@g.us') && !jid.endsWith('@broadcast') &&
-          (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid')) && !isDeveloper(privateSender)) {
-        await sock.sendMessage(jid, { text: `🌌 WABAM — خدمة التواصل
-
-هذا الرقم مخصص للمجموعات فقط ولا يستقبل المحادثات الخاصة.
-
-للتواصل مع المطور لربط حسابك بالبوت:
-📞 ${process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184'}` });
-        continue;
-      }
-      if (!jid.endsWith('@g.us') && !jid.endsWith('@broadcast') && (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'))) {
+      if (process.env.BOT_ROLE !== 'relay' && !jid.endsWith('@g.us') && !jid.endsWith('@broadcast') && (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'))) {
         const privateDb = getDB();
         privateDb.welcomedPrivate ||= [];
         if (!privateDb.welcomedPrivate.includes(privateSender)) {
@@ -113,6 +103,18 @@ ${process.env.BOT_ROLE === 'relay' ? 'للتواصل مع المطور لربط 
         saveDB(db);
       }
       if (text && await islamicMessage(sock, m, text)) continue;
+      // In relay/private mode, let Islamic package commands and their numeric
+      // menu replies run first; all other private messages go to developer contact.
+      if (process.env.BOT_ROLE === 'relay' && !jid.endsWith('@g.us') && !jid.endsWith('@broadcast') &&
+          (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid')) && !isDeveloper(privateSender)) {
+        await sock.sendMessage(jid, { text: `🌌 WABAM — خدمة التواصل
+
+هذا الرقم مخصص للمجموعات فقط ولا يستقبل المحادثات الخاصة.
+
+للتواصل مع المطور لربط حسابك بالبوت:
+📞 ${process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184'}` });
+        continue;
+      }
       if (await filterMessage(sock, m, text)) continue;
       if (text && await spyMessage(sock, m, text)) continue;
       if (text && await animeMessage(sock, m, text)) continue;
