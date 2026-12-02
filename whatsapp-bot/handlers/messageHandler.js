@@ -13,6 +13,16 @@ import { isBotManager, isDeveloper } from '../utils/permissions.js';
 import { redeemInfoCode } from '../system/infoAccess.js';
 import { islamicMessage } from '../system/islamic.js';
 
+async function resolveSenderJid(sock, jid) {
+  if (typeof jid !== 'string' || !jid.endsWith('@lid')) return jid;
+  try {
+    return await sock.signalRepository?.lidMapping?.getPNForLID(jid) || jid;
+  } catch (error) {
+    console.warn('تعذر تحويل هوية LID إلى رقم الهاتف:', error?.message || error);
+    return jid;
+  }
+}
+
 function activityPeriods(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: process.env.TIMEZONE || 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
   const values = Object.fromEntries(parts.filter(x => x.type !== 'literal').map(x => [x.type, x.value]));
@@ -23,7 +33,8 @@ function activityPeriods(date = new Date()) {
 }
 
 export async function messageHandler(sock, update) {
-  for (const m of update.messages || []) {
+  for (const incoming of update.messages || []) {
+    let m = incoming;
     if (!m.message) continue;
     const jid = m.key.remoteJid;
     if (!jid || jid === 'status@broadcast') continue;
@@ -35,6 +46,21 @@ export async function messageHandler(sock, update) {
     cacheIncomingMedia(sock, m).catch(error => {
       console.error('Media cache:', error?.stack || error?.message || error);
     });
+
+    const isGroupChat = jid.endsWith('@g.us');
+    const rawSender = isGroupChat
+      ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid)
+      : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
+    const resolvedSender = await resolveSenderJid(sock, rawSender);
+    if (resolvedSender && resolvedSender !== rawSender) {
+      m = {
+        ...m,
+        key: {
+          ...m.key,
+          ...(isGroupChat ? { participantPn: resolvedSender } : { remoteJidAlt: resolvedSender })
+        }
+      };
+    }
 
     const text = getText(m);
     if (text.startsWith('.')) {
