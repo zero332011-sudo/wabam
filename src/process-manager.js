@@ -218,3 +218,13 @@ export async function restartWhatsApp(config = activeConfig) {
   for (const number of numbers) await spawnOne(number, config);
   return numbers.length;
 }
+
+export async function resendPairingCode(number, config = activeConfig) {
+  const value = digits(number);
+  const store = readStore(config);
+  if (!store.instances[value]) throw new Error('الرقم غير موجود ضمن الأرقام المرتبطة.');
+  const child = children.get(value);
+  if (isRunning(child)) await stopOne(value);
+  await spawnOne(value, config);
+  return value;
+}
