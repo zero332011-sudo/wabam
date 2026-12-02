@@ -4,6 +4,7 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import 'dotenv/config';
 import { messageHandler } from './handlers/messageHandler.js';
+import { AsyncLocalStorage } from 'node:async_hooks';
 import { config } from './config/settings.js';
 import { startPrayerSystem } from './system/prayer.js';
 import { startCommunityAwards } from './system/communityAwards.js';
@@ -14,6 +15,8 @@ const PAIRING_DELAY_MS = 5_000;
 const PAIRING_RETRY_DELAY_MS = 10_000;
 const MAX_PAIRING_ATTEMPTS = 3;
 const RECONNECT_DELAY_MS = 30_000;
+
+const sendContext = new AsyncLocalStorage();
 
 let starting = false;
 let prayerStarted = false;
@@ -64,29 +67,36 @@ async function startBot() {
       keepAliveIntervalMs: 30_000
     });
 
-    // Serialize all outgoing WhatsApp messages and keep at least 5.5 seconds
-    // between sends, preventing bursts from commands and automatic events.
+    // Replies triggered by incoming messages are sent immediately.
+    // Background/automatic messages remain serialized with a 5.5s minimum gap.
     const MIN_SEND_GAP_MS = 5_500;
     const originalSendMessage = sock.sendMessage.bind(sock);
     let sendQueue = Promise.resolve();
     let lastSendAt = 0;
+
+    const prepareOutgoingContent = (content) => {
+      if (process.env.BOT_ROLE !== 'relay' || !content || typeof content !== 'object') return content;
+      const contact = process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184';
+      const footer = `\\n\\n━━━━━━━━━━━━━━━━\\n👨‍💻 للتواصل مع المطور لربط حسابك بالبوت: ${contact}`;
+      const next = { ...content };
+      if (typeof next.text === 'string' && !next.text.includes('للتواصل مع المطور لربط حسابك بالبوت:')) next.text += footer;
+      if (typeof next.caption === 'string' && !next.caption.includes('للتواصل مع المطور لربط حسابك بالبوت:')) next.caption += footer;
+      return next;
+    };
+
     sock.sendMessage = (jid, content, options) => {
+      const outgoingContent = prepareOutgoingContent(content);
+
+      // Only replies in the current incoming-message task bypass the queue.
+      if (sendContext.getStore()?.immediateReplies) {
+        return originalSendMessage(jid, outgoingContent, options);
+      }
+
       const task = sendQueue.then(async () => {
         const waitMs = Math.max(0, MIN_SEND_GAP_MS - (Date.now() - lastSendAt));
         if (waitMs) await new Promise(resolve => setTimeout(resolve, waitMs));
-
-        // Secondary numbers keep the existing developer-contact footer.
-        if (process.env.BOT_ROLE === 'relay' && content && typeof content === 'object') {
-          const contact = process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184';
-          const footer = `\n\n━━━━━━━━━━━━━━━━\n👨‍💻 للتواصل مع المطور لربط حسابك بالبوت: ${contact}`;
-          const next = { ...content };
-          if (typeof next.text === 'string' && !next.text.includes('للتواصل مع المطور لربط حسابك بالبوت:')) next.text += footer;
-          if (typeof next.caption === 'string' && !next.caption.includes('للتواصل مع المطور لربط حسابك بالبوت:')) next.caption += footer;
-          content = next;
-        }
-
         try {
-          const result = await originalSendMessage(jid, content, options);
+          const result = await originalSendMessage(jid, outgoingContent, options);
           lastSendAt = Date.now();
           return result;
         } catch (error) {
@@ -145,7 +155,7 @@ async function startBot() {
 
     sock.ev.on('creds.update', saveCreds);
     sock.ev.on('messages.upsert', update => {
-      messageHandler(sock, update).catch(error => {
+      sendContext.run({ immediateReplies: true }, () => messageHandler(sock, update)).catch(error => {
         console.error('خطأ في معالجة الرسالة:', error?.stack || error);
       });
     });
