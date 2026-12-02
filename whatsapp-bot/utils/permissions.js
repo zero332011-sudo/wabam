@@ -6,11 +6,19 @@ export function rememberOwnerIdentity(message) {
   const key = message?.key || {};
   const candidates = [key.participant, key.participantAlt, key.participantPn, key.remoteJidAlt]
     .filter(x => typeof x === 'string' && x.includes('@'));
-  const ownerNumber = config.owner;
-  if (!candidates.some(x => jidNumber(x) === ownerNumber)) return;
+  const trustedNumbers = [config.owner, config.developerNumber].filter(Boolean);
+  if (!candidates.some(x => trustedNumbers.includes(jidNumber(x)))) return;
   const db = getDB();
   db.ownerJids ||= [];
-  for (const id of candidates) if (!db.ownerJids.includes(id)) db.ownerJids.push(id);
+  db.developerJids ||= [];
+  for (const id of candidates) {
+    if (trustedNumbers.includes(jidNumber(id))) {
+      if (!db.ownerJids.includes(id)) db.ownerJids.push(id);
+      if (!db.developerJids.includes(id)) db.developerJids.push(id);
+    } else if (!db.developerJids.includes(id)) {
+      db.developerJids.push(id);
+    }
+  }
   saveDB(db);
 }
 export function isOwner(jid) {
@@ -19,7 +27,13 @@ export function isOwner(jid) {
 }
 export function isDeveloper(jid) {
   const db = getDB();
-  return isOwner(jid) || (!!config.developerId && jidNumber(jid) === config.developerId) || (!!config.developerNumber && jidNumber(jid) === config.developerNumber) || db.developers.some(x => jidNumber(x) === jidNumber(jid) || x === jid);
+  const identity = String(jid || '');
+  return isOwner(identity) ||
+    (!!config.developerId && jidNumber(identity) === config.developerId) ||
+    (!!config.developerNumber && jidNumber(identity) === config.developerNumber) ||
+    (db.developerJids || []).includes(identity) ||
+    (db.ownerJids || []).includes(identity) ||
+    db.developers.some(x => jidNumber(x) === jidNumber(identity) || x === identity);
 }
 export function hasRankPermission(jid) {
   return isDeveloper(jid) || Number(getUser(jid).rank) >= 43;
