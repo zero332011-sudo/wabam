@@ -12,7 +12,8 @@ function normalizeEgyptianJidNumber(value) {
 
 export function rememberOwnerIdentity(message) {
   const key = message?.key || {};
-  const candidates = [key.participant, key.participantAlt, key.participantPn, key.remoteJidAlt, key.senderPn, key.senderLid]
+  const directChatJid = String(key.remoteJid || '').endsWith('@g.us') ? null : key.remoteJid;
+  const candidates = [key.participant, key.participantAlt, key.participantPn, key.remoteJidAlt, key.senderPn, key.senderLid, directChatJid]
     .filter(x => typeof x === 'string' && x.includes('@'));
   const trustedNumbers = [config.owner, config.developerNumber].filter(Boolean);
   if (!candidates.some(x => trustedNumbers.includes(normalizeEgyptianJidNumber(x)))) return;
