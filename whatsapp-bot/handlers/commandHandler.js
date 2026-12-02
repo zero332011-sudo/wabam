@@ -19,8 +19,10 @@ export async function commandHandler(sock, m, text) {
   // الأوامر في المحادثات الخاصة للمطورين فقط؛ تظل أوامر المجموعات خاضعة لصلاحياتها المعتادة.
   const privateCommand = text.trim().split(/\s+/)[0];
   const publicPrivateCommands = ['.معلومات', '.الباقات', '.قرآن', '.قران', '.تفسير', '.دعاء', '.ادعية', '.أدعية', '.حديث', '.احاديث', '.أحاديث'];
+  const privateHelpCommands = ['.اوامر', '.الأوامر', '.الاوامر', '.رئيسيه', '.رئيسية', '.حاله'];
   const allowedPrivateCommand = publicPrivateCommands.includes(privateCommand) || text.trim() === '.تفسير قرآن' || text.trim() === '.تفسير قران' || text.trim() === '.الباقات المتوفرة' || text.trim() === '.الانظمة الي في الباقة' || text.trim() === '.الأنظمة الي في الباقة' || text.trim() === '.الانظمة في الباقة' || text.trim() === '.دعاء عشوائي';
-  if (!jid.endsWith('@g.us') && !isDeveloper(sender) && !allowedPrivateCommand) {
+  const allowedPrivateHelp = process.env.BOT_ROLE !== 'relay' && privateHelpCommands.includes(privateCommand);
+  if (!jid.endsWith('@g.us') && !isDeveloper(sender) && !allowedPrivateCommand && !allowedPrivateHelp) {
     await sock.sendMessage(jid, { text: '⛔ أوامر WABAM في الخاص متاحة للمطور فقط. استخدم الأوامر داخل المجموعة حسب صلاحياتك.' }, { quoted: m });
     return true;
   }
