@@ -64,21 +64,39 @@ async function startBot() {
       keepAliveIntervalMs: 30_000
     });
 
-    // Add the developer contact footer to every outgoing message from secondary numbers.
-    if (process.env.BOT_ROLE === 'relay') {
-      const originalSendMessage = sock.sendMessage.bind(sock);
-      sock.sendMessage = (jid, content, options) => {
-        const contact = process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184';
-        const footer = `\n\n━━━━━━━━━━━━━━━━\n👨‍💻 للتواصل مع المطور لربط حسابك بالبوت: ${contact}`;
-        if (content && typeof content === 'object') {
+    // Serialize all outgoing WhatsApp messages and keep at least 5.5 seconds
+    // between sends, preventing bursts from commands and automatic events.
+    const MIN_SEND_GAP_MS = 5_500;
+    const originalSendMessage = sock.sendMessage.bind(sock);
+    let sendQueue = Promise.resolve();
+    let lastSendAt = 0;
+    sock.sendMessage = (jid, content, options) => {
+      const task = sendQueue.then(async () => {
+        const waitMs = Math.max(0, MIN_SEND_GAP_MS - (Date.now() - lastSendAt));
+        if (waitMs) await new Promise(resolve => setTimeout(resolve, waitMs));
+
+        // Secondary numbers keep the existing developer-contact footer.
+        if (process.env.BOT_ROLE === 'relay' && content && typeof content === 'object') {
+          const contact = process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184';
+          const footer = `\\n\\n━━━━━━━━━━━━━━━━\\n👨‍💻 للتواصل مع المطور لربط حسابك بالبوت: ${contact}`;
           const next = { ...content };
           if (typeof next.text === 'string' && !next.text.includes('للتواصل مع المطور لربط حسابك بالبوت:')) next.text += footer;
           if (typeof next.caption === 'string' && !next.caption.includes('للتواصل مع المطور لربط حسابك بالبوت:')) next.caption += footer;
           content = next;
         }
-        return originalSendMessage(jid, content, options);
-      };
-    }
+
+        try {
+          const result = await originalSendMessage(jid, content, options);
+          lastSendAt = Date.now();
+          return result;
+        } catch (error) {
+          lastSendAt = Date.now();
+          throw error;
+        }
+      });
+      sendQueue = task.catch(() => {});
+      return task;
+    };
     trackBotMessages(sock);
     startBroadcastReceiver(sock, {
       dataDir: process.env.DATA_DIR || '.',
