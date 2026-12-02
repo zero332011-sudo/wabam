@@ -37,7 +37,7 @@ async function startBot() {
     const authDir = path.join(dataRoot, 'instances', instanceNumber, 'auth_info_baileys');
     const { state, saveCreds } = await useMultiFileAuthState(authDir);
 
-    // Resolve the current WhatsApp Web version through Baileys v6's
+    // Resolve the current WhatsApp Web version through Baileys 7's
     // maintained version endpoint. If it is temporarily unavailable, let
     // Baileys use its bundled default instead of blocking startup.
     let waVersion;
