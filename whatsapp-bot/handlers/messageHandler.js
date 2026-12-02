@@ -16,7 +16,7 @@ import { islamicMessage } from '../system/islamic.js';
 async function resolveSenderJid(sock, jid) {
   if (typeof jid !== 'string' || !jid.endsWith('@lid')) return jid;
   try {
-    return await sock.signalRepository?.lidMapping?.getPNForLID(jid) || jid;
+    return await sock.signalRepository?.lidMapping?.getPNForLID?.(jid) || jid;
   } catch (error) {
     console.warn('تعذر تحويل هوية LID إلى رقم الهاتف:', error?.message || error);
     return jid;
