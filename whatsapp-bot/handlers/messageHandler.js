@@ -40,10 +40,10 @@ export async function messageHandler(sock, update) {
     if (text.startsWith('.')) {
       console.log(`[WA COMMAND] received jid=${jid} id=${m.key.id || 'unknown'} command=${text.trim().split(/\\s+/)[0]}`);
     }
-    rememberOwnerIdentity(m);
     try {
+      rememberOwnerIdentity(m);
       if (jid.endsWith('@g.us')) {
-        const sender = m.key.participantPn || m.key.participantAlt || m.key.participant || jid;
+        const sender = m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid;
         const currentDB = getDB();
         const memberMuted = isMuted(sender, jid);
         const groupMuted = Boolean(currentDB.groups[jid]?.messageMute);
@@ -61,7 +61,7 @@ export async function messageHandler(sock, update) {
           continue;
         }
       }
-      const privateSender = m.key.participantPn || m.key.participantAlt || m.key.remoteJidAlt || m.key.participant || jid;
+      const privateSender = m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid;
       if (!jid.endsWith('@g.us') && text && redeemInfoCode(privateSender, text)) {
         await sock.sendMessage(jid, { text: '✅ تم تفعيل صلاحية أمر .معلومات لك بنجاح!\n🎟️ لديك استخدام واحد فقط، وبعده تنتهي الصلاحية.' }, { quoted: m });
         continue;
