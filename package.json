@@ -19,7 +19,7 @@
     "whatsapp-bot"
   ],
   "overrides": {
-    "@whiskeysockets/baileys": {
+    "baileys": {
       "libsignal": "^6.0.0"
     }
   }
