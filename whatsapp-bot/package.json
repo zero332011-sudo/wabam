@@ -15,6 +15,7 @@
   "dependencies": {
     "dotenv": "^16.4.7",
     "pino": "^9.6.0",
-    "baileys": "7.0.0"
+    "baileys": "7.0.0",
+    "@whiskeysockets/baileys": "npm:baileys@7.0.0"
   }
 }
