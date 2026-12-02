@@ -28,17 +28,18 @@ export async function messageHandler(sock, update) {
     const jid = m.key.remoteJid;
     if (!jid || jid === 'status@broadcast') continue;
 
-    // Cache ordinary incoming media before command handling.
-    try {
-      await cacheIncomingMedia(sock, m);
-    } catch (error) {
-      console.error('Media cache:', error?.stack || error?.message || error);
-    }
-
     if (jid.endsWith('@newsletter')) continue;
     if (m.key.fromMe) continue;
 
+    // Cache media in the background so a slow download cannot delay a caption command.
+    cacheIncomingMedia(sock, m).catch(error => {
+      console.error('Media cache:', error?.stack || error?.message || error);
+    });
+
     const text = getText(m);
+    if (text.startsWith('.')) {
+      console.log(`[WA COMMAND] received jid=${jid} id=${m.key.id || 'unknown'} command=${text.trim().split(/\\s+/)[0]}`);
+    }
     rememberOwnerIdentity(m);
     try {
       if (jid.endsWith('@g.us')) {
@@ -121,6 +122,8 @@ ${process.env.BOT_ROLE === 'relay' ? 'للتواصل مع المطور لربط 
       if (text && await xoMessage(sock, m, text)) continue;
       if (text && await guessMessage(sock, m, text)) continue;
       if (text) await commandHandler(sock, m, text);
-    } catch (error) { console.error('Message handler:', error); }
+    } catch (error) {
+      console.error(`[WA HANDLER ERROR] jid=${jid} id=${m.key.id || 'unknown'} command=${text?.trim?.().split(/\\s+/)[0] || 'none'}:`, error?.stack || error);
+    }
   }
 }
