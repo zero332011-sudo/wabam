@@ -155,12 +155,20 @@ async function startBot() {
 
     sock.ev.on('creds.update', saveCreds);
     sock.ev.on('messages.upsert', update => {
-      const incomingCount = (update.messages || []).filter(message =>
+      const batch = update.messages || [];
+      const incomingCount = batch.filter(message =>
         message?.message && !message?.key?.fromMe && message?.key?.remoteJid !== 'status@broadcast'
       ).length;
-      if (incomingCount) {
-        console.log(`[WA EVENT] messages.upsert type=${update.type || 'unknown'} incoming=${incomingCount}`);
-      }
+      const commandCandidates = batch.filter(message => {
+        if (!message?.message || message?.key?.fromMe || message?.key?.remoteJid === 'status@broadcast') return false;
+        const body = message.message?.conversation ||
+          message.message?.extendedTextMessage?.text ||
+          message.message?.imageMessage?.caption ||
+          message.message?.videoMessage?.caption ||
+          message.message?.documentMessage?.caption || '';
+        return String(body).trim().startsWith('.');
+      }).length;
+      console.log(`[WA EVENT] type=${update.type || 'unknown'} batch=${batch.length} incoming=${incomingCount} commandCandidates=${commandCandidates}`);
       sendContext.run({ immediateReplies: true }, () => messageHandler(sock, update)).catch(error => {
         console.error('خطأ في معالجة الرسالة:', error?.stack || error);
       });
