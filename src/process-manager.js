@@ -100,7 +100,7 @@ async function spawnOne(number, config) {
       PRIMARY_BOT_NUMBER: store.primaryNumber,
       OWNER_NUMBER: config.whatsappOwnerNumber || number,
       CONTACT_NUMBER: process.env.CONTACT_NUMBER || config.whatsappOwnerNumber || '01032219184',
-      DEVELOPER_NUMBER: process.env.DEVELOPER_NUMBER || config.whatsappOwnerNumber || '01032219184',
+      DEVELOPER_NUMBER: process.env.DEVELOPER_NUMBER || '01032219184',
       DATA_DIR: dataDir,
       MEDIA_DIR: path.join(dataDir, 'anime', 'media'),
       ANIME_LIBRARY_FILE: path.join(sharedDir, 'anime-library.json')
