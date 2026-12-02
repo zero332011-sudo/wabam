@@ -13,13 +13,8 @@
     "node": ">=20"
   },
   "dependencies": {
-    "@whiskeysockets/baileys": "6.7.24",
     "dotenv": "^16.4.7",
-    "pino": "^9.6.0"
-  },
-  "overrides": {
-    "@whiskeysockets/baileys": {
-      "libsignal": "^6.0.0"
-    }
+    "pino": "^9.6.0",
+    "baileys": "7.0.0"
   }
 }
