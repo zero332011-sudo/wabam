@@ -120,6 +120,27 @@ export async function islamicMessage(sock, m, text) {
     return true;
   }
 
+  if (cmd === '.تذكير' && trimmed.startsWith('.تذكير الصلاة')) {
+    const user = getDB().users?.[sender];
+    if (!user?.islamicPackage?.active) {
+      await sock.sendMessage(jid, { text: '🔒 اشترك في باقة طاعة الله أولًا من خلال .الباقات.' }, { quoted: m }); return true;
+    }
+    const action = trimmed.split(/\\s+/)[2];
+    if (['إيقاف', 'ايقاف', 'off'].includes(action)) {
+      const db = getDB(); db.users[sender].islamicPackage.prayerEnabled = false; saveDB(db);
+      await sock.sendMessage(jid, { text: '🔕 تم إيقاف تذكيرات الصلاة والأدعية التلقائية.' }, { quoted: m }); return true;
+    }
+    if (['تشغيل', 'on'].includes(action)) {
+      if (user.islamicPackage.wakeTime && user.islamicPackage.sleepTime) {
+        const db = getDB(); db.users[sender].islamicPackage.prayerEnabled = true; saveDB(db);
+        await sock.sendMessage(jid, { text: '🕌 تم تشغيل تذكيرات الصلاة والأدعية التلقائية.' }, { quoted: m }); return true;
+      }
+      saveSession(sender, { mode: 'wake-time' });
+      await sock.sendMessage(jid, { text: '🌅 اكتب وقت استيقاظك بصيغة 24 ساعة، مثال: 06:30' }, { quoted: m }); return true;
+    }
+    await sock.sendMessage(jid, { text: 'الاستخدام: .تذكير الصلاة تشغيل أو .تذكير الصلاة إيقاف' }, { quoted: m }); return true;
+  }
+
   if (trimmed === '.الباقات' || trimmed === '.الباقات المتوفرة') {
     saveSession(sender, { mode: 'package-select' });
     await sock.sendMessage(jid, { text: packageMenu() }, { quoted: m }); return true;
