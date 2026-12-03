@@ -2,7 +2,7 @@ import { getDB, getUser, saveDB } from '../database/db.js';
 import { getTargetJid } from '../utils/helpers.js';
 import { ranks, config } from '../config/settings.js';
 import { isDeveloper, hasRankPermission, isOwner } from '../utils/permissions.js';
-import { showMedia } from '../system/media.js';
+import { showMedia, createVideoSticker } from '../system/media.js';
 import { getPrayerSchedule } from '../system/prayer.js';
 import { sendProfile } from '../system/profile.js';
 import { consumeInfoAccess } from '../system/infoAccess.js';
@@ -136,6 +136,10 @@ export async function generalCommand(sock, m, text) {
       return true;
     }
     return showMedia(sock, m);
+  }
+
+  if (cmd === '.ملصق') {
+    return createVideoSticker(sock, m);
   }
 
   if (cmd === '.منشن' || cmd === '.منشنن') {
