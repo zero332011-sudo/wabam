@@ -125,7 +125,7 @@ export async function islamicMessage(sock, m, text) {
     if (!user?.islamicPackage?.active) {
       await sock.sendMessage(jid, { text: '🔒 اشترك في باقة طاعة الله أولًا من خلال .الباقات.' }, { quoted: m }); return true;
     }
-    const action = trimmed.split(/\\s+/)[2];
+    const action = trimmed.split(/\s+/)[2];
     if (['إيقاف', 'ايقاف', 'off'].includes(action)) {
       const db = getDB(); db.users[sender].islamicPackage.prayerEnabled = false; saveDB(db);
       await sock.sendMessage(jid, { text: '🔕 تم إيقاف تذكيرات الصلاة والأدعية التلقائية.' }, { quoted: m }); return true;
@@ -187,7 +187,7 @@ export async function islamicMessage(sock, m, text) {
     await sock.sendMessage(jid, { text: 'اكتب نعم لتفعيل التذكيرات أو لا لتخطيها.' }, { quoted: m }); return true;
   }
   if (session?.mode === 'wake-time') {
-    if (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(trimmed)) {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(trimmed)) {
       await sock.sendMessage(jid, { text: '⚠️ اكتب الوقت بصيغة HH:MM مثل 06:30.' }, { quoted: m }); return true;
     }
     const db = getDB(); db.users[sender].islamicPackage.wakeTime = trimmed; saveDB(db);
@@ -195,15 +195,15 @@ export async function islamicMessage(sock, m, text) {
     await sock.sendMessage(jid, { text: '🌙 اكتب وقت نومك بصيغة 24 ساعة، مثال: 23:00' }, { quoted: m }); return true;
   }
   if (session?.mode === 'sleep-time') {
-    if (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(trimmed)) {
+    if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(trimmed)) {
       await sock.sendMessage(jid, { text: '⚠️ اكتب الوقت بصيغة HH:MM مثل 23:00.' }, { quoted: m }); return true;
     }
     const db = getDB(); db.users[sender].islamicPackage.sleepTime = trimmed;
     db.users[sender].islamicPackage.prayerEnabled = true; saveDB(db); clearSession(sender);
-    await sock.sendMessage(jid, { text: '✅ تم تفعيل باقة طاعة الله وتذكيرات الصلاة والأدعية التلقائية.\\n🌅 الاستيقاظ: ' + db.users[sender].islamicPackage.wakeTime + '\\n🌙 النوم: ' + trimmed + '\\n🕌 ستصلك رسالة عند دخول وقت كل صلاة.' }, { quoted: m }); return true;
+    await sock.sendMessage(jid, { text: '✅ تم تفعيل باقة طاعة الله وتذكيرات الصلاة والأدعية التلقائية.\n🌅 الاستيقاظ: ' + db.users[sender].islamicPackage.wakeTime + '\n🌙 النوم: ' + trimmed + '\n🕌 ستصلك رسالة عند دخول وقت كل صلاة.' }, { quoted: m }); return true;
   }
 
-  if (/^\\d+(?:-\\d+)?$/.test(trimmed)) {
+  if (/^\d+(?:-\d+)?$/.test(trimmed)) {
     const session = getSession(sender);
     if (!session) return false;
     const number = Number(trimmed);
@@ -217,16 +217,16 @@ export async function islamicMessage(sock, m, text) {
       const db = getDB(); db.users[sender] ||= { jid: sender, nickname: 'عضو جديد' };
       db.users[sender].islamicPackage = { id: 'taat-allah', name: 'طاعة الله', activatedAt: new Date().toISOString(), active: true, prayerEnabled: false };
       saveDB(db); saveSession(sender, { mode: 'package-prayer-choice' });
-      await sock.sendMessage(jid, { text: '✅ تم الاشتراك في باقة 🌿 طاعة الله مجانًا.\\n\\n🕌 هل تريد تفعيل نظام الصلاة الاختياري؟\\nسيطلب منك وقت الاستيقاظ والنوم لإرسال الأدعية تلقائيًا.\\n\\nاكتب نعم أو لا.' }, { quoted: m }); return true;
+      await sock.sendMessage(jid, { text: '✅ تم الاشتراك في باقة 🌿 طاعة الله مجانًا.\n\n🕌 هل تريد تفعيل نظام الصلاة الاختياري؟\nسيطلب منك وقت الاستيقاظ والنوم لإرسال الأدعية تلقائيًا.\n\nاكتب نعم أو لا.' }, { quoted: m }); return true;
     }
     if ((session.mode === 'quran-select' || session.mode === 'tafsir-select') && /^\d+$/.test(trimmed)) {
       if (number < 1 || number > 114) { await sock.sendMessage(jid, { text: '⚠️ اكتب رقمًا من 1 إلى 114.' }, { quoted: m }); return true; }
       const tafsir = session.mode === 'tafsir-select';
       saveSession(sender, { mode: tafsir ? 'tafsir-verse-select' : 'quran-verse-select', surah: number });
-      await sock.sendMessage(jid, { text: '📖 اختر الآيات المطلوبة من سورة ' + surahs[number - 1][0] + ':\\n• اكتب 0 لعرض السورة كاملة.\\n• اكتب رقم آية واحدة، مثل 5.\\n• أو مدى آيات، مثل 5-12.' }, { quoted: m }); return true;
+      await sock.sendMessage(jid, { text: '📖 اختر الآيات المطلوبة من سورة ' + surahs[number - 1][0] + ':\n• اكتب 0 لعرض السورة كاملة.\n• اكتب رقم آية واحدة، مثل 5.\n• أو مدى آيات، مثل 5-12.' }, { quoted: m }); return true;
     }
     if (session.mode === 'quran-verse-select' || session.mode === 'tafsir-verse-select') {
-      const match = trimmed.match(/^(\\d+)(?:-(\\d+))?$/);
+      const match = trimmed.match(/^(\d+)(?:-(\d+))?$/);
       const info = surahs[session.surah - 1];
       let fromAyah = Number(match?.[1]), toAyah = match?.[2] ? Number(match[2]) : fromAyah;
       if (fromAyah === 0 && !match?.[2]) { fromAyah = 1; toAyah = info[1]; }
