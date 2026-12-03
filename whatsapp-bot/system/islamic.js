@@ -84,24 +84,28 @@ function surahList() {
   return surahs.map((item, i) => String(i + 1).padStart(3, '0') + ' — ' + item[0] + ' (' + item[1] + ' آية)').join('\n');
 }
 function packageMenu() {
-  return ['🌌 WABAM | الباقات','اختر الباقة بكتابة رقمها:','','1️⃣ — 🌿 طاعة الله','🕌 الصلاة والأذكار والصيام','📖 القرآن الكريم كاملًا','📚 تفسير القرآن','🤲 الأدعية والأحاديث','🏆 الإنجازات والتقارير','','اكتب 1 لعرض التفاصيل والاشتراك.'].join('\n');
+  return ['🌌 WABAM | الباقات', 'اختر رقم الباقة لعرض اسمها وتفاصيلها:', '', '1️⃣ — 🌿 طاعة الله'].join('\n');
 }
 function packageDetails() {
-  return ['🌿 باقة طاعة الله','🆓 مجانية','','1. 🕌 مواقيت الصلاة والتنبيهات الحالية.','2. 📿 نظام الأذكار اليومية — استكمال الربط قيد العمل.','3. 🌙 نظام متابعة الصيام — استكمال الربط قيد العمل.','4. 📊 سجل الإنجازات والتقارير — استكمال الربط قيد العمل.','5. 📖 القرآن الكريم — السور والآيات كاملة.','6. 📚 تفسير القرآن — التفسير الميسر.','7. 🤲 أدعية متنوعة موثقة.','8. 📜 أحاديث نبوية مع مصادرها.','','اكتب 1 للاشتراك، أو 0 للإلغاء.'].join('\n');
+  return ['🌿 باقة طاعة الله', '🆓 مجانية', '', '1. 🕌 تذكيرات الصلاة — اختيارية، مع مواقيت سوهاج.', '2. 🌅 أدعية تلقائية عند الاستيقاظ والنوم.', '3. 🕌 دعاء مناسب مع تذكير وقت الصلاة.', '4. 📖 القرآن الكريم — سورة كاملة أو آية/مدى آيات تختاره.', '5. 📚 التفسير الميسر — سورة كاملة أو آية/مدى آيات تختاره.', '6. 🤲 قائمة أدعية موثقة ودعاء عشوائي.', '7. 📜 أحاديث نبوية مع مصادرها.', '', 'اكتب 1 للاشتراك، أو 0 للإلغاء.'].join('\n');
 }
-async function showSurah(sock, jid, number, tafsir, quoted) {
+async function showSurah(sock, jid, number, tafsir, quoted, fromAyah = 1, toAyah = null) {
   const info = surahs[number - 1];
   if (!tafsir) {
     const json = await getJson(QURAN_API + '/surah/' + number + '/quran-uthmani');
     if (json.code !== 200 || !Array.isArray(json.data?.ayahs) || json.data.ayahs.length !== info[1]) throw new Error('Incomplete Quran response');
-    const verses = json.data.ayahs.map(a => a.text + ' ۝' + a.numberInSurah).join('\n');
-    await sendLong(sock, jid, '📖 سورة ' + info[0] + '\nعدد الآيات: ' + info[1] + '\nالمصدر: AlQuran Cloud — quran-uthmani\n\n' + verses, quoted);
+    const lastAyah = toAyah || info[1];
+    const verses = json.data.ayahs.filter(a => a.numberInSurah >= fromAyah && a.numberInSurah <= lastAyah)
+      .map(a => '﴿' + a.numberInSurah + '﴾ ' + a.text).join('\n');
+    await sendLong(sock, jid, '📖 سورة ' + info[0] + '\nالآيات: ' + fromAyah + '–' + lastAyah + ' من ' + info[1] + '\nالمصدر: AlQuran Cloud — quran-uthmani\n\n' + verses, quoted);
     return;
   }
   const json = await getJson(TAFSIR_API + number);
   if (!Array.isArray(json.result) || json.result.length !== info[1]) throw new Error('Incomplete tafsir response');
-  const explanation = json.result.map(a => '﴿' + info[0] + ' — الآية ' + a.aya + '﴾\n' + a.translation + (a.footnotes ? '\n\nالحواشي: ' + a.footnotes : '')).join('\n\n━━━━━━━━━━━━━━\n\n');
-  await sendLong(sock, jid, '📚 تفسير سورة ' + info[0] + '\nالتفسير الميسر — QuranEnc.com\n\n' + explanation + '\n\nالمصدر: QuranEnc.com — arabic_muyassar', quoted);
+  const lastAyah = toAyah || info[1];
+  const explanation = json.result.filter(a => Number(a.aya) >= fromAyah && Number(a.aya) <= lastAyah)
+    .map(a => '﴿' + info[0] + ' — الآية ' + a.aya + '﴾\n' + a.translation + (a.footnotes ? '\n\nالحواشي: ' + a.footnotes : '')).join('\n\n━━━━━━━━━━━━━━\n\n');
+  await sendLong(sock, jid, '📚 تفسير سورة ' + info[0] + ' — الآيات ' + fromAyah + '–' + lastAyah + '\nالتفسير الميسر — QuranEnc.com\n\n' + explanation + '\n\nالمصدر: QuranEnc.com — arabic_muyassar', quoted);
 }
 
 export async function islamicMessage(sock, m, text) {
@@ -128,11 +132,11 @@ export async function islamicMessage(sock, m, text) {
   }
   if (cmd === '.قرآن' || cmd === '.قران') {
     saveSession(sender, { mode: 'quran-select' });
-    await sock.sendMessage(jid, { text: '📖 فهرس سور القرآن الكريم (114 سورة)\n\n' + surahList() + '\n\nاكتب رقم السورة لعرض آياتها كاملة.' }, { quoted: m }); return true;
+    await sock.sendMessage(jid, { text: '📖 فهرس سور القرآن الكريم (114 سورة)\n\n' + surahList() + '\n\nاكتب رقم السورة، وبعدها اختر آية محددة أو مدى آيات أو السورة كاملة.' }, { quoted: m }); return true;
   }
   if (trimmed === '.تفسير قرآن' || trimmed === '.تفسير قران') {
     saveSession(sender, { mode: 'tafsir-select' });
-    await sock.sendMessage(jid, { text: '📚 فهرس سور القرآن الكريم للتفسير (114 سورة)\n\n' + surahList() + '\n\nاكتب رقم السورة لعرض تفسيرها.' }, { quoted: m }); return true;
+    await sock.sendMessage(jid, { text: '📚 فهرس سور القرآن الكريم للتفسير (114 سورة)\n\n' + surahList() + '\n\nاكتب رقم السورة، وبعدها اختر آية محددة أو مدى آيات أو السورة كاملة.' }, { quoted: m }); return true;
   }
   if (cmd === '.حديث' || cmd === '.احاديث' || cmd === '.أحاديث') {
     const item = hadiths[Math.floor(Math.random() * hadiths.length)];
@@ -148,7 +152,37 @@ export async function islamicMessage(sock, m, text) {
     await sock.sendMessage(jid, { text: '🤲 الأدعية المتنوعة\n\n' + list + '\n\nاكتب رقم الدعاء، أو .دعاء عشوائي.' }, { quoted: m }); return true;
   }
 
-  if (/^\d+$/.test(trimmed)) {
+  const session = getSession(sender);
+  if (session?.mode === 'package-prayer-choice') {
+    const answer = trimmed.toLowerCase();
+    if (['لا', 'لا شكرا', 'لا شكرًا', 'no', '0'].includes(answer)) {
+      const db = getDB(); db.users[sender].islamicPackage.prayerEnabled = false; saveDB(db); clearSession(sender);
+      await sock.sendMessage(jid, { text: '✅ تم الاشتراك في باقة طاعة الله. تذكيرات الصلاة متوقفة ويمكنك تفعيلها لاحقًا.' }, { quoted: m }); return true;
+    }
+    if (['نعم', 'ايوه', 'أيوه', 'اه', 'أه', 'yes', '1'].includes(answer)) {
+      saveSession(sender, { mode: 'wake-time' });
+      await sock.sendMessage(jid, { text: '🌅 اكتب وقت استيقاظك بصيغة 24 ساعة، مثال: 06:30' }, { quoted: m }); return true;
+    }
+    await sock.sendMessage(jid, { text: 'اكتب نعم لتفعيل التذكيرات أو لا لتخطيها.' }, { quoted: m }); return true;
+  }
+  if (session?.mode === 'wake-time') {
+    if (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(trimmed)) {
+      await sock.sendMessage(jid, { text: '⚠️ اكتب الوقت بصيغة HH:MM مثل 06:30.' }, { quoted: m }); return true;
+    }
+    const db = getDB(); db.users[sender].islamicPackage.wakeTime = trimmed; saveDB(db);
+    saveSession(sender, { mode: 'sleep-time' });
+    await sock.sendMessage(jid, { text: '🌙 اكتب وقت نومك بصيغة 24 ساعة، مثال: 23:00' }, { quoted: m }); return true;
+  }
+  if (session?.mode === 'sleep-time') {
+    if (!/^([01]\\d|2[0-3]):[0-5]\\d$/.test(trimmed)) {
+      await sock.sendMessage(jid, { text: '⚠️ اكتب الوقت بصيغة HH:MM مثل 23:00.' }, { quoted: m }); return true;
+    }
+    const db = getDB(); db.users[sender].islamicPackage.sleepTime = trimmed;
+    db.users[sender].islamicPackage.prayerEnabled = true; saveDB(db); clearSession(sender);
+    await sock.sendMessage(jid, { text: '✅ تم تفعيل باقة طاعة الله وتذكيرات الصلاة والأدعية التلقائية.\\n🌅 الاستيقاظ: ' + db.users[sender].islamicPackage.wakeTime + '\\n🌙 النوم: ' + trimmed + '\\n🕌 ستصلك رسالة عند دخول وقت كل صلاة.' }, { quoted: m }); return true;
+  }
+
+  if (/^\\d+(?:-\\d+)?$/.test(trimmed)) {
     const session = getSession(sender);
     if (!session) return false;
     const number = Number(trimmed);
@@ -160,14 +194,27 @@ export async function islamicMessage(sock, m, text) {
     if (session.mode === 'package-confirm') {
       if (number !== 1) { clearSession(sender); await sock.sendMessage(jid, { text: 'تم إلغاء الاشتراك. يمكنك الرجوع إلى .الباقات في أي وقت.' }, { quoted: m }); return true; }
       const db = getDB(); db.users[sender] ||= { jid: sender, nickname: 'عضو جديد' };
-      db.users[sender].islamicPackage = { id: 'taat-allah', name: 'طاعة الله', activatedAt: new Date().toISOString(), active: true };
-      saveDB(db); clearSession(sender);
-      await sock.sendMessage(jid, { text: '✅ تم تفعيل باقة 🌿 طاعة الله مجانًا.\n\n📖 .قرآن — قراءة السور كاملة\n📚 .تفسير قرآن — التفسير الميسر\n🤲 .دعاء — قائمة الأدعية\n📜 .حديث — حديث نبوي موثق\n🌌 أهلًا بك في WABAM.' }, { quoted: m }); return true;
+      db.users[sender].islamicPackage = { id: 'taat-allah', name: 'طاعة الله', activatedAt: new Date().toISOString(), active: true, prayerEnabled: false };
+      saveDB(db); saveSession(sender, { mode: 'package-prayer-choice' });
+      await sock.sendMessage(jid, { text: '✅ تم الاشتراك في باقة 🌿 طاعة الله مجانًا.\\n\\n🕌 هل تريد تفعيل نظام الصلاة الاختياري؟\\nسيطلب منك وقت الاستيقاظ والنوم لإرسال الأدعية تلقائيًا.\\n\\nاكتب نعم أو لا.' }, { quoted: m }); return true;
     }
     if (session.mode === 'quran-select' || session.mode === 'tafsir-select') {
       if (number < 1 || number > 114) { await sock.sendMessage(jid, { text: '⚠️ اكتب رقمًا من 1 إلى 114.' }, { quoted: m }); return true; }
+      const tafsir = session.mode === 'tafsir-select';
+      saveSession(sender, { mode: tafsir ? 'tafsir-verse-select' : 'quran-verse-select', surah: number });
+      await sock.sendMessage(jid, { text: '📖 اختر الآيات المطلوبة من سورة ' + surahs[number - 1][0] + ':\\n• اكتب 0 لعرض السورة كاملة.\\n• اكتب رقم آية واحدة، مثل 5.\\n• أو مدى آيات، مثل 5-12.' }, { quoted: m }); return true;
+    }
+    if (session.mode === 'quran-verse-select' || session.mode === 'tafsir-verse-select') {
+      const match = trimmed.match(/^(\\d+)(?:-(\\d+))?$/);
+      const info = surahs[session.surah - 1];
+      let fromAyah = Number(match?.[1]), toAyah = match?.[2] ? Number(match[2]) : fromAyah;
+      if (fromAyah === 0 && !match?.[2]) { fromAyah = 1; toAyah = info[1]; }
+      if (!match || fromAyah < 1 || toAyah < fromAyah || toAyah > info[1]) {
+        await sock.sendMessage(jid, { text: '⚠️ اختيار غير صحيح. اكتب 0 للسورة كاملة أو رقم آية أو مدى مثل 3-8.' }, { quoted: m }); return true;
+      }
+      const tafsir = session.mode === 'tafsir-verse-select';
       clearSession(sender);
-      try { await showSurah(sock, jid, number, session.mode === 'tafsir-select', m); }
+      try { await showSurah(sock, jid, session.surah, tafsir, m, fromAyah, toAyah); }
       catch (error) { console.error('Islamic content:', error?.stack || error?.message || error); await sock.sendMessage(jid, { text: '❌ تعذر جلب المحتوى الآن. تحقق من اتصال الاستضافة وحاول مرة أخرى.' }, { quoted: m }); }
       return true;
     }
