@@ -255,7 +255,7 @@ export async function createVideoSticker(sock, message) {
     // الصوت لا يمكن تضمينه داخل ملصق واتساب؛ أرسل مسار الصوت كرسالة صوتية منفصلة إن وُجد.
     const audioPath = path.join(directory, 'audio.ogg');
     try {
-      await execFileAsync('ffmpeg', [
+      await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [
         '-y', '-i', inputPath, '-vn', '-t', '6', '-c:a', 'libopus',
         '-b:a', '64k', '-ac', '1', audioPath
       ], { timeout: 30000, maxBuffer: 1024 * 1024 });
