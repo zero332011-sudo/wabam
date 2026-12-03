@@ -76,7 +76,7 @@ async function revealSpy(sock, jid, game) {
       '🔐 الآن اختاروا الكلمة السرية من القائمة التالية:',
       ...game.wordOptions.map((word, i) => `${i + 1}️⃣ ${word}`),
       '',
-      '📩 أرسل: .كلمه رقم',
+      '📩 اكتب رقم الكلمة من القائمة مباشرة.',
       '⏳ مدة اختيار الكلمة: دقيقة واحدة.'
     ].join('\n'),
     mentions: [...game.players, game.spy]
@@ -119,8 +119,7 @@ async function beginDiscussion(sock, jid, game) {
       list,
       '',
       '🗣️ اسألوا بعض أسئلة عن المكان دون ذكر اسمه.',
-      '🗳️ صوّتوا لاختيار الجاسوس:',
-      '📩 أرسلوا الأمر: .تصويت رقم',
+      '🗳️ اختاروا الجاسوس بكتابة رقم المشارك من القائمة مباشرة:',
       '⏳ مدة الأسئلة والتصويت: 5 دقائق.',
       privateFailures ? `⚠️ تعذر إرسال الدور الخاص إلى ${privateFailures} لاعب/لاعبين؛ تأكدوا أن البوت يستطيع مراسلتهم.` : ''
     ].filter(Boolean).join('\n'),
@@ -172,7 +171,7 @@ export async function spyMessage(sock, m, text) {
     return true;
   }
 
-  if (value.startsWith('.تصويت')) {
+  if (game.phase === 'discussion' && /^\\d+$/.test(value)) {
     if (game.phase !== 'discussion') return true;
     if (!game.players.has(who)) {
       await sock.sendMessage(jid, { text: '⛔ التصويت للمشاركين المسجلين فقط.' });
@@ -193,7 +192,7 @@ export async function spyMessage(sock, m, text) {
     return true;
   }
 
-  if (value.startsWith('.كلمه')) {
+  if (game.phase === 'word' && /^\\d+$/.test(value)) {
     if (game.phase !== 'word') return true;
     if (!game.players.has(who)) {
       await sock.sendMessage(jid, { text: '⛔ اختيار الكلمة للمشاركين فقط.' });
