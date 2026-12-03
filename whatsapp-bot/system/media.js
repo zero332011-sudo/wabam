@@ -251,6 +251,18 @@ export async function createVideoSticker(sock, message) {
       return true;
     }
     await sock.sendMessage(jid, { sticker });
+    // الصوت لا يمكن تضمينه داخل ملصق واتساب؛ أرسل مسار الصوت كرسالة صوتية منفصلة إن وُجد.
+    const audioPath = path.join(directory, 'audio.ogg');
+    try {
+      await execFileAsync('ffmpeg', [
+        '-y', '-i', inputPath, '-vn', '-t', '6', '-c:a', 'libopus',
+        '-b:a', '64k', '-ac', '1', audioPath
+      ], { timeout: 30000, maxBuffer: 1024 * 1024 });
+      const audio = await fs.readFile(audioPath);
+      if (audio.length) await sock.sendMessage(jid, { audio, mimetype: 'audio/ogg; codecs=opus', ptt: true });
+    } catch {
+      // بعض الفيديوهات لا تحتوي على مسار صوتي؛ يُرسل الملصق وحده.
+    }
     return true;
   } catch (error) {
     console.error('Video sticker:', error?.stack || error?.message || error);
