@@ -14,10 +14,9 @@ function cairoParts(date = new Date()) {
   return Object.fromEntries(parts.filter(x => x.type !== 'literal').map(x => [x.type, x.value]));
 }
 const names = { Fajr: 'الفجر', Dhuhr: 'الظهر', Asr: 'العصر', Maghrib: 'المغرب', Isha: 'العشاء' };
-const prayerDua = 'اللهم اجعل في قلبي نورًا، وفي لساني نورًا، واجعل في سمعي نورًا، واجعل في بصري نورًا، واجعل من أمامي نورًا ومن خلفي نورًا.';
 const wakeDua = 'الحمد لله الذي أحيانا بعدما أماتنا وإليه النشور.';
 const sleepDua = 'باسمك اللهم أموت وأحيا.';
-const mosqueDua = 'اللهم اجعل في قلبي نورًا، وفي لساني نورًا، واجعل في سمعي نورًا، واجعل في بصري نورًا، واجعل من فوقي نورًا ومن تحتي نورًا، وعن يميني نورًا وعن شمالي نورًا، ومن أمامي نورًا ومن خلفي نورًا، واجعل لي نورًا.';
+const mosqueDua = 'عند الخروج من المنزل: بسم الله، توكلت على الله، ولا حول ولا قوة إلا بالله.\\nوعند دخول المسجد: اللهم افتح لي أبواب رحمتك.';
 const timingsUrl = new URL('https://api.aladhan.com/v1/timingsByCity');
 timingsUrl.search = new URLSearchParams({
   city: config.prayerCity, country: config.prayerCountry, method: '5'
@@ -52,7 +51,7 @@ async function sendPersonalReminders(sock, timings, date, now) {
     if (settings.sleepTime === now) reminders.push(['sleep', '🌙 دعاء النوم', sleepDua]);
     for (const [key, label] of Object.entries(names)) {
       if (String(timings[key]).slice(0, 5) === now) {
-        reminders.push(['prayer-' + key, '🕌 حان وقت صلاة ' + label, 'حان وقت الصلاة. لا تنسَ الاستعداد لها، وهذا دعاء الذهاب إلى المسجد:\n\n' + mosqueDua]);
+        reminders.push(['prayer-' + key, '🕌 حان وقت صلاة ' + label, 'حان وقت الصلاة. لا تنسَ الاستعداد لها، وهذه أدعية الخروج إلى المسجد ودخوله:\n\n' + mosqueDua]);
       }
     }
     for (const [kind, title, body] of reminders) {
