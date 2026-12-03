@@ -171,7 +171,7 @@ export async function spyMessage(sock, m, text) {
     return true;
   }
 
-  if (game.phase === 'discussion' && /^\\d+$/.test(value)) {
+  if (game.phase === 'discussion' && /^\d+$/.test(value)) {
     if (game.phase !== 'discussion') return true;
     if (!game.players.has(who)) {
       await sock.sendMessage(jid, { text: '⛔ التصويت للمشاركين المسجلين فقط.' });
@@ -192,7 +192,7 @@ export async function spyMessage(sock, m, text) {
     return true;
   }
 
-  if (game.phase === 'word' && /^\\d+$/.test(value)) {
+  if (game.phase === 'word' && /^\d+$/.test(value)) {
     if (game.phase !== 'word') return true;
     if (!game.players.has(who)) {
       await sock.sendMessage(jid, { text: '⛔ اختيار الكلمة للمشاركين فقط.' });
