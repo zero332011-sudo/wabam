@@ -16,7 +16,7 @@ function cairoParts(date = new Date()) {
 const names = { Fajr: 'الفجر', Dhuhr: 'الظهر', Asr: 'العصر', Maghrib: 'المغرب', Isha: 'العشاء' };
 const wakeDua = 'الحمد لله الذي أحيانا بعدما أماتنا وإليه النشور.';
 const sleepDua = 'باسمك اللهم أموت وأحيا.';
-const mosqueDua = 'عند الخروج من المنزل: بسم الله، توكلت على الله، ولا حول ولا قوة إلا بالله.\\nوعند دخول المسجد: اللهم افتح لي أبواب رحمتك.';
+const mosqueDua = 'عند الخروج من المنزل: بسم الله، توكلت على الله، ولا حول ولا قوة إلا بالله.\nوعند دخول المسجد: اللهم افتح لي أبواب رحمتك.';
 const timingsUrl = new URL('https://api.aladhan.com/v1/timingsByCity');
 timingsUrl.search = new URLSearchParams({
   city: config.prayerCity, country: config.prayerCountry, method: '5'
