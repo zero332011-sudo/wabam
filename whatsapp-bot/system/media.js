@@ -247,7 +247,7 @@ export async function createVideoSticker(sock, message) {
       '-preset', 'default', '-an', outputPath
     ], { timeout: 60000, maxBuffer: 2 * 1024 * 1024 });
     const sticker = await fs.readFile(outputPath);
-    if (sticker.length > 512 * 1024) {
+    if (sticker.length > 500 * 1024) {
       await sock.sendMessage(jid, { text: '⚠️ تعذر ضغط الفيديو إلى حجم ملصق مناسب. جرّب فيديو أقصر.' });
       return true;
     }
