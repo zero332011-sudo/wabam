@@ -2,6 +2,9 @@ import { downloadMediaMessage } from 'baileys';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import os from 'node:os';
 import { getDB, saveDB } from '../database/db.js';
 
 const MEDIA_TYPES = ['imageMessage', 'videoMessage', 'audioMessage', 'documentMessage', 'ptvMessage'];
@@ -192,5 +195,71 @@ export async function showMedia(sock, message) {
     console.error('Show media:', error?.message || error);
     await sock.sendMessage(jid, { text: '❌ الوسائط دي وصلت قبل تفعيل الحفظ أو لم تعد متاحة. الوسائط الجديدة هتتحفظ تلقائيًا.' });
     return true;
+  }
+}
+
+
+const execFileAsync = promisify(execFile);
+
+// إنشاء ملصق متحرك من فيديو مقتبس. صيغة ملصقات واتساب لا تدعم الصوت.
+export async function createVideoSticker(sock, message) {
+  const jid = message?.key?.remoteJid;
+  const ctx = getContextInfo(message?.message);
+  if (!jid || !ctx?.quotedMessage || !ctx?.stanzaId) {
+    await sock.sendMessage(jid, { text: '🎞️ رد على فيديو بالأمر .ملصق لتحويله إلى ملصق متحرك.' });
+    return true;
+  }
+  const found = getMedia(ctx.quotedMessage);
+  if (!found || !['video', 'ptv'].includes(found.kind)) {
+    await sock.sendMessage(jid, { text: '⚠️ لازم ترد على فيديو عادي، وليس صورة أو ملف آخر.' });
+    return true;
+  }
+  const quoted = {
+    key: {
+      remoteJid: jid,
+      id: ctx.stanzaId,
+      participant: ctx.participant || ctx.participantPn || ctx.participantAlt || message.key.participant,
+      fromMe: !!ctx.fromMe
+    },
+    message: ctx.quotedMessage,
+    messageTimestamp: message.messageTimestamp
+  };
+  let directory;
+  try {
+    const downloaded = await downloadMediaMessage(quoted, 'buffer', {}, {
+      logger: sock.logger || console,
+      reuploadRequest: sock.updateMediaMessage
+    });
+    const input = Buffer.isBuffer(downloaded) ? downloaded : Buffer.from(downloaded);
+    if (!input.length || input.length > 25 * 1024 * 1024) {
+      await sock.sendMessage(jid, { text: '⚠️ حجم الفيديو كبير جدًا. الحد الأقصى 25 ميجابايت.' });
+      return true;
+    }
+    directory = await fs.mkdtemp(path.join(os.tmpdir(), 'wabam-sticker-'));
+    const inputPath = path.join(directory, 'source.mp4');
+    const outputPath = path.join(directory, 'sticker.webp');
+    await fs.writeFile(inputPath, input);
+    await execFileAsync('ffmpeg', [
+      '-y', '-i', inputPath, '-t', '6', '-an',
+      '-vf', 'fps=15,scale=512:512:force_original_aspect_ratio=decrease:flags=lanczos,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000',
+      '-vcodec', 'libwebp', '-lossless', '0', '-q:v', '55', '-loop', '0',
+      '-preset', 'default', '-an', outputPath
+    ], { timeout: 60000, maxBuffer: 2 * 1024 * 1024 });
+    const sticker = await fs.readFile(outputPath);
+    if (sticker.length > 1024 * 1024) {
+      await sock.sendMessage(jid, { text: '⚠️ تعذر ضغط الفيديو إلى حجم ملصق مناسب. جرّب فيديو أقصر.' });
+      return true;
+    }
+    await sock.sendMessage(jid, { sticker });
+    return true;
+  } catch (error) {
+    console.error('Video sticker:', error?.stack || error?.message || error);
+    const missing = error?.code === 'ENOENT';
+    await sock.sendMessage(jid, { text: missing
+      ? '❌ تحويل الفيديو غير متاح على الاستضافة حاليًا لأن FFmpeg غير مثبت.'
+      : '❌ تعذر تحويل الفيديو إلى ملصق. جرّب فيديو أقصر وبصيغة MP4.' });
+    return true;
+  } finally {
+    if (directory) await fs.rm(directory, { recursive: true, force: true }).catch(() => {});
   }
 }
