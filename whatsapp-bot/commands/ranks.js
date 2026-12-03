@@ -9,20 +9,27 @@ export async function rankCommand(sock, m, text) {
   const cmd = trimmed.split(/\s+/)[0];
 
   if (cmd === '.الرتب') {
-    const descendingRanks = [[49,"🛡️","نائب الإمبراطور"],[48,"👑","الملك"],[47,"🛡️","نائب الملك"],[46,"🤴","الأمير"],[45,"🛡️","نائب الأمير"],[44,"⚔️","القائد الأعلى"],[43,"🎖️","القائد"],[42,"🗡️","القائد الميداني"],[41,"🛡️","نائب القائد"],[40,"💎","الحاكم"]];
-    const lines = [
-      '🌌 ═══════════════════════',
-      '        👑 قائمة الرتب 👑',
-      '        الرتب العشر تحت الإمبراطور',
-      '🌌 ═══════════════════════',
-      ''
-    ];
-    for (const [number, emoji, name] of descendingRanks) {
-      lines.push(`${emoji} ${number} — ${name}`);
-      if (number === 45) lines.push('');
+    const db = getDB();
+    let members = [];
+    if (jid.endsWith('@g.us')) {
+      try {
+        const meta = await sock.groupMetadata(jid);
+        members = (meta.participants || []).map(p => p.id || p.lid).filter(Boolean);
+      } catch {}
+    } else members = Object.keys(db.users || {});
+    const mentions = [];
+    const lines = ['🌌 ═══════════════════════', '        👑 قائمة جميع الرتب (1–50)', '🌌 ═══════════════════════', ''];
+    for (let number = 50; number >= 1; number--) {
+      const name = ranks[number] || 'رتبة غير مسماة';
+      const holders = members.filter(id => {
+        const user = db.users?.[id];
+        return (isDeveloper(id) ? 50 : Number(user?.rank || 1)) === number;
+      });
+      const tags = holders.map(id => { mentions.push(id); return '@' + id.split('@')[0].split(':')[0]; });
+      lines.push(`${name} — ${number}/50${tags.length ? ' | ' + tags.join('، ') : ''}`);
     }
-    lines.push('🌌 ═══════════════════════');
-    await sock.sendMessage(jid, { text: lines.join('\n') });
+    lines.push('', '🌌 ═══════════════════════');
+    await sock.sendMessage(jid, { text: lines.join('\n'), mentions });
     return true;
   }
 
@@ -43,6 +50,18 @@ export async function rankCommand(sock, m, text) {
     }
     const db = getDB();
     const user = getUser(sender);
+    const normalizedName = name.slice(0, 30).trim().normalize('NFKC').toLocaleLowerCase('ar')
+      .replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+    const duplicate = Object.entries(db.users || {}).find(([id, other]) => {
+      if (id === sender || !other?.nickname) return false;
+      const existing = String(other.nickname).normalize('NFKC').toLocaleLowerCase('ar')
+        .replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+      return existing === normalizedName;
+    });
+    if (duplicate) {
+      await sock.sendMessage(jid, { text: '⛔ هذا اللقب مستخدم بالفعل. اختَر لقبًا مختلفًا.' });
+      return true;
+    }
     // الأعضاء الذين لديهم لقب مخصص بالفعل يعتبرون قد استخدموا التغيير المجاني سابقًا.
     const freeChangeUsed = user.nicknameChangeFreeUsed === true ||
       (user.nicknameChangeFreeUsed !== false && user.nickname && user.nickname !== 'عضو جديد');
@@ -52,7 +71,7 @@ export async function rankCommand(sock, m, text) {
       return true;
     }
     if (cost) user.wallet = Number(user.wallet || 0) - cost;
-    user.nickname = name.slice(0, 30);
+    user.nickname = name.slice(0, 30).trim();
     user.nicknameChangeFreeUsed = true;
     db.users[sender] = user;
     saveDB(db);
