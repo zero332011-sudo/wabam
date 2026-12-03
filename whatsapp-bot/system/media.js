@@ -1,4 +1,5 @@
 import { downloadMediaMessage } from 'baileys';
+import ffmpegPath from 'ffmpeg-static';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -239,14 +240,14 @@ export async function createVideoSticker(sock, message) {
     const inputPath = path.join(directory, 'source.mp4');
     const outputPath = path.join(directory, 'sticker.webp');
     await fs.writeFile(inputPath, input);
-    await execFileAsync('ffmpeg', [
+    await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [
       '-y', '-i', inputPath, '-t', '6', '-an',
       '-vf', 'fps=15,scale=512:512:force_original_aspect_ratio=decrease:flags=lanczos,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000',
       '-vcodec', 'libwebp', '-lossless', '0', '-q:v', '55', '-loop', '0',
       '-preset', 'default', '-an', outputPath
     ], { timeout: 60000, maxBuffer: 2 * 1024 * 1024 });
     const sticker = await fs.readFile(outputPath);
-    if (sticker.length > 1024 * 1024) {
+    if (sticker.length > 512 * 1024) {
       await sock.sendMessage(jid, { text: '⚠️ تعذر ضغط الفيديو إلى حجم ملصق مناسب. جرّب فيديو أقصر.' });
       return true;
     }
