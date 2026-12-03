@@ -198,7 +198,7 @@ export async function spyMessage(sock, m, text) {
       await sock.sendMessage(jid, { text: '⛔ اختيار الكلمة للمشاركين فقط.' });
       return true;
     }
-    const number = Number(value.split(/\s+/)[1]);
+    const number = Number(value);
     if (!Number.isInteger(number) || number < 1 || number > game.wordOptions.length) {
       await sock.sendMessage(jid, { text: 'اكتب رقمًا من 1 إلى 5 حسب قائمة الكلمات.' });
       return true;
