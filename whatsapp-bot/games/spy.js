@@ -177,7 +177,7 @@ export async function spyMessage(sock, m, text) {
       await sock.sendMessage(jid, { text: '⛔ التصويت للمشاركين المسجلين فقط.' });
       return true;
     }
-    const number = Number(value.split(/\s+/)[1]);
+    const number = Number(value);
     if (!Number.isInteger(number) || number < 1 || number > game.players.size) {
       await sock.sendMessage(jid, { text: 'اكتب رقمًا صحيحًا من قائمة المشاركين.' });
       return true;
