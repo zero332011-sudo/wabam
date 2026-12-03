@@ -198,7 +198,7 @@ export async function islamicMessage(sock, m, text) {
       saveDB(db); saveSession(sender, { mode: 'package-prayer-choice' });
       await sock.sendMessage(jid, { text: '✅ تم الاشتراك في باقة 🌿 طاعة الله مجانًا.\\n\\n🕌 هل تريد تفعيل نظام الصلاة الاختياري؟\\nسيطلب منك وقت الاستيقاظ والنوم لإرسال الأدعية تلقائيًا.\\n\\nاكتب نعم أو لا.' }, { quoted: m }); return true;
     }
-    if (session.mode === 'quran-select' || session.mode === 'tafsir-select') {
+    if ((session.mode === 'quran-select' || session.mode === 'tafsir-select') && /^\d+$/.test(trimmed)) {
       if (number < 1 || number > 114) { await sock.sendMessage(jid, { text: '⚠️ اكتب رقمًا من 1 إلى 114.' }, { quoted: m }); return true; }
       const tafsir = session.mode === 'tafsir-select';
       saveSession(sender, { mode: tafsir ? 'tafsir-verse-select' : 'quran-verse-select', surah: number });
