@@ -218,6 +218,7 @@ async function startBot() {
 
     // On group join, collect the member's nickname and profile photo before sending the two community links privately.
     sock.ev.on('group-participants.update', async update => {
+      if (process.env.BOT_ROLE === 'relay') return;
       if (!['add', 'invite'].includes(update.action)) return;
       const groupJid = update.id;
       const newcomers = [...new Set((update.participants || []).filter(id => typeof id === 'string' && id))];
