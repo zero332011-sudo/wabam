@@ -211,9 +211,12 @@ async function startBot() {
         return String(body).trim().startsWith('.');
       }).length;
       console.log(`[WA EVENT] type=${update.type || 'unknown'} batch=${batch.length} received=${receivedCount} incoming=${incomingCount} self=${selfCount} commandCandidates=${commandCandidates}`);
-      if (batch.length && incomingCount === 0 && selfCount === 0) {
-        console.log('[WA EVENT DEBUG] non-message batch:', batch.slice(0, 3).map(message => ({
+      if (batch.length && incomingCount === 0) {
+        console.log('[WA EVENT DEBUG] batch without incoming message body:', batch.slice(0, 5).map(message => ({
           remoteJid: message?.key?.remoteJid,
+          participant: message?.key?.participant,
+          participantPn: message?.key?.participantPn,
+          participantAlt: message?.key?.participantAlt,
           fromMe: message?.key?.fromMe,
           messageType: message?.message ? Object.keys(message.message) : [],
           stubType: message?.messageStubType,
