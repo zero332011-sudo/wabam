@@ -11,6 +11,7 @@ import { startCommunityAwards } from './system/communityAwards.js';
 import { startBroadcastReceiver } from './system/broadcast.js';
 import { trackBotMessages } from './system/messageTracker.js';
 import { getText } from './utils/helpers.js';
+import { getDB, getUser, saveDB } from './database/db.js';
 
 const PAIRING_DELAY_MS = 5_000;
 const PAIRING_RETRY_DELAY_MS = 10_000;
@@ -22,6 +23,139 @@ const sendContext = new AsyncLocalStorage();
 let starting = false;
 let prayerStarted = false;
 let stopCommunityAwards = null;
+let stopOnboardingSweep = null;
+
+const ONBOARDING_SWEEP_INTERVAL_MS = 15 * 60 * 1000;
+const ONBOARDING_SWEEP_PERIOD_MS = 24 * 60 * 60 * 1000;
+
+function onboardingAliases(values) {
+  return [...new Set(values.filter(Boolean).map(value => {
+    const id = String(value);
+    return id.includes('@') ? id : id + '@s.whatsapp.net';
+  }))];
+}
+
+async function startOnboardingSweep(sock) {
+  let running = false;
+  const scan = async () => {
+    if (running || process.env.BOT_ROLE === 'relay') return;
+    running = true;
+    try {
+      const db = getDB();
+      const configured = db.communityGroups || {};
+      // Process the reception group first so a member present in both groups
+      // receives one onboarding form rather than duplicate mentions.
+      const groups = [configured.welcome, configured.primary].filter((item, index, all) =>
+        item?.id?.endsWith('@g.us') && all.findIndex(other => other?.id === item.id) === index
+      );
+      const now = Date.now();
+      const botIds = new Set([sock.user?.id, sock.user?.lid].filter(Boolean));
+      let botPicture = null;
+      try {
+        const botJid = sock.user?.id || sock.user?.lid;
+        if (botJid) botPicture = await sock.profilePictureUrl(botJid, 'image');
+      } catch {}
+
+      for (const group of groups) {
+        const lastScan = Number(db.onboardingScans?.[group.id] || 0);
+        if (now - lastScan < ONBOARDING_SWEEP_PERIOD_MS) continue;
+
+        let metadata;
+        try { metadata = await sock.groupMetadata(group.id); }
+        catch (error) {
+          console.warn('Onboarding scan could not fetch group ' + group.id + ':', error?.message || error);
+          continue;
+        }
+
+        db.welcomeProfiles ||= {};
+        const pendingMembers = [];
+        for (const member of metadata.participants || []) {
+          if (['admin', 'superadmin'].includes(member.admin)) continue;
+          const aliases = onboardingAliases([member.id, member.lid, member.phoneNumber]);
+          if (!aliases.length || aliases.some(id => botIds.has(id))) continue;
+
+          let resolved = aliases.find(id => id.endsWith('@s.whatsapp.net')) || aliases[0];
+          for (const alias of aliases.filter(id => id.endsWith('@lid'))) {
+            try {
+              const pn = await sock.signalRepository?.lidMapping?.getPNForLID?.(alias);
+              if (pn) { resolved = pn; break; }
+            } catch {}
+          }
+          const profile = aliases.map(id => db.users?.[id]).find(Boolean) ||
+            Object.entries(db.users || {}).find(([id]) =>
+              aliases.some(alias => alias.split('@')[0].split(':')[0].replace(/\\D/g, '') ===
+                id.split('@')[0].split(':')[0].replace(/\\D/g, ''))
+            )?.[1];
+          const nickname = String(profile?.nickname || '').trim();
+          const hasNickname = nickname.length > 0 && nickname !== 'عضو جديد';
+          let hasPhoto = false;
+          if (profile?.profilePhotoPath) {
+            try { await fs.access(profile.profilePhotoPath); hasPhoto = true; } catch {}
+          }
+          if (hasNickname && hasPhoto) continue;
+
+          const memberKey = aliases.find(id => id.endsWith('@s.whatsapp.net')) || aliases[0];
+          const pending = {
+            step: hasNickname ? 'photo' : 'nickname',
+            nickname: hasNickname ? nickname : '',
+            groupJid: group.id,
+            groupName: metadata.subject || group.name || 'مجموعة WABAM',
+            aliases,
+            joinedAt: now,
+            dailyReminder: true
+          };
+          for (const alias of aliases) db.welcomeProfiles[alias] = pending;
+          pendingMembers.push({ jid: resolved || memberKey, nicknameMissing: !hasNickname, photoMissing: !hasPhoto });
+        }
+
+        db.onboardingScans ||= {};
+        db.onboardingScans[group.id] = now;
+        saveDB(db);
+
+        for (let offset = 0; offset < pendingMembers.length; offset += 50) {
+          const batch = pendingMembers.slice(offset, offset + 50);
+          const mentions = [...new Set(batch.map(item => item.jid))];
+          const tags = mentions.map(id => '@' + String(id).split('@')[0].split(':')[0]).join(' ');
+          const caption = [
+            '╔══════════════════════════════╗',
+            '          🌌 WABAM 🌌',
+            '╚══════════════════════════════╝',
+            '',
+            '📋 استمارة استكمال بيانات العضوية',
+            '👥 الأعضاء المطلوب منهم استكمال البيانات:',
+            tags,
+            '',
+            '🏷️ اكتب لقبك في رسالة منفصلة داخل المجموعة.',
+            '🖼️ ثم أرسل صورتك الشخصية كصورة عادية.',
+            '📩 عند اكتمال اللقب والصورة، سيصلك رابط الجروب الأساسي في الخاص.',
+            '',
+            '✨ إذا أكملت بياناتك بالفعل فتجاهل التنبيه.'
+          ].join('\\n');
+          try {
+            if (botPicture) {
+              await sock.sendMessage(group.id, { image: { url: botPicture }, caption, mentions });
+            } else {
+              await sock.sendMessage(group.id, { text: caption, mentions });
+            }
+          } catch (error) {
+            console.warn('Onboarding reminder send failed for ' + group.id + ':', error?.message || error);
+          }
+        }
+        console.log('📋 Onboarding daily scan: group=' + group.id + ' incomplete=' + pendingMembers.length);
+      }
+    } catch (error) {
+      console.error('Onboarding daily sweep:', error?.stack || error?.message || error);
+    } finally {
+      running = false;
+    }
+  };
+
+  await scan();
+  const timer = setInterval(() => scan().catch(error =>
+    console.error('Onboarding sweep timer:', error?.stack || error)), ONBOARDING_SWEEP_INTERVAL_MS);
+  timer.unref?.();
+  return () => clearInterval(timer);
+}
 
 async function startBot() {
   if (starting) return;
@@ -382,6 +516,7 @@ async function startBot() {
           startPrayerSystem(sock);
         }
         if (process.env.BOT_ROLE !== 'relay' && !stopCommunityAwards) stopCommunityAwards = startCommunityAwards(sock);
+        if (process.env.BOT_ROLE !== 'relay' && !stopOnboardingSweep) stopOnboardingSweep = await startOnboardingSweep(sock);
       }
 
       if (connection === 'close') {
@@ -391,6 +526,10 @@ async function startBot() {
         if (stopCommunityAwards) {
           stopCommunityAwards();
           stopCommunityAwards = null;
+        }
+        if (stopOnboardingSweep) {
+          stopOnboardingSweep();
+          stopOnboardingSweep = null;
         }
         const statusCode = lastDisconnect?.error?.output?.statusCode;
         console.error('⚠️ اتصال واتساب اتقفل:', {
