@@ -280,8 +280,7 @@ const whatsappKeyboard = () => new InlineKeyboard()
   .text('↩️ لوحة الإدارة', 'admin:home');
 const adminKeyboard = () => new InlineKeyboard()
   .text('📱 إدارة الواتس', 'admin:whatsapp')
-  .text('🍥 أنمي', 'admin:anime').row()
-  .text('↩️ الرئيسية', 'home');
+  .text('🍥 أنمي', 'admin:anime');
 const whatsappNumbersKeyboard = (items, prefix = 'wa:primary:set:') => {
   const kb = new InlineKeyboard();
   for (const item of items) kb.text((item.primary ? '⭐ ' : '📱 ') + '+' + item.number + (item.running ? ' 🟢' : ' ⚪'), prefix + item.number).row();
