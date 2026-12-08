@@ -52,8 +52,8 @@ export async function startXO(sock, m, opponent) {
   games.set(jid, game);
   await sock.sendMessage(jid, {
     text: opponent
-      ? `🎮 تحدي لعبة XO\\n❌ ${mention(owner)} تحدّى ⭕ ${mention(opponent)}\\n✋ على الخصم كتابة «تم» لقبول التحدي.\\n🏟️ ستظهر الحلبة وتتحدث برسالة جديدة بعد كل حركة.\\n🏆 جائزة الفوز: ${WIN_REWARD} ج`
-      : `🎮 تحدي لعبة XO مفتوح!\\n❌ صاحب التحدي: ${mention(owner)}\\n✋ أول عضو يكتب «تم» يقبل التحدي ويبدأ اللعب.\\n🏆 جائزة الفوز: ${WIN_REWARD} ج`,
+      ? `🎮 تحدي لعبة XO\n❌ ${mention(owner)} تحدّى ⭕ ${mention(opponent)}\n✋ على الخصم كتابة «تم» لقبول التحدي.\n🏟️ ستظهر الحلبة وتتحدث برسالة جديدة بعد كل حركة.\n🏆 جائزة الفوز: ${WIN_REWARD} ج`
+      : `🎮 تحدي لعبة XO مفتوح!\n❌ صاحب التحدي: ${mention(owner)}\n✋ أول عضو يكتب «تم» يقبل التحدي ويبدأ اللعب.\n🏆 جائزة الفوز: ${WIN_REWARD} ج`,
     mentions: [owner, ...(opponent ? [opponent] : [])]
   });
   return true;
