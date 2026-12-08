@@ -2,6 +2,10 @@ import { getDB, saveDB, getUser } from '../database/db.js';
 import { isDeveloper, hasRankPermission } from '../utils/permissions.js';
 import { getTargetJid } from '../utils/helpers.js';
 import { ranks } from '../config/settings.js';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
+import { cacheIncomingMedia } from '../system/media.js';
 
 export async function rankCommand(sock, m, text) {
   const jid = m.key.remoteJid, sender = m.key.participant || jid;
@@ -55,6 +59,50 @@ export async function rankCommand(sock, m, text) {
     const developer = isDeveloper(sender);
     const rank = developer ? 50 : Math.max(1, Math.min(50, Number(user.rank) || 1));
     await sock.sendMessage(jid, { text: `🏅 بطاقة الرتبة\n👤 العضو: @${sender.split('@')[0]}\n👑 الرتبة: ${developer ? 'المطور' : (ranks[rank] || 'غير محددة')}\n🔢 رقم الرتبة: ${developer ? 0 : rank}\n⭐ نقاط الخبرة: ${Number(user.xp || 0)} XP\n💬 عدد الرسائل المسجلة: ${Number(user.xpMessageCount || 0)}`, mentions: [sender] });
+    return true;
+  }
+
+  if (cmd === '.بروفايل') {
+    const context = m.message?.extendedTextMessage?.contextInfo ||
+      m.message?.imageMessage?.contextInfo ||
+      m.message?.documentMessage?.contextInfo || {};
+    let mediaKey = null;
+    if (m.message?.imageMessage) {
+      await cacheIncomingMedia(sock, m);
+      mediaKey = String(jid) + ':' + String(m.key.id);
+    } else if (context.stanzaId && context.quotedMessage?.imageMessage) {
+      mediaKey = String(jid) + ':' + String(context.stanzaId);
+    }
+    const cached = mediaKey ? getDB().mediaCache?.[mediaKey] : null;
+    if (!cached?.filePath || cached.kind !== 'image') {
+      await sock.sendMessage(jid, {
+        text: '🖼️ لتغيير صورة بروفايلك، أرسل الأمر .بروفايل مع صورة، أو رد على صورة بالأمر .بروفايل.',
+        mentions: [sender]
+      }, { quoted: m });
+      return true;
+    }
+    try {
+      const profileDir = path.resolve(process.env.DATA_DIR || '.', 'profiles');
+      await fs.mkdir(profileDir, { recursive: true });
+      const ext = path.extname(cached.filePath) || '.jpg';
+      const fileName = createHash('sha256').update(String(sender)).digest('hex') + ext;
+      const destination = path.join(profileDir, fileName);
+      await fs.copyFile(cached.filePath, destination);
+      const user = getUser(sender);
+      const previous = user.profilePhotoPath;
+      user.profilePhotoPath = destination;
+      user.profilePhotoUpdatedAt = Date.now();
+      const db = getDB();
+      db.users[sender] = user;
+      saveDB(db);
+      if (previous && previous !== destination && previous.includes(path.sep + 'profiles' + path.sep)) {
+        await fs.unlink(previous).catch(() => {});
+      }
+      await sock.sendMessage(jid, { text: '✅ تم تحديث صورة بروفايلك في WABAM بنجاح.' }, { quoted: m });
+    } catch (error) {
+      console.error('Profile photo update:', error?.stack || error?.message || error);
+      await sock.sendMessage(jid, { text: '❌ تعذر حفظ صورة البروفايل. حاول إرسالها مرة أخرى.' }, { quoted: m });
+    }
     return true;
   }
 
