@@ -63,6 +63,19 @@ export async function messageHandler(sock, update) {
           : (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid))
       : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
     const resolvedSender = await resolveSenderJid(sock, rawSender);
+    const lidIdentity = [
+      m.key.participantAlt, m.key.participant, m.key.remoteJidAlt,
+      m.key.senderLid, m.key.remoteJid
+    ].find(value => typeof value === 'string' && value.endsWith('@lid'));
+    if (lidIdentity && resolvedSender) {
+      const identityUser = getUser(resolvedSender);
+      if (identityUser.whatsappId !== lidIdentity) {
+        identityUser.whatsappId = lidIdentity;
+        const identityDB = getDB();
+        identityDB.users[resolvedSender] = identityUser;
+        saveDB(identityDB);
+      }
+    }
     if (isGroupChat) {
       // Keep every command module on the same resolved sender identity (PN/LID).
       m = { ...m, key: { ...m.key, participant: resolvedSender || rawSender, participantPn: resolvedSender || rawSender } };
