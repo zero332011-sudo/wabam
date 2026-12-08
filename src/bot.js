@@ -263,6 +263,7 @@ const mainKeyboard = (isOwner = false) => {
 };
 const whatsappKeyboard = () => new InlineKeyboard()
   .text('➕ ربط رقم واتساب', 'wa:pair').row()
+  .text('🛠️ إنشاء كلمة سر تنصيب رقم ثانوي', 'admin:install-codes').row()
   .text('📱 الأرقام المرتبطة', 'wa:list').row()
   .text('🔓 إلغاء ربط رقم', 'wa:unlink').row()
   .text('⭐ اختيار الرقم الأساسي', 'wa:primary:choose').row()
@@ -285,7 +286,6 @@ const animeAdminKeyboard = () => new InlineKeyboard()
   .text('📡 وجهات النشر', 'publish:channels').row()
   .text('🔗 الروابط والتحقق من الاشتراك', 'admin:links').row()
   .text('🔐 إنشاء كود معلومات لمرة واحدة', 'admin:info-codes').row()
-  .text('🛠️ إنشاء كلمة سر تنصيب رقم ثانوي', 'admin:install-codes').row()
   .text('📱 إدارة واتساب', 'admin:whatsapp').row()
   .text('🗑️ حذف أنمي', 'anime:delete').row()
   .text('↩️ القائمة الرئيسية', 'home');
