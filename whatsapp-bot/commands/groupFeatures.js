@@ -2,7 +2,7 @@ import fs from 'node:fs/promises';
 import { getDB, getUser, saveDB } from '../database/db.js';
 import { getTargetJid, jidNumber } from '../utils/helpers.js';
 import { ranks, config } from '../config/settings.js';
-import { isDeveloper } from '../utils/permissions.js';
+import { isDeveloper, hasRankPermission } from '../utils/permissions.js';
 
 const DEFAULT_LAWS = [
   '🤝 احترام جميع الأعضاء ومنع السب والإهانة والتنمر.',
@@ -228,8 +228,9 @@ export async function groupFeaturesCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '📋 استخدم .تحقق داخل الجروب الأساسي أو جروب الاستقبال.' }, { quoted: m });
       return true;
     }
-    if (!isDeveloper(sender)) {
-      await sock.sendMessage(jid, { text: '⛔ إرسال استمارات التحقق للمطور فقط.' }, { quoted: m });
+    const verifierRank = Number(getUser(sender).rank || 0);
+    if (!isDeveloper(sender) && !(verifierRank >= 45 && verifierRank <= 49 && hasRankPermission(sender))) {
+      await sock.sendMessage(jid, { text: '⛔ أمر .تحقق متاح للمطور وللرتب الخمس التالية للإمبراطور فقط (45 إلى 49).' }, { quoted: m });
       return true;
     }
     let metadata;
