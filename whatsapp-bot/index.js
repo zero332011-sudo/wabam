@@ -95,7 +95,7 @@ async function startBot() {
     const prepareOutgoingContent = (content) => {
       if (process.env.BOT_ROLE !== 'relay' || !content || typeof content !== 'object') return content;
       const contact = process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184';
-      const footer = `\\n\\n━━━━━━━━━━━━━━━━\\n👨‍💻 للتواصل مع المطور لربط حسابك بالبوت: ${contact}`;
+      const footer = `\n\n━━━━━━━━━━━━━━━━\n👨‍💻 للتواصل مع المطور لربط حسابك بالبوت: ${contact}`;
       const next = { ...content };
       if (typeof next.text === 'string' && !next.text.includes('للتواصل مع المطور لربط حسابك بالبوت:')) next.text += footer;
       if (typeof next.caption === 'string' && !next.caption.includes('للتواصل مع المطور لربط حسابك بالبوت:')) next.caption += footer;
@@ -176,15 +176,15 @@ async function startBot() {
       if (message.type === 'pairing-code-to-wa' && message.target) {
         try {
           await sock.sendMessage(message.target, { text:
-            '🔐 رمز ربط الرقم الثانوي +' + message.number + ':\\n\\n' + message.code +
-            '\\n\\nافتح واتساب في الرقم الجديد ← الأجهزة المرتبطة ← ربط جهاز ← الربط باستخدام رقم الهاتف، ثم أدخل الرمز. لا تشاركه مع أحد.'
+            '🔐 رمز ربط الرقم الثانوي +' + message.number + ':\n\n' + message.code +
+            '\n\nافتح واتساب في الرقم الجديد ← الأجهزة المرتبطة ← ربط جهاز ← الربط باستخدام رقم الهاتف، ثم أدخل الرمز. لا تشاركه مع أحد.'
           });
         } catch (error) { console.error('تعذر إرسال رمز الربط لصاحب الطلب:', error?.message || error); }
       }
       if (message.type === 'install-result' && message.target) {
         try {
           await sock.sendMessage(message.target, { text: message.ok
-            ? '✅ تم قبول طلب ربط الرقم +' + message.number + '.\\n⏳ سيصلك رمز الربط في هذه المحادثة خلال لحظات.'
+            ? '✅ تم قبول طلب ربط الرقم +' + message.number + '.\n⏳ سيصلك رمز الربط في هذه المحادثة خلال لحظات.'
             : '❌ تعذر بدء ربط الرقم: ' + (message.error || 'خطأ غير معروف')
           });
         } catch (error) { console.error('Install result notify:', error?.message || error); }
@@ -252,7 +252,7 @@ async function startBot() {
               '🏷️ ابعت لقبك في رسالة واعمل منشن للبوت.',
               '🖼️ بعد حفظ اللقب، ابعت صورتك الشخصية كصورة واعمل منشن للبوت.',
               '📩 بعد استلام الاتنين هنبعتلك على الخاص رابط الجروب الأساسي ورابط جروب الاستقبال باسميهما.'
-            ].join('\\n'),
+            ].join('\n'),
             mentions: [newcomer]
           });
         }
