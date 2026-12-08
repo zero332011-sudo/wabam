@@ -7,6 +7,9 @@ import { filterMessage } from '../system/filter.js';
 import { guessMessage } from '../games/guess.js';
 import { xoMessage } from '../games/xo.js';
 import { spyMessage } from '../games/spy.js';
+import { chessMessage } from '../games/chess.js';
+import { ludoMessage } from '../games/ludo.js';
+import { duelMessage } from '../games/duel.js';
 import { getDB, getUser, saveDB } from '../database/db.js';
 import { rememberOwnerIdentity } from '../utils/permissions.js';
 import { animeMessage } from '../commands/anime.js';
@@ -349,6 +352,9 @@ ${process.env.BOT_ROLE === 'relay' ? 'للتواصل مع المطور لربط 
       // cannot be swallowed by a game session or another message-specific handler.
       if (text && await commandHandler(sock, m, text)) continue;
       if (await filterMessage(sock, m, text)) continue;
+      if (text && await chessMessage(sock, m, text)) continue;
+      if (text && await ludoMessage(sock, m, text)) continue;
+      if (text && await duelMessage(sock, m, text)) continue;
       if (text && await spyMessage(sock, m, text)) continue;
       if (text && await animeMessage(sock, m, text)) continue;
       if (text && await xoMessage(sock, m, text)) continue;
