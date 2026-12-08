@@ -48,7 +48,7 @@ const activeQuestions = new Map();
 
 export async function groupFeaturesCommand(sock, m, text) {
   const jid = m.key.remoteJid;
-  const sender = m.key.participant || jid;
+  const sender = m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid;
   const trimmed = text.trim();
   const [cmd] = trimmed.split(/\s+/);
   const db = getDB();
