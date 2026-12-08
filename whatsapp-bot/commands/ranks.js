@@ -25,8 +25,9 @@ export async function rankCommand(sock, m, text) {
       members = Object.keys(db.users || {}).map(id => ({ mentionJid: id, aliases: [id] }));
     }
     const mentions = [];
-    const lines = ['🌌 ═══════════════════════', '        👑 قائمة الرتب الخمسين', '        رقم الإمبراطور: 0', '🌌 ═══════════════════════', ''];
-    for (let number = 50; number >= 1; number--) {
+    const lines = ['🌌 ═══════════════════════', '        👑 الرتب العليا', '        رقم الإمبراطور: 0', '🌌 ═══════════════════════', ''];
+    // عرض الرتب العليا الست فقط: الإمبراطور ثم الرتب الخمس التي تحته.
+    for (let number = 50; number >= 45; number--) {
       const holders = members.filter(member => {
         const entry = Object.entries(db.users || {}).find(([id]) =>
           member.aliases.includes(id) || member.aliases.some(alias =>
@@ -126,8 +127,8 @@ export async function rankCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '🏅 اعمل ردًا على العضو أو منشن له، ثم اكتب رقم الرتبة.\nمثال بالرد: .ترقيه 48\nأو بالمنشن: .ترقيه @العضو 48' });
       return true;
     }
-    if (!Number.isInteger(number) || number < 45 || number > 49) {
-      await sock.sendMessage(jid, { text: '⚠️ الترقية متاحة للرتب الخمس أسفل الإمبراطور فقط: من 45 إلى 49.\nمثال: .ترقيه 48' });
+    if (!Number.isInteger(number) || ![45, 46, 47, 48, 49].includes(number)) {
+      await sock.sendMessage(jid, { text: '⚠️ الترقية متاحة لهذه الرتب فقط:\n🛡️ نائب الإمبراطور — 49\n👑 الملك — 48\n🛡️ نائب الملك — 47\n🤴 الأمير — 46\n🛡️ نائب الأمير — 45\nمثال: .ترقيه 48' });
       return true;
     }
     if (isDeveloper(target)) {
@@ -137,6 +138,13 @@ export async function rankCommand(sock, m, text) {
     const db = getDB();
     const user = getUser(target);
     const oldRank = Math.max(1, Math.min(50, Number(user.rank) || 1));
+    if (oldRank >= number) {
+      await sock.sendMessage(jid, {
+        text: '⚠️ لا يمكن استخدام .ترقيه لخفض الرتبة أو تكرارها. رتبة العضو الحالية أعلى من أو تساوي الرتبة المطلوبة.',
+        mentions: [target]
+      });
+      return true;
+    }
     user.rank = number;
     db.users[target] = user;
     saveDB(db);
