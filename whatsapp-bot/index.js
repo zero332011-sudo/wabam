@@ -229,9 +229,10 @@ async function startBot() {
         if (db.communityGroups?.welcome?.id !== groupJid) return;
         if (db.groups?.[groupJid]?.welcomeEnabled === false) return;
         let groupName = 'مجموعة WABAM';
+        let groupMetadata = null;
         try {
-          const metadata = await sock.groupMetadata(groupJid);
-          groupName = metadata.subject || groupName;
+          groupMetadata = await sock.groupMetadata(groupJid);
+          groupName = groupMetadata.subject || groupName;
         } catch {}
         db.welcomeProfiles ||= {};
         for (const newcomer of newcomers) {
@@ -239,6 +240,40 @@ async function startBot() {
           if (String(newcomer).endsWith('@lid')) {
             try { resolvedNewcomer = await sock.signalRepository?.lidMapping?.getPNForLID?.(newcomer) || newcomer; } catch {}
           }
+
+          // Members who already completed reception are welcomed again with their saved nickname and photo.
+          const savedProfile = db.users?.[resolvedNewcomer] || db.users?.[newcomer];
+          if (savedProfile?.nickname && savedProfile?.profilePhotoPath) {
+            try {
+              const photo = await fs.readFile(savedProfile.profilePhotoPath);
+              const mentionJid = resolvedNewcomer || newcomer;
+              const mentionTag = '@' + String(mentionJid).split('@')[0].split(':')[0];
+              await sock.sendMessage(groupJid, {
+                image: photo,
+                caption: '🌌 نورتنا من جديد يا ' + savedProfile.nickname + '!\\n' + mentionTag,
+                mentions: [mentionJid]
+              });
+
+              const participants = groupMetadata?.participants || [];
+              const everyone = [...new Set(participants.map(member =>
+                member.phoneNumber || member.id || member.lid
+              ).filter(Boolean).map(value => {
+                const jidValue = String(value);
+                return jidValue.includes('@') ? jidValue : jidValue + '@s.whatsapp.net';
+              }).concat([mentionJid]))];
+              const everyoneText = everyone.map(member =>
+                '@' + String(member).split('@')[0].split(':')[0]
+              ).join(' ');
+              await sock.sendMessage(groupJid, {
+                text: '✨ نورتوا WABAM كلكم!\\n' + everyoneText,
+                mentions: everyone
+              });
+              continue;
+            } catch (error) {
+              console.warn('Returning member welcome/photo:', error?.message || error);
+            }
+          }
+
           const pendingProfile = {
             step: 'nickname',
             groupJid,
