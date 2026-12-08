@@ -1,6 +1,6 @@
-import { startGuess, addGuessParticipant, leaveGuess, stopGuess } from '../games/guess.js';
-import { startXO, addXOInvite, playXO } from '../games/xo.js';
-import { startSpy, spyMessage } from '../games/spy.js';
+import { startGuess, addGuessParticipant, leaveGuess, endGuess } from '../games/guess.js';
+import { startXO, addXOInvite, playXO, endXO } from '../games/xo.js';
+import { startSpy, spyMessage, endSpy } from '../games/spy.js';
 import { getTargetJid, getMentioned } from '../utils/helpers.js';
 
 export async function gamesCommand(sock, m, text) {
@@ -12,9 +12,20 @@ export async function gamesCommand(sock, m, text) {
   if (cmd === '.تصويت' || cmd === '.كلمه') return false;
   if (cmd === '.خمن') return startGuess(sock, m, getMentioned(m).length ? getMentioned(m) : [getTargetJid(m)].filter(Boolean));
   if (cmd === '.اكس' || cmd === '.اكس اوه' || cmd === '.كس' || cmd === '.كس اوه') return startXO(sock, m, getTargetJid(m));
-  if (cmd === '.انهاء') {
-    if (await stopGuess(sock, m)) return true;
-    return playXO(sock, m, 'انهاء');
+  if (cmd === '.نهاء' || cmd === '.انهاء') {
+    const jid = m.key.remoteJid;
+    const sender = m.key.participant || jid;
+    const results = [endGuess(jid, sender), endXO(jid, sender), endSpy(jid, sender)];
+    const ended = results.filter(result => result === 'ended').length;
+    const denied = results.includes('denied');
+    if (ended) {
+      await sock.sendMessage(jid, { text: `🛑 تم إنهاء ${ended > 1 ? `${ended} ألعاب/جلسات` : 'اللعبة النشطة'} وإلغاء أي تسجيل أو تصويت أو انتظار مرتبط بها.` });
+    } else if (denied) {
+      await sock.sendMessage(jid, { text: '⛔ إنهاء اللعبة متاح لمن بدأها فقط.' });
+    } else {
+      await sock.sendMessage(jid, { text: 'ℹ️ لا توجد لعبة نشطة لإنهائها في هذه المجموعة.' });
+    }
+    return true;
   }
   if (cmd === '.انسحب') {
     if (await leaveGuess(sock, m)) return true;
