@@ -316,7 +316,7 @@ export async function groupFeaturesCommand(sock, m, text) {
       if (profile?.profilePhotoPath) {
         try { await fs.access(profile.profilePhotoPath); hasPhoto = true; } catch {}
       }
-      if (hasNickname && hasPhoto) continue;
+      if (hasNickname) continue;
 
       let resolved = aliases.find(id => id.endsWith('@s.whatsapp.net')) || aliases[0];
       for (const alias of aliases.filter(id => id.endsWith('@lid'))) {
@@ -335,7 +335,7 @@ export async function groupFeaturesCommand(sock, m, text) {
         joinedAt: Date.now()
       };
       for (const alias of aliases) db.welcomeProfiles[alias] = pending;
-      pendingMembers.push({ jid: resolved, nicknameMissing: !hasNickname, photoMissing: !hasPhoto });
+      pendingMembers.push({ jid: resolved, nicknameMissing: !hasNickname });
     }
     saveDB(db);
     if (!pendingMembers.length) {
@@ -352,12 +352,11 @@ export async function groupFeaturesCommand(sock, m, text) {
         '',
         '📋 استمارة استكمال بيانات العضوية',
         '👥 الأعضاء المطلوب منهم استكمال البيانات:',
-        ...batch.map(item => '@' + String(item.jid).split('@')[0].split(':')[0] + ' — المطلوب: ' +
-          [item.nicknameMissing ? 'اللقب' : '', item.photoMissing ? 'الصورة' : ''].filter(Boolean).join(' و ')),
+        ...batch.map(item => '@' + String(item.jid).split('@')[0].split(':')[0] + ' — المطلوب: اللقب'),
         '',
-        '🏷️ أرسل لقبك في رسالة منفصلة.',
-        '🖼️ أرسل صورتك الشخصية كصورة عادية، بأي ترتيب.',
-        '✅ بعد إرسال اللقب والصورة، اكتب .تم بالرد على الصورة أو في رسالة منفصلة لتأكيد الاستمارة.',
+        '🏷️ أرسل لقبك في رسالة منفصلة، ويجب أن يكون غير مستخدم من أي عضو آخر.',
+        '🖼️ الصورة اختيارية ويمكنك إرسالها مع الأمر .بروفايل في أي وقت.',
+        '✅ بعد إرسال اللقب، اكتب .تم لتأكيد تسجيله.'
         isPrimary ? '🌟 سيتم حفظ بياناتك وتسجيلك في الجروب الأساسي.' : '🔗 بعد التأكيد سيصلك رابط الجروب الأساسي في الخاص.',
         '',
         '✨ المشرفون مستثنون من استمارات التحقق.'
@@ -370,7 +369,7 @@ export async function groupFeaturesCommand(sock, m, text) {
         await sock.sendMessage(jid, { text: caption, mentions });
       }
     }
-    await sock.sendMessage(jid, { text: '📋 تم إرسال استمارات التحقق إلى ' + pendingMembers.length + ' عضو غير مسجل.' });
+    await sock.sendMessage(jid, { text: '📋 تم إرسال طلب تسجيل اللقب إلى ' + pendingMembers.length + ' عضو لم يسجلوا ألقابهم.' });
     return true;
   }
 
