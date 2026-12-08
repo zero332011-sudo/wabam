@@ -64,6 +64,6 @@ export async function commandHandler(sock, m, text) {
     () => generalCommand(sock, m, text)
   ];
   for (const handler of handlers) if (await handler()) return true;
-  await sock.sendMessage(m.key.remoteJid, { text: '❌ أمر غير معروف. اكتب .رئيسيه' });
+  // تجاهل الرسائل العادية والأوامر غير المعروفة بصمت، دون فرض فتح القائمة الرئيسية.
   return false;
 }
