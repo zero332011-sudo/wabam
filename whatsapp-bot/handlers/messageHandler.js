@@ -132,14 +132,11 @@ export async function messageHandler(sock, update) {
             '',
             '✅ اكتمل تسجيل لقبك وصورتك الشخصية.',
             '',
-            '⭐ الجروب الأساسي:',
-            primary ? (primary.name + '\n' + primary.link) : 'لم يحدد المطور الجروب الأساسي بعد.',
-            '',
-            '👋 جروب الاستقبال:',
-            welcome ? (welcome.name + '\n' + welcome.link) : 'لم يحدد المطور جروب الاستقبال بعد.',
+            '⭐ رابط الجروب الأساسي:',
+            primary ? (primary.name + '\\n' + primary.link) : 'لم يحدد المطور رابط الجروب الأساسي بعد.',
             '',
             '🌠 نتمنى لك وقتًا ممتعًا معنا.'
-          ].join('\n');
+          ].join('\\n');
           try { await sock.sendMessage(m.key.remoteJidAlt || onboardingSender, { text: privateText }); }
           catch (error) {
             console.warn('Welcome private links could not be delivered:', error?.message || error);
