@@ -40,6 +40,19 @@ const libraryFile = path.resolve(config.dataDir, 'shared', 'anime-library.json')
 const whatsappDbFile = path.resolve(config.dataDir, 'whatsapp', 'database', 'data.json');
 const telegramSettingsFile = path.resolve(config.dataDir, 'shared', 'telegram-settings.json');
 const infoAccessFile = path.resolve(config.dataDir, 'shared', 'info-access.json');
+const installCodesFile = path.resolve(config.dataDir, 'shared', 'install-codes.json');
+function readInstallCodes() {
+  try {
+    const value = JSON.parse(fs.readFileSync(installCodesFile, 'utf8'));
+    return value && typeof value === 'object' && value.codes ? value : { codes: {} };
+  } catch { return { codes: {} }; }
+}
+function writeInstallCodes(value) {
+  fs.mkdirSync(path.dirname(installCodesFile), { recursive: true });
+  const temp = installCodesFile + '.tmp';
+  fs.writeFileSync(temp, JSON.stringify(value, null, 2));
+  fs.renameSync(temp, installCodesFile);
+}
 function readInfoAccess() {
   try { const value = JSON.parse(fs.readFileSync(infoAccessFile, 'utf8')); return { codes: value?.codes || {}, users: value?.users || {} }; }
   catch { return { codes: {}, users: {} }; }
@@ -272,6 +285,7 @@ const animeAdminKeyboard = () => new InlineKeyboard()
   .text('📡 وجهات النشر', 'publish:channels').row()
   .text('🔗 الروابط والتحقق من الاشتراك', 'admin:links').row()
   .text('🔐 إنشاء كود معلومات لمرة واحدة', 'admin:info-codes').row()
+  .text('🛠️ إنشاء كلمة سر تنصيب رقم ثانوي', 'admin:install-codes').row()
   .text('📱 إدارة واتساب', 'admin:whatsapp').row()
   .text('🗑️ حذف أنمي', 'anime:delete').row()
   .text('↩️ القائمة الرئيسية', 'home');
@@ -829,6 +843,17 @@ bot.callbackQuery('sub:verify', async ctx => {
   await ctx.answerCallbackQuery({ text: result.ok ? '✅ تم التحقق من اشتراكك.' : '❌ لم يكتمل الاشتراك بعد.' });
   if (result.ok) return showHome(ctx);
   return showSubscriptionGate(ctx, result);
+});
+bot.callbackQuery('admin:install-codes', async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  const store = readInstallCodes();
+  let code = crypto.randomBytes(4).toString('hex').toUpperCase();
+  while (store.codes[code]) code = crypto.randomBytes(4).toString('hex').toUpperCase();
+  store.codes[code] = { createdAt: Date.now(), usedBy: null, usedAt: null };
+  writeInstallCodes(store);
+  await ctx.reply('🛠️ تم إنشاء كلمة سر تنصيب لرقم ثانوي.\\n\\nكلمة السر: ' + code +
+    '\\n\\n📌 تُستخدم مرة واحدة فقط.\\nطريقة الاستخدام من واتساب: اكتب .تنصيب ثم أرسل كلمة السر، وبعد قبولها أرسل رقم واتساب الثانوي مع مفتاح الدولة.');
 });
 bot.callbackQuery('admin:info-codes', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
