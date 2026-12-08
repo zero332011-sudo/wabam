@@ -12,6 +12,9 @@ import { isMuted } from '../system/warnings.js';
 import { isBotManager, isDeveloper } from '../utils/permissions.js';
 import { redeemInfoCode } from '../system/infoAccess.js';
 import { islamicMessage } from '../system/islamic.js';
+import { consumeInstallCode } from '../system/installAccess.js';
+
+const installSessions = new Map();
 
 async function resolveSenderJid(sock, jid) {
   if (typeof jid !== 'string' || !jid.endsWith('@lid')) return jid;
@@ -63,6 +66,40 @@ export async function messageHandler(sock, update) {
     }
 
     const text = getText(m);
+    const isPrivateChat = !jid.endsWith('@g.us') && (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'));
+    const installSender = m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid;
+    if (isPrivateChat && process.env.BOT_ROLE !== 'relay') {
+      const state = installSessions.get(installSender);
+      if (text.trim() === '.تنصيب') {
+        installSessions.set(installSender, { step: 'password' });
+        await sock.sendMessage(jid, { text: '🛠️ تنصيب رقم واتساب ثانوي\\n\\nأرسل كلمة السر التي أنشأها المطور من لوحة تيليجرام.' }, { quoted: m });
+        continue;
+      }
+      if (state?.step === 'password') {
+        if (!consumeInstallCode(text, installSender)) {
+          await sock.sendMessage(jid, { text: '❌ كلمة السر غير صحيحة أو سبق استخدامها. أرسل كلمة سر صالحة، أو اكتب .تنصيب للبدء من جديد.' }, { quoted: m });
+          continue;
+        }
+        installSessions.set(installSender, { step: 'number' });
+        await sock.sendMessage(jid, { text: '✅ كلمة السر صحيحة.\\n📱 أرسل رقم واتساب الثانوي مع مفتاح الدولة، أرقام فقط.\\nمثال: 201234567890' }, { quoted: m });
+        continue;
+      }
+      if (state?.step === 'number') {
+        const number = text.replace(/\\D/g, '');
+        if (number.length < 10 || number.length > 15) {
+          await sock.sendMessage(jid, { text: '❌ الرقم غير صحيح. أرسله مع مفتاح الدولة، مثل 201234567890.' }, { quoted: m });
+          continue;
+        }
+        installSessions.delete(installSender);
+        if (typeof process.send !== 'function') {
+          await sock.sendMessage(jid, { text: '⚠️ لا يمكن بدء الربط من هذه النسخة. تواصل مع المطور.' }, { quoted: m });
+          continue;
+        }
+        process.send({ type: 'install-secondary', number, requesterJid: jid });
+        await sock.sendMessage(jid, { text: '⏳ تم إرسال طلب ربط الرقم +' + number + ' إلى مدير WABAM. انتظر تأكيد بدء الربط.' }, { quoted: m });
+        continue;
+      }
+    }
     if (text.startsWith('.')) {
       console.log(`[WA COMMAND] received jid=${jid} id=${m.key.id || 'unknown'} command=${text.trim().split(/\\s+/)[0]}`);
     }
