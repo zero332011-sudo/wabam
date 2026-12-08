@@ -55,7 +55,7 @@ async function getJson(url) {
   if (!response.ok) throw new Error('HTTP ' + response.status);
   return response.json();
 }
-function saveSession(sender, session) {
+function normalizeDigits(value) {\n  return String(value).replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) - (digit >= '۰' ? 0x06F0 : 0x0660)));\n}\nfunction saveSession(sender, session) {
   const db = getDB(); db.islamicSessions ||= {}; db.islamicSessions[sender] = session; saveDB(db);
 }
 function clearSession(sender) {
@@ -151,7 +151,7 @@ export async function islamicMessage(sock, m, text) {
     await sock.sendMessage(jid, { text: user?.islamicPackage?.active ? details : '🔒 لم تشترك في باقة بعد. اكتب .الباقات أولًا.' }, { quoted: m });
     return true;
   }
-  if (cmd === '.قرآن' || cmd === '.قران') {
+  if (cmd === '.قرآن' || cmd === '.قران' || cmd === '.المصحف') {
     saveSession(sender, { mode: 'quran-select' });
     await sock.sendMessage(jid, { text: '📖 فهرس سور القرآن الكريم (114 سورة)\n\n' + surahList() + '\n\nاكتب رقم السورة، وبعدها اختر آية محددة أو مدى آيات أو السورة كاملة.' }, { quoted: m }); return true;
   }
@@ -206,7 +206,7 @@ export async function islamicMessage(sock, m, text) {
   if (/^\d+(?:-\d+)?$/.test(trimmed)) {
     const session = getSession(sender);
     if (!session) return false;
-    const number = Number(trimmed);
+    const number = Number(numericText);
     if (session.mode === 'package-select') {
       if (number !== 1) { await sock.sendMessage(jid, { text: '⚠️ الاختيار المتاح حاليًا هو 1 — طاعة الله.' }, { quoted: m }); return true; }
       saveSession(sender, { mode: 'package-confirm' });
