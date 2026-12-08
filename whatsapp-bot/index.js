@@ -82,7 +82,8 @@ async function startOnboardingSweep(sock) {
               if (pn) { resolved = pn; break; }
             } catch {}
           }
-          const memberFingerprint = aliases.map(id => id.split('@')[0].split(':')[0].replace(/\\D/g, '')).find(Boolean) || aliases[0];
+          const fingerprintId = aliases.find(id => id.endsWith('@s.whatsapp.net')) || aliases[0];
+          const memberFingerprint = fingerprintId.split('@')[0].split(':')[0].replace(/\\D/g, '') || fingerprintId;
           if (seenMembers.has(memberFingerprint)) continue;
           const profile = aliases.map(id => db.users?.[id]).find(Boolean) ||
             Object.entries(db.users || {}).find(([id]) =>
