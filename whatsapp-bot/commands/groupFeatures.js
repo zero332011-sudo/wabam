@@ -195,7 +195,7 @@ export async function groupFeaturesCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '📦 أرسل أرقام الأشخاص الذين تريد دعوتهم إلى باقة طاعة الله المجانية، مفصولة بمسافات أو فواصل.\\\nمثال: .الباقه 2010xxxxxxxx 2011xxxxxxxx' }, { quoted: m });
       return true;
     }
-    const values = raw.split(/[\\\\s,;|]+/).filter(Boolean);
+    const values = raw.split(/[\\s,;|]+/).filter(Boolean);
     return invitePackageNumbers(sock, jid, values);
   }
 
