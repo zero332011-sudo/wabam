@@ -45,6 +45,70 @@ const normalize = value => String(value || '').normalize('NFKC').toLowerCase()
   .replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي')
   .replace(/ة/g, 'ه').replace(/[^\p{L}\p{N}]/gu, '');
 const activeQuestions = new Map();
+const pendingPackageSelections = new Map();
+
+function normalizeCount(value) {
+  return String(value || '').replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+}
+
+async function invitePackageMembers(sock, jid, sender, count) {
+  let metadata;
+  try { metadata = await sock.groupMetadata(jid); }
+  catch { await sock.sendMessage(jid, { text: '❌ تعذر جلب أعضاء المجموعة لإرسال الدعوات.' }); return true; }
+
+  const self = sock.user?.id || sock.user?.lid || '';
+  const unique = new Map();
+  for (const member of metadata.participants || []) {
+    const raw = member.phoneNumber || member.id || member.lid;
+    if (!raw) continue;
+    const target = String(raw).includes('@') ? String(raw) : (String(raw).replace(/\D/g, '') + '@s.whatsapp.net');
+    const number = jidNumber(target);
+    if (!number || number === jidNumber(sender) || number === jidNumber(self)) continue;
+    if (!unique.has(number)) unique.set(number, target);
+  }
+  const candidates = [...unique.values()].sort(() => Math.random() - 0.5);
+  const selected = candidates.slice(0, count);
+  if (!selected.length) {
+    await sock.sendMessage(jid, { text: '⚠️ لم أجد أعضاء مناسبين لإرسال الدعوات لهم.' });
+    return true;
+  }
+
+  const db = getDB();
+  db.packageInvites ||= {};
+  const details = [
+    '🌌 دعوة من WABAM للاشتراك في الباقة الإسلامية',
+    '',
+    '🌿 باقة طاعة الله — مجانية',
+    '🕌 تذكيرات الصلاة الاختيارية بمواقيت سوهاج.',
+    '🌅 أدعية الاستيقاظ والنوم.',
+    '📖 القرآن الكريم واختيار السور والآيات.',
+    '📚 التفسير الميسر.',
+    '🤲 أدعية موثقة وأحاديث نبوية.',
+    '',
+    'إذا رغبت في الاشتراك، اكتب «تم».',
+    'إذا لم ترغب، اكتب «لا».',
+    'لن يتم تفعيل الباقة إلا بعد موافقتك.'
+  ].join('\n');
+
+  let sent = 0;
+  let failed = 0;
+  for (const target of selected) {
+    db.packageInvites[target] = { packageId: 'taat-allah', groupJid: jid, invitedAt: Date.now(), status: 'pending' };
+    try {
+      await sock.sendMessage(target, { text: details });
+      sent++;
+    } catch (error) {
+      delete db.packageInvites[target];
+      failed++;
+      console.warn('Package invitation could not be delivered:', target, error?.message || error);
+    }
+  }
+  saveDB(db);
+  await sock.sendMessage(jid, {
+    text: '📦 انتهى إرسال دعوات باقة طاعة الله.\n✅ تم الإرسال: ' + sent + '\n⚠️ تعذر الإرسال: ' + failed + '\n📩 كل شخص يرد في الخاص بكلمة «تم» أو «لا» حسب رغبته.'
+  });
+  return true;
+}
 
 export async function groupFeaturesCommand(sock, m, text) {
   const jid = m.key.remoteJid;
