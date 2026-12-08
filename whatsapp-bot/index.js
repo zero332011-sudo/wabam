@@ -248,7 +248,7 @@ async function startBot() {
         } catch {}
         db.welcomeProfiles ||= {};
 
-        const numberKey = value => String(value || '').split('@')[0].split(':')[0].replace(/\\D/g, '');
+        const numberKey = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
         const findSavedProfile = ids => {
           for (const id of ids) {
             if (id && db.users?.[id]?.nickname) return db.users[id];
@@ -287,7 +287,7 @@ async function startBot() {
                     '',
                     '💫 وجودك زاد عائلة WABAM نورًا!',
                     '╰━━━━━━━━━━━━━━━━━━━━╯'
-                  ].join('\\n'),
+                  ].join('\n'),
                   mentions: [mentionJid]
                 });
               } else {
@@ -300,7 +300,7 @@ async function startBot() {
                     '✨ نورت الجروب الأساسي يا ' + (savedProfile?.nickname || 'عضونا الجديد'),
                     mentionTag,
                     '💫 سعداء بانضمامك لعائلة WABAM!'
-                  ].join('\\n'),
+                  ].join('\n'),
                   mentions: [mentionJid]
                 });
               }
@@ -316,7 +316,7 @@ async function startBot() {
                 '@' + String(member).split('@')[0].split(':')[0]
               ).join(' ');
               await sock.sendMessage(groupJid, {
-                text: '🌟 ═══ عائلة WABAM ترحب بك! ═══\\n🎊 يا أعضاء، استقبلوا عضوكم الجديد بأجمل ترحيب!\\n' + allText,
+                text: '🌟 ═══ عائلة WABAM ترحب بك! ═══\n🎊 يا أعضاء، استقبلوا عضوكم الجديد بأجمل ترحيب!\n' + allText,
                 mentions: everyone
               });
             } catch (error) {
@@ -356,7 +356,7 @@ async function startBot() {
               '',
               '💌 بعد استلام اللقب والصورة، سنرسل لك رابط الجروب الأساسي على الخاص.',
               '✨ نتمنى لك إقامة ممتعة بين عائلة WABAM.'
-            ].join('\\n'),
+            ].join('\n'),
             mentions: [newcomer]
           });
         }
