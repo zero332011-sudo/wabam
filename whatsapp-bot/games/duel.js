@@ -60,7 +60,7 @@ export async function duelMessage(sock,m,text){
   if(g.lp[who]<=0||g.lp[other]<=0){const winner=g.lp[who]>0?who:other;games.delete(jid);await sock.sendMessage(jid,{text:'🏆 انتهت المبارزة! الفائز: '+mention(winner),mentions:[winner]});}return true;
  }
  if(cmd==='.انهاء الدور'){
-  g.turn=1-g.turn;g.summoned=false;g.firstTurn=true;
+  g.turn=1-g.turn;g.summoned=false;if(g.turn===1)g.firstTurn=false;
   if(g.deck[ g.players[g.turn] ].length)g.hand[g.players[g.turn]].push(g.deck[g.players[g.turn]].pop());
   await sock.sendMessage(jid,{text:view(g),mentions:g.players});return true;
  }
