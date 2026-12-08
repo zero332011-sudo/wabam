@@ -103,14 +103,14 @@ export async function rankCommand(sock, m, text) {
     }
     const target = getTargetJid(m);
     const normalizeDigits = value => String(value || '').replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
-    const match = trimmed.match(/^\\.ترقيه(?:\\s+|[-–])?(\\d{1,2})$/);
+    const match = trimmed.match(/^\.ترقيه(?:\s+|[-–])?(\d{1,2})$/);
     const number = match ? Number(normalizeDigits(match[1])) : NaN;
     if (!target) {
-      await sock.sendMessage(jid, { text: '🏅 اعمل ردًا على العضو أو منشن له، ثم اكتب رقم الرتبة.\\nمثال: .ترقيه 48' });
+      await sock.sendMessage(jid, { text: '🏅 اعمل ردًا على العضو أو منشن له، ثم اكتب رقم الرتبة.\nمثال: .ترقيه 48' });
       return true;
     }
     if (!Number.isInteger(number) || number < 45 || number > 49) {
-      await sock.sendMessage(jid, { text: '⚠️ الترقية متاحة للرتب الخمس أسفل الإمبراطور فقط: من 45 إلى 49.\\nمثال: .ترقيه 48' });
+      await sock.sendMessage(jid, { text: '⚠️ الترقية متاحة للرتب الخمس أسفل الإمبراطور فقط: من 45 إلى 49.\nمثال: .ترقيه 48' });
       return true;
     }
     if (isDeveloper(target)) {
@@ -124,10 +124,10 @@ export async function rankCommand(sock, m, text) {
     db.users[target] = user;
     saveDB(db);
     await sock.sendMessage(jid, {
-      text: '🎉 تم تحديث رتبة @' + target.split('@')[0].split(':')[0] + '!\\n' +
-        '⬆️ الرتبة السابقة: ' + (ranks[oldRank] || oldRank) + '\\n' +
-        '👑 الرتبة الجديدة: ' + ranks[number] + '\\n' +
-        '🔢 رقم الرتبة: ' + number + '/50\\n' +
+      text: '🎉 تم تحديث رتبة @' + target.split('@')[0].split(':')[0] + '!\n' +
+        '⬆️ الرتبة السابقة: ' + (ranks[oldRank] || oldRank) + '\n' +
+        '👑 الرتبة الجديدة: ' + ranks[number] + '\n' +
+        '🔢 رقم الرتبة: ' + number + '/50\n' +
         '📋 سيظهر منشن العضو بجوار رتبته في قائمة .رتب.',
       mentions: [target]
     });
