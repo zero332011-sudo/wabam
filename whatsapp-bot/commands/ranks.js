@@ -25,12 +25,12 @@ export async function rankCommand(sock, m, text) {
       members = Object.keys(db.users || {}).map(id => ({ mentionJid: id, aliases: [id] }));
     }
     const mentions = [];
-    const lines = ['🌌 ═══════════════════════', '        👑 قائمة الرتب الكاملة (1–50)', '🌌 ═══════════════════════', ''];
+    const lines = ['🌌 ═══════════════════════', '        👑 قائمة الرتب الخمسين', '        رقم الإمبراطور: 0', '🌌 ═══════════════════════', ''];
     for (let number = 50; number >= 1; number--) {
       const holders = members.filter(member => {
         const entry = Object.entries(db.users || {}).find(([id]) =>
           member.aliases.includes(id) || member.aliases.some(alias =>
-            alias.split('@')[0].split(':')[0].replace(/\\D/g, '') === id.split('@')[0].split(':')[0].replace(/\\D/g, '')
+            alias.split('@')[0].split(':')[0].replace(/\D/g, '') === id.split('@')[0].split(':')[0].replace(/\D/g, '')
           )
         );
         const identity = entry?.[0] || member.mentionJid;
@@ -41,26 +41,42 @@ export async function rankCommand(sock, m, text) {
         mentions.push(member.mentionJid);
         return '@' + String(member.mentionJid).split('@')[0].split(':')[0];
       });
-      lines.push((ranks[number] || 'رتبة غير مسماة') + ' — ' + number + '/50' + (tags.length ? ' | ' + tags.join('، ') : ''));
+      const displayNumber = number === 50 ? 0 : number;
+      lines.push((ranks[number] || 'رتبة غير مسماة') + ' — ' + displayNumber + (tags.length ? ' | ' + tags.join('، ') : ''));
     }
     lines.push('', '🌌 ═══════════════════════');
-    await sock.sendMessage(jid, { text: lines.join('\\n'), mentions: [...new Set(mentions)] });
+    await sock.sendMessage(jid, { text: lines.join('\n'), mentions: [...new Set(mentions)] });
     return true;
   }
-
 
   if (cmd === '.رتبتي') {
     const user = getUser(sender);
     const developer = isDeveloper(sender);
     const rank = developer ? 50 : Math.max(1, Math.min(50, Number(user.rank) || 1));
-    await sock.sendMessage(jid, { text: `🏅 بطاقة الرتبة\n👤 العضو: @${sender.split('@')[0]}\n👑 الرتبة: ${developer ? 'المطور' : (ranks[rank] || 'غير محددة')}\n🔢 المستوى: ${rank}/50\n⭐ نقاط الخبرة: ${Number(user.xp || 0)} XP\n💬 عدد الرسائل المسجلة: ${Number(user.xpMessageCount || 0)}`, mentions: [sender] });
+    await sock.sendMessage(jid, { text: `🏅 بطاقة الرتبة\n👤 العضو: @${sender.split('@')[0]}\n👑 الرتبة: ${developer ? 'المطور' : (ranks[rank] || 'غير محددة')}\n🔢 رقم الرتبة: ${developer ? 0 : rank}\n⭐ نقاط الخبرة: ${Number(user.xp || 0)} XP\n💬 عدد الرسائل المسجلة: ${Number(user.xpMessageCount || 0)}`, mentions: [sender] });
     return true;
   }
 
-  if (cmd === '.لقب' || cmd === '.لقبي') {
+  if (cmd === '.لقب') {
+    const target = getTargetJid(m) || sender;
+    const user = getUser(target);
+    const developer = isDeveloper(target);
+    const rank = developer ? 50 : Math.max(1, Math.min(50, Number(user.rank) || 1));
+    await sock.sendMessage(jid, {
+      text: '🏷️ بطاقة اللقب\n👤 العضو: @' + target.split('@')[0].split(':')[0] +
+        '\n✨ اللقب: ' + (user.nickname || 'عضو جديد') +
+        '\n👑 الرتبة: ' + (ranks[rank] || 'غير محددة') +
+        '\n🔢 رقم الرتبة: ' + (developer ? 0 : rank),
+      mentions: [target]
+    }, { quoted: m });
+    return true;
+  }
+
+  if (cmd === '.لقبي') {
     const name = trimmed.slice(cmd.length).trim();
     if (!name) {
-      await sock.sendMessage(jid, { text: '🏷️ اكتب لقبك الجديد: .لقبي اللقب' });
+      const user = getUser(sender);
+      await sock.sendMessage(jid, { text: '🏷️ لقبك الحالي: ' + (user.nickname || 'عضو جديد') + '\n✏️ لتغييره اكتب: .لقبي اللقب الجديد', mentions: [sender] }, { quoted: m });
       return true;
     }
     const db = getDB();
@@ -77,7 +93,6 @@ export async function rankCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '⛔ هذا اللقب مستخدم بالفعل. اختَر لقبًا مختلفًا.' });
       return true;
     }
-    // الأعضاء الذين لديهم لقب مخصص بالفعل يعتبرون قد استخدموا التغيير المجاني سابقًا.
     const freeChangeUsed = user.nicknameChangeFreeUsed === true ||
       (user.nicknameChangeFreeUsed !== false && user.nickname && user.nickname !== 'عضو جديد');
     const cost = freeChangeUsed ? 50 : 0;
@@ -91,7 +106,9 @@ export async function rankCommand(sock, m, text) {
     db.users[sender] = user;
     saveDB(db);
     await sock.sendMessage(jid, {
-      text: `🏷️ تم تغيير لقبك بنجاح إلى: ${user.nickname}\n💰 تكلفة العملية: ${cost === 0 ? 'مجانًا (أول مرة)' : '50 ج'}${cost ? `\n💵 المتبقي في محفظتك: ${user.wallet} ج` : ''}`
+      text: '🏷️ تم تغيير لقبك بنجاح إلى: ' + user.nickname +
+        '\n💰 تكلفة العملية: ' + (cost === 0 ? 'مجانًا (أول مرة)' : '50 ج') +
+        (cost ? '\n💵 المتبقي في محفظتك: ' + user.wallet + ' ج' : '')
     });
     return true;
   }
@@ -103,10 +120,10 @@ export async function rankCommand(sock, m, text) {
     }
     const target = getTargetJid(m);
     const normalizeDigits = value => String(value || '').replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
-    const match = trimmed.match(/^\.ترقيه(?:\s+|[-–])?(\d{1,2})$/);
-    const number = match ? Number(normalizeDigits(match[1])) : NaN;
+    const rankToken = trimmed.slice('.ترقيه'.length).trim().split(/\s+/).find(token => /^\d{1,2}$/.test(normalizeDigits(token)));
+    const number = rankToken ? Number(normalizeDigits(rankToken)) : NaN;
     if (!target) {
-      await sock.sendMessage(jid, { text: '🏅 اعمل ردًا على العضو أو منشن له، ثم اكتب رقم الرتبة.\nمثال: .ترقيه 48' });
+      await sock.sendMessage(jid, { text: '🏅 اعمل ردًا على العضو أو منشن له، ثم اكتب رقم الرتبة.\nمثال بالرد: .ترقيه 48\nأو بالمنشن: .ترقيه @العضو 48' });
       return true;
     }
     if (!Number.isInteger(number) || number < 45 || number > 49) {
@@ -114,7 +131,7 @@ export async function rankCommand(sock, m, text) {
       return true;
     }
     if (isDeveloper(target)) {
-      await sock.sendMessage(jid, { text: '👑 رتبة المطور ثابتة: الإمبراطور (50/50).', mentions: [target] });
+      await sock.sendMessage(jid, { text: '👑 رتبة المطور ثابتة: الإمبراطور (رقم 0).', mentions: [target] });
       return true;
     }
     const db = getDB();
@@ -127,7 +144,7 @@ export async function rankCommand(sock, m, text) {
       text: '🎉 تم تحديث رتبة @' + target.split('@')[0].split(':')[0] + '!\n' +
         '⬆️ الرتبة السابقة: ' + (ranks[oldRank] || oldRank) + '\n' +
         '👑 الرتبة الجديدة: ' + ranks[number] + '\n' +
-        '🔢 رقم الرتبة: ' + number + '/50\n' +
+        '🔢 رقم الرتبة: ' + number + '\n' +
         '📋 سيظهر منشن العضو بجوار رتبته في قائمة .رتب.',
       mentions: [target]
     });
