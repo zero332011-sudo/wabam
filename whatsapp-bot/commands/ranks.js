@@ -8,28 +8,43 @@ export async function rankCommand(sock, m, text) {
   const trimmed = text.trim();
   const cmd = trimmed.split(/\s+/)[0];
 
-  if (cmd === '.الرتب') {
+  if (cmd === '.رتب' || cmd === '.الرتب') {
     const db = getDB();
     let members = [];
     if (jid.endsWith('@g.us')) {
       try {
         const meta = await sock.groupMetadata(jid);
-        members = (meta.participants || []).map(p => p.id || p.lid).filter(Boolean);
+        members = (meta.participants || []).map(p => ({
+          mentionJid: p.id || p.lid || p.phoneNumber,
+          aliases: [p.id, p.lid, p.phoneNumber].filter(Boolean).map(value =>
+            String(value).includes('@') ? String(value) : String(value) + '@s.whatsapp.net'
+          )
+        })).filter(member => member.mentionJid);
       } catch {}
-    } else members = Object.keys(db.users || {});
+    } else {
+      members = Object.keys(db.users || {}).map(id => ({ mentionJid: id, aliases: [id] }));
+    }
     const mentions = [];
-    const lines = ['🌌 ═══════════════════════', '        👑 قائمة جميع الرتب (1–50)', '🌌 ═══════════════════════', ''];
+    const lines = ['🌌 ═══════════════════════', '        👑 قائمة الرتب الكاملة (1–50)', '🌌 ═══════════════════════', ''];
     for (let number = 50; number >= 1; number--) {
-      const name = ranks[number] || 'رتبة غير مسماة';
-      const holders = members.filter(id => {
-        const user = db.users?.[id];
-        return (isDeveloper(id) ? 50 : Number(user?.rank || 1)) === number;
+      const holders = members.filter(member => {
+        const entry = Object.entries(db.users || {}).find(([id]) =>
+          member.aliases.includes(id) || member.aliases.some(alias =>
+            alias.split('@')[0].split(':')[0].replace(/\\D/g, '') === id.split('@')[0].split(':')[0].replace(/\\D/g, '')
+          )
+        );
+        const identity = entry?.[0] || member.mentionJid;
+        const user = entry?.[1];
+        return (isDeveloper(identity) ? 50 : Number(user?.rank || 1)) === number;
       });
-      const tags = holders.map(id => { mentions.push(id); return '@' + id.split('@')[0].split(':')[0]; });
-      lines.push(`${name} — ${number}/50${tags.length ? ' | ' + tags.join('، ') : ''}`);
+      const tags = holders.map(member => {
+        mentions.push(member.mentionJid);
+        return '@' + String(member.mentionJid).split('@')[0].split(':')[0];
+      });
+      lines.push((ranks[number] || 'رتبة غير مسماة') + ' — ' + number + '/50' + (tags.length ? ' | ' + tags.join('، ') : ''));
     }
     lines.push('', '🌌 ═══════════════════════');
-    await sock.sendMessage(jid, { text: lines.join('\n'), mentions });
+    await sock.sendMessage(jid, { text: lines.join('\\n'), mentions: [...new Set(mentions)] });
     return true;
   }
 
@@ -83,44 +98,37 @@ export async function rankCommand(sock, m, text) {
 
   if (cmd === '.ترقيه' || trimmed.startsWith('.ترقيه-')) {
     if (!hasRankPermission(sender)) {
-      await sock.sendMessage(jid, { text: '⛔ صلاحية الترقية للرتب من 43 إلى 50 والمطورين فقط.' });
+      await sock.sendMessage(jid, { text: '⛔ صلاحية الترقية للرتب العليا والمطورين فقط.' });
       return true;
     }
-    let target = getTargetJid(m);
-    let number = NaN;
-    const hyphen = trimmed.match(/^\.ترقيه-(?:@[^-]+-)?(\d{1,2})$/);
-    if (hyphen) number = Number(hyphen[1]);
-    else {
-      const tokens = trimmed.split(/\s+/).slice(1);
-      const last = tokens[tokens.length - 1];
-      if (/^\d{1,2}$/.test(last || '')) number = Number(last);
-      if (!target && tokens.length > 1) target = getTargetJid(m);
-    }
-    if (!target && !Number.isInteger(number)) target = sender;
+    const target = getTargetJid(m);
+    const normalizeDigits = value => String(value || '').replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+    const match = trimmed.match(/^\\.ترقيه(?:\\s+|[-–])?(\\d{1,2})$/);
+    const number = match ? Number(normalizeDigits(match[1])) : NaN;
     if (!target) {
-      await sock.sendMessage(jid, { text: '🏅 اعمل منشن أو رد على العضو، ثم اكتب: .ترقيه-20' });
+      await sock.sendMessage(jid, { text: '🏅 اعمل ردًا على العضو أو منشن له، ثم اكتب رقم الرتبة.\\nمثال: .ترقيه 48' });
       return true;
     }
-    if (!Number.isInteger(number) || number < 1 || number > 50) {
-      await sock.sendMessage(jid, { text: '❌ رقم الرتبة يجب أن يكون من 1 إلى 50. مثال: .ترقيه-@شخص-50' });
+    if (!Number.isInteger(number) || number < 45 || number > 49) {
+      await sock.sendMessage(jid, { text: '⚠️ الترقية متاحة للرتب الخمس أسفل الإمبراطور فقط: من 45 إلى 49.\\nمثال: .ترقيه 48' });
       return true;
     }
     if (isDeveloper(target)) {
-      const db = getDB();
-      const user = getUser(target);
-      user.rank = 50;
-      db.users[target] = user;
-      saveDB(db);
-      await sock.sendMessage(jid, { text: '👑 المطور رتبته ثابتة: الإمبراطور (50/50).', mentions: [target] });
+      await sock.sendMessage(jid, { text: '👑 رتبة المطور ثابتة: الإمبراطور (50/50).', mentions: [target] });
       return true;
     }
     const db = getDB();
     const user = getUser(target);
+    const oldRank = Math.max(1, Math.min(50, Number(user.rank) || 1));
     user.rank = number;
     db.users[target] = user;
     saveDB(db);
     await sock.sendMessage(jid, {
-      text: `🎉 تمت ترقية @${target.split('@')[0]}!\n👑 الرتبة: ${ranks[number]}\n🔢 رقم الرتبة: ${number}/50`,
+      text: '🎉 تم تحديث رتبة @' + target.split('@')[0].split(':')[0] + '!\\n' +
+        '⬆️ الرتبة السابقة: ' + (ranks[oldRank] || oldRank) + '\\n' +
+        '👑 الرتبة الجديدة: ' + ranks[number] + '\\n' +
+        '🔢 رقم الرتبة: ' + number + '/50\\n' +
+        '📋 سيظهر منشن العضو بجوار رتبته في قائمة .رتب.',
       mentions: [target]
     });
     return true;
