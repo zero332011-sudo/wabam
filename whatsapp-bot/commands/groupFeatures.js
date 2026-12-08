@@ -154,8 +154,8 @@ async function invitePackageNumbers(sock, jid, numbers) {
   }
   saveDB(db);
   await sock.sendMessage(jid, {
-    text: '📦 دعوات باقة طاعة الله المجانية\\n✅ تم الإرسال: ' + sent + '\\n⚠️ تعذر الإرسال: ' + failed +
-      '\\n📩 كل شخص يرد في الخاص بكلمة «تم» أو «لا».'
+    text: '📦 دعوات باقة طاعة الله المجانية\n✅ تم الإرسال: ' + sent + '\n⚠️ تعذر الإرسال: ' + failed +
+      '\n📩 كل شخص يرد في الخاص بكلمة «تم» أو «لا».'
   });
   return true;
 }
@@ -170,7 +170,7 @@ export async function groupFeaturesCommand(sock, m, text) {
   const pendingNumbers = pendingPackageNumbers.get(pendingKey);
   if (pendingNumbers && !trimmed.startsWith('.')) {
     pendingPackageNumbers.delete(pendingKey);
-    const values = trimmed.split(/[\\s,;|]+/).filter(Boolean);
+    const values = trimmed.split(/[\s,;|]+/).filter(Boolean);
     return invitePackageNumbers(sock, jid, values);
   }
   const pendingSelection = pendingPackageSelections.get(pendingKey);
@@ -192,7 +192,7 @@ export async function groupFeaturesCommand(sock, m, text) {
     const raw = trimmed.slice('.الباقه'.length).trim();
     if (!raw) {
       pendingPackageNumbers.set(pendingKey, true);
-      await sock.sendMessage(jid, { text: '📦 أرسل أرقام الأشخاص الذين تريد دعوتهم إلى باقة طاعة الله المجانية، مفصولة بمسافات أو فواصل.\\\\nمثال: .الباقه 2010xxxxxxxx 2011xxxxxxxx' }, { quoted: m });
+      await sock.sendMessage(jid, { text: '📦 أرسل أرقام الأشخاص الذين تريد دعوتهم إلى باقة طاعة الله المجانية، مفصولة بمسافات أو فواصل.\\\nمثال: .الباقه 2010xxxxxxxx 2011xxxxxxxx' }, { quoted: m });
       return true;
     }
     const values = raw.split(/[\\\\s,;|]+/).filter(Boolean);
