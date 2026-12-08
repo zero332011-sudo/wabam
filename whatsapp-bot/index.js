@@ -10,6 +10,7 @@ import { startPrayerSystem } from './system/prayer.js';
 import { startCommunityAwards } from './system/communityAwards.js';
 import { startBroadcastReceiver } from './system/broadcast.js';
 import { trackBotMessages } from './system/messageTracker.js';
+import { getText } from './utils/helpers.js';
 
 const PAIRING_DELAY_MS = 5_000;
 const PAIRING_RETRY_DELAY_MS = 10_000;
@@ -202,13 +203,10 @@ async function startBot() {
       ).length;
       const selfCount = batch.filter(message => message?.key?.fromMe).length;
       const commandCandidates = batch.filter(message => {
-        if (!message?.message || message?.key?.fromMe || message?.key?.remoteJid === 'status@broadcast') return false;
-        const body = message.message?.conversation ||
-          message.message?.extendedTextMessage?.text ||
-          message.message?.imageMessage?.caption ||
-          message.message?.videoMessage?.caption ||
-          message.message?.documentMessage?.caption || '';
-        return String(body).trim().startsWith('.');
+        if (!message?.message || message?.key?.remoteJid === 'status@broadcast') return false;
+        const isGroup = String(message?.key?.remoteJid || '').endsWith('@g.us');
+        if (message?.key?.fromMe && !isGroup) return false;
+        return getText(message).startsWith('.');
       }).length;
       console.log(`[WA EVENT] type=${update.type || 'unknown'} batch=${batch.length} received=${receivedCount} incoming=${incomingCount} self=${selfCount} commandCandidates=${commandCandidates}`);
       if (batch.length && incomingCount === 0) {
