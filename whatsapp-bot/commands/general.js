@@ -234,6 +234,10 @@ export async function generalCommand(sock, m, text) {
       }
       const target = account.jid;
       const targetNumber = target.split('@')[0].split(':')[0].replace(/\D/g, '') || number;
+      let resolvedWhatsAppId = account.lid || '';
+      if (!resolvedWhatsAppId) {
+        try { resolvedWhatsAppId = await sock.signalRepository?.lidMapping?.getLIDForPN?.(target) || ''; } catch {}
+      }
       const savedEntry = Object.entries(db.users || {}).find(([key]) =>
         key.split('@')[0].split(':')[0].replace(/\D/g, '') === targetNumber
       );
@@ -242,7 +246,7 @@ export async function generalCommand(sock, m, text) {
       const lines = [
         '🔎 ═══ معلومات واتساب ═══',
         '🟢 حساب واتساب: موجود',
-        '🆔 معرف واتساب: ' + (savedUser?.whatsappId || account.lid || (String(target).endsWith('@lid') ? target : 'غير متاح')), 
+        '🆔 معرف واتساب: ' + (savedUser?.whatsappId || resolvedWhatsAppId || (String(target).endsWith('@lid') ? target : 'غير متاح')), 
         '👑 الصفة: ' + (developer ? 'المطور 👑' : 'عضو')
       ];
       if (savedUser) {
