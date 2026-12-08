@@ -51,6 +51,18 @@ async function startOnboardingSweep(sock) {
       const seenMembers = new Set();
       const now = Date.now();
       const botIds = new Set([sock.user?.id, sock.user?.lid].filter(Boolean));
+      const onboardingNumber = value => String(value || '').split('@')[0].split(':')[0].replace(/\\D/g, '');
+      let primaryMemberNumbers = new Set();
+      if (configured.primary?.id) {
+        try {
+          const primaryMeta = await sock.groupMetadata(configured.primary.id);
+          primaryMemberNumbers = new Set((primaryMeta.participants || []).flatMap(member =>
+            [member.id, member.lid, member.phoneNumber].filter(Boolean).map(onboardingNumber).filter(Boolean)
+          ));
+        } catch (error) {
+          console.warn('Onboarding sweep could not inspect primary group:', error?.message || error);
+        }
+      }
       let botPicture = null;
       try {
         const botJid = sock.user?.id || sock.user?.lid;
@@ -84,6 +96,14 @@ async function startOnboardingSweep(sock) {
           }
           const fingerprintId = aliases.find(id => id.endsWith('@s.whatsapp.net')) || aliases[0];
           const memberFingerprint = fingerprintId.split('@')[0].split(':')[0].replace(/\D/g, '') || fingerprintId;
+          if (group.id === configured.welcome?.id && primaryMemberNumbers.has(memberFingerprint)) {
+            try {
+              await sock.groupParticipantsUpdate(group.id, [member.id || member.phoneNumber || aliases[0]], 'remove');
+            } catch (error) {
+              console.warn('Onboarding sweep could not remove primary member from reception:', error?.message || error);
+            }
+            continue;
+          }
           if (seenMembers.has(memberFingerprint)) continue;
           const profile = aliases.map(id => db.users?.[id]).find(Boolean) ||
             Object.entries(db.users || {}).find(([id]) =>
@@ -439,33 +459,65 @@ async function startBot() {
           }
 
           if (isPrimaryGroup) {
-            const registeredUser = savedProfile || db.users[mentionJid] || {};
-            registeredUser.onboardingStatus = 'registered';
-            registeredUser.onboardingRegisteredAt = Date.now();
-            registeredUser.welcomeGroupId = groupJid;
-            db.users[mentionJid] = registeredUser;
-            for (const alias of aliases) delete db.welcomeProfiles[alias];
-            saveDB(db);
+            let primaryPhotoExists = false;
+            if (savedProfile?.profilePhotoPath) {
+              try { await fs.access(savedProfile.profilePhotoPath); primaryPhotoExists = true; } catch {}
+            }
+            const primaryProfileComplete = Boolean(savedProfile?.nickname && savedProfile.nickname !== 'عضو جديد' && primaryPhotoExists);
+            if (primaryProfileComplete) {
+              const registeredUser = savedProfile;
+              registeredUser.onboardingStatus = 'registered';
+              registeredUser.onboardingRegisteredAt = Date.now();
+              registeredUser.welcomeGroupId = groupJid;
+              db.users[mentionJid] = registeredUser;
+              for (const alias of aliases) delete db.welcomeProfiles[alias];
+              saveDB(db);
 
-            // A member who reaches the primary group is removed from reception,
-            // but reception administrators are always exempt.
-            if (db.communityGroups?.welcome?.id && db.communityGroups.welcome.id !== groupJid) {
-              try {
-                const receptionMeta = await sock.groupMetadata(db.communityGroups.welcome.id);
-                const receptionMember = (receptionMeta.participants || []).find(member =>
-                  [member.id, member.lid, member.phoneNumber].filter(Boolean).some(id => numberKey(id) === numberKey(mentionJid))
-                );
-                if (receptionMember && !['admin', 'superadmin'].includes(receptionMember.admin)) {
-                  const receptionJid = receptionMember.id || receptionMember.phoneNumber || mentionJid;
-                  await sock.groupParticipantsUpdate(db.communityGroups.welcome.id, [receptionJid], 'remove');
-                  try {
-                    await sock.sendMessage(mentionJid, { text: '✅ تم تسجيلك في الجروب الأساسي وإزالتك من جروب الاستقبال تلقائيًا.' });
-                  } catch {}
+              if (db.communityGroups?.welcome?.id && db.communityGroups.welcome.id !== groupJid) {
+                try {
+                  const receptionMeta = await sock.groupMetadata(db.communityGroups.welcome.id);
+                  const receptionMember = (receptionMeta.participants || []).find(member =>
+                    [member.id, member.lid, member.phoneNumber].filter(Boolean).some(id => numberKey(id) === numberKey(mentionJid))
+                  );
+                  if (receptionMember && !['admin', 'superadmin'].includes(receptionMember.admin)) {
+                    const receptionJid = receptionMember.id || receptionMember.phoneNumber || mentionJid;
+                    await sock.groupParticipantsUpdate(db.communityGroups.welcome.id, [receptionJid], 'remove');
+                    try {
+                      await sock.sendMessage(mentionJid, { text: '✅ تم تسجيلك في الجروب الأساسي وإزالتك من جروب الاستقبال تلقائيًا.' });
+                    } catch {}
+                  }
+                } catch (error) {
+                  console.warn('Reception auto-removal after primary join failed:', error?.message || error);
                 }
-              } catch (error) {
-                console.warn('Reception auto-removal after primary join failed:', error?.message || error);
+              }
+            } else {
+              const pendingProfile = {
+                step: 'collect',
+                nickname: String(savedProfile?.nickname || ''),
+                photoPath: primaryPhotoExists ? savedProfile.profilePhotoPath : '',
+                groupJid,
+                groupName,
+                aliases,
+                joinedAt: Date.now()
+              };
+              for (const alias of aliases) db.welcomeProfiles[alias] = pendingProfile;
+              saveDB(db);
+              const formText = [
+                '📋 استمارة استكمال بيانات العضوية في الجروب الأساسي',
+                '🏷️ أرسل لقبك في رسالة منفصلة.',
+                '🖼️ أرسل صورتك الشخصية كصورة عادية.',
+                '✅ بعد إرسال الاثنين، اكتب .تم بالرد على الصورة أو في رسالة منفصلة لتأكيد التسجيل.'
+              ].join('\\n');
+              try {
+                const botJid = sock.user?.id || sock.user?.lid;
+                const botPicture = botJid ? await sock.profilePictureUrl(botJid, 'image') : null;
+                if (botPicture) await sock.sendMessage(groupJid, { image: { url: botPicture }, caption: formText, mentions: [mentionJid] });
+                else await sock.sendMessage(groupJid, { text: formText, mentions: [mentionJid] });
+              } catch {
+                await sock.sendMessage(groupJid, { text: formText, mentions: [mentionJid] });
               }
             }
+
             const mentionTag = '@' + String(mentionJid).split('@')[0].split(':')[0];
             try {
               if (savedProfile?.profilePhotoPath) {
