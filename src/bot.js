@@ -128,6 +128,12 @@ function readWhatsAppDb() {
   try { return JSON.parse(fs.readFileSync(whatsappDbFile, 'utf8')); }
   catch { return null; }
 }
+function writeWhatsAppDb(value) {
+  fs.mkdirSync(path.dirname(whatsappDbFile), { recursive: true });
+  const temp = whatsappDbFile + '.tmp';
+  fs.writeFileSync(temp, JSON.stringify(value, null, 2));
+  fs.renameSync(temp, whatsappDbFile);
+}
 function currentWeekKey(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
   const p = Object.fromEntries(parts.filter(x => x.type !== 'literal').map(x => [x.type, x.value]));
@@ -262,6 +268,7 @@ const mainKeyboard = (isOwner = false) => {
   return kb;
 };
 const whatsappKeyboard = () => new InlineKeyboard()
+  .text('✏️ تغيير اسم البوت', 'admin:rename-bot').row()
   .text('➕ ربط رقم واتساب', 'wa:pair').row()
   .text('🛠️ إنشاء كلمة سر تنصيب رقم ثانوي', 'admin:install-codes').row()
   .text('📱 الأرقام المرتبطة', 'wa:list').row()
@@ -271,6 +278,10 @@ const whatsappKeyboard = () => new InlineKeyboard()
   .text('⏹ إيقاف الكل', 'wa:stop').text('🔄 إعادة تشغيل الكل', 'wa:restart').row()
   .text('🧹 مسح كل الجلسات', 'wa:reset').row()
   .text('↩️ لوحة الإدارة', 'admin:home');
+const adminKeyboard = () => new InlineKeyboard()
+  .text('📱 إدارة الواتس', 'admin:whatsapp')
+  .text('🍥 أنمي', 'admin:anime').row()
+  .text('↩️ الرئيسية', 'home');
 const whatsappNumbersKeyboard = (items, prefix = 'wa:primary:set:') => {
   const kb = new InlineKeyboard();
   for (const item of items) kb.text((item.primary ? '⭐ ' : '📱 ') + '+' + item.number + (item.running ? ' 🟢' : ' ⚪'), prefix + item.number).row();
@@ -307,7 +318,7 @@ async function showHome(ctx) {
 }
 async function showAdmin(ctx) {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
-  await showAnimeAdmin(ctx);
+  await ctx.reply('🛠️ لوحة الإدارة — اختر القسم المطلوب:', { reply_markup: adminKeyboard() });
 }
 async function showLibrary(ctx) {
   const anime = entries(readLibrary());
@@ -440,6 +451,19 @@ async function handleAdminInput(ctx, value) {
     pendingInput.delete(ctx.from.id);
     await ctx.reply('↩️ تم إلغاء العملية.');
     return true;
+  }
+  if (state.step === 'bot-name') {
+    const name = value.trim().slice(0, 40);
+    if (name.length < 2) return ctx.reply('⚠️ اكتب اسمًا من حرفين على الأقل.');
+    const db = readWhatsAppDb() || {};
+    db.botName = name;
+    writeWhatsAppDb(db);
+    pendingInput.delete(ctx.from.id);
+    let telegramRenamed = false;
+    try { await bot.api.setMyName({ name }); telegramRenamed = true; } catch (error) {
+      console.warn('Telegram bot display name update:', error?.description || error?.message || error);
+    }
+    return ctx.reply('✅ تم حفظ اسم WABAM الجديد: ' + name + (telegramRenamed ? '\\n✅ وتم تحديث اسم بوت تليجرام أيضًا.' : '\\nℹ️ تم تحديث اسم WABAM في واتساب، وتعذر تحديث اسم تليجرام من الواجهة الحالية.'));
   }
   const library = readLibrary();
   const fields = value.split('|').map(x => x.trim());
@@ -864,6 +888,12 @@ bot.callbackQuery('admin:info-codes', async ctx => {
   store.codes[code] = { createdAt: Date.now(), usedBy: null };
   writeInfoAccess(store);
   await ctx.reply('🔐 تم إنشاء كود معلومات جديد.\n\nالكود: ' + code + '\n\n📌 صالح لشخص واحد فقط، ويمنحه استخدام أمر .معلومات مرة واحدة. أرسل الكود للشخص المقصود بشكل خاص.');
+});
+bot.callbackQuery('admin:rename-bot', async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  pendingInput.set(ctx.from.id, { step: 'bot-name' });
+  await ctx.reply('✏️ أرسل الاسم الجديد الذي تريد أن يظهر في قوائم WABAM. أرسل /cancel للإلغاء.');
 });
 bot.callbackQuery('admin:whatsapp', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
