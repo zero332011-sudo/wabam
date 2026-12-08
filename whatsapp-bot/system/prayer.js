@@ -85,16 +85,8 @@ export async function checkPrayer(sock) {
     for (const [jid, group] of Object.entries(db.groups)) {
       if (group?.prayerEnabled === false) continue;
       try {
-        const meta = await sock.groupMetadata(jid);
-        const members = (meta.participants || []).map(x => x.id || x.lid).filter(Boolean);
-        if (!members.length) continue;
-        const mentionLine = members.map(id => '@' + id.split('@')[0].split(':')[0]).join(' ');
         await sock.sendMessage(jid, {
-          text: [
-            '🕌 حان الآن موعد صلاة ' + prayer[1] + ' بتوقيت ' + config.prayerCityLabel + '، الساعة ' + formatClock(now) + '. تقبل الله منكم.',
-            '📢 @الكل', '', mentionLine, mentionLine, mentionLine
-          ].join('\n'),
-          mentions: members
+          text: '🕌 حان الآن موعد صلاة ' + prayer[1] + ' بتوقيت ' + config.prayerCityLabel + '، الساعة ' + formatClock(now) + '. تقبل الله منكم.\n\n🌿 لا تنسوا الصلاة — WABAM'
         });
       } catch (error) {
         console.error('Prayer group:', jid, error?.message || error);
