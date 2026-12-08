@@ -85,7 +85,7 @@ export async function generalCommand(sock, m, text) {
       text: menuFrame('البنك والمحفظة', 'إدارة أموالك', [
         { icon: '🏦', title: 'الخدمات البنكية', lines: ['🏦 .بنك — عرض البنك وقائمة الخدمات', '💵 .محفظه — عرض رصيد المحفظة', '💸 .تحويل مبلغ-@شخص — تحويل الأموال'] },
         { icon: '💰', title: 'رصيدك الحالي', lines: [`🏦 البنك: ${infinite ? '∞' : user.bank} ج`, `💵 المحفظة: ${infinite ? '∞' : user.wallet} ج`, `💎 الإجمالي: ${infinite ? '∞' : Number(user.bank || 0) + Number(user.wallet || 0)} ج`] }
-      ])
+      ], botName)
     });
     return true;
   }
