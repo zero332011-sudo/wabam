@@ -464,6 +464,24 @@ async function startBot() {
               try { await fs.access(savedProfile.profilePhotoPath); primaryPhotoExists = true; } catch {}
             }
             const primaryProfileComplete = Boolean(savedProfile?.nickname && savedProfile.nickname !== 'عضو جديد' && primaryPhotoExists);
+            if (db.communityGroups?.welcome?.id && db.communityGroups.welcome.id !== groupJid) {
+              try {
+                const receptionMeta = await sock.groupMetadata(db.communityGroups.welcome.id);
+                const receptionMember = (receptionMeta.participants || []).find(member =>
+                  [member.id, member.lid, member.phoneNumber].filter(Boolean).some(id => numberKey(id) === numberKey(mentionJid))
+                );
+                if (receptionMember && !['admin', 'superadmin'].includes(receptionMember.admin)) {
+                  const receptionJid = receptionMember.id || receptionMember.phoneNumber || mentionJid;
+                  await sock.groupParticipantsUpdate(db.communityGroups.welcome.id, [receptionJid], 'remove');
+                  try {
+                    await sock.sendMessage(mentionJid, { text: '✅ تم نقلك للجروب الأساسي وإزالتك من جروب الاستقبال تلقائيًا.' });
+                  } catch {}
+                }
+              } catch (error) {
+                console.warn('Reception auto-removal after primary join failed:', error?.message || error);
+              }
+            }
+
             if (primaryProfileComplete) {
               const registeredUser = savedProfile;
               registeredUser.onboardingStatus = 'registered';
@@ -472,24 +490,6 @@ async function startBot() {
               db.users[mentionJid] = registeredUser;
               for (const alias of aliases) delete db.welcomeProfiles[alias];
               saveDB(db);
-
-              if (db.communityGroups?.welcome?.id && db.communityGroups.welcome.id !== groupJid) {
-                try {
-                  const receptionMeta = await sock.groupMetadata(db.communityGroups.welcome.id);
-                  const receptionMember = (receptionMeta.participants || []).find(member =>
-                    [member.id, member.lid, member.phoneNumber].filter(Boolean).some(id => numberKey(id) === numberKey(mentionJid))
-                  );
-                  if (receptionMember && !['admin', 'superadmin'].includes(receptionMember.admin)) {
-                    const receptionJid = receptionMember.id || receptionMember.phoneNumber || mentionJid;
-                    await sock.groupParticipantsUpdate(db.communityGroups.welcome.id, [receptionJid], 'remove');
-                    try {
-                      await sock.sendMessage(mentionJid, { text: '✅ تم تسجيلك في الجروب الأساسي وإزالتك من جروب الاستقبال تلقائيًا.' });
-                    } catch {}
-                  }
-                } catch (error) {
-                  console.warn('Reception auto-removal after primary join failed:', error?.message || error);
-                }
-              }
             } else {
               const pendingProfile = {
                 step: 'collect',
