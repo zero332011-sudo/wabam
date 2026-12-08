@@ -120,7 +120,7 @@ export async function rankCommand(sock, m, text) {
     }
     const target = getTargetJid(m);
     const normalizeDigits = value => String(value || '').replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
-    const rankToken = trimmed.slice('.ترقيه'.length).trim().split(/\s+/).find(token => /^\d{1,2}$/.test(normalizeDigits(token)));
+    const rankToken = trimmed.slice('.ترقيه'.length).trim().replace(/^[-–]\s*/, '').split(/\s+/).find(token => /^\d{1,2}$/.test(normalizeDigits(token)));
     const number = rankToken ? Number(normalizeDigits(rankToken)) : NaN;
     if (!target) {
       await sock.sendMessage(jid, { text: '🏅 اعمل ردًا على العضو أو منشن له، ثم اكتب رقم الرتبة.\nمثال بالرد: .ترقيه 48\nأو بالمنشن: .ترقيه @العضو 48' });
