@@ -157,7 +157,7 @@ export async function messageHandler(sock, update) {
             continue;
           }
 
-          let finalPhotoPath = user.profilePhotoPath || photoPath;
+          let finalPhotoPath = user.profilePhotoPath || (photoExists ? photoPath : '');
           if (pending.photoPath) {
             const profileDir = path.resolve(process.env.DATA_DIR || '.', 'welcome-profiles');
             await fs.mkdir(profileDir, { recursive: true });
@@ -168,8 +168,22 @@ export async function messageHandler(sock, update) {
             if (pending.photoPath !== finalPhotoPath) await fs.unlink(pending.photoPath).catch(() => {});
           }
 
+          const normalizeNickname = value => String(value || '').normalize('NFKC').toLocaleLowerCase('ar')
+            .replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
+          const normalizedNickname = normalizeNickname(nickname);
+          const duplicate = Object.entries(onboardingDB.users || {}).find(([id, other]) =>
+            id !== onboardingSender && String(other?.nickname || '').trim() &&
+            normalizeNickname(other.nickname) === normalizedNickname
+          );
+          if (duplicate) {
+            await sock.sendMessage(jid, {
+              text: '⛔ اللقب ده مستخدم بالفعل. اختار لقبًا مختلفًا ثم اكتب .تم.',
+              mentions: [onboardingSender]
+            });
+            continue;
+          }
           user.nickname = nickname;
-          user.profilePhotoPath = finalPhotoPath;
+          if (finalPhotoPath) user.profilePhotoPath = finalPhotoPath;
           user.profilePhotoSubmittedAt = Date.now();
           user.welcomeGroupId = pending.groupJid || jid;
           const primaryGroupId = onboardingDB.communityGroups?.primary?.id;
@@ -182,8 +196,8 @@ export async function messageHandler(sock, update) {
 
           await sock.sendMessage(jid, {
             text: completedInPrimary
-              ? '🎉 تم تأكيد استمارتك وحفظ لقبك وصورتك بنجاح. أنت مسجل في الجروب الأساسي يا @' + onboardingSender.split('@')[0].split(':')[0] + '.'
-              : '✅ تم حفظ لقبك وصورتك يا @' + onboardingSender.split('@')[0].split(':')[0] + '. افتح الخاص لاستلام رابط الجروب الأساسي.',
+              ? '🎉 تم تأكيد لقبك وتسجيلك في الجروب الأساسي يا @' + onboardingSender.split('@')[0].split(':')[0] + '.'
+              : '✅ تم حفظ لقبك يا @' + onboardingSender.split('@')[0].split(':')[0] + '. افتح الخاص لاستلام رابط الجروب الأساسي.',
             mentions: [onboardingSender]
           });
 
@@ -210,11 +224,11 @@ export async function messageHandler(sock, update) {
         }
 
         if (changed) {
-          const ready = Boolean(pending.nickname && (pending.photoPath || getUser(onboardingSender).profilePhotoPath));
+          const ready = Boolean(pending.nickname);
           await sock.sendMessage(jid, {
             text: ready
-              ? '✅ استلمت اللقب والصورة. رد على الصورة أو اكتب .تم لتأكيد الاستمارة وحفظ البيانات.'
-              : '📋 تم استلام جزء من الاستمارة. ابعت ' + (pending.nickname ? 'الصورة الشخصية' : 'لقبك') + '، وبعد اكتمال الاثنين اكتب .تم.',
+              ? '✅ استلمت لقبك. اكتب .تم لتأكيد تسجيله، والصورة اختيارية ويمكن تغييرها بأمر .بروفايل.'
+              : '📋 ابعت لقبك أولًا، وبعدها اكتب .تم لتأكيد التسجيل. الصورة اختيارية.',
             mentions: [onboardingSender]
           });
           continue;
