@@ -66,6 +66,58 @@ export async function messageHandler(sock, update) {
     }
 
     const text = getText(m);
+    if (jid.endsWith('@g.us')) {
+      const onboardingSender = m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid;
+      const onboardingDB = getDB();
+      const pending = onboardingDB.welcomeProfiles?.[onboardingSender];
+      if (pending) {
+        if (pending.step === 'nickname' && text && !text.trim().startsWith('.')) {
+          const nickname = text.trim().slice(0, 40);
+          if (nickname.length < 2) {
+            await sock.sendMessage(jid, { text: '🏷️ اكتب لقبًا من حرفين على الأقل، مع منشن البوت.', mentions: [onboardingSender] });
+            continue;
+          }
+          pending.nickname = nickname;
+          pending.step = 'photo';
+          onboardingDB.welcomeProfiles[onboardingSender] = pending;
+          getUser(onboardingSender).nickname = nickname;
+          saveDB(onboardingDB);
+          await sock.sendMessage(jid, { text: '✅ تم حفظ لقبك: ' + nickname + '\\n🖼️ ابعت صورتك الشخصية كصورة في رسالة، واعمل منشن للبوت.', mentions: [onboardingSender] });
+          continue;
+        }
+        if (pending.step === 'photo' && m.message?.imageMessage) {
+          const user = getUser(onboardingSender);
+          user.nickname = pending.nickname || user.nickname;
+          user.profilePhotoSubmittedAt = Date.now();
+          onboardingDB.users[onboardingSender] = user;
+          delete onboardingDB.welcomeProfiles[onboardingSender];
+          saveDB(onboardingDB);
+          await sock.sendMessage(jid, { text: '🎉 شكرًا يا @' + onboardingSender.split('@')[0].split(':')[0] + '! تم استلام لقبك وصورتك الشخصية.', mentions: [onboardingSender] });
+          const links = onboardingDB.communityGroups || {};
+          const primary = links.primary;
+          const welcome = links.welcome;
+          const privateText = [
+            '🌌 أهلًا بك في WABAM!',
+            '',
+            '✅ اكتمل تسجيل لقبك وصورتك الشخصية.',
+            '',
+            '⭐ الجروب الأساسي:',
+            primary ? (primary.name + '\\n' + primary.link) : 'لم يحدد المطور الجروب الأساسي بعد.',
+            '',
+            '👋 جروب الاستقبال:',
+            welcome ? (welcome.name + '\\n' + welcome.link) : 'لم يحدد المطور جروب الاستقبال بعد.',
+            '',
+            '🌠 نتمنى لك وقتًا ممتعًا معنا.'
+          ].join('\\n');
+          try { await sock.sendMessage(m.key.remoteJidAlt || onboardingSender, { text: privateText }); }
+          catch (error) {
+            console.warn('Welcome private links could not be delivered:', error?.message || error);
+            await sock.sendMessage(jid, { text: '📩 ابعت رسالة خاصة للبوت بكلمة «مرحبا» حتى نقدر نرسل لك روابط الجروبات.', mentions: [onboardingSender] });
+          }
+          continue;
+        }
+      }
+    }
     const isPrivateChat = !jid.endsWith('@g.us') && (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'));
     const installSender = m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid;
     if (isPrivateChat && process.env.BOT_ROLE !== 'relay') {
