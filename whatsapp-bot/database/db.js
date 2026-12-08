@@ -6,7 +6,7 @@ const dir = path.join(dataRoot, 'database');
 const file = path.join(dir, 'data.json');
 const defaults = () => ({
   schemaVersion: 3,
-  users: {}, groups: {}, developers: [], ownerJids: [], botName: '', messageStats: {}, welcomedPrivate: [],
+  users: {}, groups: {}, developers: [], ownerJids: [], botName: '', messageStats: {}, welcomedPrivate: [], packageInvites: {},
   communityAwards: { lastDailyRun: '', lastWeeklyRun: '', dailySent: {}, weeklySent: {} },
   muted: {}, blockedWords: [], blockedEmojis: [], anime: {},
   games: {}, marriages: {}, transfers: [], mediaCache: {}, islamicSessions: {}
@@ -46,6 +46,7 @@ function normalize(data = {}) {
     users, groups,
     developers: data.developers || [], ownerJids: data.ownerJids || [],
     botName: data.botName || '', messageStats: data.messageStats || {}, welcomedPrivate: data.welcomedPrivate || [],
+    packageInvites: data.packageInvites || {},
     communityAwards: { ...base.communityAwards, ...(data.communityAwards || {}) },
     muted: data.muted || {}, anime: data.anime || {}, games: data.games || {},
     blockedWords: data.blockedWords || [], blockedEmojis: data.blockedEmojis || [],
