@@ -98,7 +98,7 @@ export async function messageHandler(sock, update) {
       const pending = onboardingDB.welcomeProfiles?.[onboardingSender];
       if (pending) {
         const aliases = pending.aliases || [onboardingSender];
-        const isConfirm = /^\.تم(?:\\s|$)/.test(text.trim());
+        const isConfirm = /^\.تم(?:\s|$)/.test(text.trim());
         const confirmNickname = isConfirm ? text.trim().slice('.تم'.length).trim() : '';
         let changed = false;
 
