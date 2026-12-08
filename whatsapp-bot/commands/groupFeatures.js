@@ -273,7 +273,20 @@ export async function groupFeaturesCommand(sock, m, text) {
       ))];
       if (!aliases.length) continue;
       const number = jidNumber(aliases.find(value => value.endsWith('@s.whatsapp.net')) || aliases[0]);
-      if (isReception && number && primaryMembers.has(number)) continue;
+      if (isReception && number && primaryMembers.has(number)) {
+        try {
+          const primaryMatch = (await sock.groupMetadata(configured.primary.id)).participants.find(primaryMember =>
+            [primaryMember.id, primaryMember.lid, primaryMember.phoneNumber].filter(Boolean).some(value => jidNumber(value) === number)
+          );
+          const receptionJid = member.id || member.phoneNumber || aliases[0];
+          if (primaryMatch && !['admin', 'superadmin'].includes(member.admin)) {
+            await sock.groupParticipantsUpdate(jid, [receptionJid], 'remove');
+          }
+        } catch (error) {
+          console.warn('Verification could not remove duplicate reception member:', error?.message || error);
+        }
+        continue;
+      }
 
       const profile = aliases.map(id => db.users?.[id]).find(Boolean) ||
         Object.entries(db.users || {}).find(([id]) => aliases.some(alias => jidNumber(alias) === jidNumber(id)))?.[1];
