@@ -74,7 +74,7 @@ export async function messageHandler(sock, update) {
         if (pending.step === 'nickname' && text && !text.trim().startsWith('.')) {
           const nickname = text.trim().slice(0, 40);
           if (nickname.length < 2) {
-            await sock.sendMessage(jid, { text: '🏷️ اكتب لقبًا من حرفين على الأقل، مع منشن البوت.', mentions: [onboardingSender] });
+            await sock.sendMessage(jid, { text: '🏷️ اكتب لقبًا من حرفين على الأقل في رسالة.', mentions: [onboardingSender] });
             continue;
           }
           pending.nickname = nickname;
@@ -82,7 +82,7 @@ export async function messageHandler(sock, update) {
           onboardingDB.welcomeProfiles[onboardingSender] = pending;
           getUser(onboardingSender).nickname = nickname;
           saveDB(onboardingDB);
-          await sock.sendMessage(jid, { text: '✅ تم حفظ لقبك: ' + nickname + '\n🖼️ ابعت صورتك الشخصية كصورة في رسالة، واعمل منشن للبوت.', mentions: [onboardingSender] });
+          await sock.sendMessage(jid, { text: '✅ تم حفظ لقبك: ' + nickname + '\n🖼️ ابعت صورتك الشخصية كصورة في رسالة.', mentions: [onboardingSender] });
           continue;
         }
         if (pending.step === 'photo' && m.message?.imageMessage) {
