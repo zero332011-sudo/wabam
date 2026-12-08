@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { getTargetJid, normalizeAnswer } from '../utils/helpers.js';
 import { getDB, getUser, saveDB } from '../database/db.js';
+import { sendGameCard } from './controls.js';
 
 const games = new Map();
 const REGISTRATION_MS = 60_000;
@@ -81,8 +82,11 @@ async function nextRound(sock, jid, game) {
   game.answerName = values[0] || key;
   game.round++;
   const clue = clues[key] || 'شخصية أنمي معروفة. اكتب اسمها بالعربية أو الإنجليزية.';
-  await sock.sendMessage(jid, {
-    text: `🎯 ═══ جولة ${game.round} ═══\n🧩 التلميح: ${clue}\n⏳ أمامكم 30 ثانية.\n✍️ اكتب اسم الشخصية فقط، بدون صور.\n\n💥 القلوب الحالية:\n${heartsLine(game)}`,
+  await sendGameCard(sock, jid, {
+    title: '🎯 لعبة خمن — الجولة ' + game.round,
+    subtitle: 'اختبر معلوماتك في الأنمي',
+    lines: ['🧩 التلميح: ' + clue, '⏳ أمامكم 30 ثانية. اكتب اسم الشخصية.', '💥 القلوب الحالية:', ...[...game.participants].map(id => '@' + id.split('@')[0] + ' ' + '💥'.repeat(Math.max(0, game.hearts[id] || 0)))],
+    buttons: [{ label: 'انسحاب', id: '.انسحب' }, { label: 'إنهاء اللعبة', id: '.انهاء' }],
     mentions: [...game.participants]
   });
   clearTimeout(game.timer);
@@ -121,8 +125,11 @@ export async function startGuess(sock, m, invitedTargets = []) {
     pendingElimination: null
   };
   games.set(jid, game);
-  await sock.sendMessage(jid, {
-    text: `🎯 ═══ فتح التسجيل في لعبة خمن ═══\n👑 المنظم: @${owner.split('@')[0]}\n📣 اللاعبون المدعوون: ${targets.map(x => '@' + x.split('@')[0]).join('، ')}\n✋ كل لاعب مدعو يكتب «تم» للمشاركة.\n⏳ التسجيل مفتوح لمدة دقيقة واحدة.\n🧩 اللعبة تعتمد على كتابة اسم الشخصية، بدون صور.\n🌌 ═════════════════════`,
+  await sendGameCard(sock, jid, {
+    title: '🎯 فتح التسجيل في لعبة خمن',
+    subtitle: 'التسجيل لمدة دقيقة واحدة',
+    lines: ['👑 المنظم: @' + owner.split('@')[0], '📣 اللاعبون المدعوون: ' + targets.map(x => '@' + x.split('@')[0]).join('، '), 'اضغط «انضمام» للمشاركة.'],
+    buttons: [{ label: 'انضمام', id: 'تم' }, { label: 'انسحاب', id: '.انسحب' }],
     mentions: [owner, ...targets]
   });
   game.registrationTimer = setTimeout(async () => {
@@ -149,7 +156,7 @@ export async function guessMessage(sock, m, text) {
   if (game.pendingElimination) {
     const pending = game.pendingElimination;
     if (who !== pending.winner) return true;
-    const target = getTargetJid(m);
+    const target = getTargetJid(m) || (game.participants.has(text.trim()) ? text.trim() : null);
     if (!target) {
       await sock.sendMessage(jid, { text: '🎯 اعمل منشن للاعب واحد من المشاركين لاختيار من يخسر قلبًا.' });
       return true;
@@ -197,8 +204,11 @@ export async function guessMessage(sock, m, text) {
     const candidates = [...game.participants].filter(id => id !== who);
     if (candidates.length) {
       game.pendingElimination = { winner: who, answerName: game.answerName };
-      await sock.sendMessage(jid, {
-        text: `🏆 إجابة صحيحة يا @${who.split('@')[0]}!\n🎯 الإجابة: ${game.answerName}\n💰 بعد اختيارك ستحصل على ${WIN_REWARD} ج.\n\n👇 اختار لاعبًا واحدًا فقط ليخسر 💥 قلبًا.\n📌 أرسل منشن اللاعب في رسالة جديدة.`,
+      await sendGameCard(sock, jid, {
+        title: '🏆 إجابة صحيحة!',
+        subtitle: 'اختر لاعبًا يخسر قلبًا واحدًا',
+        lines: ['الإجابة: ' + game.answerName, 'الفائز: @' + who.split('@')[0], 'الجائزة بعد الاختيار: ' + WIN_REWARD + ' ج'],
+        options: [...game.participants].filter(id => id !== who).map(id => ({ title: '@' + id.split('@')[0], description: 'اختيار هذا اللاعب لخصم قلب', id })),
         mentions: [...game.participants]
       });
       return true;
