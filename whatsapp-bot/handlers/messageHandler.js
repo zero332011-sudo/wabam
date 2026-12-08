@@ -76,6 +76,16 @@ export async function messageHandler(sock, update) {
         saveDB(identityDB);
       }
     }
+    if (resolvedSender && resolvedSender.endsWith('@s.whatsapp.net')) {
+      const numberUser = getUser(resolvedSender);
+      const phoneNumber = resolvedSender.split('@')[0].split(':')[0];
+      if (numberUser.whatsappNumber !== phoneNumber) {
+        numberUser.whatsappNumber = phoneNumber;
+        const numberDB = getDB();
+        numberDB.users[resolvedSender] = numberUser;
+        saveDB(numberDB);
+      }
+    }
     if (isGroupChat) {
       // Keep every command module on the same resolved sender identity (PN/LID).
       m = { ...m, key: { ...m.key, participant: resolvedSender || rawSender, participantPn: resolvedSender || rawSender } };
