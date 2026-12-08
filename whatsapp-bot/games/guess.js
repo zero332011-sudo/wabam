@@ -259,8 +259,12 @@ export async function addGuessParticipant(sock, m, target) {
   await sock.sendMessage(jid, { text: added.length ? '📩 تمت دعوة اللاعبين التاليين، وكل واحد يكتب «تم» للانضمام:\n' + added.map(id => '@' + id.split('@')[0]).join('، ') : 'ℹ️ لم تتم إضافة لاعبين جدد.', mentions: added });
   return true;
 }
-export function endGuess(jid) {
+export function endGuess(jid, requester) {
   const game = games.get(jid);
-  if (game) { clearTimeout(game.timer); clearTimeout(game.registrationTimer); }
-  return games.delete(jid);
+  if (!game) return 'not-found';
+  if (requester && requester !== game.owner) return 'denied';
+  clearTimeout(game.timer);
+  clearTimeout(game.registrationTimer);
+  games.delete(jid);
+  return 'ended';
 }
