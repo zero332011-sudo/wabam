@@ -14,7 +14,7 @@ function readStore() {
 
 export function consumeInstallCode(rawCode, sender) {
   const code = String(rawCode || '').trim().toUpperCase();
-  if (!/^[A-F0-9]{8}$/.test(code)) return false;
+  if (!/^[A-Z0-9]{4,16}$/.test(code)) return false;
   const store = readStore();
   const entry = store.codes[code];
   if (!entry || entry.usedBy || entry.disabled) return false;
