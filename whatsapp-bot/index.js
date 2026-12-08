@@ -171,6 +171,26 @@ async function startBot() {
       }
     };
 
+    process.on('message', async message => {
+      if (!message || typeof message !== 'object') return;
+      if (message.type === 'pairing-code-to-wa' && message.target) {
+        try {
+          await sock.sendMessage(message.target, { text:
+            '🔐 رمز ربط الرقم الثانوي +' + message.number + ':\\n\\n' + message.code +
+            '\\n\\nافتح واتساب في الرقم الجديد ← الأجهزة المرتبطة ← ربط جهاز ← الربط باستخدام رقم الهاتف، ثم أدخل الرمز. لا تشاركه مع أحد.'
+          });
+        } catch (error) { console.error('تعذر إرسال رمز الربط لصاحب الطلب:', error?.message || error); }
+      }
+      if (message.type === 'install-result' && message.target) {
+        try {
+          await sock.sendMessage(message.target, { text: message.ok
+            ? '✅ تم قبول طلب ربط الرقم +' + message.number + '.\\n⏳ سيصلك رمز الربط في هذه المحادثة خلال لحظات.'
+            : '❌ تعذر بدء ربط الرقم: ' + (message.error || 'خطأ غير معروف')
+          });
+        } catch (error) { console.error('Install result notify:', error?.message || error); }
+      }
+    });
+
     sock.ev.on('creds.update', saveCreds);
     sock.ev.on('messages.upsert', update => {
       const batch = update.messages || [];
