@@ -20,6 +20,7 @@ export async function sendProfile(sock, message, target) {
   const caption = [
     '👤 ═══ معلومات العضو ═══',
     '🏷️ اللقب: ' + (user.nickname || 'عضو جديد'),
+    '📱 الرقم: ' + (user.whatsappNumber ? '+' + user.whatsappNumber : (String(who).endsWith('@s.whatsapp.net') ? '+' + who.split('@')[0].split(':')[0] : 'غير متاح')),
     '🆔 معرف واتساب: ' + (whatsappId || 'غير متاح'),
     '👑 الرتبة: ' + (developer ? 'المطور 👑' : (ranks[user.rank] || 'غير محددة')),
     '🛡️ الصفة: ' + (developer ? 'المطور' : 'عضو'),
