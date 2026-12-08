@@ -1,3 +1,4 @@
+import fs from 'node:fs/promises';
 import { getDB, getUser, saveDB } from '../database/db.js';
 import { getTargetJid, jidNumber } from '../utils/helpers.js';
 import { ranks, config } from '../config/settings.js';
