@@ -390,6 +390,19 @@ async function startBot() {
         db.welcomeProfiles ||= {};
 
         const numberKey = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
+        const primaryGroupId = db.communityGroups?.primary?.id;
+        let primaryMemberNumbers = new Set();
+        if (isReceptionGroup && primaryGroupId) {
+          try {
+            const primaryMeta = await sock.groupMetadata(primaryGroupId);
+            primaryMemberNumbers = new Set((primaryMeta.participants || []).flatMap(member =>
+              [member.id, member.lid, member.phoneNumber].filter(Boolean).map(numberKey).filter(Boolean)
+            ));
+          } catch (error) {
+            console.warn('Could not check primary membership for reception newcomer:', error?.message || error);
+          }
+        }
+
         const findSavedProfile = ids => {
           for (const id of ids) {
             if (id && db.users?.[id]?.nickname) return db.users[id];
@@ -415,7 +428,44 @@ async function startBot() {
           const mentionJid = resolvedNewcomer || newcomer;
           const savedProfile = findSavedProfile(aliases);
 
+          if (isReceptionGroup && primaryMemberNumbers.has(numberKey(mentionJid))) {
+            try {
+              await sock.groupParticipantsUpdate(groupJid, [mentionJid], 'remove');
+              await sock.sendMessage(mentionJid, { text: '🌌 أنت مسجل بالفعل في الجروب الأساسي، لذلك تمت إزالتك من جروب الاستقبال لتجنب التكرار.' });
+            } catch (error) {
+              console.warn('Could not remove already-registered member from reception:', error?.message || error);
+            }
+            continue;
+          }
+
           if (isPrimaryGroup) {
+            const registeredUser = savedProfile || db.users[mentionJid] || {};
+            registeredUser.onboardingStatus = 'registered';
+            registeredUser.onboardingRegisteredAt = Date.now();
+            registeredUser.welcomeGroupId = groupJid;
+            db.users[mentionJid] = registeredUser;
+            for (const alias of aliases) delete db.welcomeProfiles[alias];
+            saveDB(db);
+
+            // A member who reaches the primary group is removed from reception,
+            // but reception administrators are always exempt.
+            if (db.communityGroups?.welcome?.id && db.communityGroups.welcome.id !== groupJid) {
+              try {
+                const receptionMeta = await sock.groupMetadata(db.communityGroups.welcome.id);
+                const receptionMember = (receptionMeta.participants || []).find(member =>
+                  [member.id, member.lid, member.phoneNumber].filter(Boolean).some(id => numberKey(id) === numberKey(mentionJid))
+                );
+                if (receptionMember && !['admin', 'superadmin'].includes(receptionMember.admin)) {
+                  const receptionJid = receptionMember.id || receptionMember.phoneNumber || mentionJid;
+                  await sock.groupParticipantsUpdate(db.communityGroups.welcome.id, [receptionJid], 'remove');
+                  try {
+                    await sock.sendMessage(mentionJid, { text: '✅ تم تسجيلك في الجروب الأساسي وإزالتك من جروب الاستقبال تلقائيًا.' });
+                  } catch {}
+                }
+              } catch (error) {
+                console.warn('Reception auto-removal after primary join failed:', error?.message || error);
+              }
+            }
             const mentionTag = '@' + String(mentionJid).split('@')[0].split(':')[0];
             try {
               if (savedProfile?.profilePhotoPath) {
@@ -486,9 +536,9 @@ async function startBot() {
           }
 
           const pendingProfile = {
-            step: hasSavedNickname ? 'photo' : 'nickname',
+            step: 'collect',
             nickname: hasSavedNickname ? savedNickname : '',
-            photoAlreadySaved: savedPhotoExists,
+            photoPath: savedPhotoExists ? savedProfile.profilePhotoPath : '',
             groupJid,
             groupName,
             aliases,
@@ -503,10 +553,11 @@ async function startBot() {
             '🎉 أهلاً وسهلاً بك في بوابة WABAM!',
             '👤 العضو: @' + String(newcomer).split('@')[0].split(':')[0],
             '',
-            ...(hasSavedNickname ? ['✅ اللقب محفوظ: ' + savedNickname] : ['🏷️ الخطوة الأولى: أرسل لقبك في رسالة منفصلة.']),
-            ...(savedPhotoExists ? ['✅ الصورة الشخصية محفوظة بالفعل.'] : ['🖼️ ' + (hasSavedNickname ? 'أرسل صورتك الشخصية كصورة.' : 'بعد اللقب أرسل صورتك الشخصية كصورة.')]),
+            ...(hasSavedNickname ? ['✅ اللقب محفوظ: ' + savedNickname] : ['🏷️ أرسل لقبك في رسالة منفصلة.']),
+            ...(savedPhotoExists ? ['✅ الصورة الشخصية محفوظة بالفعل.'] : ['🖼️ أرسل صورتك الشخصية كصورة عادية، بأي ترتيب.']),
+            '✅ بعد إرسال اللقب والصورة، اكتب .تم بالرد على الصورة أو في رسالة منفصلة لتأكيد الاستمارة.',
             '',
-            '💌 بعد استلام اللقب والصورة، سنرسل لك رابط الجروب الأساسي على الخاص.',
+            '💌 بعد تأكيد الاستمارة، سنرسل لك رابط الجروب الأساسي على الخاص.',
             '✨ نتمنى لك إقامة ممتعة بين عائلة WABAM.'
           ].join('\n');
           try {
