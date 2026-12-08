@@ -42,7 +42,14 @@ function logLine(number, line) {
   console.log('[WhatsApp ' + number + ']', value);
   const match = value.match(/رمز ربط واتساب:\s*([A-Z0-9-]+)/i);
   const chatId = pairingChats.get(number);
-  if (match && chatId) pairingNotifier(chatId, match[1], number).catch(err => console.error(err));
+  if (match && chatId) {
+    if (typeof chatId === 'object' && chatId.channel === 'whatsapp') {
+      const source = children.get(chatId.viaNumber);
+      if (source?.connected) source.send({ type: 'pairing-code-to-wa', target: chatId.requesterJid, code: match[1], number });
+    } else {
+      pairingNotifier(chatId, match[1], number).catch(err => console.error(err));
+    }
+  }
 }
 function pipeLines(number, stream) {
   let pending = '';
@@ -106,9 +113,20 @@ async function spawnOne(number, config) {
       ANIME_LIBRARY_FILE: path.join(sharedDir, 'anime-library.json'),
       INSTALL_CODES_FILE: path.join(sharedDir, 'install-codes.json')
     },
-    stdio: ['ignore', 'pipe', 'pipe']
+    stdio: ['ignore', 'pipe', 'pipe', 'ipc']
   });
   children.set(number, child);
+  child.on('message', async message => {
+    if (message?.type !== 'install-secondary') return;
+    try {
+      const result = await startWhatsApp(message.number, {
+        channel: 'whatsapp', viaNumber: number, requesterJid: message.requesterJid
+      }, config);
+      if (child.connected) child.send({ type: 'install-result', ok: true, number: result.number, target: message.requesterJid });
+    } catch (error) {
+      if (child.connected) child.send({ type: 'install-result', ok: false, error: error?.message || 'تعذر بدء الربط', target: message.requesterJid });
+    }
+  });
   pipeLines(number, child.stdout);
   pipeLines(number, child.stderr);
   child.on('error', err => logLine(number, 'تعذر تشغيل بوت واتساب: ' + err.message));
