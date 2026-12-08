@@ -83,12 +83,12 @@ async function startOnboardingSweep(sock) {
             } catch {}
           }
           const fingerprintId = aliases.find(id => id.endsWith('@s.whatsapp.net')) || aliases[0];
-          const memberFingerprint = fingerprintId.split('@')[0].split(':')[0].replace(/\\D/g, '') || fingerprintId;
+          const memberFingerprint = fingerprintId.split('@')[0].split(':')[0].replace(/\D/g, '') || fingerprintId;
           if (seenMembers.has(memberFingerprint)) continue;
           const profile = aliases.map(id => db.users?.[id]).find(Boolean) ||
             Object.entries(db.users || {}).find(([id]) =>
-              aliases.some(alias => alias.split('@')[0].split(':')[0].replace(/\\D/g, '') ===
-                id.split('@')[0].split(':')[0].replace(/\\D/g, ''))
+              aliases.some(alias => alias.split('@')[0].split(':')[0].replace(/\D/g, '') ===
+                id.split('@')[0].split(':')[0].replace(/\D/g, ''))
             )?.[1];
           const nickname = String(profile?.nickname || '').trim();
           const hasNickname = nickname.length > 0 && nickname !== 'عضو جديد';
@@ -135,7 +135,7 @@ async function startOnboardingSweep(sock) {
             '📩 عند اكتمال اللقب والصورة، سيصلك رابط الجروب الأساسي في الخاص.',
             '',
             '✨ إذا أكملت بياناتك بالفعل فتجاهل التنبيه.'
-          ].join('\\n');
+          ].join('\n');
           try {
             if (botPicture) {
               await sock.sendMessage(group.id, { image: { url: botPicture }, caption, mentions });
@@ -506,7 +506,7 @@ async function startBot() {
             '',
             '💌 بعد استلام اللقب والصورة، سنرسل لك رابط الجروب الأساسي على الخاص.',
             '✨ نتمنى لك إقامة ممتعة بين عائلة WABAM.'
-          ].join('\\n');
+          ].join('\n');
           try {
             const botJid = sock.user?.id || sock.user?.lid;
             const botPicture = botJid ? await sock.profilePictureUrl(botJid, 'image') : null;
