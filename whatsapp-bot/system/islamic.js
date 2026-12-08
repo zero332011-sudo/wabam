@@ -125,7 +125,7 @@ export async function islamicMessage(sock, m, text) {
   const trimmed = String(text || '').trim();
   const numericText = normalizeDigits(trimmed === 'كامل' || trimmed === 'كاملة' ? '0' : trimmed);
   const cmd = trimmed.split(/\s+/)[0];
-  const packageRequired = ['.قرآن', '.قران', '.تفسير', '.حديث', '.احاديث', '.أحاديث', '.دعاء', '.ادعية', '.أدعية'];
+  const packageRequired = ['.قرآن', '.قران', '.المصحف', '.تفسير', '.حديث', '.احاديث', '.أحاديث', '.دعاء', '.ادعية', '.أدعية'];
   if (packageRequired.includes(cmd) && !getDB().users?.[sender]?.islamicPackage?.active) {
     await sock.sendMessage(jid, { text: '🔒 هذه الخدمة ضمن باقة طاعة الله المجانية. اكتب .الباقات للاشتراك أولًا.' }, { quoted: m });
     return true;
