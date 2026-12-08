@@ -98,7 +98,7 @@ export async function messageHandler(sock, update) {
       const pending = onboardingDB.welcomeProfiles?.[onboardingSender];
       if (pending) {
         const aliases = pending.aliases || [onboardingSender];
-        const isConfirm = /^\\.تم(?:\\s|$)/.test(text.trim());
+        const isConfirm = /^\.تم(?:\\s|$)/.test(text.trim());
         const confirmNickname = isConfirm ? text.trim().slice('.تم'.length).trim() : '';
         let changed = false;
 
@@ -151,7 +151,7 @@ export async function messageHandler(sock, update) {
               !photoExists ? '🖼️ الصورة' : ''
             ].filter(Boolean).join(' و ');
             await sock.sendMessage(jid, {
-              text: '⚠️ لسه ناقصك: ' + missing + '\\nابعت اللقب والصورة، وبعدها رد على الصورة أو اكتب .تم.',
+              text: '⚠️ لسه ناقصك: ' + missing + '\nابعت اللقب والصورة، وبعدها رد على الصورة أو اكتب .تم.',
               mentions: [onboardingSender]
             });
             continue;
@@ -196,10 +196,10 @@ export async function messageHandler(sock, update) {
               '⏳ التسجيل النهائي يتم بعد دخول الجروب الأساسي.',
               '',
               '⭐ رابط الجروب الأساسي:',
-              primary ? (primary.name + '\\n' + primary.link) : 'لم يحدد المطور رابط الجروب الأساسي بعد.',
+              primary ? (primary.name + '\n' + primary.link) : 'لم يحدد المطور رابط الجروب الأساسي بعد.',
               '',
               '🌠 بعد دخولك الجروب الأساسي سيتم إزالتك من جروب الاستقبال تلقائيًا.'
-            ].join('\\n');
+            ].join('\n');
             try { await sock.sendMessage(m.key.remoteJidAlt || onboardingSender, { text: privateText }); }
             catch (error) {
               console.warn('Welcome private link could not be delivered:', error?.message || error);
