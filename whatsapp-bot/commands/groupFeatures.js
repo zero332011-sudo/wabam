@@ -273,7 +273,8 @@ export async function groupFeaturesCommand(sock, m, text) {
     await sock.sendMessage(jid, { text: [
       '🔎 ═══ كشف عضو ═══',
       '👤 الاسم: ' + (user.nickname || 'عضو جديد'),
-      '📱 الرقم/المعرف: ' + target,
+      '📱 الرقم: ' + (user.whatsappNumber ? '+' + user.whatsappNumber : (String(target).endsWith('@s.whatsapp.net') ? '+' + target.split('@')[0].split(':')[0] : 'غير متاح')),
+      '🆔 معرف واتساب: ' + (user.whatsappId || (String(target).endsWith('@lid') ? target : 'غير متاح')),
       '👑 الرتبة: ' + (developer ? 'المطور 👑' : (ranks[user.rank] || 'غير محددة')),
       '🛡️ الصفة: ' + (developer ? 'المطور' : admin ? 'مشرف المجموعة' : 'عضو'),
       '⭐ نقاط الخبرة: ' + Number(user.xp || 0),
