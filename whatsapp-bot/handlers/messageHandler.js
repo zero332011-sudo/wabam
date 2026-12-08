@@ -104,9 +104,35 @@ export async function messageHandler(sock, update) {
             continue;
           }
           pending.nickname = nickname;
+          const user = getUser(onboardingSender);
+          user.nickname = nickname;
+          user.welcomeGroupId = pending.groupJid || jid;
+          const photoAlreadySaved = Boolean(pending.photoAlreadySaved && user.profilePhotoPath);
+          if (photoAlreadySaved) {
+            for (const alias of pending.aliases || [onboardingSender]) delete onboardingDB.welcomeProfiles[alias];
+            onboardingDB.users[onboardingSender] = user;
+            saveDB(onboardingDB);
+            await sock.sendMessage(jid, { text: '✅ تم حفظ لقبك واستكمال بياناتك يا @' + onboardingSender.split('@')[0].split(':')[0] + '.', mentions: [onboardingSender] });
+            const primary = onboardingDB.communityGroups?.primary;
+            const privateText = [
+              '🌌 أهلًا بك في WABAM!',
+              '',
+              '✅ اكتمل تسجيل لقبك وصورتك الشخصية.',
+              '',
+              '⭐ رابط الجروب الأساسي:',
+              primary ? (primary.name + '\n' + primary.link) : 'لم يحدد المطور رابط الجروب الأساسي بعد.',
+              '',
+              '🌠 نتمنى لك وقتًا ممتعًا معنا.'
+            ].join('\n');
+            try { await sock.sendMessage(m.key.remoteJidAlt || onboardingSender, { text: privateText }); }
+            catch (error) {
+              console.warn('Welcome private link could not be delivered after nickname:', error?.message || error);
+              await sock.sendMessage(jid, { text: '📩 تعذر إرسال الرابط في الخاص. ابعت للبوت رسالة خاصة حتى نرسله لك.', mentions: [onboardingSender] });
+            }
+            continue;
+          }
           pending.step = 'photo';
           onboardingDB.welcomeProfiles[onboardingSender] = pending;
-          getUser(onboardingSender).nickname = nickname;
           saveDB(onboardingDB);
           await sock.sendMessage(jid, { text: '✅ تم حفظ لقبك: ' + nickname + '\n🖼️ ابعت صورتك الشخصية كصورة في رسالة.', mentions: [onboardingSender] });
           continue;
