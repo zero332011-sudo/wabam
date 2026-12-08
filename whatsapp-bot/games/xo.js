@@ -38,21 +38,23 @@ export async function startXO(sock, m, opponent) {
     await sock.sendMessage(jid, { text: '⚠️ هناك لعبة جارية بالفعل.' });
     return true;
   }
-  if (!opponent || opponent === owner) {
-    await sock.sendMessage(jid, { text: '❎ ابدأ اللعبة بمنشن خصمك أو بالرد على رسالته: .اكس اوه @الخصم' });
+  if (opponent === owner) {
+    await sock.sendMessage(jid, { text: '❎ لا يمكنك تحدي نفسك.' });
     return true;
   }
   const game = {
     owner,
     players: new Set([owner]),
-    invited: opponent,
+    invited: opponent || null,
     turn: null,
     board: ['1','2','3','4','5','6','7','8','9']
   };
   games.set(jid, game);
   await sock.sendMessage(jid, {
-    text: `🎮 تحدي لعبة XO\n❌ ${mention(owner)} تحدّى ⭕ ${mention(opponent)}\n✋ على الخصم كتابة «تم» لقبول التحدي.\n🏟️ ستظهر الحلبة وتتحدث برسالة جديدة بعد كل حركة.\n🏆 جائزة الفوز: ${WIN_REWARD} ج`,
-    mentions: [owner, opponent]
+    text: opponent
+      ? `🎮 تحدي لعبة XO\\n❌ ${mention(owner)} تحدّى ⭕ ${mention(opponent)}\\n✋ على الخصم كتابة «تم» لقبول التحدي.\\n🏟️ ستظهر الحلبة وتتحدث برسالة جديدة بعد كل حركة.\\n🏆 جائزة الفوز: ${WIN_REWARD} ج`
+      : `🎮 تحدي لعبة XO مفتوح!\\n❌ صاحب التحدي: ${mention(owner)}\\n✋ أول عضو يكتب «تم» يقبل التحدي ويبدأ اللعب.\\n🏆 جائزة الفوز: ${WIN_REWARD} ج`,
+    mentions: [owner, ...(opponent ? [opponent] : [])]
   });
   return true;
 }
@@ -97,7 +99,8 @@ export async function xoMessage(sock, m, text) {
   }
 
   // لا تبدأ اللعبة إلا بقبول الشخص المدعو نفسه.
-  if (text.trim() === 'تم' && who === game.invited && game.players.size < 2) {
+  if (text.trim() === 'تم' && who !== game.owner && game.players.size < 2 && (!game.invited || who === game.invited)) {
+    game.invited = who;
     game.players.add(who);
     game.turn = game.owner;
     await sock.sendMessage(jid, {
