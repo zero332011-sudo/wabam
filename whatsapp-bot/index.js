@@ -216,53 +216,49 @@ async function startBot() {
       });
     });
 
-    // ترحيب موسّع: صورة العضو الجديد + منشن جماعي لكل أعضاء المجموعة.
-    // رسالة ترحيب مستقلة لكل عضو جديد، مع احترام إعداد الترحيب لكل مجموعة.
+    // On group join, collect the member's nickname and profile photo before sending the two community links privately.
     sock.ev.on('group-participants.update', async update => {
       if (!['add', 'invite'].includes(update.action)) return;
       const groupJid = update.id;
       const newcomers = [...new Set((update.participants || []).filter(id => typeof id === 'string' && id))];
       if (!groupJid?.endsWith('@g.us') || newcomers.length === 0) return;
       try {
-        const db = (await import('./database/db.js')).getDB();
+        const { getDB, saveDB } = await import('./database/db.js');
+        const db = getDB();
         if (db.groups?.[groupJid]?.welcomeEnabled === false) return;
         let groupName = 'مجموعة WABAM';
-        let groupMembers = [];
         try {
           const metadata = await sock.groupMetadata(groupJid);
           groupName = metadata.subject || groupName;
-          groupMembers = [...new Set((metadata.participants || []).map(member => member.id || member.lid).filter(Boolean))];
         } catch {}
+        db.welcomeProfiles ||= {};
         for (const newcomer of newcomers) {
+          db.welcomeProfiles[newcomer] = {
+            step: 'nickname',
+            groupJid,
+            groupName,
+            joinedAt: Date.now()
+          };
           const tag = '@' + String(newcomer).split('@')[0].split(':')[0];
-          const allMembers = [...new Set([...groupMembers, ...newcomers])];
-          const allTags = allMembers.map(id => '@' + String(id).split('@')[0].split(':')[0]).join(' ');
-          const caption = [
-            '🌌╔══════════════════════╗',
-            '        ✨ WABAM ✨',
-            '🌌╚══════════════════════╝',
-            '',
-            '🎊 نورت عائلتنا!',
-            '👤 العضو الجديد: ' + tag,
-            '🏠 المجموعة: ' + groupName,
-            '📢 @الكل',
-            allTags,
-            '',
-            '💬 نتمنى لك وقتًا ممتعًا ومشاركة جميلة.',
-            '🤝 أهلًا بك بيننا، وخليك دايمًا جزء من العيلة!',
-            '',
-            '🌠━━━━━━━━━━━━━━━━━━'
-          ].join('\n');
-          let profilePicture = null;
-          try { profilePicture = await sock.profilePictureUrl(newcomer, 'image'); } catch {}
-          if (profilePicture) {
-            await sock.sendMessage(groupJid, { image: { url: profilePicture }, caption, mentions: allMembers });
-          } else {
-            await sock.sendMessage(groupJid, { text: caption, mentions: allMembers });
-          }
+          await sock.sendMessage(groupJid, {
+            text: [
+              '🌌╔══════════════════════╗',
+              '        ✨ WABAM ✨',
+              '🌌╚══════════════════════╝',
+              '',
+              '🎉 نورت الجروب يا ' + tag + '!',
+              '🏠 المجموعة: ' + groupName,
+              '',
+              '🏷️ ابعت لقبك في رسالة واعمل منشن للبوت.',
+              '🖼️ بعد حفظ اللقب، ابعت صورتك الشخصية كصورة واعمل منشن للبوت.',
+              '📩 بعد استلام الاتنين هنبعتلك على الخاص رابط الجروب الأساسي ورابط جروب الاستقبال باسميهما.'
+            ].join('\\n'),
+            mentions: [newcomer]
+          });
         }
+        saveDB(db);
       } catch (error) {
-        console.error('Group welcome:', groupJid, error?.message || error);
+        console.error('Group welcome onboarding:', groupJid, error?.message || error);
       }
     });
 
