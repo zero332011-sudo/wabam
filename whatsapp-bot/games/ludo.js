@@ -5,7 +5,7 @@ const starts=[0,13,26,39],safe=new Set([0,8,13,21,26,34,39,47]);
 const mention=id=>'@'+String(id).split('@')[0].split(':')[0];
 const trackPos=(player,step)=>((starts[player]+step)%52);
 function board(g){
- return g.players.map((id,i)=>[colors[i]+' '+mention(id),...g.tokens[id].map((n,k)=>'قطعة '+(k+1)+': '+(n<0?'🏠':n>=57?'🏁':String(trackPos(i,n)+1))]);
+ return g.players.map((id,i)=>[colors[i]+' '+mention(id),...g.tokens[id].map((n,k)=>'قطعة '+(k+1)+': '+(n<0?'🏠':n>=57?'🏁':String(trackPos(i,n)+1)))]);
 }
 function movable(g,who){
  return g.tokens[who].map((v,i)=>({v,i})).filter(x=>x.v<57&&(x.v>=0||g.dice===6));
@@ -49,6 +49,7 @@ export async function ludoMessage(sock,m,text){
   g.started=true;await state(sock,jid,g);return true;
  }
  if(!g.started)return false;
+ if(value==='.انسحب'&&g.players.includes(who)){games.delete(jid);await sock.sendMessage(jid,{text:'🚪 '+mention(who)+' انسحب من لعبة لودو، وانتهت الجولة.',mentions:[who]});return true;}
  if(!g.players.includes(who))return false;
  if(who!==g.players[g.turn]){if(value==='.نرد'||value.startsWith('.حرك'))await sock.sendMessage(jid,{text:'⏳ انتظر دورك.'});return true;}
  if(value==='.نرد'){
