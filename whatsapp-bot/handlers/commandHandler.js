@@ -15,7 +15,9 @@ import { islamicMessage } from '../system/islamic.js';
 export async function commandHandler(sock, m, text) {
   if (!text.startsWith('.')) return false;
   const jid = m.key.remoteJid;
-  const sender = m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid;
+  const sender = jid.endsWith('@g.us')
+    ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || sock.user?.id || jid)
+    : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
   // الأوامر في المحادثات الخاصة للمطورين فقط؛ تظل أوامر المجموعات خاضعة لصلاحياتها المعتادة.
   const privateCommand = text.trim().split(/\s+/)[0];
   const publicPrivateCommands = ['.معلومات', '.الباقات', '.قرآن', '.قران', '.المصحف', '.تفسير', '.دعاء', '.ادعية', '.أدعية', '.حديث', '.احاديث', '.أحاديث'];
