@@ -158,6 +158,9 @@ export async function startWhatsApp(number, chatId, config = activeConfig) {
   const value = digits(number);
   if (value.length < 10 || value.length > 15) throw new Error('رقم غير صحيح. أرسله مع مفتاح الدولة.');
   const store = readStore(config);
+  if (store.instances[value] && chatId && typeof chatId === 'object' && chatId.channel === 'whatsapp') {
+    throw new Error('هذا الرقم مرتبط بالفعل بالبوت. تواصل مع المطور إذا كنت تريد إعادة ربطه.');
+  }
   if (store.instances[value] && isRunning(children.get(value))) throw new Error('هذا الرقم مرتبط ويعمل بالفعل.');
   store.instances[value] = { ...(store.instances[value] || {}), chatId: chatId || store.instances[value]?.chatId || null, addedAt: store.instances[value]?.addedAt || new Date().toISOString() };
   if (!store.primaryNumber) store.primaryNumber = value;
