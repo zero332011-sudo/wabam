@@ -209,3 +209,13 @@ export async function spyMessage(sock, m, text) {
   }
   return false;
 }
+
+
+export function endSpy(jid, requester) {
+  const game = games.get(jid);
+  if (!game) return 'not-found';
+  if (requester && requester !== game.owner) return 'denied';
+  clearTimers(game);
+  games.delete(jid);
+  return 'ended';
+}
