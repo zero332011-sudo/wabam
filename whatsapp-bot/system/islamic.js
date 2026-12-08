@@ -113,7 +113,7 @@ async function showSurah(sock, jid, number, tafsir, quoted, fromAyah = 1, toAyah
 
 export async function islamicMessage(sock, m, text) {
   const jid = m.key.remoteJid;
-  if (!jid || jid.endsWith('@g.us') || !(jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'))) return false;
+  if (!jid || (!jid.endsWith('@g.us') && !(jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid')))) return false;
   const dbAtStart = getDB();
   const senderCandidates = [...new Set([
     m.key.remoteJidAlt, m.key.senderPn, m.key.participantPn, m.key.participantAlt,
@@ -159,6 +159,14 @@ export async function islamicMessage(sock, m, text) {
   }
 
   if (trimmed === '.الباقات' || trimmed === '.الباقات المتوفرة') {
+    if (jid.endsWith('@g.us')) {
+      const active = Boolean(getDB().users?.[sender]?.islamicPackage?.active);
+      const details = packageDetails().replace('اكتب 1 للاشتراك، أو 0 للإلغاء.', 'للاشتراك المجاني: افتح المحادثة الخاصة مع البوت واكتب .الباقات ثم أكمل الاختيار هناك.');
+      await sock.sendMessage(jid, {
+        text: (active ? '✅ أنت مشترك بالفعل في باقة طاعة الله.\n\n' : '') + details
+      }, { quoted: m });
+      return true;
+    }
     saveSession(sender, { mode: 'package-select' });
     await sock.sendMessage(jid, { text: packageMenu() }, { quoted: m }); return true;
   }
