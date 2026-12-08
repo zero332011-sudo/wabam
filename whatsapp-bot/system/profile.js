@@ -13,10 +13,14 @@ export async function sendProfile(sock, message, target) {
   let picture;
   try { picture = await sock.profilePictureUrl(who, 'image'); } catch {}
   const developer = isDeveloper(who);
+  let whatsappId = user.whatsappId || (String(who).endsWith('@lid') ? who : '');
+  if (!whatsappId) {
+    try { whatsappId = await sock.signalRepository?.lidMapping?.getLIDForPN?.(who) || ''; } catch {}
+  }
   const caption = [
     '👤 ═══ معلومات العضو ═══',
     '🏷️ اللقب: ' + (user.nickname || 'عضو جديد'),
-    '🆔 معرف واتساب: ' + (user.whatsappId || (String(who).endsWith('@lid') ? who : 'غير متاح')),
+    '🆔 معرف واتساب: ' + (whatsappId || 'غير متاح'),
     '👑 الرتبة: ' + (developer ? 'المطور 👑' : (ranks[user.rank] || 'غير محددة')),
     '🛡️ الصفة: ' + (developer ? 'المطور' : 'عضو'),
     '🏦 البنك: ' + Number(user.bank || 0) + ' جنيه',
