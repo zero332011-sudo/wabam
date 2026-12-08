@@ -246,6 +246,25 @@ export async function groupFeaturesCommand(sock, m, text) {
       return true;
     }
 
+    // If verification is run in the primary group, immediately remove its
+    // non-admin members from reception when they are present there too.
+    if (isPrimary && configured.welcome?.id && configured.welcome.id !== jid) {
+      try {
+        const receptionMeta = await sock.groupMetadata(configured.welcome.id);
+        const primaryNumbers = new Set((metadata.participants || []).flatMap(member =>
+          [member.id, member.lid, member.phoneNumber].filter(Boolean).map(value => jidNumber(value)).filter(Boolean)
+        ));
+        for (const receptionMember of receptionMeta.participants || []) {
+          if (['admin', 'superadmin'].includes(receptionMember.admin)) continue;
+          const receptionNumber = jidNumber(receptionMember.phoneNumber || receptionMember.id || receptionMember.lid);
+          if (!receptionNumber || !primaryNumbers.has(receptionNumber)) continue;
+          await sock.groupParticipantsUpdate(configured.welcome.id, [receptionMember.id || receptionMember.phoneNumber || receptionMember.lid], 'remove');
+        }
+      } catch (error) {
+        console.warn('Verification primary/reception cleanup failed:', error?.message || error);
+      }
+    }
+
     let primaryMembers = new Set();
     if (isReception && configured.primary?.id) {
       try {
