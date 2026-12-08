@@ -51,7 +51,7 @@ async function startOnboardingSweep(sock) {
       const seenMembers = new Set();
       const now = Date.now();
       const botIds = new Set([sock.user?.id, sock.user?.lid].filter(Boolean));
-      const onboardingNumber = value => String(value || '').split('@')[0].split(':')[0].replace(/\\D/g, '');
+      const onboardingNumber = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
       let primaryMemberNumbers = new Set();
       if (configured.primary?.id) {
         try {
