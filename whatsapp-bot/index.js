@@ -395,6 +395,12 @@ async function startBot() {
         };
 
         for (const newcomer of newcomers) {
+          const newcomerMeta = groupMetadata?.participants?.find(member =>
+            [member.id, member.lid, member.phoneNumber].filter(Boolean).some(id =>
+              String(id).split('@')[0].split(':')[0] === String(newcomer).split('@')[0].split(':')[0]
+            )
+          );
+          if (['admin', 'superadmin'].includes(newcomerMeta?.admin)) continue;
           let resolvedNewcomer = newcomer;
           if (String(newcomer).endsWith('@lid')) {
             try { resolvedNewcomer = await sock.signalRepository?.lidMapping?.getPNForLID?.(newcomer) || newcomer; } catch {}
@@ -461,7 +467,11 @@ async function startBot() {
           }
 
           // Reception group only collects nickname and profile photo.
-          if (savedProfile?.nickname && savedProfile?.profilePhotoPath) {
+          const savedNickname = String(savedProfile?.nickname || '').trim();
+          const hasSavedNickname = savedNickname.length > 0 && savedNickname !== 'عضو جديد';
+          let savedPhotoExists = false;
+          if (savedProfile?.profilePhotoPath) { try { await fs.access(savedProfile.profilePhotoPath); savedPhotoExists = true; } catch {} }
+          if (hasSavedNickname && savedPhotoExists) {
             await sock.sendMessage(groupJid, {
               text: '🌌 أهلاً بعودتك يا ' + savedProfile.nickname + ' @' + String(mentionJid).split('@')[0].split(':')[0] + '! بياناتك محفوظة، ورابط الجروب الأساسي موجود في رسالة الخاص.',
               mentions: [mentionJid]
@@ -470,30 +480,37 @@ async function startBot() {
           }
 
           const pendingProfile = {
-            step: 'nickname',
+            step: hasSavedNickname ? 'photo' : 'nickname',
+            nickname: hasSavedNickname ? savedNickname : '',
             groupJid,
             groupName,
             aliases,
             joinedAt: Date.now()
           };
           for (const alias of aliases) db.welcomeProfiles[alias] = pendingProfile;
-          await sock.sendMessage(groupJid, {
-            text: [
-              '╔══════════════════════════════╗',
-              '       🌌  W A B A M  🌌',
-              '╚══════════════════════════════╝',
-              '',
-              '🎉 أهلاً وسهلاً بك في بوابة WABAM!',
-              '👤 العضو: @' + String(newcomer).split('@')[0].split(':')[0],
-              '',
-              '🏷️ الخطوة الأولى: أرسل لقبك في رسالة منفصلة.',
-              '🖼️ الخطوة الثانية: أرسل صورتك الشخصية كصورة.',
-              '',
-              '💌 بعد استلام اللقب والصورة، سنرسل لك رابط الجروب الأساسي على الخاص.',
-              '✨ نتمنى لك إقامة ممتعة بين عائلة WABAM.'
-            ].join('\n'),
-            mentions: [newcomer]
-          });
+          const onboardingCaption = [
+            '╔══════════════════════════════╗',
+            '       🌌  W A B A M  🌌',
+            '╚══════════════════════════════╝',
+            '',
+            '🎉 أهلاً وسهلاً بك في بوابة WABAM!',
+            '👤 العضو: @' + String(newcomer).split('@')[0].split(':')[0],
+            '',
+            ...(hasSavedNickname ? ['✅ اللقب محفوظ: ' + savedNickname] : ['🏷️ الخطوة الأولى: أرسل لقبك في رسالة منفصلة.']),
+            '🖼️ ' + (hasSavedNickname ? 'أرسل صورتك الشخصية كصورة.' : 'بعد اللقب أرسل صورتك الشخصية كصورة.'),
+            '',
+            '💌 بعد استلام اللقب والصورة، سنرسل لك رابط الجروب الأساسي على الخاص.',
+            '✨ نتمنى لك إقامة ممتعة بين عائلة WABAM.'
+          ].join('\\n');
+          try {
+            const botJid = sock.user?.id || sock.user?.lid;
+            const botPicture = botJid ? await sock.profilePictureUrl(botJid, 'image') : null;
+            if (botPicture) await sock.sendMessage(groupJid, { image: { url: botPicture }, caption: onboardingCaption, mentions: [mentionJid] });
+            else await sock.sendMessage(groupJid, { text: onboardingCaption, mentions: [mentionJid] });
+          } catch (error) {
+            console.warn('Onboarding form image could not be sent:', error?.message || error);
+            await sock.sendMessage(groupJid, { text: onboardingCaption, mentions: [mentionJid] });
+          }
         }
         saveDB(db);
       } catch (error) {
