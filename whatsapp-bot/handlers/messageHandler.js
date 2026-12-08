@@ -90,7 +90,7 @@ export async function messageHandler(sock, update) {
           user.nickname = pending.nickname || user.nickname;
           user.profilePhotoSubmittedAt = Date.now();
           onboardingDB.users[onboardingSender] = user;
-          delete onboardingDB.welcomeProfiles[onboardingSender];
+          for (const alias of pending.aliases || [onboardingSender]) delete onboardingDB.welcomeProfiles[alias];
           saveDB(onboardingDB);
           await sock.sendMessage(jid, { text: '🎉 شكرًا يا @' + onboardingSender.split('@')[0].split(':')[0] + '! تم استلام لقبك وصورتك الشخصية.', mentions: [onboardingSender] });
           const links = onboardingDB.communityGroups || {};
