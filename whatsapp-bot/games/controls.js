@@ -1,32 +1,16 @@
-const esc = value => String(value ?? '').replace(/[&<>"]/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[ch]));
+import {
+  sendButtons,
+  sendList,
+  sendInteractive,
+  sendFooterOnly,
+  quickReply,
+  singleSelectButton
+} from 'baileys-buttons';
 
 function boardText(grid) {
   if (!Array.isArray(grid) || !grid.length) return '';
   return grid.map(row => row.map(cell => String(cell || '·')).join(' │ ')).join('\n');
 }
-
-export const quick = (label, id) => ({
-  name: 'quick_reply',
-  buttonParamsJson: JSON.stringify({
-    display_text: String(label).slice(0, 24),
-    id: String(id)
-  })
-});
-
-export const select = (title, rows) => ({
-  name: 'single_select',
-  buttonParamsJson: JSON.stringify({
-    title: String(title).slice(0, 24),
-    sections: [{
-      title: 'لوحة التحكم',
-      rows: rows.slice(0, 10).map(row => ({
-        title: String(row.title).slice(0, 24),
-        ...(row.description ? { description: String(row.description).slice(0, 72) } : {}),
-        id: String(row.id)
-      }))
-    }]
-  })
-});
 
 export async function sendGameCard(sock, jid, options = {}) {
   const {
@@ -44,42 +28,57 @@ export async function sendGameCard(sock, jid, options = {}) {
     subtitle ? '🎮 ' + subtitle : '🎮 لوحة التحكم',
     board,
     ...lines
-  ].filter(Boolean).join('\n');
+  ].filter(Boolean).join('\n').slice(0, 1024);
 
-  const nativeButtons = buttons.slice(0, 2).map(item => quick(item.label, item.id));
-  if (rows.length) nativeButtons.push(select('اختر حركة', rows));
+  const quickButtons = buttons.slice(0, 2).map(item => ({
+    id: String(item.id),
+    displayText: String(item.label).slice(0, 24)
+  }));
+  const listRows = rows.slice(0, 10).map(row => ({
+    id: String(row.id),
+    title: String(row.title).slice(0, 24),
+    ...(row.description ? { description: String(row.description).slice(0, 72) } : {})
+  }));
 
   try {
-    const { proto, generateWAMessageFromContent } = await import('baileys');
-    const interactiveMessage = proto.Message.InteractiveMessage.fromObject({
-      header: {
+    if (quickButtons.length && listRows.length) {
+      const buttons = quickButtons.map(item => quickReply(item.id, item.displayText));
+      buttons.push(singleSelectButton('اختر حركة', [{
+        title: 'لوحة التحكم',
+        rows: listRows
+      }]));
+      await sendInteractive(sock, jid, {
         title: String(title).slice(0, 60),
-        hasMediaAttachment: false
-      },
-      body: { text: body.slice(0, 1024) },
-      footer: { text: '🌌 WABAM' },
-      nativeFlowMessage: {
-        buttons: nativeButtons,
-        messageParamsJson: ''
-      }
-    });
-
-    const message = generateWAMessageFromContent(jid, {
-      viewOnceMessage: {
-        message: {
-          messageContextInfo: {
-            deviceListMetadata: {},
-            deviceListMetadataVersion: 2
-          },
-          interactiveMessage
-        }
-      }
-    }, { userJid: sock.user?.id });
-
-    await sock.relayMessage(jid, message.message, {
-      messageId: message.key.id,
-      additionalAttributes: {}
-    });
+        text: body,
+        footer: '🌌 WABAM',
+        buttons,
+        ai: false
+      });
+    } else if (quickButtons.length) {
+      await sendButtons(sock, jid, {
+        title: String(title).slice(0, 60),
+        text: body,
+        footer: '🌌 WABAM',
+        buttons: quickButtons,
+        ai: false
+      });
+    } else if (listRows.length) {
+      await sendList(sock, jid, {
+        title: String(title).slice(0, 60),
+        text: body,
+        footer: '🌌 WABAM',
+        buttonText: 'اختر حركة',
+        sections: [{ title: 'لوحة التحكم', rows: listRows }],
+        ai: false
+      });
+    } else {
+      await sendFooterOnly(sock, jid, {
+        title: String(title).slice(0, 60),
+        text: body,
+        footer: '🌌 WABAM',
+        ai: false
+      });
+    }
     return true;
   } catch (error) {
     console.warn('Interactive game panel failed; using text fallback:', error?.stack || error?.message || error);
