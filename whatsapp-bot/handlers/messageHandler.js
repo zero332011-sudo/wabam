@@ -41,34 +41,34 @@ function activityPeriods(date = new Date()) {
 export async function messageHandler(sock, update) {
   for (const incoming of update.messages || []) {
     let m = incoming;
+    const jid = m?.key?.remoteJid;
+    if (!jid || jid === 'status@broadcast' || jid.endsWith('@newsletter')) continue;
     if (!m.message) continue;
-    const jid = m.key.remoteJid;
-    if (!jid || jid === 'status@broadcast') continue;
 
-    if (jid.endsWith('@newsletter')) continue;
-    if (m.key.fromMe) continue;
+    const text = getText(m);
+    const isGroupChat = jid.endsWith('@g.us');
+    // WhatsApp marks messages sent from the linked bot account as fromMe.
+    // Allow only dot-commands from that account in groups; ignore ordinary bot replies
+    // to prevent the bot from processing its own messages recursively.
+    if (m.key.fromMe && !(isGroupChat && text.startsWith('.'))) continue;
 
     // Cache media in the background so a slow download cannot delay a caption command.
     cacheIncomingMedia(sock, m).catch(error => {
       console.error('Media cache:', error?.stack || error?.message || error);
     });
 
-    const isGroupChat = jid.endsWith('@g.us');
     const rawSender = isGroupChat
-      ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid)
+      ? (m.key.fromMe
+          ? (sock.user?.id || sock.user?.lid || m.key.participantPn || m.key.participantAlt || m.key.participant || jid)
+          : (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid))
       : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
     const resolvedSender = await resolveSenderJid(sock, rawSender);
-    if (resolvedSender && resolvedSender !== rawSender) {
-      m = {
-        ...m,
-        key: {
-          ...m.key,
-          ...(isGroupChat ? { participantPn: resolvedSender } : { remoteJidAlt: resolvedSender })
-        }
-      };
+    if (isGroupChat) {
+      // Keep every command module on the same resolved sender identity (PN/LID).
+      m = { ...m, key: { ...m.key, participant: resolvedSender || rawSender, participantPn: resolvedSender || rawSender } };
+    } else if (resolvedSender && resolvedSender !== rawSender) {
+      m = { ...m, key: { ...m.key, remoteJidAlt: resolvedSender } };
     }
-
-    const text = getText(m);
     if (jid.endsWith('@g.us')) {
       const onboardingSender = m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid;
       const onboardingDB = getDB();
