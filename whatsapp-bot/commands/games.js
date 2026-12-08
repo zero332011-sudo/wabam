@@ -9,7 +9,7 @@ export async function gamesCommand(sock, m, text) {
   if (cmd === '.الجاسوس') return startSpy(sock, m);
   if (cmd === '.تصويت' || cmd === '.كلمه') return false;
   if (cmd === '.خمن') return startGuess(sock, m, getMentioned(m).length ? getMentioned(m) : [getTargetJid(m)].filter(Boolean));
-  if (cmd === '.كس' || cmd === '.اكس' || cmd === '.كس اوه') return startXO(sock, m, getTargetJid(m));
+  if (cmd === '.اكس' || cmd === '.اكس اوه' || cmd === '.كس' || cmd === '.كس اوه') return startXO(sock, m, getTargetJid(m));
   if (cmd === '.انهاء') {
     if (await stopGuess(sock, m)) return true;
     return playXO(sock, m, 'انهاء');
