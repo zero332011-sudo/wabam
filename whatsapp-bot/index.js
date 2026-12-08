@@ -225,6 +225,7 @@ async function startBot() {
       try {
         const { getDB, saveDB } = await import('./database/db.js');
         const db = getDB();
+        if (db.communityGroups?.welcome?.id !== groupJid) return;
         if (db.groups?.[groupJid]?.welcomeEnabled === false) return;
         let groupName = 'مجموعة WABAM';
         try {
@@ -233,12 +234,18 @@ async function startBot() {
         } catch {}
         db.welcomeProfiles ||= {};
         for (const newcomer of newcomers) {
-          db.welcomeProfiles[newcomer] = {
+          let resolvedNewcomer = newcomer;
+          if (String(newcomer).endsWith('@lid')) {
+            try { resolvedNewcomer = await sock.signalRepository?.lidMapping?.getPNForLID?.(newcomer) || newcomer; } catch {}
+          }
+          const pendingProfile = {
             step: 'nickname',
             groupJid,
             groupName,
             joinedAt: Date.now()
           };
+          db.welcomeProfiles[resolvedNewcomer] = pendingProfile;
+          db.welcomeProfiles[newcomer] = pendingProfile;
           const tag = '@' + String(newcomer).split('@')[0].split(':')[0];
           await sock.sendMessage(groupJid, {
             text: [
