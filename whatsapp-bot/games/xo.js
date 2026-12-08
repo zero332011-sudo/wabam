@@ -9,13 +9,11 @@ const mention = jid => '@' + jid.split('@')[0];
 
 // لوحة ثابتة المقاسات قدر الإمكان لتظهر كحلبة واضحة داخل رسالة واتساب.
 const renderBoard = board => [
-  '┏━━━━━━━━┳━━━━━━━━┳━━━━━━━━┓',
-  `┃   ${board[0]}   ┃   ${board[1]}   ┃   ${board[2]}   ┃`,
-  '┣━━━━━━━━╋━━━━━━━━╋━━━━━━━━┫',
-  `┃   ${board[3]}   ┃   ${board[4]}   ┃   ${board[5]}   ┃`,
-  '┣━━━━━━━━╋━━━━━━━━╋━━━━━━━━┫',
-  `┃   ${board[6]}   ┃   ${board[7]}   ┃   ${board[8]}   ┃`,
-  '┗━━━━━━━━┻━━━━━━━━┻━━━━━━━━┛'
+  `${board[0]} | ${board[1]} | ${board[2]}`,
+  '',
+  `${board[3]} | ${board[4]} | ${board[5]}`,
+  '',
+  `${board[6]} | ${board[7]} | ${board[8]}`
 ].join('\n');
 
 const arenaMessage = (game, status) => [
@@ -41,7 +39,7 @@ export async function startXO(sock, m, opponent) {
     return true;
   }
   if (!opponent || opponent === owner) {
-    await sock.sendMessage(jid, { text: '❎ ابدأ اللعبة بمنشن خصمك أو بالرد على رسالته: .xo @الخصم' });
+    await sock.sendMessage(jid, { text: '❎ ابدأ اللعبة بمنشن خصمك أو بالرد على رسالته: .اكس اوه @الخصم' });
     return true;
   }
   const game = {
