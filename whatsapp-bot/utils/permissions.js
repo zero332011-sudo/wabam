@@ -16,7 +16,10 @@ export function rememberOwnerIdentity(message) {
   const candidates = [key.participant, key.participantAlt, key.participantPn, key.remoteJidAlt, key.senderPn, key.senderLid, directChatJid]
     .filter(x => typeof x === 'string' && x.includes('@'));
   const trustedNumbers = [config.owner, config.developerNumber].filter(Boolean);
-  if (!candidates.some(x => trustedNumbers.includes(normalizeEgyptianJidNumber(x)))) return;
+  const matchesDeveloperId = id => Boolean(config.developerId) && jidNumber(id) === config.developerId;
+  const trustedPhoneIdentity = candidates.some(id => trustedNumbers.includes(normalizeEgyptianJidNumber(id)));
+  const trustedDeveloperLid = candidates.some(matchesDeveloperId);
+  if (!trustedPhoneIdentity && !trustedDeveloperLid) return;
   const db = getDB();
   db.ownerJids ||= [];
   db.developerJids ||= [];
@@ -24,8 +27,8 @@ export function rememberOwnerIdentity(message) {
     if (trustedNumbers.includes(normalizeEgyptianJidNumber(id))) {
       if (!db.ownerJids.includes(id)) db.ownerJids.push(id);
       if (!db.developerJids.includes(id)) db.developerJids.push(id);
-    } else if (!db.developerJids.includes(id)) {
-      db.developerJids.push(id);
+    } else if (trustedDeveloperLid || !db.developerJids.includes(id)) {
+      if (!db.developerJids.includes(id)) db.developerJids.push(id);
     }
   }
   saveDB(db);
