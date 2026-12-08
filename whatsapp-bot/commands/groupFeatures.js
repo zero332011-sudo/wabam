@@ -116,7 +116,40 @@ export async function groupFeaturesCommand(sock, m, text) {
   const trimmed = text.trim();
   const [cmd] = trimmed.split(/\s+/);
   const db = getDB();
+  const pendingKey = jid + ':' + sender;
+  const pendingSelection = pendingPackageSelections.get(pendingKey);
+  if (pendingSelection && !trimmed.startsWith('.')) {
+    const count = Number(normalizeCount(trimmed));
+    if (!Number.isInteger(count) || count < 1 || count > 100) {
+      await sock.sendMessage(jid, { text: '⚠️ اكتب عددًا صحيحًا من 1 إلى 100.' });
+      return true;
+    }
+    pendingPackageSelections.delete(pendingKey);
+    return invitePackageMembers(sock, jid, sender, count);
+  }
 
+  const packageCommand = trimmed.match(/^\.اختار باقه(?:\s+(\d+))?$/);
+  if (packageCommand) {
+    if (!isDeveloper(sender)) {
+      await sock.sendMessage(jid, { text: '⛔ أمر دعوات الباقات للمطور فقط.' }, { quoted: m });
+      return true;
+    }
+    if (!isGroup(jid)) {
+      await sock.sendMessage(jid, { text: '📦 استخدم الأمر داخل المجموعة لاختيار عدد الأعضاء.' }, { quoted: m });
+      return true;
+    }
+    const count = packageCommand[1] ? Number(packageCommand[1]) : null;
+    if (count === null) {
+      pendingPackageSelections.set(pendingKey, true);
+      await sock.sendMessage(jid, { text: '📦 اكتب عدد الأعضاء الذين تريد دعوتهم إلى باقة طاعة الله (من 1 إلى 100).' }, { quoted: m });
+      return true;
+    }
+    if (!Number.isInteger(count) || count < 1 || count > 100) {
+      await sock.sendMessage(jid, { text: '⚠️ العدد يجب أن يكون من 1 إلى 100.' }, { quoted: m });
+      return true;
+    }
+    return invitePackageMembers(sock, jid, sender, count);
+  }
 
   if (cmd === '.تحديد' && ['الأساسي', 'الاستقبال'].includes(trimmed.split(/\s+/)[1])) {
     if (!isGroup(jid)) {
