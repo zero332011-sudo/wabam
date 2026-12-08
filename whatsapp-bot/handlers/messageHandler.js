@@ -97,89 +97,129 @@ export async function messageHandler(sock, update) {
       const onboardingDB = getDB();
       const pending = onboardingDB.welcomeProfiles?.[onboardingSender];
       if (pending) {
-        if (pending.step === 'nickname' && text && !text.trim().startsWith('.')) {
-          const nickname = text.trim().slice(0, 40);
-          if (nickname.length < 2) {
-            await sock.sendMessage(jid, { text: '🏷️ اكتب لقبًا من حرفين على الأقل في رسالة.', mentions: [onboardingSender] });
-            continue;
-          }
-          pending.nickname = nickname;
-          const user = getUser(onboardingSender);
-          user.nickname = nickname;
-          user.welcomeGroupId = pending.groupJid || jid;
-          const photoAlreadySaved = Boolean(pending.photoAlreadySaved && user.profilePhotoPath);
-          if (photoAlreadySaved) {
-            for (const alias of pending.aliases || [onboardingSender]) delete onboardingDB.welcomeProfiles[alias];
-            onboardingDB.users[onboardingSender] = user;
-            saveDB(onboardingDB);
-            await sock.sendMessage(jid, { text: '✅ تم حفظ لقبك واستكمال بياناتك يا @' + onboardingSender.split('@')[0].split(':')[0] + '.', mentions: [onboardingSender] });
-            const primary = onboardingDB.communityGroups?.primary;
-            const privateText = [
-              '🌌 أهلًا بك في WABAM!',
-              '',
-              '✅ اكتمل تسجيل لقبك وصورتك الشخصية.',
-              '',
-              '⭐ رابط الجروب الأساسي:',
-              primary ? (primary.name + '\n' + primary.link) : 'لم يحدد المطور رابط الجروب الأساسي بعد.',
-              '',
-              '🌠 نتمنى لك وقتًا ممتعًا معنا.'
-            ].join('\n');
-            try { await sock.sendMessage(m.key.remoteJidAlt || onboardingSender, { text: privateText }); }
-            catch (error) {
-              console.warn('Welcome private link could not be delivered after nickname:', error?.message || error);
-              await sock.sendMessage(jid, { text: '📩 تعذر إرسال الرابط في الخاص. ابعت للبوت رسالة خاصة حتى نرسله لك.', mentions: [onboardingSender] });
-            }
-            continue;
-          }
-          pending.step = 'photo';
-          onboardingDB.welcomeProfiles[onboardingSender] = pending;
-          saveDB(onboardingDB);
-          await sock.sendMessage(jid, { text: '✅ تم حفظ لقبك: ' + nickname + '\n🖼️ ابعت صورتك الشخصية كصورة في رسالة.', mentions: [onboardingSender] });
-          continue;
-        }
-        if (pending.step === 'photo' && m.message?.imageMessage) {
+        const aliases = pending.aliases || [onboardingSender];
+        const isConfirm = /^\\.تم(?:\\s|$)/.test(text.trim());
+        const confirmNickname = isConfirm ? text.trim().slice('.تم'.length).trim() : '';
+        let changed = false;
+
+        if (m.message?.imageMessage) {
           await cacheIncomingMedia(sock, m);
           const mediaKey = String(jid) + ':' + String(m.key.id);
           const cachedPhoto = onboardingDB.mediaCache?.[mediaKey];
           if (!cachedPhoto?.filePath) {
-            await sock.sendMessage(jid, { text: '⚠️ مقدرتش أحفظ الصورة. ابعتها مرة تانية كصورة عادية.' , mentions: [onboardingSender] });
+            await sock.sendMessage(jid, { text: '⚠️ مقدرتش أحفظ الصورة. ابعتها مرة تانية كصورة عادية.', mentions: [onboardingSender] });
             continue;
           }
           const profileDir = path.resolve(process.env.DATA_DIR || '.', 'welcome-profiles');
           await fs.mkdir(profileDir, { recursive: true });
           const photoExt = path.extname(cachedPhoto.filePath) || '.jpg';
-          const photoName = createHash('sha256').update(String(onboardingSender)).digest('hex') + photoExt;
-          const profilePhotoPath = path.join(profileDir, photoName);
-          await fs.copyFile(cachedPhoto.filePath, profilePhotoPath);
-          const user = getUser(onboardingSender);
-          user.nickname = pending.nickname || user.nickname;
-          user.profilePhotoSubmittedAt = Date.now();
-          user.profilePhotoPath = profilePhotoPath;
-          user.welcomeGroupId = pending.groupJid;
-          onboardingDB.users[onboardingSender] = user;
-          for (const alias of pending.aliases || [onboardingSender]) delete onboardingDB.welcomeProfiles[alias];
+          const photoName = createHash('sha256').update(String(onboardingSender)).digest('hex') + '-pending' + photoExt;
+          pending.photoPath = path.join(profileDir, photoName);
+          await fs.copyFile(cachedPhoto.filePath, pending.photoPath);
+          pending.photoReadyAt = Date.now();
+          changed = true;
+        }
+
+        if (confirmNickname) {
+          pending.nickname = confirmNickname.slice(0, 40);
+          changed = true;
+        } else if (!isConfirm && text && !text.trim().startsWith('.') && !m.message?.imageMessage) {
+          const nickname = text.trim().slice(0, 40);
+          if (nickname.length < 2) {
+            await sock.sendMessage(jid, { text: '🏷️ اكتب لقبًا من حرفين على الأقل.', mentions: [onboardingSender] });
+            continue;
+          }
+          pending.nickname = nickname;
+          changed = true;
+        }
+
+        if (changed) {
+          pending.step = 'collect';
+          for (const alias of aliases) onboardingDB.welcomeProfiles[alias] = pending;
           saveDB(onboardingDB);
-          await sock.sendMessage(jid, { text: '🎉 شكرًا يا @' + onboardingSender.split('@')[0].split(':')[0] + '! تم استلام لقبك وصورتك الشخصية.', mentions: [onboardingSender] });
-          const links = onboardingDB.communityGroups || {};
-          const primary = links.primary;
-          const welcome = links.welcome;
-          const privateText = [
-            '🌌 أهلًا بك في WABAM!',
-            '',
-            '✅ اكتمل تسجيل لقبك وصورتك الشخصية.',
-            '',
-            '⭐ رابط الجروب الأساسي:',
-            primary ? (primary.name + '\n' + primary.link) : 'لم يحدد المطور رابط الجروب الأساسي بعد.',
-            '',
-            '🌠 نتمنى لك وقتًا ممتعًا معنا.'
-          ].join('\n');
-          try { await sock.sendMessage(m.key.remoteJidAlt || onboardingSender, { text: privateText }); }
-          catch (error) {
-            console.warn('Welcome private links could not be delivered:', error?.message || error);
-            await sock.sendMessage(jid, { text: '📩 ابعت رسالة خاصة للبوت بكلمة «مرحبا» حتى نقدر نرسل لك روابط الجروبات.', mentions: [onboardingSender] });
+        }
+
+        if (isConfirm) {
+          const nickname = String(confirmNickname || pending.nickname || '').trim();
+          const user = getUser(onboardingSender);
+          const photoPath = pending.photoPath || user.profilePhotoPath;
+          let photoExists = false;
+          if (photoPath) { try { await fs.access(photoPath); photoExists = true; } catch {} }
+          if (nickname.length < 2 || !photoExists) {
+            const missing = [
+              nickname.length < 2 ? '🏷️ اللقب' : '',
+              !photoExists ? '🖼️ الصورة' : ''
+            ].filter(Boolean).join(' و ');
+            await sock.sendMessage(jid, {
+              text: '⚠️ لسه ناقصك: ' + missing + '\\nابعت اللقب والصورة، وبعدها رد على الصورة أو اكتب .تم.',
+              mentions: [onboardingSender]
+            });
+            continue;
+          }
+
+          let finalPhotoPath = user.profilePhotoPath || photoPath;
+          if (pending.photoPath) {
+            const profileDir = path.resolve(process.env.DATA_DIR || '.', 'welcome-profiles');
+            await fs.mkdir(profileDir, { recursive: true });
+            const ext = path.extname(pending.photoPath) || '.jpg';
+            const fileName = createHash('sha256').update(String(onboardingSender)).digest('hex') + ext;
+            finalPhotoPath = path.join(profileDir, fileName);
+            await fs.copyFile(pending.photoPath, finalPhotoPath);
+            if (pending.photoPath !== finalPhotoPath) await fs.unlink(pending.photoPath).catch(() => {});
+          }
+
+          user.nickname = nickname;
+          user.profilePhotoPath = finalPhotoPath;
+          user.profilePhotoSubmittedAt = Date.now();
+          user.welcomeGroupId = pending.groupJid || jid;
+          const primaryGroupId = onboardingDB.communityGroups?.primary?.id;
+          const completedInPrimary = Boolean(primaryGroupId && (pending.groupJid || jid) === primaryGroupId);
+          user.onboardingStatus = completedInPrimary ? 'registered' : 'awaiting-primary';
+          if (completedInPrimary) user.onboardingRegisteredAt = Date.now();
+          onboardingDB.users[onboardingSender] = user;
+          for (const alias of aliases) delete onboardingDB.welcomeProfiles[alias];
+          saveDB(onboardingDB);
+
+          await sock.sendMessage(jid, {
+            text: completedInPrimary
+              ? '🎉 تم تأكيد استمارتك وحفظ لقبك وصورتك بنجاح. أنت مسجل في الجروب الأساسي يا @' + onboardingSender.split('@')[0].split(':')[0] + '.'
+              : '✅ تم حفظ لقبك وصورتك يا @' + onboardingSender.split('@')[0].split(':')[0] + '. افتح الخاص لاستلام رابط الجروب الأساسي.',
+            mentions: [onboardingSender]
+          });
+
+          if (!completedInPrimary) {
+            const primary = onboardingDB.communityGroups?.primary;
+            const privateText = [
+              '🌌 أهلًا بك في WABAM!',
+              '',
+              '✅ تم استلام استمارة الانضمام وحفظ اللقب والصورة.',
+              '⏳ التسجيل النهائي يتم بعد دخول الجروب الأساسي.',
+              '',
+              '⭐ رابط الجروب الأساسي:',
+              primary ? (primary.name + '\\n' + primary.link) : 'لم يحدد المطور رابط الجروب الأساسي بعد.',
+              '',
+              '🌠 بعد دخولك الجروب الأساسي سيتم إزالتك من جروب الاستقبال تلقائيًا.'
+            ].join('\\n');
+            try { await sock.sendMessage(m.key.remoteJidAlt || onboardingSender, { text: privateText }); }
+            catch (error) {
+              console.warn('Welcome private link could not be delivered:', error?.message || error);
+              await sock.sendMessage(jid, { text: '📩 ابعت رسالة خاصة للبوت حتى نقدر نرسل لك رابط الجروب الأساسي.', mentions: [onboardingSender] });
+            }
           }
           continue;
         }
+
+        if (changed) {
+          const ready = Boolean(pending.nickname && (pending.photoPath || getUser(onboardingSender).profilePhotoPath));
+          await sock.sendMessage(jid, {
+            text: ready
+              ? '✅ استلمت اللقب والصورة. رد على الصورة أو اكتب .تم لتأكيد الاستمارة وحفظ البيانات.'
+              : '📋 تم استلام جزء من الاستمارة. ابعت ' + (pending.nickname ? 'الصورة الشخصية' : 'لقبك') + '، وبعد اكتمال الاثنين اكتب .تم.',
+            mentions: [onboardingSender]
+          });
+          continue;
+        }
+        if (text.trim().startsWith('.')) continue;
       }
     }
     const isPrivateChat = !jid.endsWith('@g.us') && (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'));
