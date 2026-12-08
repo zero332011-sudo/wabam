@@ -16,8 +16,7 @@ export async function sendProfile(sock, message, target) {
   const caption = [
     '👤 ═══ معلومات العضو ═══',
     '🏷️ اللقب: ' + (user.nickname || 'عضو جديد'),
-    '📱 الرقم: ' + who.split('@')[0],
-    '🆔 معرف واتساب: ' + who,
+    '🆔 معرف واتساب: ' + (user.whatsappId || (String(who).endsWith('@lid') ? who : 'غير متاح')),
     '👑 الرتبة: ' + (developer ? 'المطور 👑' : (ranks[user.rank] || 'غير محددة')),
     '🛡️ الصفة: ' + (developer ? 'المطور' : 'عضو'),
     '🏦 البنك: ' + Number(user.bank || 0) + ' جنيه',
