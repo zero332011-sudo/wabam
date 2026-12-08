@@ -1,4 +1,7 @@
 import { getText } from '../utils/helpers.js';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import { createHash } from 'node:crypto';
 import { commandHandler } from './commandHandler.js';
 import { filterMessage } from '../system/filter.js';
 import { guessMessage } from '../games/guess.js';
@@ -86,9 +89,24 @@ export async function messageHandler(sock, update) {
           continue;
         }
         if (pending.step === 'photo' && m.message?.imageMessage) {
+          await cacheIncomingMedia(sock, m);
+          const mediaKey = String(jid) + ':' + String(m.key.id);
+          const cachedPhoto = onboardingDB.mediaCache?.[mediaKey];
+          if (!cachedPhoto?.filePath) {
+            await sock.sendMessage(jid, { text: '⚠️ مقدرتش أحفظ الصورة. ابعتها مرة تانية كصورة عادية.' , mentions: [onboardingSender] });
+            continue;
+          }
+          const profileDir = path.resolve(process.env.DATA_DIR || '.', 'welcome-profiles');
+          await fs.mkdir(profileDir, { recursive: true });
+          const photoExt = path.extname(cachedPhoto.filePath) || '.jpg';
+          const photoName = createHash('sha256').update(String(onboardingSender)).digest('hex') + photoExt;
+          const profilePhotoPath = path.join(profileDir, photoName);
+          await fs.copyFile(cachedPhoto.filePath, profilePhotoPath);
           const user = getUser(onboardingSender);
           user.nickname = pending.nickname || user.nickname;
           user.profilePhotoSubmittedAt = Date.now();
+          user.profilePhotoPath = profilePhotoPath;
+          user.welcomeGroupId = pending.groupJid;
           onboardingDB.users[onboardingSender] = user;
           for (const alias of pending.aliases || [onboardingSender]) delete onboardingDB.welcomeProfiles[alias];
           saveDB(onboardingDB);
