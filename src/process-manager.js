@@ -103,7 +103,8 @@ async function spawnOne(number, config) {
       DEVELOPER_NUMBER: process.env.DEVELOPER_NUMBER || '01032219184',
       DATA_DIR: dataDir,
       MEDIA_DIR: path.join(dataDir, 'anime', 'media'),
-      ANIME_LIBRARY_FILE: path.join(sharedDir, 'anime-library.json')
+      ANIME_LIBRARY_FILE: path.join(sharedDir, 'anime-library.json'),
+      INSTALL_CODES_FILE: path.join(sharedDir, 'install-codes.json')
     },
     stdio: ['ignore', 'pipe', 'pipe']
   });
