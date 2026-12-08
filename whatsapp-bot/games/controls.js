@@ -45,17 +45,45 @@ export const select = (title, rows) => ({
 
 export async function sendGameCard(sock, jid, options = {}) {
   const { title='لعبة WABAM', subtitle='', lines=[], grid=null, buttons=[], options: rows=[], mentions=[] } = options;
-  const caption = [`🎮 ${title}`, ...lines].join('\n');
-  try {
-    const { default: sharp } = await import('sharp');
-    const png = await sharp(Buffer.from(panelSvg({ title, subtitle, lines, grid }))).png().toBuffer();
-    await sock.sendMessage(jid, { image: png, caption, mentions });
-  } catch (error) {
-    console.warn('Game panel image fallback:', error?.message || error);
-    await sock.sendMessage(jid, { text: caption, mentions });
-  }
+  const caption = [`🎮 ${title}`, ...lines].join('\\n');
   const nativeButtons = buttons.slice(0, 2).map(item => quick(item.label, item.id));
   if (rows.length) nativeButtons.push(select('اختر حركة', rows));
+  let png = null;
+  try {
+    const { default: sharp } = await import('sharp');
+    png = await sharp(Buffer.from(panelSvg({ title, subtitle, lines, grid }))).png().toBuffer();
+  } catch (error) {
+    console.warn('Game panel image fallback:', error?.message || error);
+  }
+
+  // Put the board image and native-flow controls in the same WhatsApp card when supported.
+  if (png && nativeButtons.length && typeof sock.waUploadToServer === 'function') {
+    try {
+      const { proto, prepareWAMessageMedia, generateWAMessageFromContent } = await import('baileys');
+      const media = await prepareWAMessageMedia({ image: png }, { upload: sock.waUploadToServer });
+      const interactiveMessage = proto.Message.InteractiveMessage.fromObject({
+        header: { title: String(title).slice(0, 48), hasMediaAttachment: true, ...media },
+        body: { text: caption },
+        footer: { text: '🌌 WABAM' },
+        nativeFlowMessage: { buttons: nativeButtons, messageParamsJson: '' }
+      });
+      const message = generateWAMessageFromContent(jid, {
+        viewOnceMessage: {
+          message: {
+            messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 },
+            interactiveMessage
+          }
+        }
+      }, { userJid: sock.user?.id });
+      await sock.relayMessage(jid, message.message, { messageId: message.key.id });
+      return;
+    } catch (error) {
+      console.warn('Combined game card fallback:', error?.message || error);
+    }
+  }
+
+  if (png) await sock.sendMessage(jid, { image: png, caption, mentions });
+  else await sock.sendMessage(jid, { text: caption, mentions });
   if (!nativeButtons.length) return;
   try {
     await sock.sendMessage(jid, {
@@ -69,6 +97,6 @@ export async function sendGameCard(sock, jid, options = {}) {
     });
   } catch (error) {
     console.warn('Interactive game controls fallback:', error?.message || error);
-    await sock.sendMessage(jid, { text: '🎮 لوحة التحكم: ' + nativeButtons.map(x => x.buttonParamsJson).join(' | ') });
+    await sock.sendMessage(jid, { text: '🎮 لوحة التحكم متاحة أيضًا بالأوامر النصية.' });
   }
 }
