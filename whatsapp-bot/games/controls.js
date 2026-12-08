@@ -2,7 +2,9 @@ const esc = value => String(value ?? '').replace(/[&<>"]/g, ch => ({'&':'&amp;',
 
 function panelSvg({title, subtitle='', lines=[], grid=null}) {
   const width = 720, pad = 34, header = 118;
-  const cell = grid?.length ? Math.min(78, Math.floor((width - pad * 2) / Math.max(...grid.map(row => row.length)))) : 0;
+  const cols = grid?.length ? Math.max(...grid.map(row => row.length)) : 0;
+  const maxCell = cols <= 3 ? 180 : cols <= 4 ? 140 : 78;
+  const cell = grid?.length ? Math.min(maxCell, Math.floor((width - pad * 2) / cols)) : 0;
   const gridHeight = grid?.length ? grid.length * cell + 24 : 0;
   const lineHeight = 38;
   const height = header + gridHeight + Math.max(1, lines.length) * lineHeight + 70;
