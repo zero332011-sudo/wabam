@@ -46,6 +46,7 @@ const normalize = value => String(value || '').normalize('NFKC').toLowerCase()
   .replace(/ة/g, 'ه').replace(/[^\p{L}\p{N}]/gu, '');
 const activeQuestions = new Map();
 const pendingPackageSelections = new Map();
+const pendingPackageNumbers = new Map();
 
 function normalizeCount(value) {
   return String(value || '').replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
@@ -110,6 +111,55 @@ async function invitePackageMembers(sock, jid, sender, count) {
   return true;
 }
 
+
+async function invitePackageNumbers(sock, jid, numbers) {
+  const normalized = [...new Set(numbers.map(value => {
+    let number = String(value || '').replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit))).replace(/\D/g, '');
+    if (number.startsWith('0020')) number = number.slice(2);
+    else if (number.startsWith('0')) number = '20' + number.slice(1);
+    else if (number.length === 10 && number.startsWith('1')) number = '20' + number;
+    return number.length >= 8 && number.length <= 15 ? number + '@s.whatsapp.net' : null;
+  }).filter(Boolean))];
+  if (!normalized.length) {
+    await sock.sendMessage(jid, { text: '⚠️ لم أجد أرقامًا صحيحة. أرسل الأرقام الدولية أو أرقام مصر التي تبدأ بـ 01.' });
+    return true;
+  }
+  const db = getDB();
+  db.packageInvites ||= {};
+  const details = [
+    '🌌 دعوة من WABAM للاشتراك في الباقة الإسلامية',
+    '',
+    '🌿 باقة طاعة الله — مجانية',
+    '🕌 تذكيرات الصلاة بمواقيت سوهاج بدون منشن.',
+    '🌅 أدعية الاستيقاظ والنوم.',
+    '📖 القرآن الكريم واختيار السور والآيات.',
+    '📚 التفسير الميسر.',
+    '🤲 أدعية متنوعة موثقة وأحاديث نبوية.',
+    '',
+    'إذا رغبت في الاشتراك، اكتب «تم».',
+    'إذا لم ترغب، اكتب «لا».',
+    'لن يتم تفعيل الباقة إلا بعد موافقتك.'
+  ].join('\n');
+  let sent = 0, failed = 0;
+  for (const target of normalized) {
+    db.packageInvites[target] = { packageId: 'taat-allah', groupJid: isGroup(jid) ? jid : null, invitedAt: Date.now(), status: 'pending' };
+    try {
+      await sock.sendMessage(target, { text: details });
+      sent++;
+    } catch (error) {
+      delete db.packageInvites[target];
+      failed++;
+      console.warn('Manual package invitation failed:', target, error?.message || error);
+    }
+  }
+  saveDB(db);
+  await sock.sendMessage(jid, {
+    text: '📦 دعوات باقة طاعة الله المجانية\\n✅ تم الإرسال: ' + sent + '\\n⚠️ تعذر الإرسال: ' + failed +
+      '\\n📩 كل شخص يرد في الخاص بكلمة «تم» أو «لا».'
+  });
+  return true;
+}
+
 export async function groupFeaturesCommand(sock, m, text) {
   const jid = m.key.remoteJid;
   const sender = m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid;
@@ -117,6 +167,12 @@ export async function groupFeaturesCommand(sock, m, text) {
   const [cmd] = trimmed.split(/\s+/);
   const db = getDB();
   const pendingKey = jid + ':' + sender;
+  const pendingNumbers = pendingPackageNumbers.get(pendingKey);
+  if (pendingNumbers && !trimmed.startsWith('.')) {
+    pendingPackageNumbers.delete(pendingKey);
+    const values = trimmed.split(/[\\s,;|]+/).filter(Boolean);
+    return invitePackageNumbers(sock, jid, values);
+  }
   const pendingSelection = pendingPackageSelections.get(pendingKey);
   if (pendingSelection && !trimmed.startsWith('.')) {
     const count = Number(normalizeCount(trimmed));
@@ -126,6 +182,21 @@ export async function groupFeaturesCommand(sock, m, text) {
     }
     pendingPackageSelections.delete(pendingKey);
     return invitePackageMembers(sock, jid, sender, count);
+  }
+
+  if (cmd === '.الباقه') {
+    if (!isDeveloper(sender)) {
+      await sock.sendMessage(jid, { text: '⛔ دعوة الأشخاص إلى الباقة للمطور فقط.' }, { quoted: m });
+      return true;
+    }
+    const raw = trimmed.slice('.الباقه'.length).trim();
+    if (!raw) {
+      pendingPackageNumbers.set(pendingKey, true);
+      await sock.sendMessage(jid, { text: '📦 أرسل أرقام الأشخاص الذين تريد دعوتهم إلى باقة طاعة الله المجانية، مفصولة بمسافات أو فواصل.\\\\nمثال: .الباقه 2010xxxxxxxx 2011xxxxxxxx' }, { quoted: m });
+      return true;
+    }
+    const values = raw.split(/[\\\\s,;|]+/).filter(Boolean);
+    return invitePackageNumbers(sock, jid, values);
   }
 
   const packageCommand = trimmed.match(/^\.اختار باقه(?:\s+(\d+))?$/);
