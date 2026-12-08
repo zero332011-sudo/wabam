@@ -270,7 +270,8 @@ const mainKeyboard = (isOwner = false) => {
 const whatsappKeyboard = () => new InlineKeyboard()
   .text('✏️ تغيير اسم البوت', 'admin:rename-bot').row()
   .text('➕ ربط رقم واتساب', 'wa:pair').row()
-  .text('🛠️ إنشاء كلمة سر تنصيب رقم ثانوي', 'admin:install-codes').row()
+  .text('🔑 تعيين/تغيير كلمة سر .تنصيب', 'admin:install-codes').row()
+  .text('🔐 تعيين/تغيير كود .معلومات', 'admin:info-codes').row()
   .text('📱 الأرقام المرتبطة', 'wa:list').row()
   .text('🔓 إلغاء ربط رقم', 'wa:unlink').row()
   .text('⭐ اختيار الرقم الأساسي', 'wa:primary:choose').row()
@@ -295,7 +296,6 @@ const animeAdminKeyboard = () => new InlineKeyboard()
   .text('📢 نشر حلقة', 'publish:anime').row()
   .text('📡 وجهات النشر', 'publish:channels').row()
   .text('🔗 الروابط والتحقق من الاشتراك', 'admin:links').row()
-  .text('🔐 إنشاء كود معلومات لمرة واحدة', 'admin:info-codes').row()
   .text('📱 إدارة واتساب', 'admin:whatsapp').row()
   .text('🗑️ حذف أنمي', 'anime:delete').row()
   .text('↩️ القائمة الرئيسية', 'home');
@@ -464,6 +464,25 @@ async function handleAdminInput(ctx, value) {
     }
     return ctx.reply('✅ تم حفظ اسم WABAM الجديد: ' + name + (telegramRenamed ? '\n✅ وتم تحديث اسم بوت تليجرام أيضًا.' : '\nℹ️ تم تحديث اسم WABAM في واتساب، وتعذر تحديث اسم تليجرام من الواجهة الحالية.'));
   }
+  if (state.step === 'install-code' || state.step === 'info-code') {
+    const code = value.replace(/\s+/g, '').toUpperCase();
+    if (!/^[A-Z0-9]{4,16}$/.test(code)) {
+      return ctx.reply('⚠️ الكود لازم يكون من 4 إلى 16 حرفًا أو رقمًا إنجليزيًا، بدون مسافات أو رموز.');
+    }
+    if (state.step === 'install-code') {
+      const store = readInstallCodes();
+      store.codes = { [code]: { createdAt: Date.now(), usedBy: null, usedAt: null } };
+      writeInstallCodes(store);
+      pendingInput.delete(ctx.from.id);
+      return ctx.reply('✅ تم حفظ كلمة سر .تنصيب التي اخترتها.\n🔑 كلمة السر: ' + code + '\n📌 تلغي كلمة السر السابقة وتُستخدم مرة واحدة فقط.', { reply_markup: whatsappKeyboard() });
+    }
+    const store = readInfoAccess();
+    store.codes = { [code]: { createdAt: Date.now(), usedBy: null } };
+    writeInfoAccess(store);
+    pendingInput.delete(ctx.from.id);
+    return ctx.reply('✅ تم حفظ كود .معلومات الذي اخترته.\n🔐 الكود: ' + code + '\n📌 يلغي الكود السابق ويمنح شخصًا واحدًا استخدامًا واحدًا لأمر .معلومات.', { reply_markup: whatsappKeyboard() });
+  }
+
   const library = readLibrary();
   const fields = value.split('|').map(x => x.trim());
   if (state.step === 'publish-add-channel') {
@@ -870,23 +889,14 @@ bot.callbackQuery('sub:verify', async ctx => {
 bot.callbackQuery('admin:install-codes', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
-  const store = readInstallCodes();
-  let code = crypto.randomBytes(4).toString('hex').toUpperCase();
-  while (store.codes[code]) code = crypto.randomBytes(4).toString('hex').toUpperCase();
-  store.codes[code] = { createdAt: Date.now(), usedBy: null, usedAt: null };
-  writeInstallCodes(store);
-  await ctx.reply('🛠️ تم إنشاء كلمة سر تنصيب لرقم ثانوي.\n\nكلمة السر: ' + code +
-    '\n\n📌 تُستخدم مرة واحدة فقط.\nطريقة الاستخدام من واتساب: اكتب .تنصيب ثم أرسل كلمة السر، وبعد قبولها أرسل رقم واتساب الثانوي مع مفتاح الدولة.');
+  pendingInput.set(ctx.from.id, { step: 'install-code' });
+  await ctx.reply('🔑 اكتب بنفسك كلمة سر .تنصيب الجديدة.\n\n• من 4 إلى 16 حرفًا أو رقمًا إنجليزيًا.\n• تغييرها يلغي كلمة السر السابقة فورًا.\n• تُستخدم مرة واحدة فقط.\n\nأرسل الكلمة الجديدة الآن أو /cancel للإلغاء.');
 });
 bot.callbackQuery('admin:info-codes', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
-  const store = readInfoAccess();
-  let code = crypto.randomBytes(4).toString('hex').toUpperCase();
-  while (store.codes[code]) code = crypto.randomBytes(4).toString('hex').toUpperCase();
-  store.codes[code] = { createdAt: Date.now(), usedBy: null };
-  writeInfoAccess(store);
-  await ctx.reply('🔐 تم إنشاء كود معلومات جديد.\n\nالكود: ' + code + '\n\n📌 صالح لشخص واحد فقط، ويمنحه استخدام أمر .معلومات مرة واحدة. أرسل الكود للشخص المقصود بشكل خاص.');
+  pendingInput.set(ctx.from.id, { step: 'info-code' });
+  await ctx.reply('🔐 اكتب بنفسك كود .معلومات الجديد.\n\n• من 4 إلى 16 حرفًا أو رقمًا إنجليزيًا.\n• تغيير الكود يلغي الكود السابق فورًا.\n• صالح لشخص واحد واستخدام .معلومات مرة واحدة.\n\nأرسل الكود الجديد الآن أو /cancel للإلغاء.');
 });
 bot.callbackQuery('admin:rename-bot', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
