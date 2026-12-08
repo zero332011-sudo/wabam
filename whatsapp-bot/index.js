@@ -107,7 +107,8 @@ async function startOnboardingSweep(sock) {
             groupName: metadata.subject || group.name || 'مجموعة WABAM',
             aliases,
             joinedAt: now,
-            dailyReminder: true
+            dailyReminder: true,
+            photoAlreadySaved: hasPhoto
           };
           for (const alias of aliases) db.welcomeProfiles[alias] = pending;
           pendingMembers.push({ jid: resolved || memberKey, nicknameMissing: !hasNickname, photoMissing: !hasPhoto });
@@ -487,6 +488,7 @@ async function startBot() {
           const pendingProfile = {
             step: hasSavedNickname ? 'photo' : 'nickname',
             nickname: hasSavedNickname ? savedNickname : '',
+            photoAlreadySaved: savedPhotoExists,
             groupJid,
             groupName,
             aliases,
@@ -502,7 +504,7 @@ async function startBot() {
             '👤 العضو: @' + String(newcomer).split('@')[0].split(':')[0],
             '',
             ...(hasSavedNickname ? ['✅ اللقب محفوظ: ' + savedNickname] : ['🏷️ الخطوة الأولى: أرسل لقبك في رسالة منفصلة.']),
-            '🖼️ ' + (hasSavedNickname ? 'أرسل صورتك الشخصية كصورة.' : 'بعد اللقب أرسل صورتك الشخصية كصورة.'),
+            ...(savedPhotoExists ? ['✅ الصورة الشخصية محفوظة بالفعل.'] : ['🖼️ ' + (hasSavedNickname ? 'أرسل صورتك الشخصية كصورة.' : 'بعد اللقب أرسل صورتك الشخصية كصورة.')]),
             '',
             '💌 بعد استلام اللقب والصورة، سنرسل لك رابط الجروب الأساسي على الخاص.',
             '✨ نتمنى لك إقامة ممتعة بين عائلة WABAM.'
