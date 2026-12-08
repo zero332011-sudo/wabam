@@ -5,7 +5,7 @@ const starts=[0,13,26,39], safe=new Set([0,8,13,21,26,34,39,47]);
 const mention=id=>'@'+String(id).split('@')[0].split(':')[0];
 const trackPos=(player,step)=>((starts[player]+step)%52);
 function board(g){
- return g.players.map((id,i)=>colors[i]+' '+mention(id)+'\n'+g.tokens[id].map((n,k)=>'  '+(k+1)+': '+(n<0?'🏠':n>=57?'🏁':String(trackPos(i,n+1)+1))).join('  ')).join('\n\n');
+ return g.players.map((id,i)=>colors[i]+' '+mention(id)+'\n'+g.tokens[id].map((n,k)=>'  '+(k+1)+': '+(n<0?'🏠':n>=57?'🏁':String(trackPos(i,n)+1))).join('  ')).join('\n\n');
 }
 function current(g){return g.players[g.turn];}
 function state(g){return ['🎲 لودو WABAM','━━━━━━━━━━━━━━━━━━',board(g),'━━━━━━━━━━━━━━━━━━','الدور: '+mention(current(g))+(g.dice?' — النرد '+g.dice:' — ارمِ النرد بـ .نرد')].join('\n');}
