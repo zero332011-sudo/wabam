@@ -82,7 +82,7 @@ export async function messageHandler(sock, update) {
           onboardingDB.welcomeProfiles[onboardingSender] = pending;
           getUser(onboardingSender).nickname = nickname;
           saveDB(onboardingDB);
-          await sock.sendMessage(jid, { text: '✅ تم حفظ لقبك: ' + nickname + '\\n🖼️ ابعت صورتك الشخصية كصورة في رسالة، واعمل منشن للبوت.', mentions: [onboardingSender] });
+          await sock.sendMessage(jid, { text: '✅ تم حفظ لقبك: ' + nickname + '\n🖼️ ابعت صورتك الشخصية كصورة في رسالة، واعمل منشن للبوت.', mentions: [onboardingSender] });
           continue;
         }
         if (pending.step === 'photo' && m.message?.imageMessage) {
@@ -102,13 +102,13 @@ export async function messageHandler(sock, update) {
             '✅ اكتمل تسجيل لقبك وصورتك الشخصية.',
             '',
             '⭐ الجروب الأساسي:',
-            primary ? (primary.name + '\\n' + primary.link) : 'لم يحدد المطور الجروب الأساسي بعد.',
+            primary ? (primary.name + '\n' + primary.link) : 'لم يحدد المطور الجروب الأساسي بعد.',
             '',
             '👋 جروب الاستقبال:',
-            welcome ? (welcome.name + '\\n' + welcome.link) : 'لم يحدد المطور جروب الاستقبال بعد.',
+            welcome ? (welcome.name + '\n' + welcome.link) : 'لم يحدد المطور جروب الاستقبال بعد.',
             '',
             '🌠 نتمنى لك وقتًا ممتعًا معنا.'
-          ].join('\\n');
+          ].join('\n');
           try { await sock.sendMessage(m.key.remoteJidAlt || onboardingSender, { text: privateText }); }
           catch (error) {
             console.warn('Welcome private links could not be delivered:', error?.message || error);
@@ -124,7 +124,7 @@ export async function messageHandler(sock, update) {
       const state = installSessions.get(installSender);
       if (text.trim() === '.تنصيب') {
         installSessions.set(installSender, { step: 'password' });
-        await sock.sendMessage(jid, { text: '🛠️ تنصيب رقم واتساب ثانوي\\n\\nأرسل كلمة السر التي أنشأها المطور من لوحة تيليجرام.' }, { quoted: m });
+        await sock.sendMessage(jid, { text: '🛠️ تنصيب رقم واتساب ثانوي\n\nأرسل كلمة السر التي أنشأها المطور من لوحة تيليجرام.' }, { quoted: m });
         continue;
       }
       if (state?.step === 'password') {
@@ -133,11 +133,11 @@ export async function messageHandler(sock, update) {
           continue;
         }
         installSessions.set(installSender, { step: 'number' });
-        await sock.sendMessage(jid, { text: '✅ كلمة السر صحيحة.\\n📱 أرسل رقم واتساب الثانوي مع مفتاح الدولة، أرقام فقط.\\nمثال: 201234567890' }, { quoted: m });
+        await sock.sendMessage(jid, { text: '✅ كلمة السر صحيحة.\n📱 أرسل رقم واتساب الثانوي مع مفتاح الدولة، أرقام فقط.\nمثال: 201234567890' }, { quoted: m });
         continue;
       }
       if (state?.step === 'number') {
-        const number = text.replace(/\\D/g, '');
+        const number = text.replace(/\D/g, '');
         if (number.length < 10 || number.length > 15) {
           await sock.sendMessage(jid, { text: '❌ الرقم غير صحيح. أرسله مع مفتاح الدولة، مثل 201234567890.' }, { quoted: m });
           continue;
@@ -153,7 +153,7 @@ export async function messageHandler(sock, update) {
       }
     }
     if (text.startsWith('.')) {
-      console.log(`[WA COMMAND] received jid=${jid} id=${m.key.id || 'unknown'} command=${text.trim().split(/\\s+/)[0]}`);
+      console.log(`[WA COMMAND] received jid=${jid} id=${m.key.id || 'unknown'} command=${text.trim().split(/\s+/)[0]}`);
     }
     try {
       rememberOwnerIdentity(m);
@@ -238,7 +238,7 @@ ${process.env.BOT_ROLE === 'relay' ? 'للتواصل مع المطور لربط 
       if (text && await guessMessage(sock, m, text)) continue;
       if (text) await commandHandler(sock, m, text);
     } catch (error) {
-      console.error(`[WA HANDLER ERROR] jid=${jid} id=${m.key.id || 'unknown'} command=${text?.trim?.().split(/\\s+/)[0] || 'none'}:`, error?.stack || error);
+      console.error(`[WA HANDLER ERROR] jid=${jid} id=${m.key.id || 'unknown'} command=${text?.trim?.().split(/\s+/)[0] || 'none'}:`, error?.stack || error);
     }
   }
 }
