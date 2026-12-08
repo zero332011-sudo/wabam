@@ -265,13 +265,14 @@ export async function groupFeaturesCommand(sock, m, text) {
       } catch { return null; }
     })();
     const pendingMembers = [];
+    const botIds = new Set([sock.user?.id, sock.user?.lid].filter(Boolean));
     db.welcomeProfiles ||= {};
     for (const member of metadata.participants || []) {
       if (['admin', 'superadmin'].includes(member.admin)) continue;
       const aliases = [...new Set([member.id, member.lid, member.phoneNumber].filter(Boolean).map(value =>
         String(value).includes('@') ? String(value) : String(value).replace(/\D/g, '') + '@s.whatsapp.net'
       ))];
-      if (!aliases.length) continue;
+      if (!aliases.length || aliases.some(id => botIds.has(id))) continue;
       const number = jidNumber(aliases.find(value => value.endsWith('@s.whatsapp.net')) || aliases[0]);
       if (isReception && number && primaryMembers.has(number)) {
         try {
