@@ -13,6 +13,12 @@ export function getText(message) {
     if (!nested || nested === content) break;
     content = nested;
   }
+  const nativeParams = content.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson || '';
+  let nativeId = '';
+  try {
+    const parsed = JSON.parse(nativeParams);
+    nativeId = String(parsed.id || parsed.row_id || parsed.selectedId || '');
+  } catch {}
   return String(
     content.conversation ||
     content.extendedTextMessage?.text ||
@@ -22,6 +28,7 @@ export function getText(message) {
     content.buttonsResponseMessage?.selectedButtonId ||
     content.templateButtonReplyMessage?.selectedId ||
     content.listResponseMessage?.singleSelectReply?.selectedRowId ||
+    nativeId ||
     content.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson ||
     ''
   ).trim();
