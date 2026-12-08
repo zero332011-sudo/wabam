@@ -245,6 +245,7 @@ export async function generalCommand(sock, m, text) {
       const developer = isDeveloper(target);
       const lines = [
         '🔎 ═══ معلومات واتساب ═══',
+        '📱 الرقم: +' + targetNumber,
         '🟢 حساب واتساب: موجود',
         '🆔 معرف واتساب: ' + (savedUser?.whatsappId || resolvedWhatsAppId || (String(target).endsWith('@lid') ? target : 'غير متاح')), 
         '👑 الصفة: ' + (developer ? 'المطور 👑' : 'عضو')
