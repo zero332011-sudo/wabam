@@ -121,7 +121,6 @@ async function startOnboardingSweep(sock) {
         for (let offset = 0; offset < pendingMembers.length; offset += 50) {
           const batch = pendingMembers.slice(offset, offset + 50);
           const mentions = [...new Set(batch.map(item => item.jid))];
-          const tags = mentions.map(id => '@' + String(id).split('@')[0].split(':')[0]).join(' ');
           const caption = [
             '╔══════════════════════════════╗',
             '          🌌 WABAM 🌌',
@@ -129,10 +128,11 @@ async function startOnboardingSweep(sock) {
             '',
             '📋 استمارة استكمال بيانات العضوية',
             '👥 الأعضاء المطلوب منهم استكمال البيانات:',
-            tags,
+            ...batch.map(item => '@' + String(item.jid).split('@')[0].split(':')[0] + ' — المطلوب: ' +
+              [item.nicknameMissing ? 'اللقب' : '', item.photoMissing ? 'الصورة' : ''].filter(Boolean).join(' و ')),
             '',
-            '🏷️ اكتب لقبك في رسالة منفصلة داخل المجموعة.',
-            '🖼️ ثم أرسل صورتك الشخصية كصورة عادية.',
+            '🏷️ أرسل لقبك في رسالة منفصلة إذا كان مطلوبًا.',
+            '🖼️ أرسل صورتك الشخصية كصورة عادية إذا كانت مطلوبة.',
             '📩 عند اكتمال اللقب والصورة، سيصلك رابط الجروب الأساسي في الخاص.',
             '',
             '✨ إذا أكملت بياناتك بالفعل فتجاهل التنبيه.'
