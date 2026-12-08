@@ -53,6 +53,35 @@ export async function groupFeaturesCommand(sock, m, text) {
   const [cmd] = trimmed.split(/\s+/);
   const db = getDB();
 
+
+  if (cmd === '.تحديد' && ['الأساسي', 'الاستقبال'].includes(trimmed.split(/\\s+/)[1])) {
+    if (!isGroup(jid)) {
+      await sock.sendMessage(jid, { text: '⚠️ استخدم الأمر داخل الجروب المراد تعيينه.' });
+      return true;
+    }
+    if (!isDeveloper(sender)) {
+      await sock.sendMessage(jid, { text: '⛔ تعيين جروبات WABAM للمطور فقط.' });
+      return true;
+    }
+    try {
+      const metadata = await sock.groupMetadata(jid);
+      const inviteCode = await sock.groupInviteCode(jid);
+      db.communityGroups ||= {};
+      const role = trimmed.split(/\\s+/)[1] === 'الأساسي' ? 'primary' : 'welcome';
+      db.communityGroups[role] = {
+        id: jid,
+        name: metadata.subject || (role === 'primary' ? 'الجروب الأساسي' : 'جروب الاستقبال'),
+        link: 'https://chat.whatsapp.com/' + inviteCode,
+        updatedAt: Date.now()
+      };
+      saveDB(db);
+      await sock.sendMessage(jid, { text: '✅ تم تعيين هذا الجروب كـ' + (role === 'primary' ? 'الجروب الأساسي' : 'جروب الاستقبال') + '.\\n🏷️ الاسم المحفوظ: ' + db.communityGroups[role].name + '\\n🔗 تم حفظ رابط الدعوة.' });
+    } catch (error) {
+      await sock.sendMessage(jid, { text: '❌ تعذر تعيين الجروب. تأكد أن البوت مشرف ويمكنه إنشاء رابط دعوة.' });
+    }
+    return true;
+  }
+
   if (cmd === '.قوانين') {
     if (!isGroup(jid)) {
       await sock.sendMessage(jid, { text: '📜 أمر القوانين يعرض قوانين المجموعة، استخدمه داخل الجروب.' }, { quoted: m });
