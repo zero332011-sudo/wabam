@@ -56,7 +56,7 @@ export async function sendGameCard(sock, jid, options = {}) {
         title: String(title).slice(0, 60),
         hasMediaAttachment: false
       },
-      body: { text: body.slice(0, 3500) },
+      body: { text: body.slice(0, 1024) },
       footer: { text: '🌌 WABAM' },
       nativeFlowMessage: {
         buttons: nativeButtons,
