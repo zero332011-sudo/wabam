@@ -23,7 +23,7 @@ export async function startDuel(sock,m,target){
  if(!jid.endsWith('@g.us')){await sock.sendMessage(jid,{text:'🃏 المبارزة متاحة داخل المجموعات فقط.'});return true;}
  if(games.has(jid)){await sock.sendMessage(jid,{text:'⚠️ توجد مبارزة جارية.'});return true;}
  if(!target||target===owner){await sock.sendMessage(jid,{text:'🃏 تحدَّ لاعبًا: .يوغي @الخصم'});return true;}
- const g={owner,players:[owner,target],turn:0,lp:{[owner]:4000,[target]:4000},deck:{[owner]:deck(),[target]:deck()},hand:{[owner]:[],[target]:[]},field:{[owner]:null,[target]:null},summoned:false,attacked:false,started:false};
+ const g={owner,players:[owner,target],turn:0,lp:{[owner]:4000,[target]:4000},deck:{[owner]:deck(),[target]:deck()},hand:{[owner]:[],[target]:[]},field:{[owner]:null,[target]:null},summoned:false,attacked:false,firstTurn:true,started:false};
  for(const p of g.players)for(let i=0;i<5;i++)g.hand[p].push(g.deck[p].pop());
  games.set(jid,g);
  await sock.sendMessage(jid,{text:'🃏 تحدي مبارزة!\n'+mention(owner)+' ضد '+mention(target)+'\nكل لاعب يكتب «تم» لقبول المبارزة. لكل لاعب 4000 نقطة حياة.',mentions:g.players});
