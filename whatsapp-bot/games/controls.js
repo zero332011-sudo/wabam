@@ -43,7 +43,7 @@ export const select = (title, rows) => ({
 
 export async function sendGameCard(sock, jid, options = {}) {
   const { title='لعبة WABAM', subtitle='', lines=[], grid=null, buttons=[], options: rows=[], mentions=[] } = options;
-  const caption = [`🎮 ${title}`, ...lines].join('\\n');
+  const caption = [`🎮 ${title}`, ...lines].join('\n');
   try {
     const { default: sharp } = await import('sharp');
     const png = await sharp(Buffer.from(panelSvg({ title, subtitle, lines, grid }))).png().toBuffer();
