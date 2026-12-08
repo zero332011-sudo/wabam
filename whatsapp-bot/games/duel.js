@@ -50,6 +50,7 @@ export async function duelMessage(sock,m,text){
   await sock.sendMessage(jid,{text:'⚔️ تم استدعاء '+c[0]+'!\n'+view(g),mentions:g.players});return true;
  }
  if(cmd==='.هجوم'){
+  if(g.attacked){await sock.sendMessage(jid,{text:'⚠️ هاجمت بالفعل في هذا الدور. أنهِ الدور للمتابعة.'});return true;}
   const a=g.field[who],d=g.field[other];
   if(!a){await sock.sendMessage(jid,{text:'❌ استدعِ وحشًا أولًا.'});return true;}
   if(g.turn===0&&g.firstTurn){await sock.sendMessage(jid,{text:'⏳ لا يمكن للاعب الأول الهجوم في أول دور.'});return true;}
