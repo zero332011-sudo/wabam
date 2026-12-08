@@ -242,6 +242,7 @@ async function startBot() {
             step: 'nickname',
             groupJid,
             groupName,
+            aliases: [...new Set([newcomer, resolvedNewcomer])],
             joinedAt: Date.now()
           };
           db.welcomeProfiles[resolvedNewcomer] = pendingProfile;
