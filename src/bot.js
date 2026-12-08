@@ -770,20 +770,20 @@ bot.callbackQuery('publish:channels', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
   const settings = readTelegramSettings();
-  await ctx.reply('📡 وجهات نشر الحلقات\\nالقنوات والمجموعات المسجلة: ' + (settings.publishChannels || []).length + '\\n\\nالقناة: يجب أن يكون البوت مشرفًا بصلاحية النشر. المجموعة: يجب أن يكون البوت عضوًا ويُسمح له بإرسال الرسائل والوسائط.', { reply_markup: publishChannelsKeyboard(settings) });
+  await ctx.reply('📡 وجهات نشر الحلقات\nالقنوات والمجموعات المسجلة: ' + (settings.publishChannels || []).length + '\n\nالقناة: يجب أن يكون البوت مشرفًا بصلاحية النشر. المجموعة: يجب أن يكون البوت عضوًا ويُسمح له بإرسال الرسائل والوسائط.', { reply_markup: publishChannelsKeyboard(settings) });
 });
 bot.callbackQuery('publish:channel:add', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
   pendingInput.set(ctx.from.id, { step: 'publish-add-channel' });
-  await ctx.reply('➕ أرسل @username أو رابط قناة/مجموعة عامة، أو Chat ID للوجهة الخاصة.\\nأضف البوت إلى المجموعة واسمح له بإرسال الرسائل، أو اجعله مشرفًا في القناة بصلاحية النشر.');
+  await ctx.reply('➕ أرسل @username أو رابط قناة/مجموعة عامة، أو Chat ID للوجهة الخاصة.\nأضف البوت إلى المجموعة واسمح له بإرسال الرسائل، أو اجعله مشرفًا في القناة بصلاحية النشر.');
 });
 bot.callbackQuery('publish:channel:list', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
   const channels = readTelegramSettings().publishChannels || [];
   if (!channels.length) return ctx.reply('📡 لا توجد وجهات نشر مسجلة حتى الآن.', { reply_markup: publishChannelsKeyboard() });
-  await ctx.reply('📡 وجهات النشر:\\n\\n' + channels.map((c, i) => (i + 1) + '. ' + (c.title || c.username || c.id) + '\\n' + (c.type === 'channel' ? '📢 قناة' : '👥 مجموعة') + '\\n' + (c.username ? '@' + c.username : 'خاصة') + '\\n🆔 ' + c.id).join('\\n\\n'), { reply_markup: publishChannelsKeyboard() });
+  await ctx.reply('📡 وجهات النشر:\n\n' + channels.map((c, i) => (i + 1) + '. ' + (c.title || c.username || c.id) + '\n' + (c.type === 'channel' ? '📢 قناة' : '👥 مجموعة') + '\n' + (c.username ? '@' + c.username : 'خاصة') + '\n🆔 ' + c.id).join('\n\n'), { reply_markup: publishChannelsKeyboard() });
 });
 
 bot.callbackQuery('admin:links', async ctx => {
@@ -852,8 +852,8 @@ bot.callbackQuery('admin:install-codes', async ctx => {
   while (store.codes[code]) code = crypto.randomBytes(4).toString('hex').toUpperCase();
   store.codes[code] = { createdAt: Date.now(), usedBy: null, usedAt: null };
   writeInstallCodes(store);
-  await ctx.reply('🛠️ تم إنشاء كلمة سر تنصيب لرقم ثانوي.\\n\\nكلمة السر: ' + code +
-    '\\n\\n📌 تُستخدم مرة واحدة فقط.\\nطريقة الاستخدام من واتساب: اكتب .تنصيب ثم أرسل كلمة السر، وبعد قبولها أرسل رقم واتساب الثانوي مع مفتاح الدولة.');
+  await ctx.reply('🛠️ تم إنشاء كلمة سر تنصيب لرقم ثانوي.\n\nكلمة السر: ' + code +
+    '\n\n📌 تُستخدم مرة واحدة فقط.\nطريقة الاستخدام من واتساب: اكتب .تنصيب ثم أرسل كلمة السر، وبعد قبولها أرسل رقم واتساب الثانوي مع مفتاح الدولة.');
 });
 bot.callbackQuery('admin:info-codes', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
