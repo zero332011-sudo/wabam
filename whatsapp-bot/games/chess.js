@@ -18,7 +18,10 @@ function status(game) {
 }
 async function render(sock,jid,g,extra='') {
   const c = g.chess;
-  const moves = c.isGameOver() ? [] : c.moves({ verbose: true }).map(move => ({
+  const allMoves = c.isGameOver() ? [] : c.moves({ verbose: true });
+  const pageCount = Math.max(1, Math.ceil(allMoves.length / 10));
+  g.movePage = Math.min(g.movePage || 0, pageCount - 1);
+  const moves = allMoves.slice(g.movePage * 10, (g.movePage + 1) * 10).map(move => ({
     title: move.san + '  (' + move.from + '→' + move.to + ')',
     description: 'النقلة القانونية',
     id: '.نقلة ' + move.from + move.to + (move.promotion || '')
@@ -33,7 +36,7 @@ async function render(sock,jid,g,extra='') {
       status(g),
       extra
     ].filter(Boolean),
-    buttons:c.isGameOver()?[]:[{label:'تحديث اللوحة',id:'.شطرنج'},{label:'إنهاء المباراة',id:'.انهاء'}],
+    buttons:c.isGameOver()?[]:[{label:pageCount > 1 ? 'نقلات أخرى' : 'تحديث اللوحة',id:pageCount > 1 ? '.نقلات' : '.شطرنج'},{label:'إنهاء المباراة',id:'.انهاء'}],
     options:moves,
     mentions:playersOf(g)
   });
@@ -61,7 +64,8 @@ export async function chessMessage(sock,m,text) {
   if(value==='.رفض شطرنج'&&!g.started&&who===g.black){games.delete(jid);await sock.sendMessage(jid,{text:'تم رفض تحدي الشطرنج.'});return true;}
   if(value==='تم'&&!g.started&&who===g.black){g.started=true;await render(sock,jid,g);return true;}
   if(!g.started)return false;
-  if(value==='.شطرنج'){await render(sock,jid,g);return true;}
+  if(value==='.شطرنج'){g.movePage=0;await render(sock,jid,g);return true;}
+  if(value==='.نقلات'){const count=Math.max(1,Math.ceil(g.chess.moves().length/10));g.movePage=((g.movePage||0)+1)%count;await render(sock,jid,g);return true;}
   if(!value.startsWith('.نقلة'))return false;
   if(who!==g.white&&who!==g.black){await sock.sendMessage(jid,{text:'⛔ أنت لست أحد لاعبي المباراة.'});return true;}
   const expected=g.chess.turn()==='w'?g.white:g.black;
