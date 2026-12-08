@@ -82,6 +82,39 @@ export async function groupFeaturesCommand(sock, m, text) {
     return true;
   }
 
+  if (trimmed.startsWith('.تعديل القوانين')) {
+    if (!isGroup(jid)) {
+      await sock.sendMessage(jid, { text: '📜 استخدم أمر تعديل القوانين داخل المجموعة المطلوبة.' }, { quoted: m });
+      return true;
+    }
+    if (!isDeveloper(sender)) {
+      await sock.sendMessage(jid, { text: '⛔ تعديل قوانين WABAM متاح للمطور فقط.' }, { quoted: m });
+      return true;
+    }
+    const body = trimmed.slice('.تعديل القوانين'.length).trim();
+    if (body === 'افتراضي' || body === 'استعادة') {
+      db.groups[jid] ||= {};
+      delete db.groups[jid].laws;
+      saveDB(db);
+      await sock.sendMessage(jid, { text: '♻️ تم استرجاع قوانين WABAM الافتراضية.' });
+      return true;
+    }
+    const laws = body.split('|').map(x => x.trim()).filter(Boolean).slice(0, 20);
+    if (!laws.length) {
+      await sock.sendMessage(jid, { text: '✏️ اكتب القوانين بعد الأمر، وافصل بين كل قانون بعلامة |\nمثال: .تعديل القوانين 🤝 احترام الأعضاء | 🚫 ممنوع السب | 🔞 ممنوع +18\n♻️ لاستعادة القوانين الافتراضية: .تعديل القوانين افتراضي' });
+      return true;
+    }
+    if (laws.some(law => law.length > 250)) {
+      await sock.sendMessage(jid, { text: '⚠️ كل قانون يجب ألا يتجاوز 250 حرفًا.' });
+      return true;
+    }
+    db.groups[jid] ||= {};
+    db.groups[jid].laws = laws;
+    saveDB(db);
+    await sock.sendMessage(jid, { text: '✅ تم تحديث قوانين هذه المجموعة بنجاح.\n📜 استخدم .قوانين لمعاينة القوانين الجديدة.' });
+    return true;
+  }
+
   if (cmd === '.قوانين') {
     if (!isGroup(jid)) {
       await sock.sendMessage(jid, { text: '📜 أمر القوانين يعرض قوانين المجموعة، استخدمه داخل الجروب.' }, { quoted: m });
@@ -96,7 +129,7 @@ export async function groupFeaturesCommand(sock, m, text) {
       const body = rest.slice('تعديل'.length).trim();
       const laws = body.split('|').map(x => x.trim()).filter(Boolean);
       if (!laws.length) {
-        await sock.sendMessage(jid, { text: '✏️ اكتب القوانين بعد الأمر، وافصل بين كل قانون بعلامة |\nمثال: .قوانين تعديل 🤝 الاحترام | 🚫 ممنوع السب | 🔞 ممنوع +18' });
+        await sock.sendMessage(jid, { text: '✏️ اكتب القوانين بعد الأمر، وافصل بين كل قانون بعلامة |\nمثال: .تعديل القوانين 🤝 الاحترام | 🚫 ممنوع السب | 🔞 ممنوع +18' });
         return true;
       }
       db.groups[jid] ||= {};
