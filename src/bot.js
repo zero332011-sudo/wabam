@@ -462,7 +462,7 @@ async function handleAdminInput(ctx, value) {
     try { await bot.api.setMyName({ name }); telegramRenamed = true; } catch (error) {
       console.warn('Telegram bot display name update:', error?.description || error?.message || error);
     }
-    return ctx.reply('✅ تم حفظ اسم WABAM الجديد: ' + name + (telegramRenamed ? '\\n✅ وتم تحديث اسم بوت تليجرام أيضًا.' : '\\nℹ️ تم تحديث اسم WABAM في واتساب، وتعذر تحديث اسم تليجرام من الواجهة الحالية.'));
+    return ctx.reply('✅ تم حفظ اسم WABAM الجديد: ' + name + (telegramRenamed ? '\n✅ وتم تحديث اسم بوت تليجرام أيضًا.' : '\nℹ️ تم تحديث اسم WABAM في واتساب، وتعذر تحديث اسم تليجرام من الواجهة الحالية.'));
   }
   const library = readLibrary();
   const fields = value.split('|').map(x => x.trim());
