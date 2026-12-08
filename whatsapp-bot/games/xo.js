@@ -194,6 +194,10 @@ export async function playXO(sock, m, n) {
   return true;
 }
 
-export function endXO(jid) {
-  return games.delete(jid);
+export function endXO(jid, requester) {
+  const game = games.get(jid);
+  if (!game) return 'not-found';
+  if (requester && requester !== game.owner) return 'denied';
+  games.delete(jid);
+  return 'ended';
 }
