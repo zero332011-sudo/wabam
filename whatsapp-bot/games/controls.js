@@ -1,12 +1,3 @@
-import {
-  sendButtons,
-  sendList,
-  sendInteractive,
-  sendFooterOnly,
-  quickReply,
-  singleSelectButton
-} from 'baileys-buttons';
-
 function boardText(grid) {
   if (!Array.isArray(grid) || !grid.length) return '';
   return grid.map(row => row.map(cell => String(cell || '·')).join(' │ ')).join('\n');
@@ -41,6 +32,7 @@ export async function sendGameCard(sock, jid, options = {}) {
   }));
 
   try {
+    const { sendButtons, sendList, sendInteractive, sendFooterOnly, quickReply, singleSelectButton } = await import('baileys-buttons');
     if (quickButtons.length && listRows.length) {
       const buttons = quickButtons.map(item => quickReply(item.id, item.displayText));
       buttons.push(singleSelectButton('اختر حركة', [{
