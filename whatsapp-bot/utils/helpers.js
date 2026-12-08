@@ -1,12 +1,30 @@
 export function getText(message) {
-  let m = message.message || {};
-  for (const key of ['ephemeralMessage','viewOnceMessage','viewOnceMessageV2','viewOnceMessageV2Extension']) {
-    if (m[key]?.message) m = m[key].message;
+  let content = message?.message || {};
+  // Baileys may wrap group text in several layers (ephemeral/view-once/edited).
+  // Unwrap recursively so the command router sees the same text in groups and private chats.
+  for (let depth = 0; depth < 8; depth++) {
+    const nested = content.ephemeralMessage?.message ||
+      content.viewOnceMessage?.message ||
+      content.viewOnceMessageV2?.message ||
+      content.viewOnceMessageV2Extension?.message ||
+      content.documentWithCaptionMessage?.message ||
+      content.editedMessage?.message ||
+      content.deviceSentMessage?.message;
+    if (!nested || nested === content) break;
+    content = nested;
   }
-  return (m.conversation || m.extendedTextMessage?.text || m.imageMessage?.caption ||
-    m.videoMessage?.caption || m.documentMessage?.caption ||
-    m.buttonsResponseMessage?.selectedButtonId ||
-    m.listResponseMessage?.singleSelectReply?.selectedRowId || '').trim();
+  return String(
+    content.conversation ||
+    content.extendedTextMessage?.text ||
+    content.imageMessage?.caption ||
+    content.videoMessage?.caption ||
+    content.documentMessage?.caption ||
+    content.buttonsResponseMessage?.selectedButtonId ||
+    content.templateButtonReplyMessage?.selectedId ||
+    content.listResponseMessage?.singleSelectReply?.selectedRowId ||
+    content.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson ||
+    ''
+  ).trim();
 }
 export const getSender = m => m.key.participant || m.key.remoteJid;
 export function getMentioned(m) {
