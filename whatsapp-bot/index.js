@@ -48,6 +48,7 @@ async function startOnboardingSweep(sock) {
       const groups = [configured.welcome, configured.primary].filter((item, index, all) =>
         item?.id?.endsWith('@g.us') && all.findIndex(other => other?.id === item.id) === index
       );
+      const seenMembers = new Set();
       const now = Date.now();
       const botIds = new Set([sock.user?.id, sock.user?.lid].filter(Boolean));
       let botPicture = null;
@@ -81,6 +82,8 @@ async function startOnboardingSweep(sock) {
               if (pn) { resolved = pn; break; }
             } catch {}
           }
+          const memberFingerprint = aliases.map(id => id.split('@')[0].split(':')[0].replace(/\\D/g, '')).find(Boolean) || aliases[0];
+          if (seenMembers.has(memberFingerprint)) continue;
           const profile = aliases.map(id => db.users?.[id]).find(Boolean) ||
             Object.entries(db.users || {}).find(([id]) =>
               aliases.some(alias => alias.split('@')[0].split(':')[0].replace(/\\D/g, '') ===
@@ -93,6 +96,7 @@ async function startOnboardingSweep(sock) {
             try { await fs.access(profile.profilePhotoPath); hasPhoto = true; } catch {}
           }
           if (hasNickname && hasPhoto) continue;
+          seenMembers.add(memberFingerprint);
 
           const memberKey = aliases.find(id => id.endsWith('@s.whatsapp.net')) || aliases[0];
           const pending = {
