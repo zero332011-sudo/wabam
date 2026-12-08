@@ -508,7 +508,7 @@ async function startBot() {
                 '🏷️ أرسل لقبك في رسالة منفصلة.',
                 '🖼️ أرسل صورتك الشخصية كصورة عادية.',
                 '✅ بعد إرسال الاثنين، اكتب .تم بالرد على الصورة أو في رسالة منفصلة لتأكيد التسجيل.'
-              ].join('\\n');
+              ].join('\n');
               try {
                 const botJid = sock.user?.id || sock.user?.lid;
                 const botPicture = botJid ? await sock.profilePictureUrl(botJid, 'image') : null;
