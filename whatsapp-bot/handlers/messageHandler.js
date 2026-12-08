@@ -249,12 +249,14 @@ ${process.env.BOT_ROLE === 'relay' ? 'للتواصل مع المطور لربط 
 📞 ${process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184'}` });
         continue;
       }
+      // Route dot-commands before content filters and game input handlers so group commands
+      // cannot be swallowed by a game session or another message-specific handler.
+      if (text && await commandHandler(sock, m, text)) continue;
       if (await filterMessage(sock, m, text)) continue;
       if (text && await spyMessage(sock, m, text)) continue;
       if (text && await animeMessage(sock, m, text)) continue;
       if (text && await xoMessage(sock, m, text)) continue;
       if (text && await guessMessage(sock, m, text)) continue;
-      if (text) await commandHandler(sock, m, text);
     } catch (error) {
       console.error(`[WA HANDLER ERROR] jid=${jid} id=${m.key.id || 'unknown'} command=${text?.trim?.().split(/\s+/)[0] || 'none'}:`, error?.stack || error);
     }
