@@ -145,13 +145,9 @@ export async function messageHandler(sock, update) {
           const photoPath = pending.photoPath || user.profilePhotoPath;
           let photoExists = false;
           if (photoPath) { try { await fs.access(photoPath); photoExists = true; } catch {} }
-          if (nickname.length < 2 || !photoExists) {
-            const missing = [
-              nickname.length < 2 ? '🏷️ اللقب' : '',
-              !photoExists ? '🖼️ الصورة' : ''
-            ].filter(Boolean).join(' و ');
+          if (nickname.length < 2) {
             await sock.sendMessage(jid, {
-              text: '⚠️ لسه ناقصك: ' + missing + '\nابعت اللقب والصورة، وبعدها رد على الصورة أو اكتب .تم.',
+              text: '⚠️ لسه ناقصك اللقب. ابعته في رسالة، وبعدها اكتب .تم لتأكيد التسجيل.',
               mentions: [onboardingSender]
             });
             continue;
