@@ -23,7 +23,7 @@ export async function startDuel(sock,m,target){
  if(!jid.endsWith('@g.us')){await sock.sendMessage(jid,{text:'🃏 المبارزة متاحة داخل المجموعات فقط.'});return true;}
  if(games.has(jid)){await sock.sendMessage(jid,{text:'⚠️ توجد مبارزة جارية.'});return true;}
  if(!target||target===owner){await sock.sendMessage(jid,{text:'🃏 تحدَّ لاعبًا: .يوغي @الخصم'});return true;}
- const g={owner,players:[owner,target],turn:0,lp:{[owner]:4000,[target]:4000},deck:{[owner]:deck(),[target]:deck()},hand:{[owner]:[],[target]:[]},field:{[owner]:null,[target]:null},summoned:false,started:false};
+ const g={owner,players:[owner,target],turn:0,lp:{[owner]:4000,[target]:4000},deck:{[owner]:deck(),[target]:deck()},hand:{[owner]:[],[target]:[]},field:{[owner]:null,[target]:null},summoned:false,attacked:false,started:false};
  for(const p of g.players)for(let i=0;i<5;i++)g.hand[p].push(g.deck[p].pop());
  games.set(jid,g);
  await sock.sendMessage(jid,{text:'🃏 تحدي مبارزة!\n'+mention(owner)+' ضد '+mention(target)+'\nكل لاعب يكتب «تم» لقبول المبارزة. لكل لاعب 4000 نقطة حياة.',mentions:g.players});
@@ -53,6 +53,7 @@ export async function duelMessage(sock,m,text){
   const a=g.field[who],d=g.field[other];
   if(!a){await sock.sendMessage(jid,{text:'❌ استدعِ وحشًا أولًا.'});return true;}
   if(g.turn===0&&g.firstTurn){await sock.sendMessage(jid,{text:'⏳ لا يمكن للاعب الأول الهجوم في أول دور.'});return true;}
+  g.attacked=true;
   if(!d){g.lp[other]-=a.atk;await sock.sendMessage(jid,{text:'💥 هجوم مباشر! خسر الخصم '+a.atk+' LP.\n'+view(g),mentions:g.players});}
   else if(a.atk>d.atk){g.lp[other]-=a.atk-d.atk;g.field[other]=null;await sock.sendMessage(jid,{text:'🏆 انتصر وحشك في المعركة!\n'+view(g),mentions:g.players});}
   else if(a.atk<d.atk){g.lp[who]-=d.atk-a.atk;g.field[who]=null;await sock.sendMessage(jid,{text:'💥 خسر وحشك المعركة.\n'+view(g),mentions:g.players});}
@@ -60,7 +61,7 @@ export async function duelMessage(sock,m,text){
   if(g.lp[who]<=0||g.lp[other]<=0){const winner=g.lp[who]>0?who:other;games.delete(jid);await sock.sendMessage(jid,{text:'🏆 انتهت المبارزة! الفائز: '+mention(winner),mentions:[winner]});}return true;
  }
  if(cmd==='.انهاء الدور'){
-  g.turn=1-g.turn;g.summoned=false;if(g.turn===1)g.firstTurn=false;
+  g.turn=1-g.turn;g.summoned=false;g.attacked=false;if(g.turn===1)g.firstTurn=false;
   if(g.deck[ g.players[g.turn] ].length)g.hand[g.players[g.turn]].push(g.deck[g.players[g.turn]].pop());
   await sock.sendMessage(jid,{text:view(g),mentions:g.players});return true;
  }
