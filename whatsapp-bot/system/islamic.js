@@ -119,9 +119,15 @@ export async function islamicMessage(sock, m, text) {
     m.key.remoteJidAlt, m.key.senderPn, m.key.participantPn, m.key.participantAlt,
     m.key.participant, jid
   ].filter(value => typeof value === 'string' && value))];
+  const inviteDigits = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
+  const pendingInvite = Object.entries(dbAtStart.packageInvites || {}).find(([key, invite]) =>
+    invite?.status === 'pending' && senderCandidates.some(candidate =>
+      candidate === key || (inviteDigits(candidate) && inviteDigits(candidate) === inviteDigits(key))
+    )
+  );
   const sender = senderCandidates.find(id => dbAtStart.islamicSessions?.[id]) ||
     senderCandidates.find(id => dbAtStart.users?.[id]?.islamicPackage?.active) ||
-    senderCandidates[0] || jid;
+    pendingInvite?.[0] || senderCandidates[0] || jid;
   const trimmed = String(text || '').trim();
   const numericText = normalizeDigits(trimmed === 'كامل' || trimmed === 'كاملة' ? '0' : trimmed);
   const cmd = trimmed.split(/\s+/)[0];
@@ -182,6 +188,29 @@ export async function islamicMessage(sock, m, text) {
     saveSession(sender, { mode: 'dua-select' });
     const list = duas.map((item, i) => (i + 1) + '. ' + item[0]).join('\n');
     await sock.sendMessage(jid, { text: '🤲 الأدعية المتنوعة\n\n' + list + '\n\nاكتب رقم الدعاء، أو .دعاء عشوائي.' }, { quoted: m }); return true;
+  }
+
+  if (pendingInvite) {
+    const answer = trimmed.toLowerCase();
+    if (['تم', 'نعم', 'موافق', 'موافقة', 'اشترك', 'اشتراك', '1'].includes(answer)) {
+      const db = getDB();
+      db.users[sender] ||= { jid: sender, nickname: 'عضو جديد', rank: 1, bank: 40, wallet: 0, hearts: 3, warnings: 0 };
+      db.users[sender].islamicPackage = { id: 'taat-allah', name: 'طاعة الله', activatedAt: new Date().toISOString(), active: true, prayerEnabled: false };
+      delete db.packageInvites?.[pendingInvite[0]];
+      saveDB(db);
+      saveSession(sender, { mode: 'package-prayer-choice' });
+      await sock.sendMessage(jid, { text: '✅ تم قبول دعوتك والاشتراك في باقة 🌿 طاعة الله مجانًا.\n\n🕌 هل تريد تفعيل تذكيرات الصلاة الاختيارية؟ اكتب نعم أو لا.' }, { quoted: m });
+      return true;
+    }
+    if (['لا', 'لا شكرا', 'لا شكرًا', 'رفض', 'no', '0'].includes(answer)) {
+      const db = getDB();
+      delete db.packageInvites?.[pendingInvite[0]];
+      saveDB(db);
+      await sock.sendMessage(jid, { text: 'تم تسجيل رفض الدعوة. لن يتم تفعيل أي خدمة على حسابك.' }, { quoted: m });
+      return true;
+    }
+    await sock.sendMessage(jid, { text: '📩 للقبول اكتب «تم»، وللرفض اكتب «لا».' }, { quoted: m });
+    return true;
   }
 
   const session = getSession(sender);
