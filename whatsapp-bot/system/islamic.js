@@ -55,7 +55,10 @@ async function getJson(url) {
   if (!response.ok) throw new Error('HTTP ' + response.status);
   return response.json();
 }
-function normalizeDigits(value) {\n  return String(value).replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) - (digit >= '۰' ? 0x06F0 : 0x0660)));\n}\nfunction saveSession(sender, session) {
+function normalizeDigits(value) {
+  return String(value).replace(/[٠-٩۰-۹]/g, digit => String(digit.charCodeAt(0) - (digit >= '۰' ? 0x06F0 : 0x0660)));
+}
+function saveSession(sender, session) {
   const db = getDB(); db.islamicSessions ||= {}; db.islamicSessions[sender] = session; saveDB(db);
 }
 function clearSession(sender) {
@@ -111,8 +114,16 @@ async function showSurah(sock, jid, number, tafsir, quoted, fromAyah = 1, toAyah
 export async function islamicMessage(sock, m, text) {
   const jid = m.key.remoteJid;
   if (!jid || jid.endsWith('@g.us') || !(jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'))) return false;
-  const sender = m.key.participant || jid;
+  const dbAtStart = getDB();
+  const senderCandidates = [...new Set([
+    m.key.remoteJidAlt, m.key.senderPn, m.key.participantPn, m.key.participantAlt,
+    m.key.participant, jid
+  ].filter(value => typeof value === 'string' && value))];
+  const sender = senderCandidates.find(id => dbAtStart.islamicSessions?.[id]) ||
+    senderCandidates.find(id => dbAtStart.users?.[id]?.islamicPackage?.active) ||
+    senderCandidates[0] || jid;
   const trimmed = String(text || '').trim();
+  const numericText = normalizeDigits(trimmed === 'كامل' || trimmed === 'كاملة' ? '0' : trimmed);
   const cmd = trimmed.split(/\s+/)[0];
   const packageRequired = ['.قرآن', '.قران', '.تفسير', '.حديث', '.احاديث', '.أحاديث', '.دعاء', '.ادعية', '.أدعية'];
   if (packageRequired.includes(cmd) && !getDB().users?.[sender]?.islamicPackage?.active) {
@@ -203,7 +214,7 @@ export async function islamicMessage(sock, m, text) {
     await sock.sendMessage(jid, { text: '✅ تم تفعيل باقة طاعة الله وتذكيرات الصلاة والأدعية التلقائية.\n🌅 الاستيقاظ: ' + db.users[sender].islamicPackage.wakeTime + '\n🌙 النوم: ' + trimmed + '\n🕌 ستصلك رسالة عند دخول وقت كل صلاة.' }, { quoted: m }); return true;
   }
 
-  if (/^\d+(?:-\d+)?$/.test(trimmed)) {
+  if (/^\d+(?:-\d+)?$/.test(numericText)) {
     const session = getSession(sender);
     if (!session) return false;
     const number = Number(numericText);
@@ -219,14 +230,14 @@ export async function islamicMessage(sock, m, text) {
       saveDB(db); saveSession(sender, { mode: 'package-prayer-choice' });
       await sock.sendMessage(jid, { text: '✅ تم الاشتراك في باقة 🌿 طاعة الله مجانًا.\n\n🕌 هل تريد تفعيل نظام الصلاة الاختياري؟\nسيطلب منك وقت الاستيقاظ والنوم لإرسال الأدعية تلقائيًا.\n\nاكتب نعم أو لا.' }, { quoted: m }); return true;
     }
-    if ((session.mode === 'quran-select' || session.mode === 'tafsir-select') && /^\d+$/.test(trimmed)) {
+    if ((session.mode === 'quran-select' || session.mode === 'tafsir-select') && /^\d+$/.test(numericText)) {
       if (number < 1 || number > 114) { await sock.sendMessage(jid, { text: '⚠️ اكتب رقمًا من 1 إلى 114.' }, { quoted: m }); return true; }
       const tafsir = session.mode === 'tafsir-select';
       saveSession(sender, { mode: tafsir ? 'tafsir-verse-select' : 'quran-verse-select', surah: number });
       await sock.sendMessage(jid, { text: '📖 اختر الآيات المطلوبة من سورة ' + surahs[number - 1][0] + ':\n• اكتب 0 لعرض السورة كاملة.\n• اكتب رقم آية واحدة، مثل 5.\n• أو مدى آيات، مثل 5-12.' }, { quoted: m }); return true;
     }
     if (session.mode === 'quran-verse-select' || session.mode === 'tafsir-verse-select') {
-      const match = trimmed.match(/^(\d+)(?:-(\d+))?$/);
+      const match = numericText.match(/^(\d+)(?:-(\d+))?$/);
       const info = surahs[session.surah - 1];
       let fromAyah = Number(match?.[1]), toAyah = match?.[2] ? Number(match[2]) : fromAyah;
       if (fromAyah === 0 && !match?.[2]) { fromAyah = 1; toAyah = info[1]; }
