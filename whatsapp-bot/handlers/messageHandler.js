@@ -88,7 +88,7 @@ export async function messageHandler(sock, update) {
     }
     if (isGroupChat) {
       // Keep every command module on the same resolved sender identity (PN/LID).
-      m = { ...m, key: { ...m.key, participant: resolvedSender || rawSender, participantPn: resolvedSender || rawSender } };
+      m = { ...m, key: { ...m.key, participant: resolvedSender || rawSender, participantPn: resolvedSender || rawSender, senderLid: lidIdentity || m.key.senderLid } };
     } else if (resolvedSender && resolvedSender !== rawSender) {
       m = { ...m, key: { ...m.key, remoteJidAlt: resolvedSender } };
     }
