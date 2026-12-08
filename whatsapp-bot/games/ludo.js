@@ -10,6 +10,15 @@ function board(g){
 function movable(g,who){
  return g.tokens[who].map((v,i)=>({v,i})).filter(x=>x.v<57&&(x.v>=0||g.dice===6));
 }
+function miniBoard(g){
+ const home=(playerIndex)=>{
+  const id=g.players[playerIndex];
+  if(!id)return '—';
+  const pieces=g.tokens[id].map((step,index)=>step<0?'🏠'+(index+1):step>=57?'🏁'+(index+1):colors[playerIndex]+(index+1)+'@'+(trackPos(playerIndex,step)+1));
+  return colors[playerIndex]+' '+pieces.join(' ');
+ };
+ return [[home(0),home(1)],[home(3),home(2)]];
+}
 async function state(sock,jid,g,extra=''){
  const who=g.players[g.turn], pieces=g.started&&g.dice?movable(g,who):[];
  const rows=pieces.map(x=>({title:'تحريك القطعة '+(x.i+1),description:'استخدم نتيجة النرد '+g.dice,id:'.حرك '+(x.i+1)}));
@@ -17,7 +26,7 @@ async function state(sock,jid,g,extra=''){
   title:'🎲 لودو WABAM',
   subtitle:g.started?'لوحة اللعب — دورك':'تجهيز اللاعبين',
   lines:[...board(g).map(row=>row.join('  ')),'الدور: '+mention(who)+(g.dice?' — نتيجة النرد '+g.dice:' — اضغط رمي النرد'),extra].filter(Boolean),
-  grid:[['🏠','🔴','🟡','🏠'],['🔵','🟢','🟡','🔴'],['🔵','🟢','🟡','🔴'],['🏠','🔵','🟢','🏠']],
+  grid:miniBoard(g),
   buttons:g.started?[{label:'🎲 رمي النرد',id:'.نرد'},{label:'انسحاب',id:'.انسحب'}]:[{label:'بدء اللعبة',id:'.ابدأ لودو'},{label:'إلغاء',id:'.انهاء'}],
   options:rows,
   mentions:g.players
