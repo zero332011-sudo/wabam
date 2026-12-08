@@ -13,7 +13,10 @@ import { isDeveloper } from '../utils/permissions.js';
 import { islamicMessage } from '../system/islamic.js';
 
 export async function commandHandler(sock, m, text) {
-  if (!text.startsWith('.')) return false;
+  if (!text.startsWith('.')) {
+    if (await groupFeaturesCommand(sock, m, text)) return true;
+    return false;
+  }
   const jid = m.key.remoteJid;
   const sender = jid.endsWith('@g.us')
     ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || sock.user?.id || jid)
