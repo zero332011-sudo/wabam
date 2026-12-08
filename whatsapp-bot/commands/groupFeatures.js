@@ -222,6 +222,124 @@ export async function groupFeaturesCommand(sock, m, text) {
     return invitePackageMembers(sock, jid, sender, count);
   }
 
+  if (cmd === '.تحقق') {
+    if (!isGroup(jid)) {
+      await sock.sendMessage(jid, { text: '📋 استخدم .تحقق داخل الجروب الأساسي أو جروب الاستقبال.' }, { quoted: m });
+      return true;
+    }
+    if (!isDeveloper(sender)) {
+      await sock.sendMessage(jid, { text: '⛔ إرسال استمارات التحقق للمطور فقط.' }, { quoted: m });
+      return true;
+    }
+    let metadata;
+    try { metadata = await sock.groupMetadata(jid); }
+    catch {
+      await sock.sendMessage(jid, { text: '❌ تعذر قراءة أعضاء المجموعة لإرسال الاستمارات.' });
+      return true;
+    }
+    const configured = db.communityGroups || {};
+    const isPrimary = configured.primary?.id === jid;
+    const isReception = configured.welcome?.id === jid;
+    if (!isPrimary && !isReception) {
+      await sock.sendMessage(jid, { text: '⚠️ عيّن هذه المجموعة أولًا باستخدام .تحديد الأساسي أو .تحديد الاستقبال.' });
+      return true;
+    }
+
+    let primaryMembers = new Set();
+    if (isReception && configured.primary?.id) {
+      try {
+        const primaryMeta = await sock.groupMetadata(configured.primary.id);
+        primaryMembers = new Set((primaryMeta.participants || []).flatMap(member =>
+          [member.id, member.lid, member.phoneNumber].filter(Boolean).map(value => jidNumber(value)).filter(Boolean)
+        ));
+      } catch (error) {
+        console.warn('Verification could not inspect primary group:', error?.message || error);
+      }
+    }
+
+    const botPicture = await (async () => {
+      try {
+        const botJid = sock.user?.id || sock.user?.lid;
+        return botJid ? await sock.profilePictureUrl(botJid, 'image') : null;
+      } catch { return null; }
+    })();
+    const pendingMembers = [];
+    db.welcomeProfiles ||= {};
+    for (const member of metadata.participants || []) {
+      if (['admin', 'superadmin'].includes(member.admin)) continue;
+      const aliases = [...new Set([member.id, member.lid, member.phoneNumber].filter(Boolean).map(value =>
+        String(value).includes('@') ? String(value) : String(value).replace(/\D/g, '') + '@s.whatsapp.net'
+      ))];
+      if (!aliases.length) continue;
+      const number = jidNumber(aliases.find(value => value.endsWith('@s.whatsapp.net')) || aliases[0]);
+      if (isReception && number && primaryMembers.has(number)) continue;
+
+      const profile = aliases.map(id => db.users?.[id]).find(Boolean) ||
+        Object.entries(db.users || {}).find(([id]) => aliases.some(alias => jidNumber(alias) === jidNumber(id)))?.[1];
+      const nickname = String(profile?.nickname || '').trim();
+      const hasNickname = nickname.length >= 2 && nickname !== 'عضو جديد';
+      let hasPhoto = false;
+      if (profile?.profilePhotoPath) {
+        try { await fs.access(profile.profilePhotoPath); hasPhoto = true; } catch {}
+      }
+      if (hasNickname && hasPhoto) continue;
+
+      let resolved = aliases.find(id => id.endsWith('@s.whatsapp.net')) || aliases[0];
+      for (const alias of aliases.filter(id => id.endsWith('@lid'))) {
+        try {
+          const pn = await sock.signalRepository?.lidMapping?.getPNForLID?.(alias);
+          if (pn) { resolved = pn; break; }
+        } catch {}
+      }
+      const pending = {
+        step: 'collect',
+        nickname: hasNickname ? nickname : '',
+        photoPath: hasPhoto ? profile.profilePhotoPath : '',
+        groupJid: jid,
+        groupName: metadata.subject || configured.welcome?.name || configured.primary?.name || 'مجموعة WABAM',
+        aliases,
+        joinedAt: Date.now()
+      };
+      for (const alias of aliases) db.welcomeProfiles[alias] = pending;
+      pendingMembers.push({ jid: resolved, nicknameMissing: !hasNickname, photoMissing: !hasPhoto });
+    }
+    saveDB(db);
+    if (!pendingMembers.length) {
+      await sock.sendMessage(jid, { text: '✅ كل الأعضاء غير المشرفين مسجلون بالفعل، أو موجودون في الجروب الأساسي.' });
+      return true;
+    }
+    for (let offset = 0; offset < pendingMembers.length; offset += 50) {
+      const batch = pendingMembers.slice(offset, offset + 50);
+      const mentions = [...new Set(batch.map(item => item.jid))];
+      const caption = [
+        '╔══════════════════════════════╗',
+        '          🌌 WABAM 🌌',
+        '╚══════════════════════════════╝',
+        '',
+        '📋 استمارة استكمال بيانات العضوية',
+        '👥 الأعضاء المطلوب منهم استكمال البيانات:',
+        ...batch.map(item => '@' + String(item.jid).split('@')[0].split(':')[0] + ' — المطلوب: ' +
+          [item.nicknameMissing ? 'اللقب' : '', item.photoMissing ? 'الصورة' : ''].filter(Boolean).join(' و ')),
+        '',
+        '🏷️ أرسل لقبك في رسالة منفصلة.',
+        '🖼️ أرسل صورتك الشخصية كصورة عادية، بأي ترتيب.',
+        '✅ بعد إرسال اللقب والصورة، اكتب .تم بالرد على الصورة أو في رسالة منفصلة لتأكيد الاستمارة.',
+        isPrimary ? '🌟 سيتم حفظ بياناتك وتسجيلك في الجروب الأساسي.' : '🔗 بعد التأكيد سيصلك رابط الجروب الأساسي في الخاص.',
+        '',
+        '✨ المشرفون مستثنون من استمارات التحقق.'
+      ].join('\n');
+      try {
+        if (botPicture) await sock.sendMessage(jid, { image: { url: botPicture }, caption, mentions });
+        else await sock.sendMessage(jid, { text: caption, mentions });
+      } catch (error) {
+        console.warn('Verification form send failed:', error?.message || error);
+        await sock.sendMessage(jid, { text: caption, mentions });
+      }
+    }
+    await sock.sendMessage(jid, { text: '📋 تم إرسال استمارات التحقق إلى ' + pendingMembers.length + ' عضو غير مسجل.' });
+    return true;
+  }
+
   if (cmd === '.تحديد' && ['الأساسي', 'الاستقبال'].includes(trimmed.split(/\s+/)[1])) {
     if (!isGroup(jid)) {
       await sock.sendMessage(jid, { text: '⚠️ استخدم الأمر داخل الجروب المراد تعيينه.' });
