@@ -4,15 +4,15 @@ import { isOwner, isBotManager, isDeveloper } from '../utils/permissions.js';
 export async function ownerTools(sock, m, text) {
   const jid = m.key.remoteJid, sender = m.key.participant || jid;
   const trimmed = text.trim();
-  const rename = trimmed.startsWith('.اسم');
+  const rename = trimmed === '.تعديل اسم' || trimmed.startsWith('.تعديل اسم ');
   if (rename) {
     if (!isDeveloper(sender)) {
       await sock.sendMessage(jid, { text: '⛔ تغيير اسم البوت للمطور الأساسي فقط.' });
       return true;
     }
-    const name = trimmed.slice('.اسم'.length).trim();
+    const name = trimmed.slice('.تعديل اسم'.length).trim();
     if (!name) {
-      await sock.sendMessage(jid, { text: '✏️ اكتب الاسم الجديد: .اسم اسم البوت' });
+      await sock.sendMessage(jid, { text: '✏️ اكتب الاسم الجديد: .تعديل اسم WABAM الجديد' });
       return true;
     }
     const db = getDB(); db.botName = name.slice(0, 40); saveDB(db);
