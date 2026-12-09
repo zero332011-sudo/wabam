@@ -76,7 +76,7 @@ export async function competitionCommand(sock, m, text) {
         'مثال: .مسابقة 2',
         '⏱️ لكل سؤال 45 ثانية.',
         '🎁 الإجابة الصحيحة = 10 نقاط.'
-      ].join('\\n') }, { quoted: m });
+      ].join('\n') }, { quoted: m });
       return true;
     }
     const index = Number(selection);
@@ -92,7 +92,7 @@ export async function competitionCommand(sock, m, text) {
     const question = category.questions[Math.floor(Math.random() * category.questions.length)];
     const round = { category: category.name, answer: question[1].map(normalize), displayAnswer: question[1][0], timer: null };
     active.set(jid, round);
-    await sock.sendMessage(jid, { text: '🏆 تحدي ' + category.name + '\\n❓ ' + question[0] + '\\n✍️ اكتب: .اجابة إجابتك\\n⏱️ أمامكم 45 ثانية.' });
+    await sock.sendMessage(jid, { text: '🏆 تحدي ' + category.name + '\n❓ ' + question[0] + '\n✍️ اكتب: .اجابة إجابتك\n⏱️ أمامكم 45 ثانية.' });
     round.timer = setTimeout(async () => {
       if (active.get(jid) !== round) return;
       active.delete(jid);
@@ -125,7 +125,7 @@ export async function competitionCommand(sock, m, text) {
     const scoreLines = Object.entries(db.competitionScores[jid]).sort((a,b)=>b[1]-a[1]).slice(0,5)
       .map(([id, score], i) => (i+1)+'. @'+id.split('@')[0]+' — '+score+' نقطة');
     await sock.sendMessage(jid, {
-      text: '🏆 إجابة صحيحة يا @' + sender.split('@')[0] + '!\\n🎁 حصلت على 10 ج\\n📊 نقاط المسابقات:\\n' + scoreLines.join('\\n'),
+      text: '🏆 إجابة صحيحة يا @' + sender.split('@')[0] + '!\n🎁 حصلت على 10 ج\n📊 نقاط المسابقات:\n' + scoreLines.join('\n'),
       mentions: [sender, ...Object.keys(db.competitionScores[jid])]
     });
     return true;
@@ -134,17 +134,12 @@ export async function competitionCommand(sock, m, text) {
   if (cmd === '.انهاء_مسابقة') {
     const round = active.get(jid);
     if (!round) { await sock.sendMessage(jid, { text: 'ℹ️ لا توجد مسابقة نشطة.' }); return true; }
-    const db = getDB();
-    const isAdmin = (() => false)();
-    if (!isAdmin) {
-      // Keep cancellation restricted to the developer or group administrators.
-      const { isDeveloper } = await import('../utils/permissions.js');
-      let allowed = isDeveloper(sender);
-      if (!allowed) {
-        try { const meta = await sock.groupMetadata(jid); allowed = meta.participants.some(p => (p.id === sender || p.lid === sender) && ['admin','superadmin'].includes(p.admin)); } catch {}
-      }
-      if (!allowed) { await sock.sendMessage(jid, { text: '⛔ إنهاء المسابقة للمشرفين أو المطور فقط.' }); return true; }
+    const { isDeveloper } = await import('../utils/permissions.js');
+    let allowed = isDeveloper(sender);
+    if (!allowed) {
+      try { const meta = await sock.groupMetadata(jid); allowed = meta.participants.some(p => (p.id === sender || p.lid === sender) && ['admin','superadmin'].includes(p.admin)); } catch {}
     }
+    if (!allowed) { await sock.sendMessage(jid, { text: '⛔ إنهاء المسابقة للمشرفين أو المطور فقط.' }); return true; }
     clearTimeout(round.timer);
     active.delete(jid);
     await sock.sendMessage(jid, { text: '🛑 تم إنهاء المسابقة.' });
