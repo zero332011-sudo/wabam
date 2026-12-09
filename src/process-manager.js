@@ -152,7 +152,7 @@ async function spawnOne(number, config) {
             const timeout = setTimeout(() => {
               verificationWaiters.delete(requestId);
               resolve();
-            }, 90_000);
+            }, 300_000);
             timeout.unref();
             verificationWaiters.set(requestId, () => { clearTimeout(timeout); resolve(); });
             try { linkedChild.send({ type: 'verify-groups-now', requestId }); }
