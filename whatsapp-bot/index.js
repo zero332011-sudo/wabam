@@ -143,7 +143,7 @@ async function startOnboardingSweep(sock) {
             if (group.id === configured.welcome?.id && configured.primary?.link) {
               db.onboardingInvites ||= {};
               if (!db.onboardingInvites[memberFingerprint]) {
-                await sock.sendMessage(group.id, { text: '🔗 @' + String(resolved || memberKey).split('@')[0].split(':')[0] + ' رابط الجروب الأساسي: ' + configured.primary.link, mentions: [resolved || memberKey] });
+                await sock.sendMessage(group.id, { text: '🔗 @' + String(resolved || aliases[0]).split('@')[0].split(':')[0] + ' رابط الجروب الأساسي: ' + configured.primary.link, mentions: [resolved || memberKey] });
                 db.onboardingInvites[memberFingerprint] = now;
                 saveDB(db);
               }
@@ -171,21 +171,21 @@ async function startOnboardingSweep(sock) {
         db.onboardingScans[group.id] = now;
         saveDB(db);
 
-        for (const item of pendingMembers) {
-          const number = String(item.jid).split('@')[0].split(':')[0].replace(/\D/g, '');
+        for (let offset = 0; offset < pendingMembers.length; offset += 10) {
+          const batch = pendingMembers.slice(offset, offset + 10);
+          const mentions = batch.map(item => item.jid);
           const form = [
             '╔══════════════════════════════╗','          🌌 WABAM 🌌','╚══════════════════════════════╝','',
-            '📋 مطلوب تسجيل لقبك في المجموعة',
-            '👤 العضو: @' + String(item.jid).split('@')[0].split(':')[0],
-            '🏷️ اكتب لقبك هنا في المجموعة في رسالة منفصلة.',
+            '📋 مطلوب تسجيل اللقب للأعضاء المذكورين:',
+            ...batch.map(item => '🏷️ @' + String(item.jid).split('@')[0].split(':')[0] + ' — اكتب لقبك هنا في المجموعة ثم اكتب .تم.'),
+            '',
             '🖼️ الصورة اختيارية.',
-            '✅ بعد إرسال اللقب اكتب .تم لتأكيده.',
-            '🔗 بعد التأكيد سيظهر رابط الجروب الأساسي هنا في المجموعة.'
+            '🔗 بعد تأكيد اللقب سيظهر رابط الجروب الأساسي هنا في المجموعة.'
           ].join('\n');
           try {
-            await sock.sendMessage(group.id, { text: form, mentions: [item.jid] });
+            await sock.sendMessage(group.id, { text: form, mentions });
           } catch (error) {
-            console.warn('Group onboarding reminder failed for ' + number + ':', error?.message || error);
+            console.warn('Group onboarding reminder batch failed:', error?.message || error);
           }
         }
         console.log('📋 Onboarding daily scan: group=' + group.id + ' incomplete=' + pendingMembers.length);
