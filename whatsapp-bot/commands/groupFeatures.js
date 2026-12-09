@@ -228,9 +228,8 @@ export async function groupFeaturesCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '📋 استخدم .تحقق داخل الجروب الأساسي أو جروب الاستقبال.' }, { quoted: m });
       return true;
     }
-    const verifierRank = Number(getUser(sender).rank || 0);
-    if (!isDeveloper(sender) && !(verifierRank >= 45 && verifierRank <= 49 && hasRankPermission(sender))) {
-      await sock.sendMessage(jid, { text: '⛔ أمر .تحقق متاح للمطور وللرتب الخمس التالية للإمبراطور فقط (45 إلى 49).' }, { quoted: m });
+    if (!isDeveloper(sender)) {
+      await sock.sendMessage(jid, { text: '⛔ أمر .تحقق مخصص لرقم واتساب الأساسي والمطور فقط.' }, { quoted: m });
       return true;
     }
     const configured = db.communityGroups || {};
@@ -342,7 +341,7 @@ export async function groupFeaturesCommand(sock, m, text) {
       return true;
     }
     if (!isDeveloper(sender)) {
-      await sock.sendMessage(jid, { text: '⛔ تعيين جروبات WABAM للمطور فقط.' });
+      await sock.sendMessage(jid, { text: '⛔ تعيين جروبات WABAM مخصص لرقم واتساب الأساسي والمطور فقط.' });
       return true;
     }
     try {
@@ -536,8 +535,8 @@ export async function groupFeaturesCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '🔗 أمر الرابط يعمل داخل المجموعة فقط.' });
       return true;
     }
-    if (!await canManage(sock, jid, sender)) {
-      await sock.sendMessage(jid, { text: '⛔ رابط الدعوة للمشرفين والمطور فقط.' });
+    if (!isDeveloper(sender)) {
+      await sock.sendMessage(jid, { text: '⛔ جلب رابط المجموعة مخصص لرقم واتساب الأساسي والمطور فقط.' });
       return true;
     }
     try {
@@ -554,8 +553,8 @@ export async function groupFeaturesCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '🧹 أمر التنظيف يعمل داخل المجموعة فقط.' });
       return true;
     }
-    if (!await canManage(sock, jid, sender)) {
-      await sock.sendMessage(jid, { text: '⛔ التنظيف للمشرفين أو المطور فقط.' });
+    if (!isDeveloper(sender)) {
+      await sock.sendMessage(jid, { text: '⛔ تنظيف رسائل البوت مخصص لرقم واتساب الأساسي والمطور فقط.' });
       return true;
     }
     const amount = Math.max(1, Math.min(50, Number(trimmed.split(/\s+/)[1]) || 10));
