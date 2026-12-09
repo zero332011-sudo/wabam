@@ -1,12 +1,12 @@
 import {getDB,saveDB} from '../database/db.js';
-import {isBotManager,isOwner} from '../utils/permissions.js';
+import {isDeveloper,isOwner} from '../utils/permissions.js';
 import {getTargetJid, getMentioned, getRepliedJid, jidNumber} from '../utils/helpers.js';
 
 export async function adminCommand(sock,m,text) {
   const jid=m.key.remoteJid,s=m.key.participant||jid;
   const parts=text.trim().split(/\s+/);
   if(parts[0]!=='.اضافه'||parts[1]!=='مطور') return false;
-  if(!isBotManager(s)){await sock.sendMessage(jid,{text:'⛔ الأمر للرتب من 43 إلى 50 والمطورين فقط.'});return true;}
+  if(!isDeveloper(s)){await sock.sendMessage(jid,{text:'⛔ إضافة المطورين للمطور الأساسي فقط.'});return true;}
   const target=getTargetJid(m);
   if(!target){await sock.sendMessage(jid,{text:'اعمل منشن للشخص أو رد على رسالته.'});return true;}
   if(isOwner(target)){await sock.sendMessage(jid,{text:'⛔ المطور الأساسي لا يمكن إضافته أو تعديل هويته من الأمر.'});return true;}

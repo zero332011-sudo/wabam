@@ -413,7 +413,7 @@ ${process.env.BOT_ROLE === 'relay' ? 'للتواصل مع المطور لربط 
         }
       }
       const db = getDB();
-      if (jid.endsWith('@g.us')) {
+      if (jid.endsWith('@g.us') && !m.key.fromMe) {
         const sender = m.key.participant || jid;
         const xpUser = getUser(sender);
         xpUser.xpMessageCount = Number(xpUser.xpMessageCount || 0) + 1;
