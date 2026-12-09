@@ -271,7 +271,17 @@ export async function groupFeaturesCommand(sock, m, text) {
       ))];
       if (!aliases.length || aliases.some(id => botIds.has(id))) continue;
       const number = numberKey(aliases.find(value => value.endsWith('@s.whatsapp.net')) || aliases[0]);
-      if (isReception && number && primaryMembers.has(number)) continue;
+      if (isReception && number && primaryMembers.has(number)) {
+        const existingMember = (metadata.participants || []).find(candidate =>
+          [candidate.id, candidate.lid, candidate.phoneNumber].filter(Boolean).some(value => numberKey(value) === number)
+        );
+        const target = existingMember?.id || member.id || member.phoneNumber || member.lid;
+        if (target) {
+          try { await sock.groupParticipantsUpdate(jid, [target], 'remove'); }
+          catch (error) { console.warn('Could not remove member already in primary group:', error?.message || error); }
+        }
+        continue;
+      }
       const profile = aliases.map(id => db.users?.[id]).find(Boolean) ||
         Object.entries(db.users || {}).find(([id]) => aliases.some(alias => numberKey(alias) === numberKey(id)))?.[1];
       const nickname = String(profile?.nickname || '').trim();
