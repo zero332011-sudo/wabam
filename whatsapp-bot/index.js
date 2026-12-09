@@ -143,7 +143,7 @@ async function startOnboardingSweep(sock) {
             if (group.id === configured.welcome?.id && configured.primary?.link) {
               db.onboardingInvites ||= {};
               if (!db.onboardingInvites[memberFingerprint]) {
-                await sock.sendMessage(group.id, { text: '🔗 @' + String(resolved || aliases[0]).split('@')[0].split(':')[0] + ' رابط الجروب الأساسي: ' + configured.primary.link, mentions: [resolved || memberKey] });
+                await sock.sendMessage(group.id, { text: '🔗 @' + String(resolved || aliases[0]).split('@')[0].split(':')[0] + ' رابط الجروب الأساسي: ' + configured.primary.link, mentions: [resolved || aliases[0]] });
                 db.onboardingInvites[memberFingerprint] = now;
                 saveDB(db);
               }
