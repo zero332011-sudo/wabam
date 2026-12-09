@@ -1132,7 +1132,7 @@ bot.callbackQuery('host:deploy', async ctx => {
   await ctx.answerCallbackQuery();
   if (fadeHostDeployInProgress) return ctx.reply('⏳ يوجد تحديث للاستضافة قيد التنفيذ بالفعل.');
   await ctx.reply(
-    '🚀 تحديث الاستضافة من GitHub؟\\nسيتم سحب أحدث نسخة من المستودع، تثبيت التبعيات، ثم إعادة تشغيل التطبيق بالكامل. قد يتوقف بوت تيليجرام وواتساب مؤقتًا أثناء التحديث.',
+    '🚀 تحديث الاستضافة من GitHub؟\nسيتم سحب أحدث نسخة من المستودع، تثبيت التبعيات، ثم إعادة تشغيل التطبيق بالكامل. قد يتوقف بوت تيليجرام وواتساب مؤقتًا أثناء التحديث.',
     { reply_markup: new InlineKeyboard().text('✅ تأكيد التحديث', 'host:deploy:confirm').text('❌ إلغاء', 'admin:home') }
   );
 });
