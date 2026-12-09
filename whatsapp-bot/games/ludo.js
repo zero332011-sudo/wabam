@@ -38,25 +38,17 @@ export async function startLudo(sock,m,targets){
  if(games.has(jid)){await sock.sendMessage(jid,{text:'⚠️ توجد لعبة لودو جارية.'});return true;}
  const invited=[...new Set((targets||[]).filter(x=>x&&x!==owner))].slice(0,3);
  if(!invited.length){await sock.sendMessage(jid,{text:'🎲 اكتب .لودو مع منشن لاعب أو أكثر (حتى 3 لاعبين).'});return true;}
- const g={owner,players:[owner],invited,turn:0,tokens:{[owner]:[-1,-1,-1,-1]},dice:null,started:false};
+ const players=[owner,...invited];
+ const tokens=Object.fromEntries(players.map(id=>[id,[-1,-1,-1,-1]]));
+ const g={owner,players,invited,turn:0,tokens,dice:null,started:true};
  games.set(jid,g);
- await sendGameCard(sock,jid,{title:'🎲 تحدي لودو',subtitle:'بانتظار انضمام اللاعبين',lines:['المنظم: '+mention(owner),...invited.map((id,i)=>colors[i+1]+' '+mention(id)),'اضغط قبول الانضمام أو اكتب «تم».'],buttons:[{label:'قبول الانضمام',id:'تم'},{label:'بدء عند اكتمال اللاعبين',id:'.ابدأ لودو'}],mentions:[owner,...invited]});
+ await state(sock,jid,g,'🚀 بدأت اللعبة فورًا بكل اللاعبين الذين تم منشنهم، دون انتظار قبولهم.');
  return true;
 }
 export async function ludoMessage(sock,m,text){
  const jid=m.key.remoteJid,g=games.get(jid),who=m.key.participant||jid;
  if(!g||!text)return false;
  const value=text.trim();
- if(value==='تم'&&!g.started&&g.invited.includes(who)&&!g.players.includes(who)){
-  if(g.players.length>=4)return true;
-  g.players.push(who);g.tokens[who]=[-1,-1,-1,-1];
-  await state(sock,jid,g,'✅ انضم '+mention(who)+' للعبة.');
-  return true;
- }
- if(value==='.ابدأ لودو'&&who===g.owner&&!g.started){
-  if(g.players.length<2){await sock.sendMessage(jid,{text:'⚠️ تحتاج إلى لاعب آخر على الأقل.'});return true;}
-  g.started=true;await state(sock,jid,g);return true;
- }
  if(!g.started)return false;
  if(value==='.انسحب'&&g.players.includes(who)){games.delete(jid);await sock.sendMessage(jid,{text:'🚪 '+mention(who)+' انسحب من لعبة لودو، وانتهت الجولة.',mentions:[who]});return true;}
  if(!g.players.includes(who))return false;
