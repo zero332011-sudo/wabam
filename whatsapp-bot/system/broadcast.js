@@ -44,33 +44,63 @@ export function startBroadcastReceiver(sock, options = {}) {
     try {
       const payload = await readJson(broadcastFile, null);
       if (!payload?.id || !payload?.message) return;
-      const state = await readJson(stateFile, { lastBroadcastId: '' });
-      if (state.lastBroadcastId === payload.id) return;
-
+      const state = await readJson(stateFile, { lastBroadcastId: '', completedGroups: [] });
+      if (state.lastBroadcastId !== payload.id) {
+        state.lastBroadcastId = payload.id;
+        state.completedGroups = [];
+      }
+      const completed = new Set(state.completedGroups || []);
       const groups = await sock.groupFetchAllParticipating();
       const groupIds = Object.keys(groups || {}).filter(id => id.endsWith('@g.us'));
+      const selfIds = new Set([sock.user?.id, sock.user?.lid].filter(Boolean));
+      const selfNumbers = new Set([sock.user?.id, sock.user?.lid].map(value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '')).filter(Boolean));
+      const persistState = async () => {
+        await fs.mkdir(path.dirname(stateFile), { recursive: true });
+        const temp = stateFile + '.tmp';
+        await fs.writeFile(temp, JSON.stringify({
+          lastBroadcastId: payload.id,
+          completedGroups: [...completed],
+          sentAt: new Date().toISOString(),
+          totalGroups: groupIds.length
+        }, null, 2));
+        await fs.rename(temp, stateFile);
+      };
+      let sentNow = 0, failedNow = 0;
       for (const groupId of groupIds) {
         if (stopped || !connected) break;
+        if (completed.has(groupId)) continue;
         try {
           const metadata = await sock.groupMetadata(groupId);
-          const members = [...new Set((metadata.participants || []).map(member => member.id || member.lid).filter(Boolean))];
+          const unique = new Map();
+          for (const member of metadata.participants || []) {
+            const raw = member.phoneNumber || member.id || member.lid;
+            if (!raw) continue;
+            const target = String(raw).includes('@') ? String(raw) : String(raw).replace(/\D/g, '') + '@s.whatsapp.net';
+            const digits = String(target).split('@')[0].split(':')[0].replace(/\D/g, '');
+            if (selfIds.has(target) || (digits && selfNumbers.has(digits))) continue;
+            if (digits && !unique.has(digits)) unique.set(digits, target);
+          }
+          const members = [...unique.values()];
           const mentionLine = members.map(id => '@' + id.split('@')[0].split(':')[0]).join(' ');
           await sock.sendMessage(groupId, {
-            text: `📢 إعلان من إدارة WABAM — @الكل\n━━━━━━━━━━━━━━━━\n\n${payload.message}${mentionLine ? '\n\n' + mentionLine : ''}`,
+            text: `📢 إعلان من إدارة WABAM\n━━━━━━━━━━━━━━━━\n\n${payload.message}${mentionLine ? '\n\n' + mentionLine : ''}`,
             ...(members.length ? { mentions: members } : {})
           });
+          completed.add(groupId);
+          sentNow++;
+          await persistState();
           await delay(350);
         } catch (error) {
-          console.error('Broadcast failed for group', groupId, error?.message || error);
+          failedNow++;
+          console.error('Broadcast failed for group', groupId, error?.stack || error?.message || error);
         }
       }
 
       if (!connected || stopped) return;
-      await fs.mkdir(path.dirname(stateFile), { recursive: true });
-      const temp = stateFile + '.tmp';
-      await fs.writeFile(temp, JSON.stringify({ lastBroadcastId: payload.id, sentAt: new Date().toISOString(), groups: groupIds.length }, null, 2));
-      await fs.rename(temp, stateFile);
-      console.log(`📢 تم تنفيذ النشر ${payload.id} على ${groupIds.length} مجموعة للرقم ${number}`);
+      await persistState();
+      const remaining = groupIds.filter(id => !completed.has(id));
+      console.log(`📢 النشر ${payload.id}: نجح الآن ${sentNow}، فشل الآن ${failedNow}، مكتمل ${completed.size}/${groupIds.length} للرقم ${number}`);
+      if (remaining.length) console.warn('Broadcast will retry failed groups on next poll:', remaining.join(', '));
     } catch (error) {
       if (connected && !stopped) console.error('Broadcast receiver:', error?.message || error);
     } finally {
