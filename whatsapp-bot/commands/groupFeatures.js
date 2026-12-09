@@ -233,12 +233,6 @@ export async function groupFeaturesCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '⛔ أمر .تحقق متاح للمطور وللرتب الخمس التالية للإمبراطور فقط (45 إلى 49).' }, { quoted: m });
       return true;
     }
-    let metadata;
-    try { metadata = await sock.groupMetadata(jid); }
-    catch {
-      await sock.sendMessage(jid, { text: '❌ تعذر قراءة أعضاء المجموعة لإرسال الاستمارات.' });
-      return true;
-    }
     const configured = db.communityGroups || {};
     const isPrimary = configured.primary?.id === jid;
     const isReception = configured.welcome?.id === jid;
@@ -246,79 +240,42 @@ export async function groupFeaturesCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '⚠️ عيّن هذه المجموعة أولًا باستخدام .تحديد الأساسي أو .تحديد الاستقبال.' });
       return true;
     }
-
-    // If verification is run in the primary group, immediately remove its
-    // non-admin members from reception when they are present there too.
-    if (isPrimary && configured.welcome?.id && configured.welcome.id !== jid) {
-      try {
-        const receptionMeta = await sock.groupMetadata(configured.welcome.id);
-        const primaryNumbers = new Set((metadata.participants || []).flatMap(member =>
-          [member.id, member.lid, member.phoneNumber].filter(Boolean).map(value => jidNumber(value)).filter(Boolean)
-        ));
-        for (const receptionMember of receptionMeta.participants || []) {
-          if (['admin', 'superadmin'].includes(receptionMember.admin)) continue;
-          const receptionNumber = jidNumber(receptionMember.phoneNumber || receptionMember.id || receptionMember.lid);
-          if (!receptionNumber || !primaryNumbers.has(receptionNumber)) continue;
-          await sock.groupParticipantsUpdate(configured.welcome.id, [receptionMember.id || receptionMember.phoneNumber || receptionMember.lid], 'remove');
-        }
-      } catch (error) {
-        console.warn('Verification primary/reception cleanup failed:', error?.message || error);
-      }
+    let metadata;
+    try { metadata = await sock.groupMetadata(jid); }
+    catch {
+      await sock.sendMessage(jid, { text: '❌ تعذر قراءة أعضاء المجموعة.' });
+      return true;
     }
-
+    const numberKey = value => jidNumber(value);
     let primaryMembers = new Set();
     if (isReception && configured.primary?.id) {
       try {
         const primaryMeta = await sock.groupMetadata(configured.primary.id);
         primaryMembers = new Set((primaryMeta.participants || []).flatMap(member =>
-          [member.id, member.lid, member.phoneNumber].filter(Boolean).map(value => jidNumber(value)).filter(Boolean)
+          [member.id, member.lid, member.phoneNumber].filter(Boolean).map(numberKey).filter(Boolean)
         ));
       } catch (error) {
+        await sock.sendMessage(jid, { text: '❌ تعذر فحص الجروب الأساسي؛ لم يتم إرسال الاستمارات حتى لا تتكرر بيانات الأعضاء.' });
         console.warn('Verification could not inspect primary group:', error?.message || error);
+        return true;
       }
     }
-
-    const botPicture = await (async () => {
-      try {
-        const botJid = sock.user?.id || sock.user?.lid;
-        return botJid ? await sock.profilePictureUrl(botJid, 'image') : null;
-      } catch { return null; }
-    })();
-    const pendingMembers = [];
+    // لا يُزال العضو من الاستقبال هنا؛ الإزالة تتم فقط بعد رصد دخوله الفعلي للجروب الأساسي.
     const botIds = new Set([sock.user?.id, sock.user?.lid].filter(Boolean));
     db.welcomeProfiles ||= {};
+    const pendingMembers = [];
     for (const member of metadata.participants || []) {
       if (['admin', 'superadmin'].includes(member.admin)) continue;
       const aliases = [...new Set([member.id, member.lid, member.phoneNumber].filter(Boolean).map(value =>
         String(value).includes('@') ? String(value) : String(value).replace(/\D/g, '') + '@s.whatsapp.net'
       ))];
       if (!aliases.length || aliases.some(id => botIds.has(id))) continue;
-      const number = jidNumber(aliases.find(value => value.endsWith('@s.whatsapp.net')) || aliases[0]);
-      if (isReception && number && primaryMembers.has(number)) {
-        try {
-          const primaryMatch = (await sock.groupMetadata(configured.primary.id)).participants.find(primaryMember =>
-            [primaryMember.id, primaryMember.lid, primaryMember.phoneNumber].filter(Boolean).some(value => jidNumber(value) === number)
-          );
-          const receptionJid = member.id || member.phoneNumber || aliases[0];
-          if (primaryMatch && !['admin', 'superadmin'].includes(member.admin)) {
-            await sock.groupParticipantsUpdate(jid, [receptionJid], 'remove');
-          }
-        } catch (error) {
-          console.warn('Verification could not remove duplicate reception member:', error?.message || error);
-        }
-        continue;
-      }
-
+      const number = numberKey(aliases.find(value => value.endsWith('@s.whatsapp.net')) || aliases[0]);
+      if (isReception && number && primaryMembers.has(number)) continue;
       const profile = aliases.map(id => db.users?.[id]).find(Boolean) ||
-        Object.entries(db.users || {}).find(([id]) => aliases.some(alias => jidNumber(alias) === jidNumber(id)))?.[1];
+        Object.entries(db.users || {}).find(([id]) => aliases.some(alias => numberKey(alias) === numberKey(id)))?.[1];
       const nickname = String(profile?.nickname || '').trim();
-      const hasNickname = nickname.length >= 2 && nickname !== 'عضو جديد';
-      let hasPhoto = false;
-      if (profile?.profilePhotoPath) {
-        try { await fs.access(profile.profilePhotoPath); hasPhoto = true; } catch {}
-      }
-      if (hasNickname) continue;
-
+      if (nickname.length >= 2 && nickname !== 'عضو جديد') continue;
       let resolved = aliases.find(id => id.endsWith('@s.whatsapp.net')) || aliases[0];
       for (const alias of aliases.filter(id => id.endsWith('@lid'))) {
         try {
@@ -327,50 +284,45 @@ export async function groupFeaturesCommand(sock, m, text) {
         } catch {}
       }
       const pending = {
-        step: 'collect',
-        nickname: hasNickname ? nickname : '',
-        photoPath: hasPhoto ? profile.profilePhotoPath : '',
-        groupJid: jid,
-        groupName: metadata.subject || configured.welcome?.name || configured.primary?.name || 'مجموعة WABAM',
-        aliases,
-        joinedAt: Date.now()
+        step: 'collect', nickname: '', photoPath: profile?.profilePhotoPath || '',
+        groupJid: jid, groupName: metadata.subject || configured.welcome?.name || configured.primary?.name || 'مجموعة WABAM',
+        aliases, phoneNumber: number || String(resolved).split('@')[0].split(':')[0], joinedAt: Date.now()
       };
       for (const alias of aliases) db.welcomeProfiles[alias] = pending;
-      pendingMembers.push({ jid: resolved, nicknameMissing: !hasNickname });
+      pendingMembers.push({ jid: resolved, number: pending.phoneNumber });
     }
     saveDB(db);
     if (!pendingMembers.length) {
-      await sock.sendMessage(jid, { text: '✅ كل الأعضاء غير المشرفين مسجلون بالفعل، أو موجودون في الجروب الأساسي.' });
+      await sock.sendMessage(jid, { text: '✅ كل الأعضاء غير المشرفين لديهم ألقاب مسجلة، أو دخلوا الجروب الأساسي بالفعل.' });
       return true;
     }
-    for (let offset = 0; offset < pendingMembers.length; offset += 50) {
-      const batch = pendingMembers.slice(offset, offset + 50);
-      const mentions = [...new Set(batch.map(item => item.jid))];
-      const caption = [
-        '╔══════════════════════════════╗',
-        '          🌌 WABAM 🌌',
-        '╚══════════════════════════════╝',
-        '',
-        '📋 استمارة استكمال بيانات العضوية',
-        '👥 الأعضاء المطلوب منهم استكمال البيانات:',
-        ...batch.map(item => '@' + String(item.jid).split('@')[0].split(':')[0] + ' — المطلوب: اللقب'),
-        '',
-        '🏷️ أرسل لقبك في رسالة منفصلة، ويجب أن يكون غير مستخدم من أي عضو آخر.',
-        '🖼️ الصورة اختيارية ويمكنك إرسالها مع الأمر .بروفايل في أي وقت.',
-        '✅ بعد إرسال اللقب، اكتب .تم لتأكيد تسجيله.',
-        isPrimary ? '🌟 سيتم حفظ بياناتك وتسجيلك في الجروب الأساسي.' : '🔗 بعد التأكيد سيصلك رابط الجروب الأساسي في الخاص.',
-        '',
-        '✨ المشرفون مستثنون من استمارات التحقق.'
+    let sent = 0, needsPrivateStart = 0;
+    for (const item of pendingMembers) {
+      const form = [
+        '╔══════════════════════════════╗','          🌌 WABAM 🌌','╚══════════════════════════════╝','',
+        '📋 استمارة تسجيل اللقب','🔢 رقم العضو: ' + item.number,
+        '👤 الحساب: @' + String(item.jid).split('@')[0].split(':')[0],'',
+        '🏷️ اكتب لقبك في رسالة خاصة للبوت.',
+        'إذا لم ترسل لقبًا، سيطلبه منك البوت ثم يعيد إرسال الاستمارة برقمك.',
+        '🖼️ الصورة اختيارية.','✅ بعد إرسال اللقب اكتب .تم لتأكيده.',
+        isPrimary ? '🌟 أنت داخل الجروب الأساسي بالفعل.' : '🔗 بعد التأكيد سيصلك رابط الجروب الأساسي في الخاص.',
+        'لن تتم إزالتك من جروب الاستقبال إلا بعد دخولك الجروب الأساسي فعليًا.'
       ].join('\n');
       try {
-        if (botPicture) await sock.sendMessage(jid, { image: { url: botPicture }, caption, mentions });
-        else await sock.sendMessage(jid, { text: caption, mentions });
+        await sock.sendMessage(item.jid, { text: form, mentions: [item.jid] });
+        sent++;
       } catch (error) {
-        console.warn('Verification form send failed:', error?.message || error);
-        await sock.sendMessage(jid, { text: caption, mentions });
+        needsPrivateStart++;
+        console.warn('Verification private DM failed for ' + item.number + ':', error?.message || error);
+        await sock.sendMessage(jid, {
+          text: '📩 @' + String(item.jid).split('@')[0].split(':')[0] + ' افتح الخاص مع البوت وأرسل «ابدأ» حتى تصلك استمارة اللقب برقمك.',
+          mentions: [item.jid]
+        });
       }
     }
-    await sock.sendMessage(jid, { text: '📋 تم إرسال طلب تسجيل اللقب إلى ' + pendingMembers.length + ' عضو لم يسجلوا ألقابهم.' });
+    await sock.sendMessage(jid, { text: '📋 تم فحص ' + pendingMembers.length + ' عضو.\n✅ استمارات وصلت للخاص: ' + sent +
+      '\n📩 أعضاء مطلوب منهم بدء محادثة خاصة مع البوت: ' + needsPrivateStart +
+      '\n🛡️ لن يُزال أي عضو من الاستقبال إلا بعد دخوله الجروب الأساسي.' });
     return true;
   }
 
