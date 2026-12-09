@@ -54,6 +54,8 @@ function normalize(data = {}) {
   };
 }
 
+export function reloadDB() { cache = null; return getDB(); }
+
 export function getDB() {
   if (cache) return cache;
   try {

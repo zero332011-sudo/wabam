@@ -225,113 +225,21 @@ export async function groupFeaturesCommand(sock, m, text) {
 
   if (cmd === '.تحقق') {
     if (!isGroup(jid)) {
-      await sock.sendMessage(jid, { text: '📋 استخدم .تحقق داخل الجروب الأساسي أو جروب الاستقبال.' }, { quoted: m });
+      await sock.sendMessage(jid, { text: '📋 استخدم .تحقق داخل أي مجموعة مرتبطة بأحد أرقام WABAM.' }, { quoted: m });
       return true;
     }
     if (!isDeveloper(sender)) {
-      await sock.sendMessage(jid, { text: '⛔ أمر .تحقق مخصص لرقم واتساب الأساسي والمطور فقط.' }, { quoted: m });
+      await sock.sendMessage(jid, { text: '⛔ أمر .تحقق مخصص للمطور أو صاحب الصلاحية الأساسية فقط.' }, { quoted: m });
       return true;
     }
-    const configured = db.communityGroups || {};
-    const isPrimary = configured.primary?.id === jid;
-    const isReception = configured.welcome?.id === jid;
-    if (!isPrimary && !isReception) {
-      await sock.sendMessage(jid, { text: '⚠️ عيّن هذه المجموعة أولًا باستخدام .تحديد الأساسي أو .تحديد الاستقبال.' });
+    if (typeof process.send !== 'function') {
+      await sock.sendMessage(jid, { text: '⚠️ الفحص الشامل يحتاج مدير الأرقام المرتبطة. أعد تشغيل البوت من لوحة الاستضافة.' });
       return true;
     }
-    let metadata;
-    try { metadata = await sock.groupMetadata(jid); }
-    catch {
-      await sock.sendMessage(jid, { text: '❌ تعذر قراءة أعضاء المجموعة.' });
-      return true;
-    }
-    const numberKey = value => jidNumber(value);
-    let primaryMembers = new Set();
-    if (isReception && configured.primary?.id) {
-      try {
-        const primaryMeta = await sock.groupMetadata(configured.primary.id);
-        primaryMembers = new Set((primaryMeta.participants || []).flatMap(member =>
-          [member.id, member.lid, member.phoneNumber].filter(Boolean).map(numberKey).filter(Boolean)
-        ));
-      } catch (error) {
-        await sock.sendMessage(jid, { text: '❌ تعذر فحص الجروب الأساسي؛ لم يتم إرسال الاستمارات حتى لا تتكرر بيانات الأعضاء.' });
-        console.warn('Verification could not inspect primary group:', error?.message || error);
-        return true;
-      }
-    }
-    // لا يُزال العضو من الاستقبال هنا؛ الإزالة تتم فقط بعد رصد دخوله الفعلي للجروب الأساسي.
-    const botIds = new Set([sock.user?.id, sock.user?.lid].filter(Boolean));
-    db.welcomeProfiles ||= {};
-    const pendingMembers = [];
-    for (const member of metadata.participants || []) {
-      if (['admin', 'superadmin'].includes(member.admin)) continue;
-      const aliases = [...new Set([member.id, member.lid, member.phoneNumber].filter(Boolean).map(value =>
-        String(value).includes('@') ? String(value) : String(value).replace(/\D/g, '') + '@s.whatsapp.net'
-      ))];
-      if (!aliases.length || aliases.some(id => botIds.has(id))) continue;
-      const number = numberKey(aliases.find(value => value.endsWith('@s.whatsapp.net')) || aliases[0]);
-      if (isReception && number && primaryMembers.has(number)) {
-        const existingMember = (metadata.participants || []).find(candidate =>
-          [candidate.id, candidate.lid, candidate.phoneNumber].filter(Boolean).some(value => numberKey(value) === number)
-        );
-        const target = existingMember?.id || member.id || member.phoneNumber || member.lid;
-        if (target) {
-          try { await sock.groupParticipantsUpdate(jid, [target], 'remove'); }
-          catch (error) { console.warn('Could not remove member already in primary group:', error?.message || error); }
-        }
-        continue;
-      }
-      const profile = aliases.map(id => db.users?.[id]).find(Boolean) ||
-        Object.entries(db.users || {}).find(([id]) => aliases.some(alias => numberKey(alias) === numberKey(id)))?.[1];
-      const nickname = String(profile?.nickname || '').trim();
-      if (nickname.length >= 2 && nickname !== 'عضو جديد') continue;
-      let resolved = aliases.find(id => id.endsWith('@s.whatsapp.net')) || aliases[0];
-      for (const alias of aliases.filter(id => id.endsWith('@lid'))) {
-        try {
-          const pn = await sock.signalRepository?.lidMapping?.getPNForLID?.(alias);
-          if (pn) { resolved = pn; break; }
-        } catch {}
-      }
-      const pending = {
-        step: 'collect', nickname: '', photoPath: profile?.profilePhotoPath || '',
-        groupJid: jid, groupName: metadata.subject || configured.welcome?.name || configured.primary?.name || 'مجموعة WABAM',
-        aliases, phoneNumber: number || String(resolved).split('@')[0].split(':')[0], joinedAt: Date.now()
-      };
-      for (const alias of aliases) db.welcomeProfiles[alias] = pending;
-      pendingMembers.push({ jid: resolved, number: pending.phoneNumber });
-    }
-    saveDB(db);
-    if (!pendingMembers.length) {
-      await sock.sendMessage(jid, { text: '✅ كل الأعضاء غير المشرفين لديهم ألقاب مسجلة، أو دخلوا الجروب الأساسي بالفعل.' });
-      return true;
-    }
-    let sent = 0, needsPrivateStart = 0;
-    for (const item of pendingMembers) {
-      const form = [
-        '╔══════════════════════════════╗','          🌌 WABAM 🌌','╚══════════════════════════════╝','',
-        '📋 استمارة تسجيل اللقب','🔢 رقم العضو: ' + item.number,
-        '👤 الحساب: @' + String(item.jid).split('@')[0].split(':')[0],'',
-        '🏷️ اكتب لقبك في رسالة خاصة للبوت.',
-        'إذا لم ترسل لقبًا، سيطلبه منك البوت ثم يعيد إرسال الاستمارة برقمك.',
-        '🖼️ الصورة اختيارية.','✅ بعد إرسال اللقب اكتب .تم لتأكيده.',
-        isPrimary ? '🌟 أنت داخل الجروب الأساسي بالفعل.' : '🔗 بعد التأكيد سيصلك رابط الجروب الأساسي في الخاص.',
-        'لن تتم إزالتك من جروب الاستقبال إلا بعد دخولك الجروب الأساسي فعليًا.'
-      ].join('\n');
-      try {
-        await sock.sendMessage(item.jid, { text: form, mentions: [item.jid] });
-        sent++;
-      } catch (error) {
-        needsPrivateStart++;
-        console.warn('Verification private DM failed for ' + item.number + ':', error?.message || error);
-        await sock.sendMessage(jid, {
-          text: '📩 @' + String(item.jid).split('@')[0].split(':')[0] + ' افتح الخاص مع البوت وأرسل «ابدأ» حتى تصلك استمارة اللقب برقمك.',
-          mentions: [item.jid]
-        });
-      }
-    }
-    await sock.sendMessage(jid, { text: '📋 تم فحص ' + pendingMembers.length + ' عضو.\n✅ استمارات وصلت للخاص: ' + sent +
-      '\n📩 أعضاء مطلوب منهم بدء محادثة خاصة مع البوت: ' + needsPrivateStart +
-      '\n🛡️ لن يُزال أي عضو من الاستقبال إلا بعد دخوله الجروب الأساسي.' });
+    process.send({ type: 'verify-all-groups', requestedBy: sender, requestedFrom: jid });
+    await sock.sendMessage(jid, {
+      text: '🔎 بدأ فحص جميع المجموعات التابعة لكل أرقام WABAM المرتبطة بهذا الحساب.\n🏷️ سيُطلب اللقب داخل المجموعة نفسها فقط، ولن تُرسل استمارات في الخاص.\n🔗 بعد تأكيد اللقب سيظهر رابط الجروب الأساسي داخل المجموعة.\n🧹 وسيتم إخراج الموجودين بالفعل في الأساسي من جروب الاستقبال.'
+    });
     return true;
   }
 

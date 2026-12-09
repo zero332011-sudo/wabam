@@ -8,6 +8,9 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const children = new Map();
 const logs = new Map();
 const pairingChats = new Map();
+const verificationWaiters = new Map();
+let verificationSequence = 0;
+let verificationQueue = Promise.resolve();
 let pairingNotifier = async () => {};
 let activeConfig = null;
 
@@ -131,6 +134,34 @@ async function spawnOne(number, config) {
   });
   children.set(number, child);
   child.on('message', async message => {
+    if (message?.type === 'verify-groups-done') {
+      const finish = verificationWaiters.get(message.requestId);
+      if (finish) { verificationWaiters.delete(message.requestId); finish(); }
+      return;
+    }
+    if (message?.type === 'verify-all-groups') {
+      verificationQueue = verificationQueue.then(async () => {
+        const primaryNumber = readStore(config).primaryNumber;
+        const orderedChildren = [...children.entries()].sort(([a], [b]) =>
+          Number(b === primaryNumber) - Number(a === primaryNumber)
+        );
+        for (const [, linkedChild] of orderedChildren) {
+          if (!isRunning(linkedChild) || !linkedChild.connected) continue;
+          const requestId = String(++verificationSequence);
+          await new Promise(resolve => {
+            const timeout = setTimeout(() => {
+              verificationWaiters.delete(requestId);
+              resolve();
+            }, 300_000);
+            timeout.unref();
+            verificationWaiters.set(requestId, () => { clearTimeout(timeout); resolve(); });
+            try { linkedChild.send({ type: 'verify-groups-now', requestId }); }
+            catch { clearTimeout(timeout); verificationWaiters.delete(requestId); resolve(); }
+          });
+        }
+      }).catch(error => console.error('Cross-account verification queue:', error?.stack || error?.message || error));
+      return;
+    }
     if (message?.type !== 'install-secondary') return;
     try {
       const result = await startWhatsApp(message.number, {
