@@ -20,8 +20,21 @@ function readStore(config = activeConfig) {
   const file = storePath(config);
   try {
     const value = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return { primaryNumber: digits(value.primaryNumber), instances: value.instances && typeof value.instances === 'object' ? value.instances : {} };
-  } catch { return { primaryNumber: '', instances: {} }; }
+    return { primaryNumber: digits(value.primaryNumber), authorityNumber: digits(value.authorityNumber), instances: value.instances && typeof value.instances === 'object' ? value.instances : {} };
+  } catch { return { primaryNumber: '', authorityNumber: '', instances: {} }; }
+}
+function clearRememberedOwnerIdentities(config) {
+  const file = path.join(path.resolve(config.dataDir, 'whatsapp'), 'database', 'data.json');
+  try {
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    data.ownerJids = [];
+    data.developerJids = [];
+    const temp = file + '.tmp';
+    fs.writeFileSync(temp, JSON.stringify(data, null, 2));
+    fs.renameSync(temp, file);
+  } catch (error) {
+    console.warn('تعذر تحديث هويات المالك المحفوظة بعد تغيير الرقم الأساسي:', error?.message || error);
+  }
 }
 function writeStore(value, config = activeConfig) {
   const file = storePath(config);
@@ -105,7 +118,8 @@ async function spawnOne(number, config) {
       INSTANCE_NUMBER: number,
       BOT_ROLE: role,
       PRIMARY_BOT_NUMBER: store.primaryNumber,
-      OWNER_NUMBER: config.whatsappOwnerNumber || number,
+      OWNER_NUMBER: store.authorityNumber || config.whatsappOwnerNumber || '',
+      PRIMARY_AUTHORITY_NUMBER: store.authorityNumber || config.whatsappOwnerNumber || '',
       CONTACT_NUMBER: process.env.CONTACT_NUMBER || config.whatsappOwnerNumber || '01032219184',
       DEVELOPER_NUMBER: process.env.DEVELOPER_NUMBER || '01032219184',
       DATA_DIR: dataDir,
@@ -120,9 +134,18 @@ async function spawnOne(number, config) {
     if (message?.type !== 'install-secondary') return;
     try {
       const result = await startWhatsApp(message.number, {
-        channel: 'whatsapp', viaNumber: number, requesterJid: message.requesterJid
+        channel: 'whatsapp', viaNumber: number, requesterJid: message.requesterJid, authorityNumber: message.authorityNumber
       }, config);
       if (child.connected) child.send({ type: 'install-result', ok: true, number: result.number, target: message.requesterJid });
+      if (result.authorityChanged) {
+        const timer = setTimeout(async () => {
+          const existing = Object.keys(readStore(config).instances).filter(item => item !== result.number);
+          await Promise.all(existing.map(stopOne));
+          clearRememberedOwnerIdentities(config);
+          for (const item of existing) await spawnOne(item, config);
+        }, 10000);
+        timer.unref();
+      }
     } catch (error) {
       if (child.connected) child.send({ type: 'install-result', ok: false, error: error?.message || 'تعذر بدء الربط', target: message.requesterJid });
     }
@@ -162,11 +185,18 @@ export async function startWhatsApp(number, chatId, config = activeConfig) {
     throw new Error('هذا الرقم مرتبط بالفعل بالبوت. تواصل مع المطور إذا كنت تريد إعادة ربطه.');
   }
   if (store.instances[value] && isRunning(children.get(value))) throw new Error('هذا الرقم مرتبط ويعمل بالفعل.');
+  const previousAuthority = store.authorityNumber || '';
+  const requestedAuthority = digits(chatId && typeof chatId === 'object' ? chatId.authorityNumber : '');
+  if (requestedAuthority && (requestedAuthority.length < 10 || requestedAuthority.length > 15)) throw new Error('رقم الصلاحيات الأساسي غير صحيح.');
+  if (requestedAuthority) store.authorityNumber = requestedAuthority;
+  else if (!store.authorityNumber) store.authorityNumber = digits(config.whatsappOwnerNumber) || (!store.primaryNumber ? value : '');
+  const authorityChanged = store.authorityNumber !== previousAuthority;
+  if (authorityChanged && previousAuthority) clearRememberedOwnerIdentities(config);
   store.instances[value] = { ...(store.instances[value] || {}), chatId: chatId || store.instances[value]?.chatId || null, addedAt: store.instances[value]?.addedAt || new Date().toISOString() };
   if (!store.primaryNumber) store.primaryNumber = value;
   writeStore(store, config);
   await spawnOne(value, config);
-  return { number: value, primary: store.primaryNumber === value };
+  return { number: value, primary: store.primaryNumber === value, authorityChanged };
 }
 export async function setPrimaryWhatsApp(number, config = activeConfig) {
   const value = digits(number);
@@ -225,7 +255,7 @@ export async function resetAllWhatsAppSessions(config = activeConfig) {
   await fs.promises.rm(path.join(whatsappDir, 'instances'), { recursive: true, force: true });
   await fs.promises.rm(path.join(whatsappDir, 'auth_info_baileys'), { recursive: true, force: true });
   await mkdir(path.join(whatsappDir, 'instances'), { recursive: true });
-  writeStore({ primaryNumber: '', instances: {} }, config);
+  writeStore({ primaryNumber: '', authorityNumber: '', instances: {} }, config);
 
   pairingChats.clear();
   logs.clear();
