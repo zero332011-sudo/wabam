@@ -11,7 +11,7 @@ import { startCommunityAwards } from './system/communityAwards.js';
 import { startBroadcastReceiver } from './system/broadcast.js';
 import { trackBotMessages } from './system/messageTracker.js';
 import { getText } from './utils/helpers.js';
-import { getDB, getUser, saveDB } from './database/db.js';
+import { getDB, getUser, saveDB, reloadDB } from './database/db.js';
 
 const PAIRING_DELAY_MS = 5_000;
 const PAIRING_RETRY_DELAY_MS = 10_000;
@@ -41,7 +41,7 @@ async function startOnboardingSweep(sock) {
     if (running || (process.env.BOT_ROLE === 'relay' && !force)) return;
     running = true;
     try {
-      const db = getDB();
+      const db = reloadDB();
       const configured = db.communityGroups || {};
       // Scan every group this linked WhatsApp number belongs to. The process manager
       // dispatches the same request to every linked number, so the combined scan covers
