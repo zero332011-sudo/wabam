@@ -99,7 +99,7 @@ async function sendSurahAudio(sock, jid, name, quoted) {
   const wanted = normalize(name);
   const number = surahs.findIndex(([surahName]) => normalize(surahName) === wanted) + 1;
   if (!wanted || number < 1) {
-    await sock.sendMessage(jid, { text: '⚠️ اكتب اسم سورة صحيحًا. مثال: .سوره الفلق' }, { quoted });
+    await sock.sendMessage(jid, { text: '⚠️ اكتب اسم سورة صحيحًا. مثال: .صوت سورة الفاتحة' }, { quoted });
     return true;
   }
   const audioUrl = 'https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/' + number + '.mp3';
@@ -197,7 +197,7 @@ export async function islamicMessage(sock, m, text) {
     await sock.sendMessage(jid, { text: user?.islamicPackage?.active ? details : '🔒 لم تشترك في باقة بعد. اكتب .الباقات أولًا.' }, { quoted: m });
     return true;
   }
-  if (cmd === '.سوره' || cmd === '.سورة') {
+  if (cmd === '.سوره' || cmd === '.سورة' || cmd === '.صوت') {
     const surahName = trimmed.slice(cmd.length).trim();
     if (!surahName) {
       await sock.sendMessage(jid, { text: '🎧 لإرسال التلاوة اكتب اسم السورة بعد الأمر. مثال: .سوره الفلق' }, { quoted: m });
