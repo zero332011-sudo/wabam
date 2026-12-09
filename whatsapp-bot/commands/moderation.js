@@ -18,12 +18,34 @@ export async function moderationCommand(sock,m,text) {
  else if(normalized.startsWith('.تنزيل_مشرف')) cmd='.تنزيل_مشرف';
  else if(/^\.(كتم|كتمل) الجروب(?:\s|$)/.test(normalized)) cmd='.كتم الجروب';
  else if(normalized.startsWith('.فك الجروب')) cmd='.فك الجروب';
- if(normalized==='.منشن') cmd='.منشن';
+ if(normalized.startsWith('.منشن')) cmd='.منشن';
  if(!['.كتم','.فك','.فك_كتم','.فك كتم','.كتم الجروب','.فك الجروب','.طرد','.تنزيل_مشرف','.منشن'].includes(cmd)) return false;
  if(!jid.endsWith('@g.us')) { await sock.sendMessage(jid,{text:'🛡️ هذا الأمر متاح داخل المجموعات فقط.'}); return true; }
  if(cmd==='.تنزيل_مشرف'&&!isDeveloper(sender)) { await sock.sendMessage(jid,{text:'⛔ تنزيل المشرف مخصص لرقم واتساب الأساسي والمطور فقط.'}); return true; }
  if(!await canManage(sock,jid,sender)) { await sock.sendMessage(jid,{text:'⛔ الأمر للمشرفين أو الرتب الإدارية والمطور فقط.'}); return true; }
- if(cmd==='.منشن') { const meta=await sock.groupMetadata(jid),members=[...new Set(meta.participants.map(p=>p.id||p.lid).filter(Boolean))]; await sock.sendMessage(jid,{text:'📢 منشن جماعي لأعضاء المجموعة\n'+members.map(id=>'@'+id.split('@')[0]).join(' '),mentions:members}); return true; }
+ if(cmd==='.منشن') {
+  const args=normalized.split(/\s+/);
+  const count=args[1]&&/^\d+$/.test(args[1])?Number(args[1]):1;
+  if(!Number.isInteger(count)||count<1||count>10){await sock.sendMessage(jid,{text:'⚠️ استخدم رقمًا من 1 إلى 10: .منشن [1-10]'});return true;}
+  let meta;
+  try{meta=await sock.groupMetadata(jid);}catch(error){await sock.sendMessage(jid,{text:'❌ تعذر قراءة أعضاء المجموعة لإرسال المنشن.'});return true;}
+  const selfIds=new Set([sock.user?.id,sock.user?.lid].filter(Boolean));
+  const selfNumbers=new Set([jidNumber(sock.user?.id),jidNumber(sock.user?.lid)].filter(Boolean));
+  const unique=new Map();
+  for(const member of meta.participants||[]){
+   const raw=member.phoneNumber||member.id||member.lid;
+   if(!raw)continue;
+   const candidate=String(raw).includes('@')?String(raw):String(raw).replace(/\D/g,'')+'@s.whatsapp.net';
+   const number=jidNumber(candidate);
+   if(selfIds.has(candidate)||(number&&selfNumbers.has(number)))continue;
+   if(number&&!unique.has(number))unique.set(number,candidate);
+  }
+  const members=[...unique.values()];
+  if(!members.length){await sock.sendMessage(jid,{text:'ℹ️ لا يوجد أعضاء آخرون لمنشنهم.'});return true;}
+  const line=members.map(id=>'@'+jidNumber(id)).join(' ');
+  await sock.sendMessage(jid,{text:'📢 تنبيه جماعي لأعضاء المجموعة\n━━━━━━━━━━━━━━━━\n'+Array(count).fill(line).join('\n'),mentions:members});
+  return true;
+ }
  if(cmd==='.كتم الجروب'||cmd==='.فك الجروب') {
   const mute=cmd==='.كتم الجروب';
   if(mute&&!await isBotAdmin(sock,jid)){await sock.sendMessage(jid,{text:'❌ لازم البوت يكون مشرفًا حتى يستطيع حذف رسائل الأعضاء.'});return true;}
