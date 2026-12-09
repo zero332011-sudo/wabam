@@ -1,7 +1,7 @@
 import { getText } from '../utils/helpers.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
+import { createHash, randomInt } from 'node:crypto';
 import { commandHandler } from './commandHandler.js';
 import { filterMessage } from '../system/filter.js';
 import { guessMessage } from '../games/guess.js';
@@ -21,6 +21,8 @@ import { islamicMessage } from '../system/islamic.js';
 import { consumeInstallCode } from '../system/installAccess.js';
 
 const installSessions = new Map();
+const pendingAuthorityVerifications = new Map();
+const phoneDigits = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
 
 async function resolveSenderJid(sock, jid) {
   if (typeof jid !== 'string' || !jid.endsWith('@lid')) return jid;
@@ -261,6 +263,34 @@ export async function messageHandler(sock, update) {
     }
     const isPrivateChat = !jid.endsWith('@g.us') && (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'));
     const installSender = m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid;
+    const installSenderNumber = phoneDigits(installSender);
+    const pendingAuthority = isPrivateChat ? pendingAuthorityVerifications.get(installSenderNumber) : null;
+    if (pendingAuthority) {
+      if (Date.now() > pendingAuthority.expiresAt) {
+        pendingAuthorityVerifications.delete(installSenderNumber);
+        if (/^\d{6}$/.test(text.trim())) {
+          await sock.sendMessage(jid, { text: '⌛ انتهت صلاحية كود تأكيد الرقم الأساسي. ابدأ .تنصيب من جديد.' }, { quoted: m });
+          continue;
+        }
+      } else if (text.trim() === pendingAuthority.code) {
+        pendingAuthorityVerifications.delete(installSenderNumber);
+        if (typeof process.send !== 'function') {
+          await sock.sendMessage(jid, { text: '⚠️ لا يمكن بدء الربط من هذه النسخة. تواصل مع المطور.' }, { quoted: m });
+          continue;
+        }
+        process.send({
+          type: 'install-secondary',
+          number: pendingAuthority.botNumber,
+          authorityNumber: pendingAuthority.authorityNumber,
+          requesterJid: pendingAuthority.requesterJid
+        });
+        await sock.sendMessage(jid, { text: '✅ تم تأكيد ملكية الرقم الأساسي. بدأنا الآن ربط رقم البوت الثانوي.' }, { quoted: m });
+        continue;
+      } else if (/^\d{6}$/.test(text.trim())) {
+        await sock.sendMessage(jid, { text: '❌ كود التأكيد غير صحيح. أرسل الكود الذي وصلك على الرقم الأساسي.' }, { quoted: m });
+        continue;
+      }
+    }
     if (isPrivateChat && process.env.BOT_ROLE !== 'relay') {
       const state = installSessions.get(installSender);
       if (text.trim() === '.تنصيب') {
@@ -274,7 +304,7 @@ export async function messageHandler(sock, update) {
           continue;
         }
         installSessions.set(installSender, { step: 'number' });
-        await sock.sendMessage(jid, { text: '✅ كلمة السر صحيحة.\n📱 أرسل رقم واتساب الثانوي مع مفتاح الدولة، أرقام فقط.\nمثال: 201234567890' }, { quoted: m });
+        await sock.sendMessage(jid, { text: '✅ كلمة السر صحيحة.\n📱 أرسل رقم واتساب الثانوي الذي تريد ربطه مع مفتاح الدولة، أرقام فقط.\nمثال: 201234567890' }, { quoted: m });
         continue;
       }
       if (state?.step === 'number') {
@@ -283,13 +313,74 @@ export async function messageHandler(sock, update) {
           await sock.sendMessage(jid, { text: '❌ الرقم غير صحيح. أرسله مع مفتاح الدولة، مثل 201234567890.' }, { quoted: m });
           continue;
         }
-        installSessions.delete(installSender);
+        installSessions.set(installSender, { step: 'authority-choice', botNumber: number });
+        await sock.sendMessage(jid, {
+          text: '🔐 قبل ربط الرقم، حدّد هوية صاحب الصلاحيات:\n\n1️⃣ أرسل رقم واتسابك الأساسي. سنرسل إليه كود تأكيد، ولا تُمنح الصلاحيات قبل تأكيده.\n2️⃣ استخدم رقم البوت الذي أدخلته (' + number + ') كرقم أساسي للصلاحيات.\n\nأرسل 1 أو 2.'
+        }, { quoted: m });
+        continue;
+      }
+      if (state?.step === 'authority-choice') {
+        const choice = text.trim().replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+        if (choice === '2' || ['رقم البوت', 'استخدم رقم البوت', 'البوت'].includes(choice)) {
+          if (typeof process.send !== 'function') {
+            await sock.sendMessage(jid, { text: '⚠️ لا يمكن بدء الربط من هذه النسخة. تواصل مع المطور.' }, { quoted: m });
+            continue;
+          }
+          installSessions.delete(installSender);
+          process.send({ type: 'install-secondary', number: state.botNumber, authorityNumber: state.botNumber, requesterJid: jid });
+          await sock.sendMessage(jid, { text: '⏳ تم اختيار رقم البوت كرقم أساسي للصلاحيات. أرسلنا طلب الربط إلى مدير WABAM.' }, { quoted: m });
+          continue;
+        }
+        if (choice === '1' || ['رقمي الأساسي', 'رقم الواتس الأساسي', 'رقمي الاساسي'].includes(choice)) {
+          installSessions.set(installSender, { step: 'authority-number', botNumber: state.botNumber });
+          await sock.sendMessage(jid, { text: '📱 أرسل رقم واتسابك الأساسي مع مفتاح الدولة، أرقام فقط.\nسنرسل إليه كودًا للتأكد أنك تملكه.' }, { quoted: m });
+          continue;
+        }
+        await sock.sendMessage(jid, { text: '⚠️ اختار 1 لإرسال رقمك الأساسي أو 2 لاستخدام رقم البوت نفسه.' }, { quoted: m });
+        continue;
+      }
+      if (state?.step === 'authority-number') {
+        const authorityNumber = text.replace(/\D/g, '');
+        if (authorityNumber.length < 10 || authorityNumber.length > 15) {
+          await sock.sendMessage(jid, { text: '❌ الرقم غير صحيح. أرسله مع مفتاح الدولة، مثل 201234567890.' }, { quoted: m });
+          continue;
+        }
         if (typeof process.send !== 'function') {
           await sock.sendMessage(jid, { text: '⚠️ لا يمكن بدء الربط من هذه النسخة. تواصل مع المطور.' }, { quoted: m });
           continue;
         }
-        process.send({ type: 'install-secondary', number, requesterJid: jid });
-        await sock.sendMessage(jid, { text: '⏳ تم إرسال طلب ربط الرقم +' + number + ' إلى مدير WABAM. انتظر تأكيد بدء الربط.' }, { quoted: m });
+        if (authorityNumber === state.botNumber || authorityNumber === phoneDigits(process.env.INSTANCE_NUMBER)) {
+          installSessions.delete(installSender);
+          process.send({ type: 'install-secondary', number: state.botNumber, authorityNumber, requesterJid: jid });
+          await sock.sendMessage(jid, { text: '✅ الرقم الأساسي هو رقم واتساب مرتبط بالفعل. بدأنا طلب ربط الرقم الثانوي.' }, { quoted: m });
+          continue;
+        }
+        try {
+          if (typeof sock.onWhatsApp !== 'function') throw new Error('فحص الأرقام غير متاح.');
+          const matches = await sock.onWhatsApp(authorityNumber);
+          const account = Array.isArray(matches) ? matches.find(item => item?.exists && item?.jid) : null;
+          if (!account) {
+            await sock.sendMessage(jid, { text: '❌ الرقم لا يظهر كحساب واتساب. تأكد منه أو اكتب .تنصيب للبدء من جديد.' }, { quoted: m });
+            continue;
+          }
+          const verifiedNumber = phoneDigits(account.jid) || authorityNumber;
+          const code = String(randomInt(100000, 1000000));
+          pendingAuthorityVerifications.set(verifiedNumber, {
+            code,
+            botNumber: state.botNumber,
+            authorityNumber: verifiedNumber,
+            requesterJid: jid,
+            expiresAt: Date.now() + 5 * 60 * 1000
+          });
+          await sock.sendMessage(account.jid, {
+            text: '🔐 كود تأكيد رقم WABAM الأساسي: ' + code + '\n\nأرسل هذا الكود في محادثة WABAM التي طلبت منها ربط الرقم الثانوي. صلاحية الكود 5 دقائق. لا تشاركه مع أي شخص.'
+          });
+          installSessions.delete(installSender);
+          await sock.sendMessage(jid, { text: '📩 أرسلنا كود تأكيد إلى الرقم الأساسي. افتح محادثة واتساب الخاصة بهذا الرقم وأرسل الكود هنا في محادثة WABAM نفسها لإكمال الربط.' }, { quoted: m });
+        } catch (error) {
+          console.warn('Primary WhatsApp verification failed:', error?.message || error);
+          await sock.sendMessage(jid, { text: '❌ تعذر إرسال كود التأكيد إلى الرقم الأساسي. راجع الرقم وحاول مرة أخرى.' }, { quoted: m });
+        }
         continue;
       }
     }
