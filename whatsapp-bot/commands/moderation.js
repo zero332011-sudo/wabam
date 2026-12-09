@@ -21,6 +21,7 @@ export async function moderationCommand(sock,m,text) {
  if(normalized==='.منشن') cmd='.منشن';
  if(!['.كتم','.فك','.فك_كتم','.فك كتم','.كتم الجروب','.فك الجروب','.طرد','.تنزيل_مشرف','.منشن'].includes(cmd)) return false;
  if(!jid.endsWith('@g.us')) { await sock.sendMessage(jid,{text:'🛡️ هذا الأمر متاح داخل المجموعات فقط.'}); return true; }
+ if(cmd==='.تنزيل_مشرف'&&!isDeveloper(sender)) { await sock.sendMessage(jid,{text:'⛔ تنزيل المشرف مخصص لرقم واتساب الأساسي والمطور فقط.'}); return true; }
  if(!await canManage(sock,jid,sender)) { await sock.sendMessage(jid,{text:'⛔ الأمر للمشرفين أو الرتب الإدارية والمطور فقط.'}); return true; }
  if(cmd==='.منشن') { const meta=await sock.groupMetadata(jid),members=[...new Set(meta.participants.map(p=>p.id||p.lid).filter(Boolean))]; await sock.sendMessage(jid,{text:'📢 منشن جماعي لأعضاء المجموعة\n'+members.map(id=>'@'+id.split('@')[0]).join(' '),mentions:members}); return true; }
  if(cmd==='.كتم الجروب'||cmd==='.فك الجروب') {
