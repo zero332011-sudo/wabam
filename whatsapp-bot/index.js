@@ -69,8 +69,12 @@ async function startOnboardingSweep(sock) {
           primaryMemberNumbers = new Set((primaryMeta.participants || []).flatMap(member =>
             [member.id, member.lid, member.phoneNumber].filter(Boolean).map(onboardingNumber).filter(Boolean)
           ));
+          db.onboardingGroupMembers ||= {};
+          db.onboardingGroupMembers[configured.primary.id] = [...primaryMemberNumbers];
+          saveDB(db);
         } catch (error) {
-          console.warn('Onboarding sweep could not inspect primary group:', error?.message || error);
+          primaryMemberNumbers = new Set(db.onboardingGroupMembers?.[configured.primary.id] || []);
+          console.warn('Onboarding sweep used saved primary membership snapshot:', error?.message || error);
         }
       }
       let botPicture = null;
@@ -88,6 +92,15 @@ async function startOnboardingSweep(sock) {
         catch (error) {
           console.warn('Onboarding scan could not fetch group ' + group.id + ':', error?.message || error);
           continue;
+        }
+
+        if (group.id === configured.primary?.id) {
+          db.onboardingGroupMembers ||= {};
+          db.onboardingGroupMembers[group.id] = (metadata.participants || []).flatMap(member =>
+            [member.id, member.lid, member.phoneNumber].filter(Boolean).map(onboardingNumber).filter(Boolean)
+          );
+          saveDB(db);
+          primaryMemberNumbers = new Set(db.onboardingGroupMembers[group.id]);
         }
 
         db.welcomeProfiles ||= {};
@@ -126,7 +139,17 @@ async function startOnboardingSweep(sock) {
           if (profile?.profilePhotoPath) {
             try { await fs.access(profile.profilePhotoPath); hasPhoto = true; } catch {}
           }
-          if (hasNickname) continue;
+          if (hasNickname) {
+            if (group.id === configured.welcome?.id && configured.primary?.link) {
+              db.onboardingInvites ||= {};
+              if (!db.onboardingInvites[memberFingerprint]) {
+                await sock.sendMessage(group.id, { text: '🔗 @' + String(resolved || memberKey).split('@')[0].split(':')[0] + ' رابط الجروب الأساسي: ' + configured.primary.link, mentions: [resolved || memberKey] });
+                db.onboardingInvites[memberFingerprint] = now;
+                saveDB(db);
+              }
+            }
+            continue;
+          }
           seenMembers.add(memberFingerprint);
 
           const memberKey = aliases.find(id => id.endsWith('@s.whatsapp.net')) || aliases[0];
@@ -497,7 +520,7 @@ async function startBot() {
             if (savedProfile?.profilePhotoPath) {
               try { await fs.access(savedProfile.profilePhotoPath); primaryPhotoExists = true; } catch {}
             }
-            const primaryProfileComplete = Boolean(savedProfile?.nickname && savedProfile.nickname !== 'عضو جديد' && primaryPhotoExists);
+            const primaryProfileComplete = Boolean(savedProfile?.nickname && savedProfile.nickname !== 'عضو جديد');
             if (db.communityGroups?.welcome?.id && db.communityGroups.welcome.id !== groupJid) {
               try {
                 const receptionMeta = await sock.groupMetadata(db.communityGroups.welcome.id);
@@ -539,8 +562,8 @@ async function startBot() {
               const formText = [
                 '📋 استمارة استكمال بيانات العضوية في الجروب الأساسي',
                 '🏷️ أرسل لقبك في رسالة منفصلة.',
-                '🖼️ أرسل صورتك الشخصية كصورة عادية.',
-                '✅ بعد إرسال الاثنين، اكتب .تم بالرد على الصورة أو في رسالة منفصلة لتأكيد التسجيل.'
+                '🖼️ صورة واتساب الشخصية اختيارية وسيحاول البوت جلبها تلقائيًا.',
+                '✅ بعد إرسال اللقب اكتب .تم لتأكيد التسجيل.'
               ].join('\n');
               try {
                 const botJid = sock.user?.id || sock.user?.lid;
@@ -618,9 +641,9 @@ async function startBot() {
           const hasSavedNickname = savedNickname.length > 0 && savedNickname !== 'عضو جديد';
           let savedPhotoExists = false;
           if (savedProfile?.profilePhotoPath) { try { await fs.access(savedProfile.profilePhotoPath); savedPhotoExists = true; } catch {} }
-          if (hasSavedNickname && savedPhotoExists) {
+          if (hasSavedNickname) {
             await sock.sendMessage(groupJid, {
-              text: '🌌 أهلاً بعودتك يا ' + savedProfile.nickname + ' @' + String(mentionJid).split('@')[0].split(':')[0] + '! بياناتك محفوظة، ورابط الجروب الأساسي موجود في رسالة الخاص.',
+              text: '🌌 أهلاً بعودتك يا ' + savedProfile.nickname + ' @' + String(mentionJid).split('@')[0].split(':')[0] + '! بياناتك محفوظة.\\n🔗 رابط الجروب الأساسي: ' + (db.communityGroups?.primary?.link || 'لم يحدد المطور الرابط بعد.'),
               mentions: [mentionJid]
             });
             continue;
@@ -682,7 +705,7 @@ async function startBot() {
           startPrayerSystem(sock);
         }
         if (process.env.BOT_ROLE !== 'relay' && !stopCommunityAwards) stopCommunityAwards = startCommunityAwards(sock);
-        if (process.env.BOT_ROLE !== 'relay' && !stopOnboardingSweep) stopOnboardingSweep = await startOnboardingSweep(sock);
+        if (!stopOnboardingSweep) stopOnboardingSweep = await startOnboardingSweep(sock);
       }
 
       if (connection === 'close') {
