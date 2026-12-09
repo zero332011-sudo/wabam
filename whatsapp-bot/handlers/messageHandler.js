@@ -129,6 +129,20 @@ export async function messageHandler(sock, update) {
           changed = true;
         }
 
+        if (!isConfirm && ['ابدأ', 'ابدا', 'start'].includes(text.trim().toLocaleLowerCase('ar'))) {
+          const phone = pending.phoneNumber || senderNumber(onboardingSender);
+          await sock.sendMessage(jid, { text: [
+            '🌌 WABAM — استمارة تسجيل اللقب',
+            '🔢 رقم العضو: ' + phone,
+            '',
+            '🏷️ أرسل لقبك في رسالة منفصلة.',
+            '🖼️ الصورة اختيارية.',
+            'ثم اكتب .تم لتأكيد اللقب.',
+            'لن تتم إزالتك من جروب الاستقبال قبل دخولك الجروب الأساسي.'
+          ].join('\n') });
+          continue;
+        }
+
         if (confirmNickname) {
           pending.nickname = confirmNickname.slice(0, 40);
           changed = true;
