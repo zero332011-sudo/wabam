@@ -200,7 +200,7 @@ export async function islamicMessage(sock, m, text) {
   if (cmd === '.سوره' || cmd === '.سورة' || cmd === '.صوت') {
     const surahName = trimmed.slice(cmd.length).trim();
     if (!surahName) {
-      await sock.sendMessage(jid, { text: '🎧 لإرسال التلاوة اكتب اسم السورة بعد الأمر. مثال: .سوره الفلق' }, { quoted: m });
+      await sock.sendMessage(jid, { text: '🎧 لإرسال التلاوة اكتب اسم السورة بعد الأمر. مثال: .صوت سورة الفاتحة' }, { quoted: m });
       return true;
     }
     return sendSurahAudio(sock, jid, surahName, m);
