@@ -141,7 +141,11 @@ async function spawnOne(number, config) {
     }
     if (message?.type === 'verify-all-groups') {
       verificationQueue = verificationQueue.then(async () => {
-        for (const linkedChild of children.values()) {
+        const primaryNumber = readStore(config).primaryNumber;
+        const orderedChildren = [...children.entries()].sort(([a], [b]) =>
+          Number(b === primaryNumber) - Number(a === primaryNumber)
+        );
+        for (const [, linkedChild] of orderedChildren) {
           if (!isRunning(linkedChild) || !linkedChild.connected) continue;
           const requestId = String(++verificationSequence);
           await new Promise(resolve => {
