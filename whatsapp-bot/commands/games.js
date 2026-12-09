@@ -11,7 +11,7 @@ export async function gamesCommand(sock, m, text) {
   const cmd = parts[0];
   const trimmed = text.trim();
   if (trimmed === '.اكس اوه' || trimmed.startsWith('.اكس اوه ')) return startXO(sock, m, getTargetJid(m));
-  if (cmd === '.الجاسوس') return startSpy(sock, m);
+  if (cmd === '.بكاسا' || cmd === '.الجاسوس') return startSpy(sock, m);
   if (cmd === '.شطرنج') return startChess(sock, m, getTargetJid(m));
   if (cmd === '.لودو') return startLudo(sock, m, getMentioned(m));
   if (cmd === '.يوغي' || cmd === '.مبارزة') return startDuel(sock, m, getTargetJid(m));
