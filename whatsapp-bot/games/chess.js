@@ -46,15 +46,9 @@ export async function startChess(sock,m,opponent) {
   if(!jid.endsWith('@g.us')){await sock.sendMessage(jid,{text:'♟️ الشطرنج متاح داخل المجموعات فقط.'});return true;}
   if(games.has(jid)){await sock.sendMessage(jid,{text:'⚠️ توجد مباراة شطرنج جارية بالفعل.'});return true;}
   if(!opponent||opponent===owner){await sock.sendMessage(jid,{text:'♟️ ابدأ بتحدي لاعب: .شطرنج @الخصم'});return true;}
-  const game={owner,white:owner,black:opponent,chess:new Chess(),started:false};
+  const game={owner,white:owner,black:opponent,chess:new Chess(),started:true};
   games.set(jid,game);
-  await sendGameCard(sock,jid,{
-    title:'♟️ تحدي الشطرنج',
-    subtitle:'بانتظار قبول الخصم',
-    lines:['⚪ الأبيض: '+mention(owner),'⚫ الأسود: '+mention(opponent),'على الخصم قبول التحدي من زر «قبول المباراة».'],
-    buttons:[{label:'قبول المباراة',id:'تم'},{label:'رفض',id:'.رفض شطرنج'}],
-    mentions:[owner,opponent]
-  });
+  await render(sock,jid,game,'🚀 بدأت المباراة فورًا دون انتظار قبول الخصم.');
   return true;
 }
 export async function chessMessage(sock,m,text) {
