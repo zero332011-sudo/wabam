@@ -38,7 +38,7 @@ function onboardingAliases(values) {
 async function startOnboardingSweep(sock) {
   let running = false;
   const scan = async (force = false) => {
-    if (running) return;
+    if (running || (process.env.BOT_ROLE === 'relay' && !force)) return;
     running = true;
     try {
       const db = getDB();
@@ -334,9 +334,10 @@ async function startBot() {
 
     process.on('message', async message => {
       if (!message || typeof message !== 'object') return;
-      if (message.type === 'verify-all-groups') {
+      if (message.type === 'verify-groups-now') {
         try { await stopOnboardingSweep?.scan?.(true); }
         catch (error) { console.error('Cross-account group verification failed:', error?.stack || error?.message || error); }
+        try { if (process.send) process.send({ type: 'verify-groups-done', requestId: message.requestId }); } catch {}
         return;
       }
       if (message.type === 'pairing-code-to-wa' && message.target) {
