@@ -141,6 +141,7 @@ async function spawnOne(number, config) {
         const timer = setTimeout(async () => {
           const existing = Object.keys(readStore(config).instances).filter(item => item !== result.number);
           await Promise.all(existing.map(stopOne));
+          clearRememberedOwnerIdentities(config);
           for (const item of existing) await spawnOne(item, config);
         }, 10000);
         timer.unref();
