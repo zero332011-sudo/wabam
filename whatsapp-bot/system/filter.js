@@ -84,16 +84,15 @@ export async function filterMessage(sock, m, text) {
   if (!jid.endsWith('@g.us') || isDeveloper(sender)) return false;
   if (isMuted(sender, jid)) return true;
 
-  // المشرفون مستثنون من فلتر الروابط والشتائم.
-  if (await isGroupAdmin(sock, jid, sender)) return false;
-
-  if (LINK_PATTERN.test(String(text || ''))) return handleLink(sock, m, jid, sender);
-
+  const hasLink = LINK_PATTERN.test(String(text || ''));
   const db = getDB(), tokens = normalizedTokens(text), compact = tokens.join('');
   const blocked = [...DEFAULT_BLOCKED_WORDS, ...(db.blockedWords || [])].map(normalize).filter(Boolean);
   const badWord = blocked.some(word => word.length <= 3 ? tokens.includes(word) : compact.includes(word));
   const badEmoji = (db.blockedEmojis || []).some(e => e && String(text || '').includes(e));
-  if (!badWord && !badEmoji) return false;
+  if (!hasLink && !badWord && !badEmoji) return false;
+  // افحص صلاحية المشرف فقط عند وجود مخالفة محتملة لتجنب طلب بيانات المجموعة مع كل رسالة.
+  if (await isGroupAdmin(sock, jid, sender)) return false;
+  if (hasLink) return handleLink(sock, m, jid, sender);
 
   // احذف رسالة الشتيمة أولًا، ثم طبّق نظام الإنذارات والكتم الحالي.
   try {
