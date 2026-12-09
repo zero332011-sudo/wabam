@@ -219,32 +219,16 @@ export async function messageHandler(sock, update) {
           for (const alias of aliases) delete onboardingDB.welcomeProfiles[alias];
           saveDB(onboardingDB);
 
-          await sock.sendMessage(jid, {
+          const primary = onboardingDB.communityGroups?.primary;
+          const groupLink = !completedInPrimary && primary?.link
+            ? '\\n🔗 رابط الجروب الأساسي: ' + primary.link
+            : '';
+          await sock.sendMessage(isGroupChat ? jid : (pending.groupJid || jid), {
             text: completedInPrimary
               ? '🎉 تم تأكيد لقبك وتسجيلك في الجروب الأساسي يا @' + onboardingSender.split('@')[0].split(':')[0] + '.'
-              : '✅ تم حفظ لقبك يا @' + onboardingSender.split('@')[0].split(':')[0] + '. افتح الخاص لاستلام رابط الجروب الأساسي.',
+              : '✅ تم حفظ لقبك يا @' + onboardingSender.split('@')[0].split(':')[0] + '. بعد دخولك الجروب الأساسي سيتم إخراجك من الاستقبال تلقائيًا.' + groupLink,
             mentions: [onboardingSender]
           });
-
-          if (!completedInPrimary) {
-            const primary = onboardingDB.communityGroups?.primary;
-            const privateText = [
-              '🌌 أهلًا بك في WABAM!',
-              '',
-              '✅ تم استلام استمارة الانضمام وحفظ اللقب والصورة.',
-              '⏳ التسجيل النهائي يتم بعد دخول الجروب الأساسي.',
-              '',
-              '⭐ رابط الجروب الأساسي:',
-              primary ? (primary.name + '\n' + primary.link) : 'لم يحدد المطور رابط الجروب الأساسي بعد.',
-              '',
-              '🌠 بعد دخولك الجروب الأساسي سيتم إزالتك من جروب الاستقبال تلقائيًا.'
-            ].join('\n');
-            try { await sock.sendMessage(isGroupChat ? (m.key.remoteJidAlt || onboardingSender) : jid, { text: privateText }); }
-            catch (error) {
-              console.warn('Welcome private link could not be delivered:', error?.message || error);
-              await sock.sendMessage(jid, { text: '📩 ابعت رسالة خاصة للبوت حتى نقدر نرسل لك رابط الجروب الأساسي.', mentions: [onboardingSender] });
-            }
-          }
           continue;
         }
 
