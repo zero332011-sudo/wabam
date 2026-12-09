@@ -22,9 +22,8 @@ function normalize(data = {}) {
   const { aiConversations: _legacyAiConversations, aiUsage: _legacyAiUsage, blockedStickers: _oldBlockedStickers, stickerArchive: _oldStickerArchive, newsletterArchive: _oldNewsletterArchive, newsletterRegistry: _oldNewsletterRegistry, relayGroups: _oldRelayGroups, ...safeData } = data;
   const users = data.users || {};
   const groups = data.groups || {};
-  for (const group of Object.values(groups)) {
-    if (group && typeof group === 'object') delete group.aiEnabled;
-  }
+  // Preserve group.aiEnabled: it is the persisted on/off switch for WABAM AI.
+  // Removing it here caused every saveDB()/normalization pass to silently disable AI.
   // ترحيل الرتب القديمة من نظام 20 رتبة إلى نظام 50 رتبة مع الحفاظ على ترتيب الأعضاء.
   if (Number(data.schemaVersion || 1) < 2) {
     for (const user of Object.values(users)) {
@@ -46,7 +45,7 @@ function normalize(data = {}) {
     users, groups,
     developers: data.developers || [], ownerJids: data.ownerJids || [],
     botName: data.botName || '', messageStats: data.messageStats || {}, welcomedPrivate: data.welcomedPrivate || [],
-    packageInvites: data.packageInvites || {},
+    packageInvites: data.packageInvites || [],
     communityAwards: { ...base.communityAwards, ...(data.communityAwards || {}) },
     muted: data.muted || {}, anime: data.anime || {}, games: data.games || {},
     blockedWords: data.blockedWords || [], blockedEmojis: data.blockedEmojis || [],
