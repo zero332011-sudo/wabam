@@ -37,18 +37,16 @@ export async function startDuel(sock,m,target){
  if(!jid.endsWith('@g.us')){await sock.sendMessage(jid,{text:'🃏 المبارزة متاحة داخل المجموعات فقط.'});return true;}
  if(games.has(jid)){await sock.sendMessage(jid,{text:'⚠️ توجد مبارزة جارية.'});return true;}
  if(!target||target===owner){await sock.sendMessage(jid,{text:'🃏 تحدَّ لاعبًا: .يوغي @الخصم'});return true;}
- const g={owner,players:[owner,target],turn:0,lp:{[owner]:4000,[target]:4000},deck:{[owner]:deck(),[target]:deck()},hand:{[owner]:[],[target]:[]},field:{[owner]:null,[target]:null},summoned:false,attacked:false,firstTurn:true,started:false};
+ const g={owner,players:[owner,target],turn:0,lp:{[owner]:4000,[target]:4000},deck:{[owner]:deck(),[target]:deck()},hand:{[owner]:[],[target]:[]},field:{[owner]:null,[target]:null},summoned:false,attacked:false,firstTurn:true,started:true};
  for(const p of g.players)for(let i=0;i<5;i++)g.hand[p].push(g.deck[p].pop());
  games.set(jid,g);
- await sendGameCard(sock,jid,{title:'🃏 تحدي المبارزة',subtitle:'نظام أوراق أصلي مبسط من WABAM',lines:[mention(owner)+' ضد '+mention(target),'4000 نقطة حياة لكل لاعب.','الخصم يضغط قبول المبارزة للبدء.'],buttons:[{label:'قبول المبارزة',id:'تم'},{label:'رفض',id:'.رفض يوغي'}],mentions:g.players});
+ await render(sock,jid,g,'🚀 بدأت المبارزة فورًا دون انتظار قبول الخصم. ابدأ يا '+mention(owner));
  return true;
 }
 export async function duelMessage(sock,m,text){
  const jid=m.key.remoteJid,g=games.get(jid),who=m.key.participant||jid;
  if(!g||!text)return false;
  const cmd=text.trim();
- if(cmd==='.رفض يوغي'&&!g.started&&who===g.players[1]){games.delete(jid);await sock.sendMessage(jid,{text:'تم رفض المبارزة.'});return true;}
- if(cmd==='تم'&&!g.started&&who===g.players[1]){g.started=true;await render(sock,jid,g,'ابدأ يا '+mention(g.players[0]));return true;}
  if(!g.started||!g.players.includes(who))return false;
  if(cmd==='.يدي'){await sendGameCard(sock,jid,{title:'🃏 أوراقك',subtitle:'اختار ورقة من القائمة',lines:g.hand[who].map((c,i)=>(i+1)+'. '+c[0]+' — ⚔️'+c[1]+' / 🛡️'+c[2]),options:g.hand[who].map((c,i)=>({title:c[0],description:'⚔️ '+c[1]+' / 🛡️ '+c[2],id:'.استدعاء '+(i+1)}))});return true;}
  if(who!==g.players[g.turn])return true;
