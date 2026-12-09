@@ -1,6 +1,7 @@
-import { getDB } from '../database/db.js';
+import { getDB, saveDB } from '../database/db.js';
 import { isDeveloper } from '../utils/permissions.js';
 import { addWarning, isMuted } from './warnings.js';
+import { jidNumber } from '../utils/helpers.js';
 
 const DEFAULT_BLOCKED_WORDS = [
   'كسمك','كس امك','كسم امك','كسختك','كس اختك','ابن المتناكة','ابن المتناكه',
@@ -9,6 +10,8 @@ const DEFAULT_BLOCKED_WORDS = [
   'منيوك','منيوكه','طيز','زب','كس','نيك','احا','خرا','وسخ',
   'يا غبي','غبي','حمار','حقير','تافه','قذر','يا فاشل','فاشل','اهبل','متخلف','يا كذاب','كذاب'
 ];
+const LINK_PATTERN = /(?:https?:\/\/|www\.|(?:wa\.me|chat\.whatsapp\.com|whatsapp\.com\/(?:channel|invite)|t\.me|telegram\.me|discord\.gg|discord\.com\/invite|bit\.ly|tinyurl\.com)\b|\b[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:com|net|org|info|biz|io|gg|me|co|app|dev|xyz|site|online|store|link|ly|eg|uk|us|tv|tech|ai)(?:[/:?#][^\s]*)?)/i;
+
 const normalize = value => String(value || '').toLowerCase().normalize('NFKC')
   .replace(/[أإآ]/g, 'ا').replace(/ة/g, 'ه').replace(/ى/g, 'ي')
   .replace(/[ًٌٍَُِّْـ]/g, '').replace(/[\u200B-\u200F\uFEFF]/g, '')
@@ -21,16 +24,77 @@ function normalizedTokens(value) {
     .split(/[^\p{L}\p{N}]+/u).map(normalize).filter(Boolean);
 }
 
+async function isGroupAdmin(sock, jid, memberJid) {
+  try {
+    const meta = await sock.groupMetadata(jid);
+    const number = jidNumber(memberJid);
+    return (meta.participants || []).some(p =>
+      [p.id, p.lid, p.phoneNumber].some(id => id && (id === memberJid || (number && jidNumber(id) === number))) &&
+      ['admin', 'superadmin'].includes(p.admin)
+    );
+  } catch (error) {
+    console.warn('تعذر التحقق من صلاحية العضو أثناء فلتر الروابط:', error?.message || error);
+    return false;
+  }
+}
+
+async function handleLink(sock, m, jid, sender) {
+  try {
+    await sock.sendMessage(jid, { delete: m.key });
+  } catch (error) {
+    console.error('تعذر حذف الرابط؛ تأكد أن البوت مشرف:', error?.message || error);
+  }
+
+  const db = getDB();
+  db.groups[jid] ||= {};
+  const group = db.groups[jid];
+  group.linkWarnings ||= {};
+  const count = Math.min(3, Number(group.linkWarnings[sender] || 0) + 1);
+  group.linkWarnings[sender] = count;
+  saveDB(db);
+
+  if (count < 3) {
+    await sock.sendMessage(jid, {
+      text: `🔗 ممنوع إرسال الروابط في المجموعة يا @${sender.split('@')[0]}.\n⚠️ الإنذار ${count}/3 — الإنذار الثالث يؤدي إلى الطرد.`,
+      mentions: [sender]
+    }, { quoted: m });
+    return true;
+  }
+
+  try {
+    await sock.groupParticipantsUpdate(jid, [sender], 'remove');
+    delete group.linkWarnings[sender];
+    saveDB(db);
+    await sock.sendMessage(jid, {
+      text: `🚪 تم طرد @${sender.split('@')[0]} بعد 3 إنذارات بسبب إرسال الروابط.`,
+      mentions: [sender]
+    });
+  } catch (error) {
+    console.error('تعذر طرد عضو بعد 3 إنذارات روابط؛ تأكد أن البوت مشرف:', error?.message || error);
+    await sock.sendMessage(jid, {
+      text: `⛔ @${sender.split('@')[0]} وصل إلى 3/3 إنذارات روابط، لكن لم أستطع طرده. لازم يكون البوت مشرفًا. سيظل الإنذار الثالث محفوظًا وسأعيد محاولة الطرد عند تكرار المخالفة.`,
+      mentions: [sender]
+    });
+  }
+  return true;
+}
+
 export async function filterMessage(sock, m, text) {
   const jid = m.key.remoteJid, sender = m.key.participant || jid;
   if (!jid.endsWith('@g.us') || isDeveloper(sender)) return false;
   if (isMuted(sender, jid)) return true;
+
+  const hasLink = LINK_PATTERN.test(String(text || ''));
   const db = getDB(), tokens = normalizedTokens(text), compact = tokens.join('');
   const blocked = [...DEFAULT_BLOCKED_WORDS, ...(db.blockedWords || [])].map(normalize).filter(Boolean);
   const badWord = blocked.some(word => word.length <= 3 ? tokens.includes(word) : compact.includes(word));
   const badEmoji = (db.blockedEmojis || []).some(e => e && String(text || '').includes(e));
-  if (!badWord && !badEmoji) return false;
-  // احذف الرسالة المخالفة أولًا، ثم أرسل تنبيهًا في المجموعة مع منشن العضو وردًّا على رسالته.
+  if (!hasLink && !badWord && !badEmoji) return false;
+  // افحص صلاحية المشرف فقط عند وجود مخالفة محتملة لتجنب طلب بيانات المجموعة مع كل رسالة.
+  if (await isGroupAdmin(sock, jid, sender)) return false;
+  if (hasLink) return handleLink(sock, m, jid, sender);
+
+  // احذف رسالة الشتيمة أولًا، ثم طبّق نظام الإنذارات والكتم الحالي.
   try {
     await sock.sendMessage(jid, { delete: m.key });
   } catch (error) {
