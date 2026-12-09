@@ -22,7 +22,8 @@
 ## الإعداد
 1. استخدم Node.js 20 أو أحدث واستضافة تدعم العمليات الفرعية والتخزين الدائم.
 2. اضبط `BOT_TOKEN` و`OWNER_TELEGRAM_ID` و`WA_OWNER_NUMBER` و`WABAM_DATA_DIR` في Environment Variables.
-3. نفّذ `npm install` ثم `npm start` من جذر المشروع.
-4. افتح Telegram وأرسل `/start` لعرض زر الأنمي فقط. المالك يفتح `/admin` لإدارة الأنمي والأقسام والحلقات.
+3. لتفعيل زر «تحديث الاستضافة» في لوحة أدمن تيليجرام على FadeHost، أضف `FADEHOST_TOKEN` و`FADEHOST_APP_ID` إلى Environment Variables. أنشئ الرمز من Profile → AI access بصلاحية Read and manage، واستخدم معرّف التطبيق أو اسمه كما يظهر في FadeHost. لا تضع الرمز في GitHub أو رسائل تيليجرام.
+4. نفّذ `npm install` ثم `npm start` من جذر المشروع.
+5. افتح Telegram وأرسل `/start` لعرض زر الأنمي فقط. المالك يفتح `/admin` لإدارة الأنمي والأقسام والحلقات.
 
 **مهم:** لا ترفع `.env` أو جلسة WhatsApp أو قاعدة البيانات أو رموز الربط إلى GitHub.
