@@ -476,7 +476,8 @@ async function startBot() {
               [member.id, member.lid, member.phoneNumber].filter(Boolean).map(numberKey).filter(Boolean)
             ));
           } catch (error) {
-            console.warn('Could not check primary membership for reception newcomer:', error?.message || error);
+            primaryMemberNumbers = new Set(db.onboardingGroupMembers?.[primaryGroupId] || []);
+            console.warn('Reception join used saved primary membership snapshot:', error?.message || error);
           }
         }
 
