@@ -11,9 +11,11 @@ import { marriageCommand } from '../system/marriage.js';
 import { createBroadcast } from '../system/broadcast.js';
 import { isDeveloper } from '../utils/permissions.js';
 import { islamicMessage } from '../system/islamic.js';
+import { aiCommand, aiMessage } from '../system/ai.js';
 
 export async function commandHandler(sock, m, text) {
   if (!text.startsWith('.')) {
+    if (await aiMessage(sock, m, text)) return true;
     if (await groupFeaturesCommand(sock, m, text)) return true;
     return false;
   }
@@ -55,6 +57,7 @@ export async function commandHandler(sock, m, text) {
   }
 
   if (await islamicMessage(sock, m, text)) return true;
+  if (await aiCommand(sock, m, text)) return true;
 
   const handlers = [
     () => adminCommand(sock, m, text),

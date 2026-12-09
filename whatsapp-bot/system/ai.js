@@ -1,0 +1,179 @@
+import { getDB, saveDB } from '../database/db.js';
+import { isDeveloper } from '../utils/permissions.js';
+
+const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
+const API_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
+const groupCooldowns = new Map();
+const COOLDOWN_MS = 12_000;
+
+function getOutputText(data) {
+  const chunks = [];
+  const citations = [];
+  for (const step of data?.steps || []) {
+    if (step?.type !== 'model_output') continue;
+    for (const item of step.content || []) {
+      if (item?.type !== 'text' || !item.text) continue;
+      chunks.push(item.text);
+      for (const annotation of item.annotations || []) {
+        if (annotation?.type === 'url_citation' && annotation.url) {
+          citations.push({ title: annotation.title || annotation.url, url: annotation.url });
+        }
+      }
+    }
+  }
+  const unique = [...new Map(citations.map(item => [item.url, item])).values()].slice(0, 5);
+  return { text: chunks.join('\n').trim(), citations: unique };
+}
+
+async function askGemini(prompt, useSearch = false) {
+  const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) throw new Error('GEMINI_API_KEY_MISSING');
+
+  const response = await fetch(API_URL, {
+    method: 'POST',
+    headers: {
+      'Content-Type': 'application/json',
+      'x-goog-api-key': apiKey
+    },
+    body: JSON.stringify({
+      model: MODEL,
+      store: false,
+      input: [
+        {
+          type: 'user_input',
+          content: [{
+            type: 'text',
+            text: [
+              'أنت مساعد WABAM داخل مجموعة واتساب. أجب بالعربية الواضحة وباختصار مفيد.',
+              'التزم بالمحتوى المناسب للمراهقين والعائلات. لا تقدم تعليمات مؤذية أو خطرة أو محتوى جنسيًا صريحًا.',
+              'إذا لم تكن متأكدًا فقل ذلك بوضوح، ولا تخترع معلومات أو مصادر.',
+              prompt
+            ].join('\n\n')
+          }]
+        }
+      ],
+      ...(useSearch ? { tools: [{ type: 'google_search' }] } : {})
+    }),
+    signal: AbortSignal.timeout(45_000)
+  });
+
+  const data = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    const message = data?.error?.message || ('HTTP ' + response.status);
+    throw new Error('GEMINI_API_ERROR: ' + message);
+  }
+  const result = getOutputText(data);
+  if (!result.text) throw new Error('GEMINI_EMPTY_RESPONSE');
+  return result;
+}
+
+function formatReply(result) {
+  const sources = result.citations.length
+    ? '\n\n🔎 المصادر:\n' + result.citations.map((item, index) => (index + 1) + '. ' + item.title + '\n' + item.url).join('\n')
+    : '';
+  return ('🌌 WABAM AI\n\n' + result.text + sources).slice(0, 6500);
+}
+
+async function sendAI(sock, jid, prompt, useSearch, quoted) {
+  try {
+    await sock.sendMessage(jid, { text: useSearch ? '🔎 جاري البحث وتجهيز الإجابة...' : '🤖 جاري التفكير...' }, quoted ? { quoted } : {});
+    const result = await askGemini(prompt, useSearch);
+    await sock.sendMessage(jid, { text: formatReply(result) }, quoted ? { quoted } : {});
+  } catch (error) {
+    console.error('WABAM Gemini:', error?.stack || error?.message || error);
+    const message = error?.message === 'GEMINI_API_KEY_MISSING'
+      ? '⚠️ مفتاح Gemini غير مضبوط. أضف GEMINI_API_KEY في Environment Variables على FadeHost ثم أعد تشغيل السيرفر.'
+      : error?.message?.startsWith('GEMINI_API_ERROR:')
+        ? '❌ Gemini رفض الطلب: ' + error.message.replace('GEMINI_API_ERROR: ', '').slice(0, 350)
+        : '❌ تعذر الحصول على رد من الذكاء الاصطناعي الآن. حاول لاحقًا.';
+    await sock.sendMessage(jid, { text: message }, quoted ? { quoted } : {});
+  }
+}
+
+export async function aiCommand(sock, m, text) {
+  const jid = m.key.remoteJid;
+  const sender = m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid;
+  const trimmed = text.trim();
+
+  if (trimmed.startsWith('.ذكاء')) {
+    if (!jid.endsWith('@g.us')) {
+      await sock.sendMessage(jid, { text: '🤖 إعداد الذكاء الاصطناعي متاح داخل المجموعات فقط.' }, { quoted: m });
+      return true;
+    }
+    const action = trimmed.slice('.ذكاء'.length).trim();
+    const db = getDB();
+    db.groups ||= {};
+    db.groups[jid] ||= {};
+    if (action === 'تشغيل' || action === 'تفعيل') {
+      if (!isDeveloper(sender)) {
+        await sock.sendMessage(jid, { text: '⛔ تشغيل وضع الذكاء الاصطناعي للمطور فقط؛ لتجنب استهلاك رصيد API دون إذن.' }, { quoted: m });
+        return true;
+      }
+      if (!process.env.GEMINI_API_KEY) {
+        await sock.sendMessage(jid, { text: '⚠️ أضف GEMINI_API_KEY في Environment Variables على FadeHost أولًا.' }, { quoted: m });
+        return true;
+      }
+      db.groups[jid].aiEnabled = true;
+      saveDB(db);
+      await sock.sendMessage(jid, { text: '✅ تم تشغيل WABAM AI في هذه المجموعة. سيرد على الرسائل العادية، ويمكنك استخدام .ذكاء إيقاف لإيقافه.' }, { quoted: m });
+      return true;
+    }
+    if (action === 'إيقاف' || action === 'ايقاف' || action === 'تعطيل') {
+      if (!isDeveloper(sender)) {
+        await sock.sendMessage(jid, { text: '⛔ إيقاف وضع الذكاء الاصطناعي للمطور فقط.' }, { quoted: m });
+        return true;
+      }
+      db.groups[jid].aiEnabled = false;
+      saveDB(db);
+      await sock.sendMessage(jid, { text: '🛑 تم إيقاف WABAM AI في هذه المجموعة.' }, { quoted: m });
+      return true;
+    }
+    await sock.sendMessage(jid, {
+      text: '🤖 حالة WABAM AI: ' + (db.groups[jid].aiEnabled ? '🟢 يعمل' : '🔴 متوقف') +
+        '\nلتشغيله: .ذكاء تشغيل\nلإيقافه: .ذكاء إيقاف\nللبحث المباشر: .بحث سؤالك'
+    }, { quoted: m });
+    return true;
+  }
+
+  if (trimmed.startsWith('.بحث')) {
+    if (!jid.endsWith('@g.us')) {
+      await sock.sendMessage(jid, { text: '🔎 استخدم .بحث داخل المجموعة.' }, { quoted: m });
+      return true;
+    }
+    const query = trimmed.slice('.بحث'.length).trim();
+    if (query.length < 3) {
+      await sock.sendMessage(jid, { text: '🔎 اكتب ما تريد البحث عنه. مثال: .بحث أحدث أخبار الفضاء' }, { quoted: m });
+      return true;
+    }
+    if (query.length > 700) {
+      await sock.sendMessage(jid, { text: '⚠️ اجعل طلب البحث أقل من 700 حرف.' }, { quoted: m });
+      return true;
+    }
+    const last = groupCooldowns.get(jid) || 0;
+    if (Date.now() - last < COOLDOWN_MS) {
+      await sock.sendMessage(jid, { text: '⏳ انتظر قليلًا قبل طلب بحث آخر.' }, { quoted: m });
+      return true;
+    }
+    groupCooldowns.set(jid, Date.now());
+    await sendAI(sock, jid, query, true, m);
+    return true;
+  }
+  return false;
+}
+
+export async function aiMessage(sock, m, text) {
+  const jid = m.key.remoteJid;
+  if (!jid?.endsWith('@g.us') || !text?.trim() || text.trim().startsWith('.')) return false;
+  const db = getDB();
+  if (!db.groups?.[jid]?.aiEnabled) return false;
+  const prompt = text.trim();
+  if (prompt.length > 1600) {
+    await sock.sendMessage(jid, { text: '⚠️ رسالة طويلة جدًا لوضع الذكاء الاصطناعي. اختصرها إلى 1600 حرف.' }, { quoted: m });
+    return true;
+  }
+  const last = groupCooldowns.get(jid) || 0;
+  if (Date.now() - last < COOLDOWN_MS) return true;
+  groupCooldowns.set(jid, Date.now());
+  await sendAI(sock, jid, prompt, false, m);
+  return true;
+}
