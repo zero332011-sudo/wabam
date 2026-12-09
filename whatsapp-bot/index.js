@@ -116,7 +116,7 @@ async function startOnboardingSweep(sock) {
           if (profile?.profilePhotoPath) {
             try { await fs.access(profile.profilePhotoPath); hasPhoto = true; } catch {}
           }
-          if (hasNickname && hasPhoto) continue;
+          if (hasNickname) continue;
           seenMembers.add(memberFingerprint);
 
           const memberKey = aliases.find(id => id.endsWith('@s.whatsapp.net')) || aliases[0];
@@ -138,34 +138,27 @@ async function startOnboardingSweep(sock) {
         db.onboardingScans[group.id] = now;
         saveDB(db);
 
-        for (let offset = 0; offset < pendingMembers.length; offset += 50) {
-          const batch = pendingMembers.slice(offset, offset + 50);
-          const mentions = [...new Set(batch.map(item => item.jid))];
-          const caption = [
-            '╔══════════════════════════════╗',
-            '          🌌 WABAM 🌌',
-            '╚══════════════════════════════╝',
-            '',
-            '📋 استمارة استكمال بيانات العضوية',
-            '👥 الأعضاء المطلوب منهم استكمال البيانات:',
-            ...batch.map(item => '@' + String(item.jid).split('@')[0].split(':')[0] + ' — المطلوب: ' +
-              [item.nicknameMissing ? 'اللقب' : '', item.photoMissing ? 'الصورة' : ''].filter(Boolean).join(' و ')),
-            '',
-            '🏷️ أرسل لقبك في رسالة منفصلة إذا كان مطلوبًا.',
-            '🖼️ أرسل صورتك الشخصية كصورة عادية إذا كانت مطلوبة.',
-            '✅ بعد إرسال الاثنين، اكتب .تم بالرد على الصورة أو في رسالة منفصلة لتأكيد الاستمارة.',
+        for (const item of pendingMembers) {
+          const number = String(item.jid).split('@')[0].split(':')[0].replace(/\D/g, '');
+          const form = [
+            '╔══════════════════════════════╗','          🌌 WABAM 🌌','╚══════════════════════════════╝','',
+            '📋 استمارة استكمال بيانات العضوية','🔢 رقم العضو: ' + number,
+            '👤 الحساب: @' + String(item.jid).split('@')[0].split(':')[0],'',
+            '🏷️ أرسل لقبك في رسالة خاصة للبوت.','🖼️ الصورة اختيارية.',
+            '✅ بعد إرسال اللقب اكتب .تم لتأكيده.',
             '📩 بعد التأكيد سيصلك رابط الجروب الأساسي في الخاص.',
-            '',
-            '✨ إذا أكملت بياناتك بالفعل فتجاهل التنبيه.'
+            'لن تتم إزالتك من الاستقبال إلا بعد دخولك الجروب الأساسي.'
           ].join('\n');
           try {
-            if (botPicture) {
-              await sock.sendMessage(group.id, { image: { url: botPicture }, caption, mentions });
-            } else {
-              await sock.sendMessage(group.id, { text: caption, mentions });
-            }
+            await sock.sendMessage(item.jid, { text: form, mentions: [item.jid] });
           } catch (error) {
-            console.warn('Onboarding reminder send failed for ' + group.id + ':', error?.message || error);
+            console.warn('Private onboarding reminder failed for ' + number + ':', error?.message || error);
+            try {
+              await sock.sendMessage(group.id, {
+                text: '📩 @' + String(item.jid).split('@')[0].split(':')[0] + ' افتح الخاص مع البوت وأرسل «ابدأ» حتى تصلك استمارة اللقب برقمك.',
+                mentions: [item.jid]
+              });
+            } catch (fallbackError) { console.warn('Onboarding group fallback failed:', fallbackError?.message || fallbackError); }
           }
         }
         console.log('📋 Onboarding daily scan: group=' + group.id + ' incomplete=' + pendingMembers.length);

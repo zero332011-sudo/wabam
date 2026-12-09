@@ -92,6 +92,27 @@ function packageMenu() {
 function packageDetails() {
   return ['🌿 باقة طاعة الله', '🆓 مجانية', '', '1. 🕌 تذكيرات الصلاة — اختيارية، مع مواقيت سوهاج.', '2. 🌅 أدعية تلقائية عند الاستيقاظ والنوم.', '3. 🕌 دعاء مناسب مع تذكير وقت الصلاة.', '4. 📖 القرآن الكريم — سورة كاملة أو آية/مدى آيات تختاره.', '5. 📚 التفسير الميسر — سورة كاملة أو آية/مدى آيات تختاره.', '6. 🤲 قائمة أدعية موثقة ودعاء عشوائي.', '7. 📜 أحاديث نبوية مع مصادرها.', '', 'اكتب 1 للاشتراك، أو 0 للإلغاء.'].join('\n');
 }
+async function sendSurahAudio(sock, jid, name, quoted) {
+  const normalize = value => String(value || '').normalize('NFKC').toLocaleLowerCase('ar')
+    .replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي')
+    .replace(/^سوره\s*/, '').replace(/^سورة\s*/, '').trim();
+  const wanted = normalize(name);
+  const number = surahs.findIndex(([surahName]) => normalize(surahName) === wanted) + 1;
+  if (!wanted || number < 1) {
+    await sock.sendMessage(jid, { text: '⚠️ اكتب اسم سورة صحيحًا. مثال: .سوره الفلق' }, { quoted });
+    return true;
+  }
+  const audioUrl = 'https://cdn.islamic.network/quran/audio-surah/128/ar.alafasy/' + number + '.mp3';
+  await sock.sendMessage(jid, { text: '🎧 جاري إرسال تلاوة سورة ' + surahs[number - 1][0] + ' بصوت الشيخ مشاري العفاسي.' }, { quoted });
+  try {
+    await sock.sendMessage(jid, { audio: { url: audioUrl }, mimetype: 'audio/mpeg', fileName: 'Surah-' + number + '.mp3', ptt: false });
+  } catch (error) {
+    console.warn('Surah audio delivery failed:', error?.message || error);
+    await sock.sendMessage(jid, { text: 'تعذر إرسال الملف الصوتي الآن. رابط التلاوة المباشر:\n' + audioUrl });
+  }
+  return true;
+}
+
 async function showSurah(sock, jid, number, tafsir, quoted, fromAyah = 1, toAyah = null) {
   const info = surahs[number - 1];
   if (!tafsir) {
@@ -175,6 +196,14 @@ export async function islamicMessage(sock, m, text) {
     const details = packageDetails().replace('اكتب 1 للاشتراك، أو 0 للإلغاء.','هذه أنظمة باقتك الحالية.');
     await sock.sendMessage(jid, { text: user?.islamicPackage?.active ? details : '🔒 لم تشترك في باقة بعد. اكتب .الباقات أولًا.' }, { quoted: m });
     return true;
+  }
+  if (cmd === '.سوره' || cmd === '.سورة') {
+    const surahName = trimmed.slice(cmd.length).trim();
+    if (!surahName) {
+      await sock.sendMessage(jid, { text: '🎧 لإرسال التلاوة اكتب اسم السورة بعد الأمر. مثال: .سوره الفلق' }, { quoted: m });
+      return true;
+    }
+    return sendSurahAudio(sock, jid, surahName, m);
   }
   if (cmd === '.قرآن' || cmd === '.قران' || cmd === '.المصحف') {
     saveSession(sender, { mode: 'quran-select' });

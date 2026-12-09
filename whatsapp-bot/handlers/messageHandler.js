@@ -95,10 +95,16 @@ export async function messageHandler(sock, update) {
     } else if (resolvedSender && resolvedSender !== rawSender) {
       m = { ...m, key: { ...m.key, remoteJidAlt: resolvedSender } };
     }
-    if (jid.endsWith('@g.us')) {
-      const onboardingSender = m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid;
+    {
+      const onboardingSender = isGroupChat
+        ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid)
+        : (resolvedSender || rawSender || jid);
       const onboardingDB = getDB();
-      const pending = onboardingDB.welcomeProfiles?.[onboardingSender];
+      const senderNumber = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
+      const pending = onboardingDB.welcomeProfiles?.[onboardingSender] ||
+        Object.entries(onboardingDB.welcomeProfiles || {}).find(([id]) =>
+          senderNumber(id) && senderNumber(id) === senderNumber(onboardingSender)
+        )?.[1];
       if (pending) {
         const aliases = pending.aliases || [onboardingSender];
         const isConfirm = /^\.تم(?:\s|$)/.test(text.trim());
@@ -121,6 +127,20 @@ export async function messageHandler(sock, update) {
           await fs.copyFile(cachedPhoto.filePath, pending.photoPath);
           pending.photoReadyAt = Date.now();
           changed = true;
+        }
+
+        if (!isConfirm && ['ابدأ', 'ابدا', 'start'].includes(text.trim().toLocaleLowerCase('ar'))) {
+          const phone = pending.phoneNumber || senderNumber(onboardingSender);
+          await sock.sendMessage(jid, { text: [
+            '🌌 WABAM — استمارة تسجيل اللقب',
+            '🔢 رقم العضو: ' + phone,
+            '',
+            '🏷️ أرسل لقبك في رسالة منفصلة.',
+            '🖼️ الصورة اختيارية.',
+            'ثم اكتب .تم لتأكيد اللقب.',
+            'لن تتم إزالتك من جروب الاستقبال قبل دخولك الجروب الأساسي.'
+          ].join('\n') });
+          continue;
         }
 
         if (confirmNickname) {
@@ -149,10 +169,14 @@ export async function messageHandler(sock, update) {
           let photoExists = false;
           if (photoPath) { try { await fs.access(photoPath); photoExists = true; } catch {} }
           if (nickname.length < 2) {
-            await sock.sendMessage(jid, {
-              text: '⚠️ لسه ناقصك اللقب. ابعته في رسالة، وبعدها اكتب .تم لتأكيد التسجيل.',
-              mentions: [onboardingSender]
-            });
+            const phone = pending.phoneNumber || senderNumber(onboardingSender);
+            const formAgain = [
+              '╔══════════════════════════════╗','          🌌 WABAM 🌌','╚══════════════════════════════╝','',
+              '📋 استمارة تسجيل اللقب — غير مكتملة','🔢 رقم العضو: ' + phone,'',
+              '⚠️ لم يصل لقبك حتى الآن.','🏷️ اكتب اللقب في رسالة منفصلة، ثم اكتب .تم.',
+              '🖼️ الصورة اختيارية.','لن يتم إخراجك من جروب الاستقبال قبل دخولك الجروب الأساسي.'
+            ].join('\n');
+            await sock.sendMessage(jid, { text: formAgain });
             continue;
           }
 
@@ -213,7 +237,7 @@ export async function messageHandler(sock, update) {
               '',
               '🌠 بعد دخولك الجروب الأساسي سيتم إزالتك من جروب الاستقبال تلقائيًا.'
             ].join('\n');
-            try { await sock.sendMessage(m.key.remoteJidAlt || onboardingSender, { text: privateText }); }
+            try { await sock.sendMessage(isGroupChat ? (m.key.remoteJidAlt || onboardingSender) : jid, { text: privateText }); }
             catch (error) {
               console.warn('Welcome private link could not be delivered:', error?.message || error);
               await sock.sendMessage(jid, { text: '📩 ابعت رسالة خاصة للبوت حتى نقدر نرسل لك رابط الجروب الأساسي.', mentions: [onboardingSender] });
