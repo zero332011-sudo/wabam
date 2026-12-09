@@ -392,8 +392,37 @@ async function startBot() {
         const db = getDB();
         const isReceptionGroup = db.communityGroups?.welcome?.id === groupJid;
         const isPrimaryGroup = db.communityGroups?.primary?.id === groupJid;
-        if (!isReceptionGroup && !isPrimaryGroup) return;
         if (db.groups?.[groupJid]?.welcomeEnabled === false) return;
+
+        // All groups get a simple join greeting. The primary/reception groups
+        // continue through the existing WABAM onboarding flow below.
+        if (!isReceptionGroup && !isPrimaryGroup) {
+          let subject = 'المجموعة';
+          try { subject = (await sock.groupMetadata(groupJid)).subject || subject; } catch {}
+          for (const newcomer of newcomers) {
+            const number = String(newcomer).split('@')[0].split(':')[0];
+            const profile = db.users?.[newcomer] || Object.entries(db.users || {}).find(([id]) =>
+              id.split('@')[0].split(':')[0] === number
+            )?.[1];
+            const nickname = String(profile?.nickname || '').trim();
+            await sock.sendMessage(groupJid, {
+              text: [
+                '╔══════════════════════════════╗',
+                '          🌌 WABAM 🌌',
+                '╚══════════════════════════════╝',
+                '',
+                '🎉 أهلًا وسهلًا بالعضو الجديد!',
+                '👤 العضو: @' + number,
+                '🏷️ اللقب: ' + (nickname && nickname !== 'عضو جديد' ? nickname : 'بانتظار التعريف'),
+                '💫 نورت مجموعة ' + subject,
+                '🤝 نتمنى لك وقتًا ممتعًا معنا.',
+                '╰━━━━━━━━━━━━━━━━━━━━╯'
+              ].join('\\n'),
+              mentions: [newcomer]
+            });
+          }
+          return;
+        }
 
         let groupName = isPrimaryGroup ? 'الجروب الأساسي' : 'جروب الاستقبال';
         let groupMetadata = null;
