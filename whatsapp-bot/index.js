@@ -62,6 +62,7 @@ async function startOnboardingSweep(sock) {
       const now = Date.now();
       const botIds = new Set([sock.user?.id, sock.user?.lid].filter(Boolean));
       const onboardingNumber = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
+      const botNumbers = new Set([sock.user?.id, sock.user?.lid].map(onboardingNumber).filter(Boolean));
       let primaryMemberNumbers = new Set();
       if (configured.primary?.id) {
         try {
@@ -108,7 +109,7 @@ async function startOnboardingSweep(sock) {
         for (const member of metadata.participants || []) {
           if (['admin', 'superadmin'].includes(member.admin)) continue;
           const aliases = onboardingAliases([member.id, member.lid, member.phoneNumber]);
-          if (!aliases.length || aliases.some(id => botIds.has(id))) continue;
+          if (!aliases.length || aliases.some(id => botIds.has(id) || (onboardingNumber(id) && botNumbers.has(onboardingNumber(id))))) continue;
 
           let resolved = aliases.find(id => id.endsWith('@s.whatsapp.net')) || aliases[0];
           for (const alias of aliases.filter(id => id.endsWith('@lid'))) {
@@ -419,7 +420,9 @@ async function startBot() {
     sock.ev.on('group-participants.update', async update => {
       if (!['add', 'invite'].includes(update.action)) return;
       const groupJid = update.id;
-      const newcomers = [...new Set((update.participants || []).filter(id => typeof id === 'string' && id))];
+      const botNumbers = new Set([sock.user?.id, sock.user?.lid].map(value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '')).filter(Boolean));
+      const botIds = new Set([sock.user?.id, sock.user?.lid].filter(Boolean));
+      const newcomers = [...new Set((update.participants || []).filter(id => typeof id === 'string' && id && !botIds.has(id) && !botNumbers.has(String(id).split('@')[0].split(':')[0].replace(/\D/g, ''))))];
       if (!groupJid?.endsWith('@g.us') || newcomers.length === 0) return;
       try {
         const { getDB, saveDB } = await import('./database/db.js');
@@ -623,7 +626,7 @@ async function startBot() {
               ).filter(Boolean).map(value => {
                 const valueText = String(value);
                 return valueText.includes('@') ? valueText : valueText + '@s.whatsapp.net';
-              }).concat([mentionJid]))];
+              }).filter(member => !botIds.has(member) && !botNumbers.has(String(member).split('@')[0].split(':')[0].replace(/\D/g, ''))).concat([mentionJid]).filter(member => !botIds.has(member) && !botNumbers.has(String(member).split('@')[0].split(':')[0].replace(/\D/g, ''))))];
               const allText = everyone.map(member =>
                 '@' + String(member).split('@')[0].split(':')[0]
               ).join(' ');
