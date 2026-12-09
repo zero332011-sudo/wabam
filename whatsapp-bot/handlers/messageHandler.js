@@ -221,7 +221,7 @@ export async function messageHandler(sock, update) {
 
           const primary = onboardingDB.communityGroups?.primary;
           const groupLink = !completedInPrimary && primary?.link
-            ? '\\n🔗 رابط الجروب الأساسي: ' + primary.link
+            ? '\n🔗 رابط الجروب الأساسي: ' + primary.link
             : '';
           await sock.sendMessage(isGroupChat ? jid : (pending.groupJid || jid), {
             text: completedInPrimary
