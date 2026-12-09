@@ -1,4 +1,5 @@
 import { Bot, InlineKeyboard } from 'grammy';
+import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
@@ -6,6 +7,7 @@ import { config } from './config.js';
 import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppInstances, setPrimaryWhatsApp, setPairingNotifier, resendPairingCode, startWhatsApp, stopWhatsApp, restartWhatsApp, unlinkWhatsApp, resetAllWhatsAppSessions } from './process-manager.js';
 
 const bot = new Bot(config.token);
+let fadeHostDeployInProgress = false;
 
 // Track the single Telegram panel message used for menu navigation and admin input.
 // Keep every Telegram text reply visually consistent without changing its content or actions.
@@ -225,6 +227,30 @@ async function sendTelegramMedia(ctx, media, caption) {
   return ctx.replyWithDocument(media.fileId, { caption });
 }
 const ownerOnly = ctx => ctx.from?.id === config.ownerId;
+
+function requestFadeHostDeploy() {
+  const token = String(process.env.FADEHOST_TOKEN || '').trim();
+  const appId = String(process.env.FADEHOST_APP_ID || '').trim();
+  if (!token) throw new Error('أضف FADEHOST_TOKEN في Environment Variables.');
+  if (!appId) throw new Error('أضف FADEHOST_APP_ID باسم التطبيق أو معرّفه من FadeHost.');
+  if (!/^[A-Za-z0-9_-]{2,100}$/.test(appId)) throw new Error('قيمة FADEHOST_APP_ID غير صحيحة.');
+
+  return new Promise((resolve, reject) => {
+    const child = spawn('npx', ['--yes', 'fadehost', 'apps', 'deploy', appId, '--json'], {
+      env: { ...process.env, FADEHOST_TOKEN: token },
+      stdio: ['ignore', 'ignore', 'pipe'],
+      shell: false
+    });
+    let stderr = '';
+    child.stderr?.setEncoding('utf8');
+    child.stderr?.on('data', chunk => { stderr = (stderr + chunk).slice(-2000); });
+    child.once('error', error => reject(new Error('تعذر تشغيل أداة FadeHost: ' + error.message)));
+    child.once('close', code => {
+      if (code === 0) resolve(true);
+      else reject(new Error((stderr.trim() || 'انتهى أمر النشر برمز ' + code).slice(-900)));
+    });
+  });
+}
 function linksAdminKeyboard(settings = readTelegramSettings()) {
   return new InlineKeyboard()
     .text(settings.verificationEnabled ? '🟢 إيقاف التحقق' : '🔴 تشغيل التحقق', 'links:toggle').row()
@@ -281,7 +307,8 @@ const whatsappKeyboard = () => new InlineKeyboard()
   .text('↩️ لوحة الإدارة', 'admin:home');
 const adminKeyboard = () => new InlineKeyboard()
   .text('📱 إدارة الواتس', 'admin:whatsapp')
-  .text('🍥 أنمي', 'admin:anime');
+  .text('🍥 أنمي', 'admin:anime').row()
+  .text('🚀 تحديث الاستضافة', 'host:deploy');
 const whatsappNumbersKeyboard = (items, prefix = 'wa:primary:set:') => {
   const kb = new InlineKeyboard();
   for (const item of items) kb.text((item.primary ? '⭐ ' : '📱 ') + '+' + item.number + (item.running ? ' 🟢' : ' ⚪'), prefix + item.number).row();
@@ -1100,6 +1127,33 @@ bot.callbackQuery('wa:logs', async ctx => {
   const lines = getLogs();
   await ctx.reply('📜 آخر سجلات جميع الأرقام:\n\n' + (lines.length ? lines.join('\n') : 'لا توجد سجلات.'), { reply_markup: whatsappKeyboard() });
 });
+bot.callbackQuery('host:deploy', async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  if (fadeHostDeployInProgress) return ctx.reply('⏳ يوجد تحديث للاستضافة قيد التنفيذ بالفعل.');
+  await ctx.reply(
+    '🚀 تحديث الاستضافة من GitHub؟\\nسيتم سحب أحدث نسخة من المستودع، تثبيت التبعيات، ثم إعادة تشغيل التطبيق بالكامل. قد يتوقف بوت تيليجرام وواتساب مؤقتًا أثناء التحديث.',
+    { reply_markup: new InlineKeyboard().text('✅ تأكيد التحديث', 'host:deploy:confirm').text('❌ إلغاء', 'admin:home') }
+  );
+});
+
+bot.callbackQuery('host:deploy:confirm', async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  if (fadeHostDeployInProgress) return ctx.reply('⏳ يوجد تحديث للاستضافة قيد التنفيذ بالفعل.');
+  fadeHostDeployInProgress = true;
+  await ctx.reply('⏳ تم إرسال طلب تحديث الاستضافة إلى FadeHost. سيعود البوت تلقائيًا بعد اكتمال النشر.');
+  try {
+    await requestFadeHostDeploy();
+    fadeHostDeployInProgress = false;
+    await ctx.reply('✅ أكد FadeHost قبول أمر النشر. انتظر حتى يعود البوت للعمل.');
+  } catch (error) {
+    fadeHostDeployInProgress = false;
+    console.error('FadeHost deploy request failed:', error?.message || error);
+    await ctx.reply('❌ تعذر بدء النشر: ' + String(error?.message || error).slice(0, 700));
+  }
+});
+
 bot.callbackQuery('wa:restart', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
