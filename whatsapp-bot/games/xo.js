@@ -24,10 +24,11 @@ export async function startXO(sock,m,opponent){
  const jid=m.key.remoteJid,owner=whoOf(m);
  if(!jid.endsWith('@g.us')){await sock.sendMessage(jid,{text:'❎ اللعبة متاحة في المجموعات فقط.'});return true;}
  if(games.has(jid)){await sock.sendMessage(jid,{text:'⚠️ هناك لعبة جارية بالفعل.'});return true;}
+ if(!opponent){await sock.sendMessage(jid,{text:'❎ اعمل منشن للخصم لبدء اللعبة فورًا: .اكس اوه @الخصم'});return true;}
  if(opponent===owner){await sock.sendMessage(jid,{text:'❎ لا يمكنك تحدي نفسك.'});return true;}
- const game={owner,players:new Set([owner]),invited:opponent||null,turn:null,board:['1','2','3','4','5','6','7','8','9']};
+ const game={owner,players:new Set([owner,opponent]),invited:opponent,turn:owner,board:['1','2','3','4','5','6','7','8','9']};
  games.set(jid,game);
- await render(sock,jid,game,opponent?'بانتظار قبول الخصم':'أول لاعب يضغط قبول التحدي ينضم.');
+ await render(sock,jid,game,'🚀 بدأت اللعبة فورًا دون انتظار قبول الخصم. الدور الأول على ❌ '+mention(owner));
  return true;
 }
 export async function addXOInvite(sock,m,target){
@@ -43,11 +44,6 @@ export async function addXOInvite(sock,m,target){
 export async function xoMessage(sock,m,text){
  const jid=m.key.remoteJid,game=games.get(jid),who=whoOf(m);
  if(!game||!text||text.startsWith('.'))return false;
- if(text.trim()==='تم'&&who!==game.owner&&game.players.size<2&&(!game.invited||who===game.invited)){
-  game.invited=who;game.players.add(who);game.turn=game.owner;
-  await render(sock,jid,game,'🎯 الدور على ❌ '+mention(game.turn));
-  return true;
- }
  const raw=text.trim().replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[️⃣︎]/g,'');
  const move=raw;
  if(/^[1-9]$/.test(move)){await playXO(sock,m,move);return true;}
@@ -65,7 +61,7 @@ export async function playXO(sock,m,n){
   games.delete(jid);await sock.sendMessage(jid,{text:'🚪 '+mention(who)+' انسحب، وانتهت اللعبة.',mentions:[who]});return true;
  }
  if(game.players.size<2||!game.turn||!game.players.has(who)){
-  if(who===game.owner||who===game.invited)await sock.sendMessage(jid,{text:'✋ اللعبة لم تبدأ بعد. اقبل التحدي أولًا.'});
+  if(who===game.owner||who===game.invited)await sock.sendMessage(jid,{text:'✋ اللعبة غير جاهزة. تأكد من وجود لاعبين.'});
   return true;
  }
  if(who!==game.turn)return true;
