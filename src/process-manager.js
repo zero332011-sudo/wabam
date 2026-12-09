@@ -131,6 +131,12 @@ async function spawnOne(number, config) {
   });
   children.set(number, child);
   child.on('message', async message => {
+    if (message?.type === 'verify-all-groups') {
+      for (const linkedChild of children.values()) {
+        if (linkedChild?.connected) linkedChild.send({ type: 'verify-all-groups' });
+      }
+      return;
+    }
     if (message?.type !== 'install-secondary') return;
     try {
       const result = await startWhatsApp(message.number, {
