@@ -1,6 +1,6 @@
 import { getDB, saveDB } from '../database/db.js';
 import { isDeveloper } from '../utils/permissions.js';
-import { searchWebFallback } from './webSearchFallback.js';
+import { searchWebFallback, isSearchAllowed } from './webSearchFallback.js';
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 const API_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
@@ -154,6 +154,10 @@ export async function aiCommand(sock, m, text) {
       return true;
     }
     const query = trimmed.slice('.بحث'.length).trim();
+    if (!isSearchAllowed(query)) {
+      await sock.sendMessage(jid, { text: '⛔ لا أستطيع المساعدة في البحث عن هذا النوع من المحتوى.' }, { quoted: m });
+      return true;
+    }
     if (query.length < 3) {
       await sock.sendMessage(jid, { text: '🔎 اكتب ما تريد البحث عنه. مثال: .بحث أحدث أخبار الفضاء' }, { quoted: m });
       return true;
