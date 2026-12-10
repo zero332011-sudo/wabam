@@ -480,12 +480,12 @@ async function handleAdminInput(ctx, value) {
     return true;
   }
   if (state.step === 'telegram-chess-opponent') {
-    const digits = value.replace(/\\D/g, '');
+    const digits = value.replace(/\D/g, '');
     if (digits.length < 10 || digits.length > 15) return ctx.reply('❌ رقم الخصم غير صحيح. أرسله مع مفتاح الدولة.');
     try {
       const result = await startTelegramChessGame(digits);
       pendingInput.delete(ctx.from.id);
-      return ctx.reply('✅ تم إرسال طلب بدء الشطرنج إلى جروب واتساب الأساسي.\\n📱 الخصم: +' + digits + '\\n' + (result?.groupName ? '🏘️ الجروب: ' + result.groupName : '')); 
+      return ctx.reply('✅ تم إرسال طلب بدء الشطرنج إلى جروب واتساب الأساسي.\n📱 الخصم: +' + digits + '\n' + (result?.groupName ? '🏘️ الجروب: ' + result.groupName : '')); 
     } catch (error) { return ctx.reply('❌ تعذر بدء التجربة: ' + (error?.message || error)); }
   }
   if (state.step === 'bot-name') {
@@ -753,8 +753,8 @@ bot.command('done', async ctx => {
 });
 
 bot.callbackQuery('home', async ctx => { await ctx.answerCallbackQuery(); await showHome(ctx); });
-bot.callbackQuery('games:home', async ctx => { await ctx.answerCallbackQuery(); await ctx.reply('🎮 ألعاب WABAM\\nاختر اللعبة التي تريد إرسالها إلى جروب واتساب الأساسي:', { reply_markup: new InlineKeyboard().text('♟️ تجربة الشطرنج', 'games:chess').row().text('↩️ الرئيسية', 'home') }); });
-bot.callbackQuery('games:chess', async ctx => { if (!ownerOnly(ctx)) return ownerDeny(ctx); await ctx.answerCallbackQuery(); pendingInput.set(ctx.from.id, { step: 'telegram-chess-opponent' }); await ctx.reply('♟️ تجربة الشطرنج\\nأرسل رقم واتساب الخصم مع مفتاح الدولة، أرقام فقط.\\nسيتم إرسال المباراة إلى الجروب الأساسي المحدد في إعدادات WABAM.\\nاكتب /cancel للإلغاء.'); });
+bot.callbackQuery('games:home', async ctx => { await ctx.answerCallbackQuery(); await ctx.reply('🎮 ألعاب WABAM\nاختر اللعبة التي تريد إرسالها إلى جروب واتساب الأساسي:', { reply_markup: new InlineKeyboard().text('♟️ تجربة الشطرنج', 'games:chess').row().text('↩️ الرئيسية', 'home') }); });
+bot.callbackQuery('games:chess', async ctx => { if (!ownerOnly(ctx)) return ownerDeny(ctx); await ctx.answerCallbackQuery(); pendingInput.set(ctx.from.id, { step: 'telegram-chess-opponent' }); await ctx.reply('♟️ تجربة الشطرنج\nأرسل رقم واتساب الخصم مع مفتاح الدولة، أرقام فقط.\nسيتم إرسال المباراة إلى الجروب الأساسي المحدد في إعدادات WABAM.\nاكتب /cancel للإلغاء.'); });
 bot.callbackQuery('library:home', async ctx => { await ctx.answerCallbackQuery(); await showLibrary(ctx); });
 bot.callbackQuery(/^lib:a:(\d+)$/, async ctx => { await ctx.answerCallbackQuery(); await showAnime(ctx, Number(ctx.match[1])); });
 bot.callbackQuery(/^lib:s:(\d+):(\d+)$/, async ctx => { await ctx.answerCallbackQuery(); await showSection(ctx, Number(ctx.match[1]), Number(ctx.match[2])); });
