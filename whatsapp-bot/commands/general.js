@@ -198,19 +198,19 @@ export async function generalCommand(sock, m, text) {
       const arabic = '٠١٢٣٤٥٦٧٨٩'.indexOf(digit);
       return String(arabic >= 0 ? arabic : '۰۱۲۳۴۵۶۷۸۹'.indexOf(digit));
     });
-    const isPhoneJid = /@(s\\.whatsapp\\.net|c\\.us)$/i.test(westernInput);
+    const isPhoneJid = /@(s\.whatsapp\.net|c\.us)$/i.test(westernInput);
     const isLid = /@lid$/i.test(westernInput);
     let number = westernInput
-      .replace(/^(?:https?:\\/\\/)?(?:www\\.)?wa\\.me\\//i, '')
-      .replace(/@(s\\.whatsapp\\.net|c\\.us)$/i, '')
-      .replace(/[\\s().-]/g, '')
-      .replace(/[^+\\d]/g, '');
-    number = number.replace(/^\\+/, '');
+      .replace(/^(?:https?:\/\/)?(?:www\.)?wa\.me\//i, '')
+      .replace(/@(s\.whatsapp\.net|c\.us)$/i, '')
+      .replace(/[\s().-]/g, '')
+      .replace(/[^+\d]/g, '');
+    number = number.replace(/^\+/, '');
     if (number.startsWith('00')) number = number.slice(2);
     else if (number.startsWith('0')) number = '20' + number.slice(1);
     else if (number.length === 10 && number.startsWith('1')) number = '20' + number;
 
-    if (isLid || !/^\\d{8,15}$/.test(number) || (!rawInput && !isPhoneJid)) {
+    if (isLid || !/^\d{8,15}$/.test(number) || (!rawInput && !isPhoneJid)) {
       await sock.sendMessage(jid, {
         text: '⚠️ اكتب رقم الهاتف بصيغة دولية أو محلية مصرية، أو أرسل رابط wa.me.\nأمثلة:\n.معلومات +2010xxxxxxxx\n.معلومات 010xxxxxxxx\n.معلومات 0044xxxxxxxxxx'
       }, { quoted: m });
@@ -218,7 +218,7 @@ export async function generalCommand(sock, m, text) {
     }
 
     if (!isDeveloper(sender) && !consumeInfoAccess(sender)) {
-      await sock.sendMessage(jid, { text: '🔒 أمر المعلومات في الخاص يحتاج كود استخدام لمرة واحدة.\\n👨‍💻 تواصل مع المطور للحصول على كود خاص بك.' }, { quoted: m });
+      await sock.sendMessage(jid, { text: '🔒 أمر المعلومات في الخاص يحتاج كود استخدام لمرة واحدة.\n👨‍💻 تواصل مع المطور للحصول على كود خاص بك.' }, { quoted: m });
       return true;
     }
 
@@ -236,7 +236,7 @@ export async function generalCommand(sock, m, text) {
       }
 
       const target = account.jid;
-      const targetNumber = String(target).split('@')[0].split(':')[0].replace(/\\D/g, '') || number;
+      const targetNumber = String(target).split('@')[0].split(':')[0].replace(/\D/g, '') || number;
       let resolvedWhatsAppId = account.lid || '';
       if (!resolvedWhatsAppId) {
         try { resolvedWhatsAppId = await sock.signalRepository?.lidMapping?.getLIDForPN?.(target) || ''; } catch {}
@@ -244,7 +244,7 @@ export async function generalCommand(sock, m, text) {
 
       const users = Object.entries(db.users || {});
       const savedEntry = users.find(([key]) =>
-        key.split('@')[0].split(':')[0].replace(/\\D/g, '') === targetNumber
+        key.split('@')[0].split(':')[0].replace(/\D/g, '') === targetNumber
       ) || users.find(([key]) => key === resolvedWhatsAppId);
       const savedUser = savedEntry?.[1];
       const developer = isDeveloper(target) || isDeveloper(resolvedWhatsAppId);
@@ -278,7 +278,7 @@ export async function generalCommand(sock, m, text) {
         lines.push('ℹ️ لا توجد بطاقة عضوية محفوظة لهذا الرقم في WABAM.');
       }
 
-      const response = lines.join('\\n');
+      const response = lines.join('\n');
       if (picture) await sock.sendMessage(jid, { image: { url: picture }, caption: response }, { quoted: m });
       else await sock.sendMessage(jid, { text: response }, { quoted: m });
     } catch (error) {
