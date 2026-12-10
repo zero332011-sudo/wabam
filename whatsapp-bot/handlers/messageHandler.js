@@ -438,7 +438,8 @@ ${process.env.BOT_ROLE === 'relay' ? 'للتواصل مع المطور لربط 
       // In relay/private mode, let Islamic package commands and their numeric
       // menu replies run first; all other private messages go to developer contact.
       if (process.env.BOT_ROLE === 'relay' && !jid.endsWith('@g.us') && !jid.endsWith('@broadcast') &&
-          (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid')) && !isDeveloper(privateSender)) {
+          (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid')) && !isDeveloper(privateSender) &&
+          !/^\.معلومات(?:\s|$)/.test(text.trim())) {
         await sock.sendMessage(jid, { text: `🌌 WABAM — خدمة التواصل
 
 هذا الرقم مخصص للمجموعات فقط ولا يستقبل المحادثات الخاصة.
