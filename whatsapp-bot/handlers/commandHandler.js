@@ -27,7 +27,7 @@ export async function commandHandler(sock, m, text) {
     : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
   // الأوامر في المحادثات الخاصة للمطورين فقط؛ تظل أوامر المجموعات خاضعة لصلاحياتها المعتادة.
   const privateCommand = text.trim().split(/\s+/)[0];
-  const publicPrivateCommands = ['.بروفايل', '.لقبي', '.معلومات', '.الباقات', '.صلاه', '.مواقيت', '.تذكير', '.قرآن', '.قران', '.المصحف', '.تفسير', '.دعاء', '.ادعية', '.أدعية', '.حديث', '.احاديث', '.أحاديث', '.سوره', '.سورة'];
+  const publicPrivateCommands = ['.بروفايل', '.لقبي', '.معلومات', '.الباقات', '.صلاه', '.مواقيت', '.تذكير', '.قرآن', '.قران', '.المصحف', '.تفسير', '.دعاء', '.ادعية', '.أدعية', '.حديث', '.احاديث', '.أحاديث', '.سوره', '.سورة', '.صوت', '.ص', '.فيديو', '.فديو', '.ف', '.وسائط', '.و'];
   const privateHelpCommands = ['.اوامر', '.الأوامر', '.الاوامر', '.رئيسيه', '.رئيسية', '.حاله'];
   const allowedPrivateCommand = publicPrivateCommands.includes(privateCommand) || text.trim() === '.تفسير قرآن' || text.trim() === '.تفسير قران' || text.trim() === '.الباقات المتوفرة' || text.trim() === '.الانظمة الي في الباقة' || text.trim() === '.الأنظمة الي في الباقة' || text.trim() === '.الانظمة في الباقة' || text.trim() === '.دعاء عشوائي';
   const allowedPrivateHelp = process.env.BOT_ROLE !== 'relay' && privateHelpCommands.includes(privateCommand);
