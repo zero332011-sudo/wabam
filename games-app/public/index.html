@@ -1,0 +1,71 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101522">
+  <title>WABAM Games</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <style>
+    :root{color-scheme:dark;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#101522;color:#f5f7fb}
+    *{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 90% 0,#24385a 0,transparent 38%),#101522}
+    main{width:min(720px,100%);margin:auto;padding:26px 18px calc(30px + env(safe-area-inset-bottom))}
+    header{padding:24px 20px;border:1px solid #34425c;border-radius:22px;background:#192337}
+    h1{margin:0 0 8px;font-size:27px}p{color:#bdc8da;line-height:1.7;margin:8px 0}
+    .status{display:inline-flex;gap:8px;align-items:center;color:#a9e8c2;font-size:13px}
+    .dot{width:8px;height:8px;border-radius:50%;background:#49d18c}
+    h2{font-size:18px;margin:26px 4px 12px}
+    .games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+    .game{min-height:130px;text-align:right;border:1px solid #34425c;border-radius:18px;padding:17px;background:#192337;color:inherit}
+    .game strong{display:block;font-size:17px;margin:9px 0 4px}.game span{font-size:30px}
+    .soon{font-size:12px;color:#f4cb83}
+    #notice{margin-top:18px;padding:14px;border-radius:14px;background:#202c41;color:#d7e2f4}
+    @media(max-width:380px){.games{grid-template-columns:1fr}}
+  </style>
+</head>
+<body>
+<main>
+  <header>
+    <div class="status"><i class="dot"></i><span id="connection">جاري التحقق من اتصال تيليجرام...</span></div>
+    <h1>🎮 WABAM Games</h1>
+    <p id="welcome">ساحة ألعاب WABAM المصغّرة.</p>
+  </header>
+  <h2>اختر لعبتك</h2>
+  <section class="games" aria-label="الألعاب">
+    <div class="game"><span>♟️</span><strong>الشطرنج</strong><small class="soon">تجهيز نظام اللعب والغرف</small></div>
+    <div class="game"><span>🃏</span><strong>يوغي يو</strong><small class="soon">تجهيز ساحة المبارزة والبطاقات</small></div>
+    <div class="game"><span>🕵️</span><strong>بكاسا – الجاسوس</strong><small class="soon">تجهيز اللعب الجماعي</small></div>
+    <div class="game"><span>⭕</span><strong>إكس أو</strong><small class="soon">تجهيز اللعب الجماعي</small></div>
+    <div class="game"><span>🎲</span><strong>لودو</strong><small class="soon">تجهيز الغرف</small></div>
+  </section>
+  <div id="notice">تم تجهيز بوابة Mini App. الألعاب نفسها ستُفعّل بعد إكمال نظام الغرف وقواعد كل لعبة.</div>
+</main>
+<script>
+(async () => {
+  const tg = window.Telegram?.WebApp;
+  const connection = document.getElementById('connection');
+  const welcome = document.getElementById('welcome');
+  if (!tg) {
+    connection.textContent = 'افتح الصفحة من تيليجرام';
+    return;
+  }
+  tg.ready();
+  tg.expand();
+  try {
+    const response = await fetch('/api/session', {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ initData: tg.initData })
+    });
+    const result = await response.json();
+    if (!response.ok || !result.ok) throw new Error(result.error || 'تعذر التحقق من الحساب');
+    connection.textContent = 'تم توثيق حساب تيليجرام';
+    welcome.textContent = 'أهلًا ' + (result.user.first_name || 'بلاعب WABAM') + '، اختر لعبتك عندما تصبح متاحة.';
+  } catch (error) {
+    connection.textContent = 'لم يتم توثيق الجلسة';
+    document.getElementById('notice').textContent = error.message;
+  }
+})();
+</script>
+</body>
+</html>
