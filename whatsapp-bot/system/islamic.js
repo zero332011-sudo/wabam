@@ -197,10 +197,10 @@ export async function islamicMessage(sock, m, text) {
     await sock.sendMessage(jid, { text: user?.islamicPackage?.active ? details : '🔒 لم تشترك في باقة بعد. اكتب .الباقات أولًا.' }, { quoted: m });
     return true;
   }
-  if (cmd === '.سوره' || cmd === '.سورة' || cmd === '.صوت') {
+  if (cmd === '.سوره' || cmd === '.سورة') {
     const surahName = trimmed.slice(cmd.length).trim();
     if (!surahName) {
-      await sock.sendMessage(jid, { text: '🎧 لإرسال التلاوة اكتب اسم السورة بعد الأمر. مثال: .صوت سورة الفاتحة' }, { quoted: m });
+      await sock.sendMessage(jid, { text: '🎧 لإرسال التلاوة اكتب اسم السورة بعد الأمر. مثال: .سوره الفاتحة' }, { quoted: m });
       return true;
     }
     return sendSurahAudio(sock, jid, surahName, m);
