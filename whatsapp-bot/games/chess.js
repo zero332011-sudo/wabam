@@ -17,7 +17,7 @@ function status(game) {
   return (c.turn() === 'w' ? '⚪ الأبيض' : '⚫ الأسود') + ' عليه الدور' + (c.isCheck() ? ' — كش!' : '');
 }
 async function sendChessWebView(sock, jid, g, extra = '') {
-  const base = String(process.env.GAMES_APP_URL || 'https://bot-6cb4.fadehost.app').replace(/\\/$/, '');
+  const base = String(process.env.GAMES_APP_URL || 'https://bot-6cb4.fadehost.app').replace(/\/$/, '');
   const url = base + '/chess.html';
   const params = {
     title: 'افتح رقعة الشطرنج',
@@ -32,7 +32,7 @@ async function sendChessWebView(sock, jid, g, extra = '') {
         status(g),
         extra,
         'اضغط الزر لفتح الرقعة التفاعلية داخل واتساب.'
-      ].filter(Boolean).join('\\n') },
+      ].filter(Boolean).join('\n') },
       footer: { text: '🌌 WABAM — نسخة اختبار' },
       nativeFlowMessage: {
         buttons: [{
