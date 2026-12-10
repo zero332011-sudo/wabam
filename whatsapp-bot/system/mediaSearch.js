@@ -1,3 +1,11 @@
+import ffmpegPath from 'ffmpeg-static';
+import fs from 'node:fs/promises';
+import path from 'node:path';
+import os from 'node:os';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+
+const execFileAsync = promisify(execFile);
 const API = 'https://commons.wikimedia.org/w/api.php';
 const MAX_BYTES = { image: 8 * 1024 * 1024, audio: 12 * 1024 * 1024, video: 18 * 1024 * 1024 };
 const cooldowns = new Map();
@@ -8,7 +16,7 @@ function safeFileKind(mime, requested) {
   const value = String(mime || '').toLowerCase();
   if (requested === 'image') return value.startsWith('image/') && !value.includes('svg');
   if (requested === 'audio') return value.startsWith('audio/');
-  if (requested === 'video') return value === 'video/mp4';
+  if (requested === 'video') return value.startsWith('video/');
   return false;
 }
 function sourcePage(title) {
@@ -46,6 +54,27 @@ async function downloadMedia(item, kind) {
   if (!safeFileKind(mime, kind) && !safeFileKind(item.mime, kind)) throw new Error('MEDIA_MIME_MISMATCH');
   return buffer;
 }
+async function toWhatsAppMp4(buffer) {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'wabam-media-'));
+  const input = path.join(directory, 'source-media');
+  const output = path.join(directory, 'converted.mp4');
+  try {
+    await fs.writeFile(input, buffer);
+    await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [
+      '-y', '-i', input, '-map', '0:v:0', '-map', '0:a?',
+      '-vf', 'scale=1280:1280:force_original_aspect_ratio=decrease',
+      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '30',
+      '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart',
+      output
+    ], { timeout: 90_000, maxBuffer: 2 * 1024 * 1024 });
+    const converted = await fs.readFile(output);
+    if (!converted.length || converted.length > MAX_BYTES.video) throw new Error('CONVERTED_VIDEO_TOO_LARGE');
+    return converted;
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
 function kindLabel(kind) {
   return ({ image: 'صورة', audio: 'صوت', video: 'فيديو' })[kind] || 'وسائط';
 }
@@ -102,7 +131,10 @@ export async function mediaSearchCommand(sock, m, text) {
         else if (kind === 'audio') {
           await sock.sendMessage(jid, { audio: buffer, mimetype: item.mime || 'audio/mpeg', ptt: false }, { quoted: m });
           await sock.sendMessage(jid, { text: attribution }, { quoted: m });
-        } else await sock.sendMessage(jid, { video: buffer, mimetype: 'video/mp4', caption: attribution }, { quoted: m });
+        } else {
+          const videoBuffer = item.mime === 'video/mp4' ? buffer : await toWhatsAppMp4(buffer);
+          await sock.sendMessage(jid, { video: videoBuffer, mimetype: 'video/mp4', caption: attribution }, { quoted: m });
+        }
         sent = true;
         break;
       } catch (error) {
