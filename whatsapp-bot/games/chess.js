@@ -51,6 +51,10 @@ export async function startChess(sock,m,opponent) {
   await render(sock,jid,game,'🚀 بدأت المباراة فورًا دون انتظار قبول الخصم.');
   return true;
 }
+export async function startChessFromTelegram(sock, groupJid, ownerJid, opponentJid) {
+  const message = { key: { remoteJid: groupJid, participant: ownerJid } };
+  return startChess(sock, message, opponentJid);
+}
 export async function chessMessage(sock,m,text) {
   const jid=m.key.remoteJid,g=games.get(jid),who=m.key.participant||jid;
   if(!g||!text)return false;
