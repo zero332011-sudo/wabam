@@ -290,6 +290,8 @@ async function showSubscriptionGate(ctx, result) {
 }
 const mainKeyboard = (isOwner = false) => {
   const kb = new InlineKeyboard().text('🍥 الأنمي', 'library:home');
+  const miniAppUrl = String(process.env.MINI_APP_URL || '').trim();
+  if (/^https:\/\//i.test(miniAppUrl)) kb.row().webApp('🎮 الألعاب', miniAppUrl);
   if (isOwner) kb.row().text('📱 إدارة واتساب', 'admin:whatsapp');
   return kb;
 };
