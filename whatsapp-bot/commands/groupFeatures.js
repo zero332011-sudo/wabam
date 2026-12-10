@@ -223,22 +223,33 @@ export async function groupFeaturesCommand(sock, m, text) {
     return invitePackageMembers(sock, jid, sender, count);
   }
 
-  if (cmd === '.تحقق') {
-    if (!isGroup(jid)) {
-      await sock.sendMessage(jid, { text: '📋 استخدم .تحقق داخل أي مجموعة مرتبطة بأحد أرقام WABAM.' }, { quoted: m });
+  if (cmd === '.تحقق' && (trimmed === '.تحقق' || trimmed === '.تحقق خاص')) {
+    if (!isDeveloper(sender)) {
+      await sock.sendMessage(jid, { text: '⛔ أمر التحقق مخصص للمطور فقط.' }, { quoted: m });
       return true;
     }
-    if (!isDeveloper(sender)) {
-      await sock.sendMessage(jid, { text: '⛔ أمر .تحقق مخصص للمطور أو صاحب الصلاحية الأساسية فقط.' }, { quoted: m });
+    const primaryId = db.communityGroups?.primary?.id;
+    const receptionId = db.communityGroups?.welcome?.id;
+    const privateCheck = trimmed === '.تحقق خاص';
+    if (privateCheck && isGroup(jid)) {
+      await sock.sendMessage(jid, { text: '📩 استخدم .تحقق خاص في محادثة البوت الخاصة.' }, { quoted: m });
+      return true;
+    }
+    if (!privateCheck && (!isGroup(jid) || (jid !== primaryId && jid !== receptionId))) {
+      await sock.sendMessage(jid, { text: '⛔ أمر .تحقق يعمل فقط داخل الجروب الأساسي أو جروب الاستقبال المحددين.' }, { quoted: m });
+      return true;
+    }
+    if (!primaryId || !receptionId) {
+      await sock.sendMessage(jid, { text: '⚠️ عيّن الجروبين أولًا باستخدام .تحديد الأساسي و.تحديد الاستقبال.' }, { quoted: m });
       return true;
     }
     if (typeof process.send !== 'function') {
       await sock.sendMessage(jid, { text: '⚠️ الفحص الشامل يحتاج مدير الأرقام المرتبطة. أعد تشغيل البوت من لوحة الاستضافة.' });
       return true;
     }
-    process.send({ type: 'verify-all-groups', requestedBy: sender, requestedFrom: jid });
+    process.send({ type: 'verify-all-groups', requestedBy: sender, requestedFrom: privateCheck ? 'private' : jid });
     await sock.sendMessage(jid, {
-      text: '🔎 بدأ فحص جميع المجموعات التابعة لكل أرقام WABAM المرتبطة بهذا الحساب.\n🏷️ سيُطلب اللقب داخل المجموعة نفسها فقط، ولن تُرسل استمارات في الخاص.\n🔗 بعد تأكيد اللقب سيظهر رابط الجروب الأساسي داخل المجموعة.\n🧹 وسيتم إخراج الموجودين بالفعل في الأساسي من جروب الاستقبال.'
+      text: '🔎 بدأ فحص الجروب الأساسي وجروب الاستقبال فقط عبر أرقام WABAM المرتبطة.\\n🏷️ سيُطلب اللقب داخل المجموعة التي ينقص العضو بياناتها، ولن تُرسل استمارات في الخاص.\\n🔗 سيظهر رابط الأساسي داخل الاستقبال بعد اكتمال التسجيل.\\n🧹 سيتم إخراج أي عضو موجود في الأساسي من الاستقبال، مع استثناء المشرفين.'
     });
     return true;
   }
