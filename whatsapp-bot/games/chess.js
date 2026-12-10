@@ -16,6 +16,40 @@ function status(game) {
   if (c.isDraw()) return '🤝 انتهت المباراة بالتعادل.';
   return (c.turn() === 'w' ? '⚪ الأبيض' : '⚫ الأسود') + ' عليه الدور' + (c.isCheck() ? ' — كش!' : '');
 }
+async function sendChessWebView(sock, jid, g, extra = '') {
+  const base = String(process.env.GAMES_APP_URL || 'https://bot-6cb4.fadehost.app').replace(/\/$/, '');
+  const url = base + '/chess.html';
+  const params = {
+    title: 'افتح رقعة الشطرنج',
+    link: { in_app_webview: true, url }
+  };
+  const content = {
+    interactiveMessage: {
+      header: { title: '♟️ شطرنج WABAM', hasMediaAttachment: false },
+      body: { text: [
+        '⚪ الأبيض: ' + mention(g.white),
+        '⚫ الأسود: ' + mention(g.black),
+        status(g),
+        extra,
+        'اضغط الزر لفتح الرقعة التفاعلية داخل واتساب.'
+      ].filter(Boolean).join('\n') },
+      footer: { text: '🌌 WABAM — نسخة اختبار' },
+      nativeFlowMessage: {
+        buttons: [{
+          name: 'open_webview',
+          buttonParamsJson: JSON.stringify(params)
+        }]
+      }
+    }
+  };
+  try {
+    await sock.sendMessage(jid, content, { mentions: playersOf(g) });
+    return true;
+  } catch (error) {
+    console.warn('WhatsApp open_webview send failed; using legacy controls:', error?.stack || error?.message || error);
+    return false;
+  }
+}
 async function render(sock,jid,g,extra='') {
   const c = g.chess;
   const allMoves = c.isGameOver() ? [] : c.moves({ verbose: true });
@@ -26,6 +60,7 @@ async function render(sock,jid,g,extra='') {
     description: 'النقلة القانونية',
     id: '.نقلة ' + move.from + move.to + (move.promotion || '')
   }));
+  if (await sendChessWebView(sock, jid, g, extra)) return;
   await sendGameCard(sock,jid,{
     title:'♟️ تحدي الشطرنج — WABAM',
     subtitle:'لوحة شطرنج تفاعلية',
