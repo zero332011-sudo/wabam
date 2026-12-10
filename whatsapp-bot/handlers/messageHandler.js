@@ -28,34 +28,24 @@ function normalizeContactPhone(value) {
   let number = String(value || '').replace(/[٠-٩۰-۹]/g, digit => {
     const arabic = '٠١٢٣٤٥٦٧٨٩'.indexOf(digit);
     return String(arabic >= 0 ? arabic : '۰۱۲۳۴۵۶۷۸۹'.indexOf(digit));
-  }).replace(/[^+\\d]/g, '').replace(/^\\+/, '');
+  }).replace(/[^+\d]/g, '').replace(/^\+/, '');
   if (number.startsWith('00')) number = number.slice(2);
   else if (number.startsWith('0') && number.length >= 10 && number.length <= 11) number = '20' + number.slice(1);
-  return /^\\d{8,15}$/.test(number) ? number : '';
+  return /^\d{8,15}$/.test(number) ? number : '';
 }
 
 function readContactCards(message) {
   const cards = [];
   const addCard = (displayName, vcard) => {
     if (typeof vcard !== 'string' || !vcard.trim()) return;
-    const unfolded = vcard.replace(/\\r?\\n[ \\t]/g, '');
-    const fn = unfolded.match(/(?:^|\\n)FN(?:;[^:]*)?:(.*)/i)?.[1]?.trim();
+    const unfolded = vcard.replace(/\r?\n[ \t]/g, '');
+    const fn = unfolded.match(/(?:^|\n)FN(?:;[^:]*)?:(.*)/i)?.[1]?.trim();
     const phones = [];
-    for (const match of unfolded.matchAll(/(?:^|\\n)TEL(?:;([^:]*) )?:(.*)/gi)) {
+    for (const match of unfolded.matchAll(/(?:^|\n)TEL(?:;([^:]*))?:(.*)/gi)) {
       const params = match[1] || '';
       const value = match[2] || '';
-      const waid = params.match(/(?:^|;)waid=(\\d+)/i)?.[1];
-      const number = normalizeContactPhone(waid || value);
+      const number = normalizeContactPhone(params.match(/(?:^|;)waid=(\d+)/i)?.[1] || value);
       if (number && !phones.includes(number)) phones.push(number);
-    }
-    // Some vCards place TEL parameters directly adjacent to the colon.
-    if (!phones.length) {
-      for (const match of unfolded.matchAll(/(?:^|\\n)TEL(?:;([^:]*))?:(.*)/gi)) {
-        const params = match[1] || '';
-        const value = match[2] || '';
-        const number = normalizeContactPhone(params.match(/(?:^|;)waid=(\\d+)/i)?.[1] || value);
-        if (number && !phones.includes(number)) phones.push(number);
-      }
     }
     if (phones.length) cards.push({ name: String(fn || displayName || 'جهة اتصال').trim().slice(0, 80), phones });
   };
