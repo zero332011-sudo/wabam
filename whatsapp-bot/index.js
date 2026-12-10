@@ -43,19 +43,10 @@ async function startOnboardingSweep(sock) {
     try {
       const db = reloadDB();
       const configured = db.communityGroups || {};
-      // Scan every group this linked WhatsApp number belongs to. The process manager
-      // dispatches the same request to every linked number, so the combined scan covers
-      // all groups across the account without trying to inspect groups from another socket.
-      let participating = [];
-      try {
-        const fetched = await sock.groupFetchAllParticipating();
-        participating = Object.entries(fetched || {}).map(([id, value]) => ({ id, name: value?.subject || value?.name || '' }));
-      } catch (error) {
-        console.warn('Could not fetch all participating groups:', error?.message || error);
-      }
+      // Verification is intentionally restricted to the two configured community groups.
+      // Never scan unrelated groups joined by this WhatsApp number.
       const groups = [...new Map([
-        configured.welcome, configured.primary,
-        ...participating
+        configured.welcome, configured.primary
       ].filter(item => item?.id?.endsWith('@g.us')).map(item => [item.id, item])).values()]
         .sort((a, b) => Number(b.id === configured.welcome?.id) - Number(a.id === configured.welcome?.id));
       const seenMembers = new Set();
