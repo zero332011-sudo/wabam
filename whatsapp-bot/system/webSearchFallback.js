@@ -21,7 +21,7 @@ export async function searchWebFallback(query) {
     try {
       const parsed = new URL(href, 'https://duckduckgo.com');
       const redirected = parsed.searchParams.get('uddg');
-      if (redirected) href = decodeURIComponent(redirected);
+      if (redirected) href = redirected;
     } catch {}
     if (!/^https?:\/\//i.test(href)) continue;
     const title = decode(match[2].replace(/<[^>]+>/g, '')).replace(/\s+/g, ' ').trim();
