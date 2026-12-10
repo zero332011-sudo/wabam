@@ -93,7 +93,7 @@ async function reportGroupContactCards(sock, jid, message, quoted) {
     lines.push('');
   }
   lines.push('ℹ️ تم عرض بيانات البطاقة ومعلومات واتساب المتاحة علنًا فقط.');
-  await sock.sendMessage(jid, { text: lines.join('\\n') }, { quoted });
+  await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted });
   return true;
 }
 
