@@ -91,7 +91,7 @@ async function sendAI(sock, jid, prompt, useSearch, quoted) {
         return;
       } catch (fallbackError) {
         console.error('WABAM web search fallback:', fallbackError?.stack || fallbackError?.message || fallbackError);
-        await sock.sendMessage(jid, { text: '⚠️ Gemini وصل إلى حد الاستخدام، وتعذر تشغيل البحث البديل حاليًا. جرّب لاحقًا. يمكنك مراجعة الحصة من https://ai.dev/rate-limit' }, quoted ? { quoted } : {});
+        await sock.sendMessage(jid, { text: '⚠️ Gemini غير متاح حاليًا، وتعذر تشغيل البحث البديل. جرّب لاحقًا. يمكنك مراجعة الحصة من https://ai.dev/rate-limit' }, quoted ? { quoted } : {});
         return;
       }
     }
