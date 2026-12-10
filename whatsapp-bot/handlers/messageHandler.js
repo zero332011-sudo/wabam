@@ -24,6 +24,90 @@ const installSessions = new Map();
 const pendingAuthorityVerifications = new Map();
 const phoneDigits = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
 
+function normalizeContactPhone(value) {
+  let number = String(value || '').replace(/[٠-٩۰-۹]/g, digit => {
+    const arabic = '٠١٢٣٤٥٦٧٨٩'.indexOf(digit);
+    return String(arabic >= 0 ? arabic : '۰۱۲۳۴۵۶۷۸۹'.indexOf(digit));
+  }).replace(/[^+\\d]/g, '').replace(/^\\+/, '');
+  if (number.startsWith('00')) number = number.slice(2);
+  else if (number.startsWith('0') && number.length >= 10 && number.length <= 11) number = '20' + number.slice(1);
+  return /^\\d{8,15}$/.test(number) ? number : '';
+}
+
+function readContactCards(message) {
+  const cards = [];
+  const addCard = (displayName, vcard) => {
+    if (typeof vcard !== 'string' || !vcard.trim()) return;
+    const unfolded = vcard.replace(/\\r?\\n[ \\t]/g, '');
+    const fn = unfolded.match(/(?:^|\\n)FN(?:;[^:]*)?:(.*)/i)?.[1]?.trim();
+    const phones = [];
+    for (const match of unfolded.matchAll(/(?:^|\\n)TEL(?:;([^:]*) )?:(.*)/gi)) {
+      const params = match[1] || '';
+      const value = match[2] || '';
+      const waid = params.match(/(?:^|;)waid=(\\d+)/i)?.[1];
+      const number = normalizeContactPhone(waid || value);
+      if (number && !phones.includes(number)) phones.push(number);
+    }
+    // Some vCards place TEL parameters directly adjacent to the colon.
+    if (!phones.length) {
+      for (const match of unfolded.matchAll(/(?:^|\\n)TEL(?:;([^:]*))?:(.*)/gi)) {
+        const params = match[1] || '';
+        const value = match[2] || '';
+        const number = normalizeContactPhone(params.match(/(?:^|;)waid=(\\d+)/i)?.[1] || value);
+        if (number && !phones.includes(number)) phones.push(number);
+      }
+    }
+    if (phones.length) cards.push({ name: String(fn || displayName || 'جهة اتصال').trim().slice(0, 80), phones });
+  };
+  if (message?.contactMessage) {
+    addCard(message.contactMessage.displayName, message.contactMessage.vcard);
+  }
+  for (const contact of message?.contactsArrayMessage?.contacts || []) {
+    addCard(contact.displayName, contact.vcard);
+  }
+  return cards.slice(0, 10);
+}
+
+async function reportGroupContactCards(sock, jid, message, quoted) {
+  const cards = readContactCards(message);
+  if (!cards.length) return false;
+  const lines = ['📇 معلومات جهات الاتصال المرسلة في المجموعة', ''];
+  for (const card of cards) {
+    lines.push('👤 الاسم في البطاقة: ' + card.name);
+    for (const number of card.phones) {
+      let account = null;
+      try {
+        const matches = await sock.onWhatsApp(number);
+        account = Array.isArray(matches) ? matches.find(item => item?.exists && item?.jid) : null;
+      } catch (error) {
+        console.warn('تعذر فحص جهة الاتصال المرسلة:', error?.message || error);
+      }
+      if (!account) {
+        lines.push('📱 +' + number + ' — ' + (typeof sock.onWhatsApp === 'function' ? 'لم يظهر كحساب واتساب متاح' : 'فحص واتساب غير متاح'));
+        continue;
+      }
+      let pictureAvailable = false;
+      for (const candidate of [account.jid, account.lid].filter(Boolean)) {
+        try {
+          const picture = await sock.profilePictureUrl(candidate, 'image');
+          if (picture) { pictureAvailable = true; break; }
+        } catch {}
+      }
+      lines.push(
+        '📱 الرقم: +' + number,
+        '🟢 حساب واتساب: موجود',
+        '👤 الاسم الظاهر: ' + String(account.name || card.name || 'غير متاح').slice(0, 80),
+        '🖼️ صورة الحساب: ' + (pictureAvailable ? 'متاحة حسب إعدادات الخصوصية' : 'غير متاحة')
+      );
+    }
+    lines.push('');
+  }
+  lines.push('ℹ️ تم عرض بيانات البطاقة ومعلومات واتساب المتاحة علنًا فقط.');
+  await sock.sendMessage(jid, { text: lines.join('\\n') }, { quoted });
+  return true;
+}
+
+
 async function resolveSenderJid(sock, jid) {
   if (typeof jid !== 'string' || !jid.endsWith('@lid')) return jid;
   try {
@@ -411,6 +495,9 @@ ${process.env.BOT_ROLE === 'relay' ? 'للتواصل مع المطور لربط 
 
 نتمنى لك تجربة ممتعة مع WABAM 🍥` });
         }
+      }
+      if (isGroupChat && !m.key.fromMe && (m.message?.contactMessage || m.message?.contactsArrayMessage)) {
+        if (await reportGroupContactCards(sock, jid, m.message, m)) continue;
       }
       const db = getDB();
       if (jid.endsWith('@g.us') && !m.key.fromMe) {
