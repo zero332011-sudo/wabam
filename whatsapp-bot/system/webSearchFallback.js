@@ -4,6 +4,7 @@ function decode(value = '') {
   return String(value).replace(/&amp;/g, '&').replace(/&quot;/g, '"')
     .replace(/&#x27;|&#039;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>');
 }
+export function isSearchAllowed(query) { return !restrictedQuery.test(String(query || '')); }
 export async function searchWebFallback(query) {
   if (restrictedQuery.test(query)) throw new Error('SEARCH_NOT_AVAILABLE_FOR_THIS_QUERY');
   const response = await fetch('https://html.duckduckgo.com/html/?q=' + encodeURIComponent(query), {
