@@ -46,7 +46,7 @@ export function getRepliedJid(m) {
   const ctx = message.extendedTextMessage?.contextInfo ||
     message.imageMessage?.contextInfo || message.videoMessage?.contextInfo ||
     message.documentMessage?.contextInfo || {};
-  return ctx.participant || ctx.participantPn || ctx.participantAlt || null;
+  return ctx.participantPn || ctx.participantAlt || ctx.participant || null;
 }
 export function getTargetJid(m) { return getMentioned(m)[0] || getRepliedJid(m) || null; }
 export function normalizeAnswer(s) {
