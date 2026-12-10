@@ -9,6 +9,7 @@ const children = new Map();
 const logs = new Map();
 const pairingChats = new Map();
 const verificationWaiters = new Map();
+const chessStartWaiters = new Map();
 let verificationSequence = 0;
 let verificationQueue = Promise.resolve();
 let pairingNotifier = async () => {};
@@ -134,6 +135,11 @@ async function spawnOne(number, config) {
   });
   children.set(number, child);
   child.on('message', async message => {
+    if (message?.type === 'telegram-chess-start-result') {
+      const finish = chessStartWaiters.get(message.requestId);
+      if (finish) { chessStartWaiters.delete(message.requestId); finish(message); }
+      return;
+    }
     if (message?.type === 'verify-groups-done') {
       const finish = verificationWaiters.get(message.requestId);
       if (finish) { verificationWaiters.delete(message.requestId); finish(); }
@@ -201,6 +207,25 @@ export function listWhatsAppInstances(config = activeConfig) {
   }));
 }
 export function getPrimaryNumber(config = activeConfig) { return readStore(config).primaryNumber; }
+export async function startTelegramChessGame(opponentNumber, config = activeConfig) {
+  if (!config) throw new Error('إعدادات WABAM غير جاهزة.');
+  const store = readStore(config);
+  const primary = store.primaryNumber;
+  if (!primary) throw new Error('لا يوجد رقم واتساب أساسي مرتبط.');
+  const child = children.get(primary);
+  if (!isRunning(child) || !child.connected) throw new Error('بوت واتساب الأساسي غير متصل.');
+  const ownerNumber = digits(store.authorityNumber || config.whatsappOwnerNumber || process.env.OWNER_NUMBER);
+  const opponent = digits(opponentNumber);
+  if (ownerNumber.length < 10 || opponent.length < 10) throw new Error('تعذر تحديد رقم صاحب البوت أو رقم الخصم.');
+  const requestId = 'tgchess-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+  return await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => { chessStartWaiters.delete(requestId); reject(new Error('انتهت مهلة انتظار رد واتساب.')); }, 20000);
+    timeout.unref();
+    chessStartWaiters.set(requestId, result => { clearTimeout(timeout); result?.ok ? resolve(result) : reject(new Error(result?.error || 'تعذر بدء المباراة.')); });
+    try { child.send({ type: 'telegram-start-chess', requestId, ownerJid: ownerNumber + '@s.whatsapp.net', opponentJid: opponent + '@s.whatsapp.net' }); }
+    catch (error) { clearTimeout(timeout); chessStartWaiters.delete(requestId); reject(error); }
+  });
+}
 export async function restoreWhatsApp(config = activeConfig) {
   activeConfig = config;
   const store = readStore(config);

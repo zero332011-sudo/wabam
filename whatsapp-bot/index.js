@@ -12,6 +12,7 @@ import { startBroadcastReceiver } from './system/broadcast.js';
 import { trackBotMessages } from './system/messageTracker.js';
 import { getText } from './utils/helpers.js';
 import { getDB, getUser, saveDB, reloadDB } from './database/db.js';
+import { startChessFromTelegram } from './games/chess.js';
 
 const PAIRING_DELAY_MS = 5_000;
 const PAIRING_RETRY_DELAY_MS = 10_000;
@@ -349,6 +350,23 @@ async function startBot() {
 
     process.on('message', async message => {
       if (!message || typeof message !== 'object') return;
+      if (message.type === 'telegram-start-chess') {
+        try {
+          const db = reloadDB();
+          const group = db.communityGroups?.primary;
+          if (!group?.id?.endsWith('@g.us')) throw new Error('لم يتم تحديد الجروب الأساسي في إعدادات WABAM.');
+          const metadata = await sock.groupMetadata(group.id);
+          const numbers = new Set((metadata.participants || []).flatMap(item => [item.id, item.phoneNumber, item.lid].filter(Boolean).map(value => String(value).split('@')[0].split(':')[0].replace(/\D/g, ''))));
+          const ownerNumber = String(message.ownerJid || '').split('@')[0].replace(/\D/g, '');
+          const opponentNumber = String(message.opponentJid || '').split('@')[0].replace(/\D/g, '');
+          if (!numbers.has(ownerNumber) || !numbers.has(opponentNumber)) throw new Error('صاحب البوت والخصم لازم يكونوا أعضاء في الجروب الأساسي.');
+          await startChessFromTelegram(sock, group.id, message.ownerJid, message.opponentJid);
+          if (process.send) process.send({ type: 'telegram-chess-start-result', requestId: message.requestId, ok: true, groupName: metadata.subject || '' });
+        } catch (error) {
+          if (process.send) process.send({ type: 'telegram-chess-start-result', requestId: message.requestId, ok: false, error: error?.message || 'تعذر بدء المباراة.' });
+        }
+        return;
+      }
       if (message.type === 'verify-groups-now') {
         try { await stopOnboardingSweep?.scan?.(true); }
         catch (error) { console.error('Cross-account group verification failed:', error?.stack || error?.message || error); }
@@ -445,7 +463,7 @@ async function startBot() {
                 '💫 نورت مجموعة ' + subject,
                 '🤝 نتمنى لك وقتًا ممتعًا معنا.',
                 '╰━━━━━━━━━━━━━━━━━━━━╯'
-              ].join('\\n'),
+              ].join('\n'),
               mentions: [newcomer]
             });
           }
@@ -638,7 +656,7 @@ async function startBot() {
           if (savedProfile?.profilePhotoPath) { try { await fs.access(savedProfile.profilePhotoPath); savedPhotoExists = true; } catch {} }
           if (hasSavedNickname) {
             await sock.sendMessage(groupJid, {
-              text: '🌌 أهلاً بعودتك يا ' + savedProfile.nickname + ' @' + String(mentionJid).split('@')[0].split(':')[0] + '! بياناتك محفوظة.\\n🔗 رابط الجروب الأساسي: ' + (db.communityGroups?.primary?.link || 'لم يحدد المطور الرابط بعد.'),
+              text: '🌌 أهلاً بعودتك يا ' + savedProfile.nickname + ' @' + String(mentionJid).split('@')[0].split(':')[0] + '! بياناتك محفوظة.\n🔗 رابط الجروب الأساسي: ' + (db.communityGroups?.primary?.link || 'لم يحدد المطور الرابط بعد.'),
               mentions: [mentionJid]
             });
             continue;
