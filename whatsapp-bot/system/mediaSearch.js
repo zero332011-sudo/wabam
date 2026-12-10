@@ -25,7 +25,7 @@ function sourcePage(title) {
 async function searchCommons(query, kind) {
   const params = new URLSearchParams({
     action: 'query', format: 'json', formatversion: '2', generator: 'search',
-    gsrnamespace: '6', gsrlimit: '18', gsrsearch: query + ' filemime:' + kind,
+    gsrnamespace: '6', gsrlimit: '18', gsrsearch: query + ' filetype:' + ({ image: 'bitmap', audio: 'audio', video: 'video' })[kind],
     prop: 'imageinfo', iiprop: 'url|mime|size', iiurlwidth: '1280'
   });
   const response = await fetch(API + '?' + params, {
