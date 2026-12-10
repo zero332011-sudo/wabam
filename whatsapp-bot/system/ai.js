@@ -1,5 +1,6 @@
 import { getDB, saveDB } from '../database/db.js';
 import { isDeveloper } from '../utils/permissions.js';
+import { searchWebFallback } from './webSearchFallback.js';
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 const API_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
@@ -76,12 +77,24 @@ function formatReply(result) {
 }
 
 async function sendAI(sock, jid, prompt, useSearch, quoted) {
+  await sock.sendMessage(jid, { text: useSearch ? '🔎 جاري البحث وتجهيز الإجابة...' : '🤖 جاري التفكير...' }, quoted ? { quoted } : {});
   try {
-    await sock.sendMessage(jid, { text: useSearch ? '🔎 جاري البحث وتجهيز الإجابة...' : '🤖 جاري التفكير...' }, quoted ? { quoted } : {});
     const result = await askGemini(prompt, useSearch);
     await sock.sendMessage(jid, { text: formatReply(result) }, quoted ? { quoted } : {});
+    return;
   } catch (error) {
     console.error('WABAM Gemini:', error?.stack || error?.message || error);
+    if (useSearch) {
+      try {
+        const fallbackResult = await searchWebFallback(prompt);
+        await sock.sendMessage(jid, { text: formatReply(fallbackResult) }, quoted ? { quoted } : {});
+        return;
+      } catch (fallbackError) {
+        console.error('WABAM web search fallback:', fallbackError?.stack || fallbackError?.message || fallbackError);
+        await sock.sendMessage(jid, { text: '⚠️ Gemini وصل إلى حد الاستخدام، وتعذر تشغيل البحث البديل حاليًا. جرّب لاحقًا. يمكنك مراجعة الحصة من https://ai.dev/rate-limit' }, quoted ? { quoted } : {});
+        return;
+      }
+    }
     const message = error?.message === 'GEMINI_API_KEY_MISSING'
       ? '⚠️ مفتاح Gemini غير مضبوط. أضف GEMINI_API_KEY في Environment Variables على FadeHost ثم أعد تشغيل السيرفر.'
       : error?.message?.startsWith('GEMINI_API_ERROR:')
@@ -90,7 +103,6 @@ async function sendAI(sock, jid, prompt, useSearch, quoted) {
     await sock.sendMessage(jid, { text: message }, quoted ? { quoted } : {});
   }
 }
-
 export async function aiCommand(sock, m, text) {
   const jid = m.key.remoteJid;
   const sender = m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid;
