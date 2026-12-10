@@ -354,40 +354,6 @@ export async function groupFeaturesCommand(sock, m, text) {
     return true;
   }
 
-  if (cmd === '.كشف') {
-    if (!isGroup(jid)) {
-      await sock.sendMessage(jid, { text: '🔎 أمر كشف متاح داخل المجموعات. اعمل ردًا أو منشن للعضو.' });
-      return true;
-    }
-    const target = getTargetJid(m);
-    if (!target) {
-      await sock.sendMessage(jid, { text: '👤 استخدم .كشف بالرد على العضو أو مع منشن.' });
-      return true;
-    }
-    const user = getUser(target);
-    const developer = isDeveloper(target);
-    const groupMessages = Number(db.messageStats?.[jid]?.members?.[target] || 0);
-    let admin = false;
-    try {
-      const meta = await sock.groupMetadata(jid);
-      const member = meta.participants.find(p => p.id === target || p.lid === target || jidNumber(p.id) === jidNumber(target));
-      admin = Boolean(member && ['admin', 'superadmin'].includes(member.admin));
-    } catch {}
-    await sock.sendMessage(jid, { text: [
-      '🔎 ═══ كشف عضو ═══',
-      '👤 الاسم: ' + (user.nickname || 'عضو جديد'),
-      '📱 الرقم: ' + (user.whatsappNumber ? '+' + user.whatsappNumber : (String(target).endsWith('@s.whatsapp.net') ? '+' + target.split('@')[0].split(':')[0] : 'غير متاح')),
-      '🆔 معرف واتساب: ' + (user.whatsappId || (String(target).endsWith('@lid') ? target : 'غير متاح')),
-      '👑 الرتبة: ' + (developer ? 'المطور 👑' : (ranks[user.rank] || 'غير محددة')),
-      '🛡️ الصفة: ' + (developer ? 'المطور' : admin ? 'مشرف المجموعة' : 'عضو'),
-      '⭐ نقاط الخبرة: ' + Number(user.xp || 0),
-      '⚠️ التحذيرات: ' + Number(user.warnings || 0),
-      '💬 رسائل العضو في هذه المجموعة: ' + groupMessages,
-      '🔎 ═══════════════'
-    ].join('\n'), mentions: [target] });
-    return true;
-  }
-
   if (cmd === '.نقاطي') {
     const user = getUser(sender);
     await sock.sendMessage(jid, { text: `⭐ نقاط خبرتك: ${Number(user.xp || 0)} XP\n🏅 رتبتك: ${isDeveloper(sender) ? 'المطور 👑' : (ranks[user.rank] || '🌑 البداية')}\n💬 رسائلك في هذه المجموعة: ${Number(db.messageStats?.[jid]?.members?.[sender] || 0)}` });

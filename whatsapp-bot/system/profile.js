@@ -9,26 +9,46 @@ export function getProfile(jid) {
 export async function sendProfile(sock, message, target) {
   const jid = message.key.remoteJid;
   const who = target || message.key.participant || jid;
-  const user = getUser(who);
-  let picture;
-  try { picture = await sock.profilePictureUrl(who, 'image'); } catch {}
-  const developer = isDeveloper(who);
-  let whatsappId = user.whatsappId || (String(who).endsWith('@lid') ? who : '');
-  if (!whatsappId) {
-    try { whatsappId = await sock.signalRepository?.lidMapping?.getLIDForPN?.(who) || ''; } catch {}
+  let phoneJid = who;
+  if (String(who).endsWith('@lid')) {
+    try {
+      phoneJid = await sock.signalRepository?.lidMapping?.getPNForLID?.(who) || who;
+    } catch {}
   }
+
+  const user = getUser(who);
+  const phoneUser = phoneJid !== who ? getUser(phoneJid) : null;
+  const profile = phoneUser && Object.keys(phoneUser).length ? { ...user, ...phoneUser } : user;
+  const developer = isDeveloper(who) || isDeveloper(phoneJid);
+
+  let picture;
+  for (const candidate of [...new Set([phoneJid, who])]) {
+    try {
+      picture = await sock.profilePictureUrl(candidate, 'image');
+      if (picture) break;
+    } catch {}
+  }
+
+  let whatsappId = profile.whatsappId || (String(who).endsWith('@lid') ? who : '');
+  if (!whatsappId && String(phoneJid).endsWith('@s.whatsapp.net')) {
+    try { whatsappId = await sock.signalRepository?.lidMapping?.getLIDForPN?.(phoneJid) || ''; } catch {}
+  }
+
+  const number = profile.whatsappNumber ||
+    (String(phoneJid).endsWith('@s.whatsapp.net') ? phoneJid.split('@')[0].split(':')[0] : '');
   const caption = [
     '👤 ═══ معلومات العضو ═══',
-    '🏷️ اللقب: ' + (user.nickname || 'عضو جديد'),
-    '📱 الرقم: ' + (user.whatsappNumber ? '+' + user.whatsappNumber : (String(who).endsWith('@s.whatsapp.net') ? '+' + who.split('@')[0].split(':')[0] : 'غير متاح')),
+    '🏷️ اللقب: ' + (profile.nickname || 'عضو جديد'),
+    '📱 الرقم: ' + (number ? '+' + String(number).replace(/\D/g, '') : 'غير متاح من واتساب'),
     '🆔 معرف واتساب: ' + (whatsappId || 'غير متاح'),
-    '👑 الرتبة: ' + (developer ? 'المطور 👑' : (ranks[user.rank] || 'غير محددة')),
+    '👑 الرتبة: ' + (developer ? 'المطور 👑' : (ranks[profile.rank] || 'غير محددة')),
     '🛡️ الصفة: ' + (developer ? 'المطور' : 'عضو'),
-    '🏦 البنك: ' + Number(user.bank || 0) + ' جنيه',
-    '👛 المحفظة: ' + Number(user.wallet || 0) + ' جنيه',
-    '⭐ نقاط الخبرة: ' + Number(user.xp || 0),
-    '⚠️ التحذيرات: ' + Number(user.warnings || 0)
+    '🏦 البنك: ' + Number(profile.bank || 0) + ' جنيه',
+    '👛 المحفظة: ' + Number(profile.wallet || 0) + ' جنيه',
+    '⭐ نقاط الخبرة: ' + Number(profile.xp || 0),
+    '⚠️ التحذيرات: ' + Number(profile.warnings || 0)
   ].join('\n');
+
   await sock.sendMessage(jid, picture
     ? { image: { url: picture }, caption }
     : { text: caption }, { quoted: message });
