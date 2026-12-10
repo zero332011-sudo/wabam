@@ -16,7 +16,6 @@ export async function sendProfile(sock, message, target) {
     } catch {}
   }
 
-  const db = getDB();
   const user = getUser(who);
   const phoneUser = phoneJid !== who ? getUser(phoneJid) : null;
   const profile = phoneUser && Object.keys(phoneUser).length ? { ...user, ...phoneUser } : user;
