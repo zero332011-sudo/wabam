@@ -19,6 +19,16 @@ function catalog(db) {
   if (!Array.isArray(db.storeItems) || !db.storeItems.length) db.storeItems = DEFAULT_ITEMS.map(item => ({ ...item }));
   return db.storeItems;
 }
+export function getOwnedProperties(user = {}) {
+  const db = getDB();
+  const items = catalog(db);
+  return Object.entries(user.properties || {}).filter(([, count]) => Number(count) > 0)
+    .map(([id, count]) => {
+      const item = items.find(entry => entry.id === id);
+      return item ? { id, name: item.name, emoji: item.emoji, count: Number(count), value: item.price * Number(count) } : null;
+    }).filter(Boolean);
+}
+
 function imageUrl(item) {
   if (!item.imageCode) return null;
   return 'https://cdn.jsdelivr.net/gh/hfg-gmuend/openmoji@master/color/618x618/' + item.imageCode + '.png';
