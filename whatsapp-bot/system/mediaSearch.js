@@ -47,7 +47,9 @@ async function searchCommons(query, kind) {
     if (results.length) return results;
   }
   return [];
-}function isSafePublicMediaHost(hostname) {
+}
+
+function isSafePublicMediaHost(hostname) {
   const host = String(hostname || '').toLowerCase();
   if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.includes(':')) return false;
   const octets = host.split('.').map(Number);
@@ -64,8 +66,17 @@ async function searchCommons(query, kind) {
 async function downloadMedia(item, kind) {
   const url = new URL(item.url);
   if (url.protocol !== 'https:' || !isSafePublicMediaHost(url.hostname)) throw new Error('UNTRUSTED_MEDIA_HOST');
-  const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(30_000) });
-  if (!response.ok) throw new Error('MEDIA_DOWNLOAD_' + response.status);
+  let response;
+  let currentUrl = url;
+  for (let attempt = 0; attempt < 4; attempt++) {
+    if (currentUrl.protocol !== 'https:' || !isSafePublicMediaHost(currentUrl.hostname)) throw new Error('UNTRUSTED_MEDIA_REDIRECT');
+    response = await fetch(currentUrl, { redirect: 'manual', signal: AbortSignal.timeout(30_000) });
+    if (![301, 302, 303, 307, 308].includes(response.status)) break;
+    const location = response.headers.get('location');
+    if (!location) throw new Error('MEDIA_REDIRECT_WITHOUT_LOCATION');
+    currentUrl = new URL(location, currentUrl);
+  }
+  if (!response || !response.ok) throw new Error('MEDIA_DOWNLOAD_' + (response?.status || 'FAILED'));
   const declaredSize = Number(response.headers.get('content-length') || 0);
   if (declaredSize > MAX_BYTES[kind]) throw new Error('MEDIA_TOO_LARGE');
   const buffer = Buffer.from(await response.arrayBuffer());
@@ -136,7 +147,7 @@ async function searchInternetArchiveVideo(query) {
       for (const file of metadata?.files || []) {
         const name = String(file.name || '');
         const size = Number(file.size || 0);
-        if (!/\\.mp4$/i.test(name) || !size || size > MAX_BYTES.video) continue;
+        if (!/\.mp4$/i.test(name) || !size || size > MAX_BYTES.video) continue;
         results.push({
           title: String(doc.title || name),
           url: 'https://archive.org/download/' + encodeURIComponent(doc.identifier) + '/' + name.split('/').map(encodeURIComponent).join('/'),
