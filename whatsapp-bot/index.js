@@ -203,9 +203,9 @@ async function startBot() {
         if (typeof next.text === 'string' && !next.text.includes('للتواصل مع المطور لربط حسابك بالبوت:')) next.text += footer;
         if (typeof next.caption === 'string' && !next.caption.includes('للتواصل مع المطور لربط حسابك بالبوت:')) next.caption += footer;
       }
-      const quoteLines = value => value.split('\\n').map(line =>
+      const quoteLines = value => value.split('\n').map(line =>
         line.startsWith('>') ? line : (line ? '> ' + line : '>')
-      ).join('\\n');
+      ).join('\n');
       if (typeof next.text === 'string') next.text = quoteLines(next.text);
       if (typeof next.caption === 'string') next.caption = quoteLines(next.caption);
       return next;
@@ -428,7 +428,7 @@ async function startBot() {
             isReception && db.communityGroups?.welcome?.link ? '🔗 رابط جروب الاستقبال: ' + db.communityGroups.welcome.link : '',
             '🤝 نتمنى لك وقتًا ممتعًا معنا في ' + subject + '.'
           ].filter(Boolean);
-          const caption = lines.join('\\n');
+          const caption = lines.join('\n');
           const payload = picture
             ? { image: { url: picture }, caption, mentions: [newcomer] }
             : { text: caption, mentions: [newcomer] };
