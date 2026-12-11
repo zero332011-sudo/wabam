@@ -27,9 +27,9 @@ export async function ownerTools(sock, m, text) {
     const profile = db.developerProfile || {};
     const developerUser = getUser(sender);
     await sock.sendMessage(jid, {
-      text: '🌀 معلومات المطور\\n👤 الاسم: ' + (profile.name || 'لم يتم ضبطه بعد') +
-        '\\n🎂 السن: ' + (profile.age || 'غير محدد') +
-        '\\n🏷️ اللقب: ' + (developerUser.nickname && developerUser.nickname !== 'عضو جديد' ? developerUser.nickname : 'يُسجل باستخدام .لقبي اللقب')
+      text: '🌀 معلومات المطور\n👤 الاسم: ' + (profile.name || 'لم يتم ضبطه بعد') +
+        '\n🎂 السن: ' + (profile.age || 'غير محدد') +
+        '\n🏷️ اللقب: ' + (developerUser.nickname && developerUser.nickname !== 'عضو جديد' ? developerUser.nickname : 'يُسجل باستخدام .لقبي اللقب')
     });
     return true;
   }
@@ -42,7 +42,7 @@ export async function ownerTools(sock, m, text) {
     const [name, ageText] = value.split('|').map(part => part.trim());
     const age = Number(ageText);
     if (!name || !Number.isInteger(age) || age < 13 || age > 99) {
-      await sock.sendMessage(jid, { text: '✏️ الصيغة: .تعديل المطور الاسم الكامل | السن\\nمثال: .تعديل المطور اسمك الكامل | 16' });
+      await sock.sendMessage(jid, { text: '✏️ الصيغة: .تعديل المطور الاسم الكامل | السن\nمثال: .تعديل المطور اسمك الكامل | 16' });
       return true;
     }
     const db = getDB();
