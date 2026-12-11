@@ -114,10 +114,10 @@ export async function worldTimeCommand(sock, message, text) {
     let allowed = false;
     try {
       const metadata = await sock.groupMetadata(jid);
-      const senderNumber = String(sender).split('@')[0].split(':')[0].replace(/\\D/g, '');
+      const senderNumber = String(sender).split('@')[0].split(':')[0].replace(/\D/g, '');
       const member = (metadata.participants || []).find(item =>
         [item.id, item.phoneNumber, item.lid].filter(Boolean).some(id =>
-          id === sender || String(id).split('@')[0].split(':')[0].replace(/\\D/g, '') === senderNumber
+          id === sender || String(id).split('@')[0].split(':')[0].replace(/\D/g, '') === senderNumber
         )
       );
       allowed = ['admin', 'superadmin'].includes(member?.admin);
@@ -174,7 +174,7 @@ export async function worldTimeCommand(sock, message, text) {
 
   let selected = command;
   const numeric = normalizeDigits(command);
-  if (/^\\d{1,2}$/.test(numeric)) {
+  if (/^\d{1,2}$/.test(numeric)) {
     const index = Number(numeric) - 1;
     if (session.step === 'region') selected = 'worldtime:region:' + (regions[index]?.id || '');
     else if (session.step === 'country') {
