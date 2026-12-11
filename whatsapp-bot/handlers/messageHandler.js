@@ -302,15 +302,21 @@ export async function messageHandler(sock, update) {
     try {
       rememberOwnerIdentity(m);
       if (jid.endsWith('@g.us')) {
-        const sender = m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid;
+        const sender = m.key.participant || m.key.participantPn || m.key.participantAlt || m.key.senderPn || jid;
+        const senderAliases = [m.key.participant, m.key.participantPn, m.key.participantAlt, m.key.senderPn, m.key.senderLid].filter(Boolean);
         const currentDB = getDB();
-        const memberMuted = isMuted(sender, jid);
+        const memberMuted = isMuted(sender, jid, senderAliases);
         const groupMuted = Boolean(currentDB.groups[jid]?.messageMute);
         let groupAdmin = false;
         if (groupMuted) {
           try {
             const meta = await sock.groupMetadata(jid);
-            const p = meta.participants.find(x => x.id === sender || x.lid === sender || (x.phoneNumber && x.phoneNumber.split('@')[0] === sender.split('@')[0]));
+            const p = meta.participants.find(x =>
+              [x.id, x.lid, x.phoneNumber].filter(Boolean).some(id =>
+                senderAliases.includes(id) || id === sender ||
+                (phoneDigits(id) && senderAliases.some(alias => phoneDigits(alias) === phoneDigits(id)))
+              )
+            );
             groupAdmin = Boolean(p && ['admin', 'superadmin'].includes(p.admin));
           } catch (error) { console.error('تعذر التحقق من مشرفي المجموعة أثناء الكتم:', error?.message || error); }
         }
