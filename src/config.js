@@ -10,5 +10,6 @@ export const config = {
   token,
   ownerId,
   dataDir: path.resolve(process.env.WABAM_DATA_DIR || './data'),
-  whatsappOwnerNumber: String(process.env.WA_OWNER_NUMBER || '').replace(/\\D/g, '')
+  whatsappOwnerNumber: String(process.env.WA_OWNER_NUMBER || '').replace(/\\D/g, ''),
+  gamesAppUrl: String(process.env.GAMES_APP_URL || '').trim().replace(/\\/+$/, '')
 };
