@@ -227,6 +227,11 @@ export async function islamicMessage(sock, m, text) {
     await sock.sendMessage(jid, { text: '🤲 الأدعية المتنوعة\n\n' + list + '\n\nاكتب رقم الدعاء، أو .دعاء عشوائي.' }, { quoted: m }); return true;
   }
 
+  // A pending package invitation or setup prompt must not consume unrelated
+  // bot commands such as .نشر, .اوامر, or moderation/admin commands.
+  const packageCommands = ['.تذكير', '.الباقات', '.سوره', '.سورة', '.قرآن', '.قران', '.المصحف', '.تفسير', '.حديث', '.احاديث', '.أحاديث', '.دعاء', '.ادعية', '.أدعية'];
+  if (trimmed.startsWith('.') && !packageCommands.includes(cmd)) return false;
+
   if (pendingInvite) {
     const answer = trimmed.toLowerCase();
     if (['تم', 'نعم', 'موافق', 'موافقة', 'اشترك', 'اشتراك', '1'].includes(answer)) {
