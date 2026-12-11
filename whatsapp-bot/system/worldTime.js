@@ -40,8 +40,13 @@ const validZone = zone => {
 };
 
 function senderOf(message) {
+  const jid = message.key.remoteJid || '';
+  if (jid.endsWith('@g.us')) {
+    return message.key.participantPn || message.key.participantAlt || message.key.participant ||
+      message.key.senderPn || jid;
+  }
   return message.key.remoteJidAlt || message.key.senderPn || message.key.participantPn ||
-    message.key.participantAlt || message.key.participant || message.key.remoteJid;
+    message.key.participantAlt || message.key.participant || jid;
 }
 
 async function showList(sock, jid, title, description, rows) {
