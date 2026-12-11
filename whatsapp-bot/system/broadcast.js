@@ -3,6 +3,8 @@ import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
+const RETRY_BASE_MS = 60_000;
+const RETRY_MAX_MS = 15 * 60_000;
 
 export async function createBroadcast(message, meta = {}) {
   const text = String(message || '').trim();
@@ -37,6 +39,16 @@ export function startBroadcastReceiver(sock, options = {}) {
     try { return JSON.parse(await fs.readFile(file, 'utf8')); }
     catch { return fallback; }
   }
+  async function persist(state) {
+    await fs.mkdir(path.dirname(stateFile), { recursive: true });
+    const temp = stateFile + '.tmp';
+    await fs.writeFile(temp, JSON.stringify(state, null, 2), 'utf8');
+    await fs.rename(temp, stateFile);
+  }
+  function isRateLimit(error) {
+    const value = String(error?.message || error || '').toLowerCase();
+    return /rate.?overlimit|rate.?limit|too many|slow down|429|throttl/.test(value);
+  }
 
   async function poll() {
     if (stopped || busy || !connected) return;
@@ -44,28 +56,21 @@ export function startBroadcastReceiver(sock, options = {}) {
     try {
       const payload = await readJson(broadcastFile, null);
       if (!payload?.id || !payload?.message) return;
-      const state = await readJson(stateFile, { lastBroadcastId: '', completedGroups: [] });
+      let state = await readJson(stateFile, { lastBroadcastId: '', completedGroups: [], failures: {}, nextRetryAt: 0 });
       if (state.lastBroadcastId !== payload.id) {
-        state.lastBroadcastId = payload.id;
-        state.completedGroups = [];
+        state = { lastBroadcastId: payload.id, completedGroups: [], failures: {}, nextRetryAt: 0 };
+        await persist(state);
       }
-      const completed = new Set(state.completedGroups || []);
+      if (state.completedAt) return;
+      if (Date.now() < Number(state.nextRetryAt || 0)) return;
+
       const groups = await sock.groupFetchAllParticipating();
       const groupIds = Object.keys(groups || {}).filter(id => id.endsWith('@g.us'));
+      const completed = new Set(state.completedGroups || []);
       const selfIds = new Set([sock.user?.id, sock.user?.lid].filter(Boolean));
-      const selfNumbers = new Set([sock.user?.id, sock.user?.lid].map(value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '')).filter(Boolean));
-      const persistState = async () => {
-        await fs.mkdir(path.dirname(stateFile), { recursive: true });
-        const temp = stateFile + '.tmp';
-        await fs.writeFile(temp, JSON.stringify({
-          lastBroadcastId: payload.id,
-          completedGroups: [...completed],
-          sentAt: new Date().toISOString(),
-          totalGroups: groupIds.length
-        }, null, 2));
-        await fs.rename(temp, stateFile);
-      };
-      let sentNow = 0, failedNow = 0;
+      const selfNumbers = new Set([sock.user?.id, sock.user?.lid]
+        .map(value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '')).filter(Boolean));
+      let sentNow = 0, failedNow = 0, rateLimited = false;
       for (const groupId of groupIds) {
         if (stopped || !connected) break;
         if (completed.has(groupId)) continue;
@@ -88,21 +93,41 @@ export function startBroadcastReceiver(sock, options = {}) {
           });
           completed.add(groupId);
           sentNow++;
-          await persistState();
-          await delay(350);
+          state.completedGroups = [...completed];
+          state.totalGroups = groupIds.length;
+          state.failures ||= {};
+          delete state.failures[groupId];
+          await persist(state);
+          await delay(5_500);
         } catch (error) {
           failedNow++;
+          state.failures ||= {};
+          state.failures[groupId] = Number(state.failures[groupId] || 0) + 1;
+          if (isRateLimit(error)) rateLimited = true;
           console.error('Broadcast failed for group', groupId, error?.stack || error?.message || error);
+          if (rateLimited) break;
+          await delay(1_500);
         }
       }
-
       if (!connected || stopped) return;
-      await persistState();
       const remaining = groupIds.filter(id => !completed.has(id));
+      state.completedGroups = [...completed];
+      state.totalGroups = groupIds.length;
+      state.lastAttemptAt = new Date().toISOString();
+      if (!remaining.length) {
+        state.completedAt = new Date().toISOString();
+        state.nextRetryAt = 0;
+      } else {
+        const maxFailures = Math.max(1, ...remaining.map(id => Number(state.failures?.[id] || 1)));
+        const backoff = Math.min(RETRY_MAX_MS, RETRY_BASE_MS * (2 ** Math.min(maxFailures - 1, 4)));
+        state.nextRetryAt = Date.now() + (rateLimited ? Math.max(backoff, 3 * RETRY_BASE_MS) : backoff);
+      }
+      await persist(state);
       console.log(`📢 النشر ${payload.id}: نجح الآن ${sentNow}، فشل الآن ${failedNow}، مكتمل ${completed.size}/${groupIds.length} للرقم ${number}`);
-      if (remaining.length) console.warn('Broadcast will retry failed groups on next poll:', remaining.join(', '));
+      if (remaining.length) console.warn('Broadcast pending retry after backoff:', remaining.join(', '), 'nextRetryAt=', new Date(state.nextRetryAt).toISOString());
+      else console.log('Broadcast completed; polling stopped for this broadcast:', payload.id);
     } catch (error) {
-      if (connected && !stopped) console.error('Broadcast receiver:', error?.message || error);
+      if (connected && !stopped) console.error('Broadcast receiver:', error?.stack || error?.message || error);
     } finally {
       busy = false;
     }
@@ -113,8 +138,7 @@ export function startBroadcastReceiver(sock, options = {}) {
     if (connected) poll();
   };
   sock.ev.on('connection.update', onConnectionUpdate);
-
-  const timer = setInterval(poll, 4000);
+  const timer = setInterval(poll, 30_000);
   timer.unref?.();
   return () => {
     stopped = true;
