@@ -58,7 +58,7 @@ export async function rankCommand(sock, m, text) {
     const user = getUser(sender);
     const developer = isDeveloper(sender);
     const rank = developer ? 50 : Math.max(1, Math.min(50, Number(user.rank) || 1));
-    await sock.sendMessage(jid, { text: `🏅 بطاقة الرتبة\n👤 العضو: @${sender.split('@')[0]}\n👑 الرتبة: ${developer ? 'المطور' : (ranks[rank] || 'غير محددة')}\n🔢 رقم الرتبة: ${developer ? 0 : rank}\n⭐ نقاط الخبرة: ${Number(user.xp || 0)} XP\n💬 عدد الرسائل المسجلة: ${Number(user.xpMessageCount || 0)}`, mentions: [sender] });
+    await sock.sendMessage(jid, { text: `🏅 بطاقة الرتبة\n👤 العضو: @${sender.split('@')[0]}\n👑 الرتبة: ${developer ? 'المطور' : (ranks[rank] || 'غير محددة')}\n🔢 رقم الرتبة: ${developer ? 0 : rank}\n⭐ نقاط الخبرة: ${developer ? '∞' : Number(user.xp || 0)} XP\n💬 عدد الرسائل المسجلة: ${Number(user.xpMessageCount || 0)}`, mentions: [sender] });
     return true;
   }
 
@@ -139,12 +139,13 @@ export async function rankCommand(sock, m, text) {
       return existing === normalizedName;
     });
     if (duplicate) {
-      await sock.sendMessage(jid, { text: '⛔ هذا اللقب مستخدم بالفعل. اختَر لقبًا مختلفًا.' });
+      await sock.sendMessage(jid, { text: '⛔ اللقب محجوز بالفعل لعضو آخر. اختَر لقبًا متاحًا.' });
       return true;
     }
+    const developer = isDeveloper(sender);
     const freeChangeUsed = user.nicknameChangeFreeUsed === true ||
       (user.nicknameChangeFreeUsed !== false && user.nickname && user.nickname !== 'عضو جديد');
-    const cost = freeChangeUsed ? 50 : 0;
+    const cost = developer ? 0 : (freeChangeUsed ? 50 : 0);
     if (cost && Number(user.wallet || 0) < cost) {
       await sock.sendMessage(jid, { text: '❌ تحتاج إلى 50 ج في المحفظة لتغيير لقبك مرة أخرى.' });
       return true;
@@ -172,7 +173,7 @@ export async function rankCommand(sock, m, text) {
       }, { quoted: m });
     } else {
       await sock.sendMessage(jid, {
-        text: '🏷️ تم تغيير لقبك بنجاح إلى: ' + user.nickname +
+        text: '✅ اللقب متاح وتم تسجيله بنجاح: ' + user.nickname +
           '\n💰 تكلفة العملية: ' + (cost === 0 ? 'مجانًا (أول مرة)' : '50 ج') +
           (cost ? '\n💵 المتبقي في محفظتك: ' + user.wallet + ' ج' : '')
       });

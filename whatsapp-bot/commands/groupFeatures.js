@@ -273,51 +273,110 @@ export async function groupFeaturesCommand(sock, m, text) {
 
   if (cmd === '.تحقق' && trimmed === '.تحقق') {
     if (!isDeveloper(sender)) {
-      await sock.sendMessage(jid, { text: '⛔ أمر التحقق مخصص لمالك النسخة أو المطور.' }, { quoted: m });
+      await sock.sendMessage(jid, { text: '⛔ أمر التحقق مخصص للمطور.' }, { quoted: m });
       return true;
     }
+    const primaryId = db.communityGroups?.primary?.id;
     const receptionId = db.communityGroups?.welcome?.id;
-    if (!receptionId || jid !== receptionId) {
-      await sock.sendMessage(jid, { text: '⚠️ استخدم .تحقق داخل جروب الاستقبال المحدد.' }, { quoted: m });
+    if (!primaryId || !receptionId) {
+      await sock.sendMessage(jid, { text: '⚠️ عيّن الجروب الأساسي والاستقبال أولًا باستخدام .تحديد الأساسي و.تحديد الاستقبال.' }, { quoted: m });
       return true;
     }
-    let metadata;
-    try { metadata = await sock.groupMetadata(receptionId); }
-    catch {
-      await sock.sendMessage(jid, { text: '❌ تعذر قراءة أعضاء جروب الاستقبال.' }, { quoted: m });
+    if (jid !== primaryId && jid !== receptionId) {
+      await sock.sendMessage(jid, { text: '⚠️ استخدم .تحقق داخل الجروب الأساسي أو جروب الاستقبال المحدد.' }, { quoted: m });
+      return true;
+    }
+    let primaryMeta, receptionMeta;
+    try {
+      [primaryMeta, receptionMeta] = await Promise.all([
+        sock.groupMetadata(primaryId),
+        sock.groupMetadata(receptionId)
+      ]);
+    } catch {
+      await sock.sendMessage(jid, { text: '❌ تعذر قراءة أعضاء الأساسي أو الاستقبال. تأكد أن البوت ما زال عضوًا في الجروبين.' }, { quoted: m });
       return true;
     }
     const digits = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
-    const members = [];
-    const botIds = new Set([sock.user?.id, sock.user?.lid].filter(Boolean));
+    const aliasesOf = participant => [participant.phoneNumber, participant.id, participant.lid]
+      .filter(Boolean).map(value => String(value));
+    const identityKeys = participant => {
+      const aliases = aliasesOf(participant);
+      const keys = new Set(aliases);
+      for (const alias of aliases) {
+        const number = digits(alias);
+        if (number) keys.add('n:' + number);
+      }
+      return keys;
+    };
+    const botIds = new Set([sock.user?.id, sock.user?.lid].filter(Boolean).map(String));
     const botNumbers = new Set([sock.user?.id, sock.user?.lid].map(digits).filter(Boolean));
-    for (const participant of metadata.participants || []) {
-      const aliases = [participant.phoneNumber, participant.id, participant.lid].filter(Boolean);
+    const receptionKeys = new Set();
+    for (const member of receptionMeta.participants || []) {
+      const aliases = aliasesOf(member);
       const number = aliases.map(digits).find(Boolean);
-      if (!number || aliases.some(id => botIds.has(id)) || botNumbers.has(number)) continue;
+      if (!number || aliases.some(alias => botIds.has(alias)) || botNumbers.has(number)) continue;
+      for (const key of identityKeys(member)) receptionKeys.add(key);
+    }
+    const duplicateMembers = [];
+    for (const member of primaryMeta.participants || []) {
+      const aliases = aliasesOf(member);
+      const number = aliases.map(digits).find(Boolean);
+      if (!number || aliases.some(alias => botIds.has(alias)) || botNumbers.has(number)) continue;
+      const keys = identityKeys(member);
+      if (![...keys].some(key => receptionKeys.has(key))) continue;
+      const target = member.id || member.phoneNumber || member.lid;
+      if (target) duplicateMembers.push({ target, number, admin: member.admin });
+    }
+    let removed = 0, failed = 0, protectedAdmins = 0;
+    for (const member of duplicateMembers) {
+      if (['admin', 'superadmin'].includes(member.admin)) {
+        protectedAdmins++;
+        continue;
+      }
+      try {
+        await sock.groupParticipantsUpdate(primaryId, [member.target], 'remove');
+        removed++;
+      } catch (error) {
+        failed++;
+        console.warn('WABAM duplicate cleanup failed:', member.number, error?.message || error);
+      }
+    }
+
+    const unregistered = [];
+    for (const participant of receptionMeta.participants || []) {
+      const aliases = aliasesOf(participant);
+      const number = aliases.map(digits).find(Boolean);
+      if (!number || aliases.some(alias => botIds.has(alias)) || botNumbers.has(number)) continue;
       const saved = Object.entries(db.users || {}).find(([id, user]) =>
         aliases.includes(id) || digits(id) === number
       )?.[1];
       const nickname = String(saved?.nickname || '').trim();
       if (nickname && nickname !== 'عضو جديد') continue;
-      let mentionJid = participant.phoneNumber || participant.id || participant.lid;
-      if (mentionJid && !String(mentionJid).includes('@')) mentionJid = number + '@s.whatsapp.net';
-      if (mentionJid) members.push({ mentionJid, number });
+      const mentionJid = participant.phoneNumber || participant.id || participant.lid;
+      if (mentionJid) unregistered.push({ mentionJid, number });
     }
-    if (!members.length) {
-      await sock.sendMessage(jid, { text: '> ✅ كل أعضاء الاستقبال لديهم ألقاب مسجلة.' }, { quoted: m });
-      return true;
+    if (unregistered.length) {
+      for (let i = 0; i < unregistered.length; i += 20) {
+        const batch = unregistered.slice(i, i + 20);
+        await sock.sendMessage(receptionId, {
+          text: '> 📝 الأعضاء دول محتاجين يسجلوا ألقابهم:\n\n' +
+            batch.map(item => '👤 @' + item.number + ' — اكتب .لقبي لقبك').join('\n') +
+            '\n\n> اكتب الأمر واللقب في نفس الرسالة، مثال: .لقبي مالك',
+          mentions: batch.map(item => item.mentionJid)
+        });
+      }
+    } else {
+      await sock.sendMessage(receptionId, { text: '> ✅ كل أعضاء الاستقبال لديهم ألقاب مسجلة.' });
     }
-    for (let i = 0; i < members.length; i += 20) {
-      const batch = members.slice(i, i + 20);
-      await sock.sendMessage(jid, {
-        text: '> 📝 مطلوب من الأعضاء التاليين تسجيل ألقابهم:\n\n' +
-          batch.map(item => '👤 @' + item.number + ' — اكتب .لقبي لقبك').join('\n') +
-          '\n\n> اكتب الأمر واللقب في نفس الرسالة، مثال: .لقبي مالك',
-        mentions: batch.map(item => item.mentionJid)
-      }, { quoted: m });
-    }
-    await sock.sendMessage(jid, { text: '> 📋 انتهى الفحص. عدد الأعضاء المطلوب منهم التسجيل: ' + members.length }, { quoted: m });
+    await sock.sendMessage(jid, {
+      text: '> 🔎 انتهى فحص الجروبين.\n' +
+        '🔁 أعضاء مكرّرون بين الجروبين: ' + duplicateMembers.length + '\n' +
+        '🚪 تم طردهم من الأساسي فقط: ' + removed + '\n' +
+        '📥 ظلّوا في الاستقبال: ' + removed + '\n' +
+        (protectedAdmins ? '🛡️ مشرفون مكرّرون لم يتم طردهم: ' + protectedAdmins + '\n' : '') +
+        (failed ? '⚠️ تعذّر طرد: ' + failed + '\n' : '') +
+        '🏷️ أعضاء الاستقبال المطلوب منهم تسجيل لقب: ' + unregistered.length
+    }, { quoted: m });
     return true;
   }
 
@@ -423,7 +482,7 @@ export async function groupFeaturesCommand(sock, m, text) {
 
   if (cmd === '.نقاطي') {
     const user = getUser(sender);
-    await sock.sendMessage(jid, { text: `⭐ نقاط خبرتك: ${Number(user.xp || 0)} XP\n🏅 رتبتك: ${isDeveloper(sender) ? 'المطور 👑' : (ranks[user.rank] || '🌑 البداية')}\n💬 رسائلك في هذه المجموعة: ${Number(db.messageStats?.[jid]?.members?.[sender] || 0)}` });
+    await sock.sendMessage(jid, { text: `⭐ نقاط خبرتك: ${isDeveloper(sender) ? '∞' : Number(user.xp || 0)} XP\n🏅 رتبتك: ${isDeveloper(sender) ? 'المطور 👑' : (ranks[user.rank] || '🌑 البداية')}\n💬 رسائلك في هذه المجموعة: ${Number(db.messageStats?.[jid]?.members?.[sender] || 0)}` });
     return true;
   }
 
@@ -442,7 +501,7 @@ export async function groupFeaturesCommand(sock, m, text) {
     const user = getUser(sender);
     const groupCount = Number(db.messageStats?.[jid]?.members?.[sender] || 0);
     const daily = Number(db.messageStats?.[jid]?.daily?.[dayKey()]?.members?.[sender] || 0);
-    await sock.sendMessage(jid, { text: `🏅 ═══ إنجازاتي ═══\n💬 رسائل في المجموعة: ${groupCount}\n📅 رسائل اليوم: ${daily}\n⭐ نقاط الخبرة: ${Number(user.xp || 0)}\n👑 الرتبة: ${isDeveloper(sender) ? 'المطور' : (ranks[user.rank] || 'البداية')}\n⚠️ التحذيرات: ${Number(user.warnings || 0)}\n🏅 ═════════════` });
+    await sock.sendMessage(jid, { text: `🏅 ═══ إنجازاتي ═══\n💬 رسائل في المجموعة: ${groupCount}\n📅 رسائل اليوم: ${daily}\n⭐ نقاط الخبرة: ${isDeveloper(sender) ? '∞' : Number(user.xp || 0)}\n👑 الرتبة: ${isDeveloper(sender) ? 'المطور' : (ranks[user.rank] || 'البداية')}\n⚠️ التحذيرات: ${Number(user.warnings || 0)}\n🏅 ═════════════` });
     return true;
   }
 
