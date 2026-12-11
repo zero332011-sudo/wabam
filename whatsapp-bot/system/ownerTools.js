@@ -41,7 +41,7 @@ export async function ownerTools(sock, m, text) {
     const [name, ageText] = value.split('|').map(part => part.trim());
     const age = Number(ageText);
     if (!name || !Number.isInteger(age) || age < 13 || age > 99) {
-      await sock.sendMessage(jid, { text: '✏️ الصيغة: .تعديل المطور الاسم الكامل | السن\nمثال: .تعديل المطور اسمك الكامل | 16' });
+      await sock.sendMessage(jid, { text: '✏️ الصيغة: .تعديل المطور الاسم الكامل | السن\nمثال: .تعديل المطور اسمك الكامل | 15' });
       return true;
     }
     const db = getDB();
