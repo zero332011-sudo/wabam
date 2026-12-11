@@ -475,11 +475,11 @@ async function startBot() {
         starting = false;
         try { await fs.unlink(`${authDir}.relink-attempted`); } catch {}
         console.log('✅ تم الاتصال بواتساب بنجاح');
-        if (process.env.BOT_ROLE !== 'relay' && !prayerStarted) {
+        if (!prayerStarted) {
           prayerStarted = true;
           startPrayerSystem(sock);
         }
-        if (process.env.BOT_ROLE !== 'relay' && !stopCommunityAwards) stopCommunityAwards = startCommunityAwards(sock);
+        if (!stopCommunityAwards) stopCommunityAwards = startCommunityAwards(sock);
         if (!stopOnboardingSweep) stopOnboardingSweep = await startOnboardingSweep(sock);
       }
 
