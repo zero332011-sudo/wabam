@@ -32,7 +32,7 @@ const ONBOARDING_SWEEP_PERIOD_MS = 24 * 60 * 60 * 1000;
 async function startOnboardingSweep(sock) {
   let running = false;
   const scan = async (force = false) => {
-    if (running || (process.env.BOT_ROLE === 'relay' && !force)) return;
+    if (running) return;
     running = true;
     try {
       const db = reloadDB();
@@ -197,12 +197,6 @@ async function startBot() {
     const prepareOutgoingContent = (content) => {
       if (!content || typeof content !== 'object') return content;
       const next = { ...content };
-      if (process.env.BOT_ROLE === 'relay') {
-        const contact = process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184';
-        const footer = `\n\nللتواصل مع المطور لربط حسابك بالبوت: ${contact}`;
-        if (typeof next.text === 'string' && !next.text.includes('للتواصل مع المطور لربط حسابك بالبوت:')) next.text += footer;
-        if (typeof next.caption === 'string' && !next.caption.includes('للتواصل مع المطور لربط حسابك بالبوت:')) next.caption += footer;
-      }
       const quoteLines = value => value.split('\n').map(line =>
         line.startsWith('>') ? line : (line ? '> ' + line : '>')
       ).join('\n');
