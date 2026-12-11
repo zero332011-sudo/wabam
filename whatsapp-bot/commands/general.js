@@ -288,7 +288,7 @@ export async function generalCommand(sock, m, text) {
       if (savedUser) {
         lines.push(
           '━━━━━━━━━━━━━━',
-          '🌌 بطاقة WABAM',
+          '🌀 بطاقة WABAM',
           '🏷️ اللقب: ' + (savedUser.nickname || 'عضو'),
           '👑 الرتبة: ' + (developer ? 'المطور 👑' : (ranks[Number(savedUser.rank)] || 'غير محددة')),
           '⭐ نقاط الخبرة: ' + Number(savedUser.xp || 0)
