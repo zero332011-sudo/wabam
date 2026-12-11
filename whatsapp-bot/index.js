@@ -394,6 +394,14 @@ async function startBot() {
         };
         const metadata = await sock.groupMetadata(groupJid).catch(() => null);
         const subject = metadata?.subject || (isReception ? 'جروب الاستقبال' : 'الجروب الأساسي');
+        let receptionLink = db.communityGroups?.welcome?.link || '';
+        if (isReception && !receptionLink) {
+          try {
+            receptionLink = 'https://chat.whatsapp.com/' + await sock.groupInviteCode(receptionId);
+            db.communityGroups.welcome.link = receptionLink;
+            saveDB(db);
+          } catch {}
+        }
         let receptionMetadata = null;
         if (isPrimary && receptionId) {
           receptionMetadata = await sock.groupMetadata(receptionId).catch(() => null);
@@ -424,7 +432,7 @@ async function startBot() {
             isReception ? '📥 أنت الآن في جروب الاستقبال.' : '⭐ نورت الجروب الأساسي!',
             isReception ? '📝 سجّل لقبك بالأمر: .لقبي لقبك' :
               (!registered ? '📝 سجّل لقبك بالأمر: .لقبي لقبك' : ''),
-            isReception && db.communityGroups?.welcome?.link ? '🔗 رابط جروب الاستقبال: ' + db.communityGroups.welcome.link : '',
+            isReception && receptionLink ? '🔗 رابط جروب الاستقبال: ' + receptionLink : '',
             '🤝 نتمنى لك وقتًا ممتعًا معنا في ' + subject + '.'
           ].filter(Boolean);
           const caption = lines.join('\n');
@@ -432,16 +440,6 @@ async function startBot() {
             ? { image: { url: picture }, caption, mentions: [resolved || newcomer] }
             : { text: caption, mentions: [resolved || newcomer] };
           await sock.sendMessage(groupJid, payload);
-
-          if (isReception && !db.communityGroups?.welcome?.link) {
-            try {
-              const code = await sock.groupInviteCode(receptionId);
-              const link = 'https://chat.whatsapp.com/' + code;
-              db.communityGroups.welcome.link = link;
-              saveDB(db);
-              await sock.sendMessage(groupJid, { text: '🔗 رابط جروب الاستقبال: ' + link });
-            } catch {}
-          }
 
           if (isPrimary && receptionMetadata) {
             const candidate = (receptionMetadata.participants || []).find(member =>
