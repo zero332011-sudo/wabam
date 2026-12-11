@@ -67,7 +67,7 @@
     const result = await response.json();
     if (!response.ok || !result.ok) throw new Error(result.error || 'تعذر التحقق من الحساب');
     connection.textContent = 'تم توثيق حساب تيليجرام';
-    welcome.textContent = 'أهلًا ' + (result.user.first_name || 'بلاعب WABAM') + '، اختر لعبتك عندما تصبح متاحة.';
+    welcome.textContent = 'أهلًا ' + (result.user.first_name || 'بلاعب WABAM') + '، اختر لعبتك وابدأ اللعب.';
   } catch (error) {
     connection.textContent = 'لم يتم توثيق الجلسة';
     document.getElementById('notice').textContent = error.message;
