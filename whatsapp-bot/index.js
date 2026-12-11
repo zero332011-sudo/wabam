@@ -29,13 +29,6 @@ let stopOnboardingSweep = null;
 const ONBOARDING_SWEEP_INTERVAL_MS = 15 * 60 * 1000;
 const ONBOARDING_SWEEP_PERIOD_MS = 24 * 60 * 60 * 1000;
 
-function onboardingAliases(values) {
-  return [...new Set(values.filter(Boolean).map(value => {
-    const id = String(value);
-    return id.includes('@') ? id : id + '@s.whatsapp.net';
-  }))];
-}
-
 async function startOnboardingSweep(sock) {
   let running = false;
   const scan = async (force = false) => {
@@ -43,156 +36,88 @@ async function startOnboardingSweep(sock) {
     running = true;
     try {
       const db = reloadDB();
-      const configured = db.communityGroups || {};
-      // Verification is intentionally restricted to the two configured community groups.
-      // Never scan unrelated groups joined by this WhatsApp number.
-      const groups = [...new Map([
-        configured.welcome, configured.primary
-      ].filter(item => item?.id?.endsWith('@g.us')).map(item => [item.id, item])).values()]
-        .sort((a, b) => Number(b.id === configured.welcome?.id) - Number(a.id === configured.welcome?.id));
-      const seenMembers = new Set();
-      const now = Date.now();
-      const botIds = new Set([sock.user?.id, sock.user?.lid].filter(Boolean));
-      const onboardingNumber = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
-      const botNumbers = new Set([sock.user?.id, sock.user?.lid].map(onboardingNumber).filter(Boolean));
-      let primaryMemberNumbers = new Set();
-      if (configured.primary?.id) {
-        try {
-          const primaryMeta = await sock.groupMetadata(configured.primary.id);
-          primaryMemberNumbers = new Set((primaryMeta.participants || []).flatMap(member =>
-            [member.id, member.lid, member.phoneNumber].filter(Boolean).map(onboardingNumber).filter(Boolean)
-          ));
-          db.onboardingGroupMembers ||= {};
-          db.onboardingGroupMembers[configured.primary.id] = [...primaryMemberNumbers];
-          saveDB(db);
-        } catch (error) {
-          primaryMemberNumbers = new Set(db.onboardingGroupMembers?.[configured.primary.id] || []);
-          console.warn('Onboarding sweep used saved primary membership snapshot:', error?.message || error);
-        }
+      const primaryId = db.communityGroups?.primary?.id;
+      const receptionId = db.communityGroups?.welcome?.id;
+      if (!primaryId || !receptionId || !primaryId.endsWith('@g.us') ||
+          !receptionId.endsWith('@g.us') || primaryId === receptionId) {
+        console.warn('Group verification skipped: primary/reception groups are not configured correctly.');
+        return;
       }
-      let botPicture = null;
+      const now = Date.now();
+      db.onboardingScans ||= {};
+      if (!force && now - Number(db.onboardingScans[receptionId] || 0) < ONBOARDING_SWEEP_PERIOD_MS) return;
+      let primaryMeta, receptionMeta;
       try {
-        const botJid = sock.user?.id || sock.user?.lid;
-        if (botJid) botPicture = await sock.profilePictureUrl(botJid, 'image');
-      } catch {}
-
-      for (const group of groups) {
-        const lastScan = Number(db.onboardingScans?.[group.id] || 0);
-        if (!force && now - lastScan < ONBOARDING_SWEEP_PERIOD_MS) continue;
-
-        let metadata;
-        try { metadata = await sock.groupMetadata(group.id); }
-        catch (error) {
-          console.warn('Onboarding scan could not fetch group ' + group.id + ':', error?.message || error);
-          continue;
-        }
-
-        if (group.id === configured.primary?.id) {
-          db.onboardingGroupMembers ||= {};
-          db.onboardingGroupMembers[group.id] = (metadata.participants || []).flatMap(member =>
-            [member.id, member.lid, member.phoneNumber].filter(Boolean).map(onboardingNumber).filter(Boolean)
-          );
-          saveDB(db);
-          primaryMemberNumbers = new Set(db.onboardingGroupMembers[group.id]);
-        }
-
-        db.welcomeProfiles ||= {};
-        const pendingMembers = [];
-        for (const member of metadata.participants || []) {
-          if (['admin', 'superadmin'].includes(member.admin)) continue;
-          const aliases = onboardingAliases([member.id, member.lid, member.phoneNumber]);
-          if (!aliases.length || aliases.some(id => botIds.has(id) || (onboardingNumber(id) && botNumbers.has(onboardingNumber(id))))) continue;
-
-          let resolved = aliases.find(id => id.endsWith('@s.whatsapp.net')) || aliases[0];
-          for (const alias of aliases.filter(id => id.endsWith('@lid'))) {
+        [primaryMeta, receptionMeta] = await Promise.all([
+          sock.groupMetadata(primaryId), sock.groupMetadata(receptionId)
+        ]);
+      } catch (error) {
+        console.warn('Group verification stopped because live membership could not be fetched:', error?.message || error);
+        return;
+      }
+      const digits = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
+      const asJid = value => {
+        if (!value) return '';
+        const id = String(value);
+        return id.includes('@') ? id : id + '@s.whatsapp.net';
+      };
+      const phoneKeys = async member => {
+        const keys = new Set();
+        for (const raw of [member?.id, member?.phoneNumber, member?.lid]) {
+          const jid = asJid(raw);
+          if (!jid) continue;
+          if (jid.endsWith('@s.whatsapp.net')) {
+            const number = digits(jid);
+            if (number) keys.add(number);
+          } else if (jid.endsWith('@lid')) {
             try {
-              const pn = await sock.signalRepository?.lidMapping?.getPNForLID?.(alias);
-              if (pn) { resolved = pn; break; }
+              const pn = await sock.signalRepository?.lidMapping?.getPNForLID?.(jid);
+              const number = digits(pn);
+              if (number) keys.add(number);
             } catch {}
           }
-          const fingerprintId = aliases.find(id => id.endsWith('@s.whatsapp.net')) || aliases[0];
-          const memberFingerprint = fingerprintId.split('@')[0].split(':')[0].replace(/\D/g, '') || fingerprintId;
-          if (group.id === configured.welcome?.id && primaryMemberNumbers.has(memberFingerprint)) {
-            try {
-              await sock.groupParticipantsUpdate(group.id, [member.id || member.phoneNumber || aliases[0]], 'remove');
-            } catch (error) {
-              console.warn('Onboarding sweep could not remove primary member from reception:', error?.message || error);
-            }
-            continue;
-          }
-          if (seenMembers.has(memberFingerprint)) continue;
-          const profile = aliases.map(id => db.users?.[id]).find(Boolean) ||
-            Object.entries(db.users || {}).find(([id]) =>
-              aliases.some(alias => alias.split('@')[0].split(':')[0].replace(/\D/g, '') ===
-                id.split('@')[0].split(':')[0].replace(/\D/g, ''))
-            )?.[1];
-          const nickname = String(profile?.nickname || '').trim();
-          const hasNickname = nickname.length > 0 && nickname !== 'عضو جديد';
-          let hasPhoto = false;
-          if (profile?.profilePhotoPath) {
-            try { await fs.access(profile.profilePhotoPath); hasPhoto = true; } catch {}
-          }
-          if (hasNickname) {
-            if (group.id === configured.welcome?.id && configured.primary?.link) {
-              db.onboardingInvites ||= {};
-              if (!db.onboardingInvites[memberFingerprint]) {
-                await sock.sendMessage(group.id, { text: '🔗 @' + String(resolved || aliases[0]).split('@')[0].split(':')[0] + ' رابط الجروب الأساسي: ' + configured.primary.link, mentions: [resolved || aliases[0]] });
-                db.onboardingInvites[memberFingerprint] = now;
-                saveDB(db);
-              }
-            }
-            continue;
-          }
-          seenMembers.add(memberFingerprint);
-
-          const memberKey = aliases.find(id => id.endsWith('@s.whatsapp.net')) || aliases[0];
-          const pending = {
-            step: hasNickname ? 'photo' : 'nickname',
-            nickname: hasNickname ? nickname : '',
-            groupJid: group.id,
-            groupName: metadata.subject || group.name || 'مجموعة WABAM',
-            aliases,
-            joinedAt: now,
-            dailyReminder: true,
-            photoAlreadySaved: hasPhoto
-          };
-          for (const alias of aliases) db.welcomeProfiles[alias] = pending;
-          pendingMembers.push({ jid: resolved || memberKey, nicknameMissing: !hasNickname, photoMissing: !hasPhoto });
         }
-
-        db.onboardingScans ||= {};
-        db.onboardingScans[group.id] = now;
-        saveDB(db);
-
-        for (let offset = 0; offset < pendingMembers.length; offset += 10) {
-          const batch = pendingMembers.slice(offset, offset + 10);
-          const mentions = batch.map(item => item.jid);
-          const form = [
-            '╔══════════════════════════════╗','          🌌 WABAM 🌌','╚══════════════════════════════╝','',
-            '📋 مطلوب تسجيل اللقب للأعضاء المذكورين:',
-            ...batch.map(item => '🏷️ @' + String(item.jid).split('@')[0].split(':')[0] + ' — اكتب لقبك هنا في المجموعة ثم اكتب .تم.'),
-            '',
-            '🖼️ الصورة اختيارية.',
-            '🔗 بعد تأكيد اللقب سيظهر رابط الجروب الأساسي هنا في المجموعة.'
-          ].join('\n');
-          try {
-            await sock.sendMessage(group.id, { text: form, mentions });
-          } catch (error) {
-            console.warn('Group onboarding reminder batch failed:', error?.message || error);
-          }
-        }
-        console.log('📋 Onboarding daily scan: group=' + group.id + ' incomplete=' + pendingMembers.length);
+        return keys;
+      };
+      const primaryMembers = new Set();
+      for (const member of primaryMeta.participants || []) {
+        for (const key of await phoneKeys(member)) primaryMembers.add(key);
       }
+      const botIds = new Set([sock.user?.id, sock.user?.lid].filter(Boolean).map(asJid));
+      const botNumbers = new Set([sock.user?.id, sock.user?.lid].map(digits).filter(Boolean));
+      let removed = 0, skippedAdmins = 0;
+      for (const member of receptionMeta.participants || []) {
+        if (['admin', 'superadmin'].includes(member.admin)) {
+          skippedAdmins++;
+          continue;
+        }
+        const memberIds = [member.id, member.phoneNumber, member.lid].filter(Boolean).map(asJid);
+        const memberNumbers = await phoneKeys(member);
+        if (memberIds.some(id => botIds.has(id)) ||
+            [...memberNumbers].some(number => botNumbers.has(number))) continue;
+        if (![...memberNumbers].some(number => primaryMembers.has(number))) continue;
+        const removalTarget = member.id || member.phoneNumber || member.lid;
+        if (!removalTarget) continue;
+        try {
+          await sock.groupParticipantsUpdate(receptionId, [removalTarget], 'remove');
+          removed++;
+        } catch (error) {
+          console.warn('Could not remove duplicate member from reception group:', error?.message || error);
+        }
+      }
+      db.onboardingScans[receptionId] = now;
+      saveDB(db);
+      console.log('WABAM group verification completed: removed=' + removed +
+        ', receptionAdminsExempt=' + skippedAdmins + ', primaryGroupUntouched=' + primaryId);
     } catch (error) {
-      console.error('Onboarding daily sweep:', error?.stack || error?.message || error);
+      console.error('WABAM group verification:', error?.stack || error?.message || error);
     } finally {
       running = false;
     }
   };
-
   await scan();
   const timer = setInterval(() => scan().catch(error =>
-    console.error('Onboarding sweep timer:', error?.stack || error)), ONBOARDING_SWEEP_INTERVAL_MS);
+    console.error('Group verification timer:', error?.stack || error)), ONBOARDING_SWEEP_INTERVAL_MS);
   timer.unref?.();
   const stop = () => clearInterval(timer);
   stop.scan = scan;
