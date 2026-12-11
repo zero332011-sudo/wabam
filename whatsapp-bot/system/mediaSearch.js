@@ -10,7 +10,7 @@ const API = 'https://commons.wikimedia.org/w/api.php';
 const MAX_BYTES = { image: 8 * 1024 * 1024, audio: 12 * 1024 * 1024, video: 18 * 1024 * 1024 };
 const cooldowns = new Map();
 const COOLDOWN_MS = 10_000;
-const restrictedQuery = /(?:\b(?:gun|firearm|ammo|ammunition|explosive|grenade|bomb|knife|switchblade|taser|pepper spray|poison|toxin|pesticide|cocaine|heroin|meth|fentanyl|marijuana|cannabis|weed|thc|vape|cigarette|alcohol|beer|vodka|casino|betting|sportsbook|slot machine)\b|سلاح|اسلحه|مسدس|بندقيه|بندقية|ذخيره|ذخيرة|متفجر|قنبله|قنبلة|سكين|مطواه|مطواة|صاعق|فلفل|سموم|مبيد|مخدر|كوكايين|هيروين|حشيش|ماريجوانا|فيب|سجائر|خمور|كحول|مراهنات|قمار)/i;
+const restrictedQuery = /(?:\b(?:gun|firearm|ammo|ammunition|explosive|grenade|bomb|knife|switchblade|taser|pepper spray|poison|toxin|pesticide|cocaine|heroin|meth|fentanyl|porn|pornography|xxx|nude|nudity|marijuana|cannabis|weed|thc|vape|cigarette|alcohol|beer|vodka|casino|betting|sportsbook|slot machine)\b|سلاح|اسلحه|مسدس|بندقيه|بندقية|ذخيره|ذخيرة|متفجر|قنبله|قنبلة|سكين|مطواه|مطواة|صاعق|فلفل|سموم|مبيد|مخدر|اباحي|إباحي|عري|محتوى جنسي|كوكايين|هيروين|حشيش|ماريجوانا|فيب|سجائر|خمور|كحول|مراهنات|قمار)/i;
 
 function safeFileKind(mime, requested) {
   const value = String(mime || '').toLowerCase();
@@ -107,9 +107,57 @@ async function searchOpenverse(query, kind) {
   );
 }
 
+async function searchInternetArchiveVideo(query) {
+  const searchParams = new URLSearchParams({
+    q: '(' + query.replace(/[\\"]/g, ' ') + ') AND mediatype:movies AND licenseurl:http*creativecommons.org*',
+    'fl[]': 'identifier,title,licenseurl',
+    output: 'json',
+    rows: '12'
+  });
+  const response = await fetch('https://archive.org/advancedsearch.php?' + searchParams, {
+    headers: { 'User-Agent': 'WABAM/2.0 (openly licensed video search)' },
+    signal: AbortSignal.timeout(15_000)
+  });
+  if (!response.ok) throw new Error('INTERNET_ARCHIVE_HTTP_' + response.status);
+  const data = await response.json();
+  const docs = data?.response?.docs || [];
+  const results = [];
+  for (const doc of docs.slice(0, 8)) {
+    if (!doc.identifier || !String(doc.licenseurl || '').toLowerCase().includes('creativecommons.org')) continue;
+    try {
+      const metadataResponse = await fetch('https://archive.org/metadata/' + encodeURIComponent(doc.identifier), {
+        headers: { 'User-Agent': 'WABAM/2.0 (openly licensed video search)' },
+        signal: AbortSignal.timeout(12_000)
+      });
+      if (!metadataResponse.ok) continue;
+      const metadata = await metadataResponse.json();
+      const license = String(metadata?.metadata?.licenseurl || doc.licenseurl || '').toLowerCase();
+      if (!license.includes('creativecommons.org')) continue;
+      for (const file of metadata?.files || []) {
+        const name = String(file.name || '');
+        const size = Number(file.size || 0);
+        if (!/\\.mp4$/i.test(name) || !size || size > MAX_BYTES.video) continue;
+        results.push({
+          title: String(doc.title || name),
+          url: 'https://archive.org/download/' + encodeURIComponent(doc.identifier) + '/' + name.split('/').map(encodeURIComponent).join('/'),
+          mime: 'video/mp4',
+          size,
+          pageUrl: 'https://archive.org/details/' + encodeURIComponent(doc.identifier),
+          license: 'creative commons'
+        });
+        break;
+      }
+    } catch (error) {
+      console.warn('Internet Archive item skipped:', doc.identifier, error?.message || error);
+    }
+    if (results.length >= 5) break;
+  }
+  return results;
+}
+
 async function searchMediaProviders(query, kind) {
   const errors = [];
-  for (const provider of [searchCommons, searchOpenverse]) {
+  for (const provider of [searchCommons, searchOpenverse, ...(kind === 'video' ? [searchInternetArchiveVideo] : [])]) {
     try {
       const results = await provider(query, kind);
       if (results.length) return results;
