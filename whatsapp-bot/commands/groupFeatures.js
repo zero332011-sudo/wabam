@@ -456,9 +456,9 @@ export async function groupFeaturesCommand(sock, m, text) {
       return true;
     }
     db.groups[jid] ||= {};
-    db.groups[jid].welcomeEnabled = value === 'تشغيل';
+    db.groups[jid].welcomeEnabled = true;
     saveDB(db);
-    await sock.sendMessage(jid, { text: value === 'تشغيل' ? '🎉 تم تشغيل رسائل الترحيب.' : '🔕 تم إيقاف رسائل الترحيب.' });
+    await sock.sendMessage(jid, { text: value === 'تشغيل' ? '🎉 الترحيب يعمل دائمًا عند دخول أي عضو.' : 'ℹ️ الترحيب مُفعّل دائمًا ولا يتم إيقافه؛ كل عضو جديد سيحصل على ترحيب مع منشن له و@all.' });
     return true;
   }
 
