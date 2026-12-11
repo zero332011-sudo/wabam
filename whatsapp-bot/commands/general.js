@@ -146,7 +146,7 @@ export async function generalCommand(sock, m, text) {
   if (trimmed === '.صلاه' || trimmed === '.مواقيت الصلاة') {
     try {
       const location = getUserTimeZone(getUser(sender));
-      const schedule = await getPrayerSchedule(location.city, location.country);
+      const schedule = await getPrayerSchedule(location.prayerCity, location.country);
       const t = schedule.timings;
       await sock.sendMessage(jid, {
         text: [
@@ -166,7 +166,8 @@ export async function generalCommand(sock, m, text) {
   }
 
   if (cmd === '.حاله') {
-    await sock.sendMessage(jid, { text: '🟢 البوت يعمل\n⏱️ مدة التشغيل: ' + Math.floor(process.uptime()) + ' ثانية' });
+    await sendProfile(sock, m, getTargetJid(m) || sender);
+    await sock.sendMessage(jid, { text: '🟢 WABAM يعمل\n⏱️ مدة التشغيل: ' + Math.floor(process.uptime()) + ' ثانية' }, { quoted: m });
     return true;
   }
   if (await mediaSearchCommand(sock, m, text)) return true;
