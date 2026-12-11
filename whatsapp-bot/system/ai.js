@@ -155,10 +155,6 @@ export async function aiCommand(sock, m, text) {
   }
 
   if (trimmed.startsWith('.بحث')) {
-    if (!jid.endsWith('@g.us')) {
-      await sock.sendMessage(jid, { text: '🔎 استخدم .بحث داخل المجموعة.' }, { quoted: m });
-      return true;
-    }
     const query = trimmed.slice('.بحث'.length).trim();
     if (!isSearchAllowed(query)) {
       await sock.sendMessage(jid, { text: '⛔ لا أستطيع المساعدة في البحث عن هذا النوع من المحتوى.' }, { quoted: m });
