@@ -195,12 +195,19 @@ async function startBot() {
     let lastSendAt = 0;
 
     const prepareOutgoingContent = (content) => {
-      if (process.env.BOT_ROLE !== 'relay' || !content || typeof content !== 'object') return content;
-      const contact = process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184';
-      const footer = `\n\n━━━━━━━━━━━━━━━━\n👨‍💻 للتواصل مع المطور لربط حسابك بالبوت: ${contact}`;
+      if (!content || typeof content !== 'object') return content;
       const next = { ...content };
-      if (typeof next.text === 'string' && !next.text.includes('للتواصل مع المطور لربط حسابك بالبوت:')) next.text += footer;
-      if (typeof next.caption === 'string' && !next.caption.includes('للتواصل مع المطور لربط حسابك بالبوت:')) next.caption += footer;
+      if (process.env.BOT_ROLE === 'relay') {
+        const contact = process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184';
+        const footer = `\n\nللتواصل مع المطور لربط حسابك بالبوت: ${contact}`;
+        if (typeof next.text === 'string' && !next.text.includes('للتواصل مع المطور لربط حسابك بالبوت:')) next.text += footer;
+        if (typeof next.caption === 'string' && !next.caption.includes('للتواصل مع المطور لربط حسابك بالبوت:')) next.caption += footer;
+      }
+      const quoteLines = value => value.split('\\n').map(line =>
+        line.startsWith('>') ? line : (line ? '> ' + line : '>')
+      ).join('\\n');
+      if (typeof next.text === 'string') next.text = quoteLines(next.text);
+      if (typeof next.caption === 'string') next.caption = quoteLines(next.caption);
       return next;
     };
 
@@ -357,45 +364,104 @@ async function startBot() {
       });
     });
 
-    // Group joins receive a greeting only; no nickname/photo form is requested.
+    // New members in the configured reception/primary groups get a profile-style welcome.
+    // A member who reaches the primary group is then removed from reception when possible.
     sock.ev.on('group-participants.update', async update => {
       if (!['add', 'invite'].includes(update.action)) return;
       const groupJid = update.id;
       if (!groupJid?.endsWith('@g.us')) return;
-      const botNumbers = new Set([sock.user?.id, sock.user?.lid].map(value =>
-        String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '')
-      ).filter(Boolean));
-      const botIds = new Set([sock.user?.id, sock.user?.lid].filter(Boolean));
-      const newcomers = [...new Set((update.participants || []).filter(id =>
-        typeof id === 'string' && id && !botIds.has(id) &&
-        !botNumbers.has(String(id).split('@')[0].split(':')[0].replace(/\D/g, ''))
-      ))];
-      if (!newcomers.length) return;
       try {
-        const db = getDB();
-        if (db.welcomeProfiles && Object.keys(db.welcomeProfiles).length) {
-          db.welcomeProfiles = {};
-          saveDB(db);
+        const db = reloadDB();
+        const primaryId = db.communityGroups?.primary?.id;
+        const receptionId = db.communityGroups?.welcome?.id;
+        const isPrimary = primaryId === groupJid;
+        const isReception = receptionId === groupJid;
+        if (!isPrimary && !isReception) return;
+
+        const botIds = new Set([sock.user?.id, sock.user?.lid].filter(Boolean));
+        const botNumbers = new Set([sock.user?.id, sock.user?.lid].map(value =>
+          String(value || '').split('@')[0].split(':')[0].replace(/\\D/g, '')
+        ).filter(Boolean));
+        const newcomers = [...new Set((update.participants || []).filter(id =>
+          typeof id === 'string' && id && !botIds.has(id) &&
+          !botNumbers.has(String(id).split('@')[0].split(':')[0].replace(/\\D/g, ''))
+        ))];
+        if (!newcomers.length) return;
+
+        const numberOf = value => String(value || '').split('@')[0].split(':')[0].replace(/\\D/g, '');
+        const displayIdentity = async value => {
+          if (String(value || '').endsWith('@lid')) {
+            try {
+              const pn = await sock.signalRepository?.lidMapping?.getPNForLID?.(value);
+              if (pn) return pn;
+            } catch {}
+          }
+          return value;
+        };
+        const metadata = await sock.groupMetadata(groupJid).catch(() => null);
+        const subject = metadata?.subject || (isReception ? 'جروب الاستقبال' : 'الجروب الأساسي');
+        let receptionMetadata = null;
+        if (isPrimary && receptionId) {
+          receptionMetadata = await sock.groupMetadata(receptionId).catch(() => null);
         }
-        let subject = 'المجموعة';
-        let metadata = null;
-        try { metadata = await sock.groupMetadata(groupJid); subject = metadata.subject || subject; } catch {}
-        const isPrimary = db.communityGroups?.primary?.id === groupJid;
-        const isReception = db.communityGroups?.welcome?.id === groupJid;
+
         for (const newcomer of newcomers) {
-          const number = String(newcomer).split('@')[0].split(':')[0];
-          const saved = db.users?.[newcomer] || Object.entries(db.users || {}).find(([id]) =>
-            id.split('@')[0].split(':')[0] === number
-          )?.[1];
-          const nickname = String(saved?.nickname || '').trim();
+          const resolved = await displayIdentity(newcomer);
+          const number = numberOf(resolved) || numberOf(newcomer);
+          const savedEntry = Object.entries(db.users || {}).find(([id]) =>
+            id === newcomer || id === resolved || (number && numberOf(id) === number)
+          );
+          const saved = savedEntry?.[1] || {};
+          const nickname = String(saved.nickname || '').trim();
+          const registered = nickname && nickname !== 'عضو جديد';
+          let picture = null;
+          try { picture = await sock.profilePictureUrl(newcomer, 'image'); } catch {}
           const lines = [
-            '╔══════════════════════════════╗','          🌌 WABAM 🌌','╚══════════════════════════════╝','',
-            '🎉 أهلًا وسهلًا بالعضو الجديد!','👤 العضو: @' + number,
-            nickname && nickname !== 'عضو جديد' ? '🏷️ اللقب المحفوظ: ' + nickname : '',
-            isPrimary ? '✨ نورت الجروب الأساسي!' : isReception ? '💌 أهلًا بك في جروب الاستقبال.' : '💫 نورت مجموعة ' + subject,
-            '🤝 نتمنى لك وقتًا ممتعًا معنا.','╰━━━━━━━━━━━━━━━━━━━━╯'
+            '🌀 WABAM',
+            '🎉 أهلًا وسهلًا بالعضو الجديد!',
+            '👤 العضو: @' + String(newcomer).split('@')[0].split(':')[0],
+            registered ? '🏷️ اللقب: ' + nickname : '🏷️ اللقب: لم يتم التسجيل بعد',
+            picture ? '🖼️ صورة الملف: متاحة' : '🖼️ صورة الملف: غير متاحة',
+            isReception ? '📥 أنت الآن في جروب الاستقبال.' : '⭐ نورت الجروب الأساسي!',
+            isReception ? '📝 سجّل لقبك بالأمر: .لقبي لقبك' :
+              (!registered ? '📝 سجّل لقبك بالأمر: .لقبي لقبك' : ''),
+            isReception && db.communityGroups?.welcome?.link ? '🔗 رابط جروب الاستقبال: ' + db.communityGroups.welcome.link : '',
+            '🤝 نتمنى لك وقتًا ممتعًا معنا في ' + subject + '.'
           ].filter(Boolean);
-          await sock.sendMessage(groupJid, { text: lines.join('\n') + '\n\n@all 🎉', mentions: [newcomer], mentionAll: true });
+          const caption = lines.join('\\n');
+          const payload = picture
+            ? { image: { url: picture }, caption, mentions: [newcomer] }
+            : { text: caption, mentions: [newcomer] };
+          await sock.sendMessage(groupJid, payload);
+
+          if (isReception && !db.communityGroups?.welcome?.link) {
+            try {
+              const code = await sock.groupInviteCode(receptionId);
+              const link = 'https://chat.whatsapp.com/' + code;
+              db.communityGroups.welcome.link = link;
+              saveDB(db);
+              await sock.sendMessage(groupJid, { text: '🔗 رابط جروب الاستقبال: ' + link });
+            } catch {}
+          }
+
+          if (isPrimary && receptionMetadata) {
+            const candidate = (receptionMetadata.participants || []).find(member =>
+              [member.id, member.phoneNumber, member.lid].some(id =>
+                id === newcomer || id === resolved || (number && numberOf(id) === number)
+              )
+            );
+            if (candidate) {
+              const target = candidate.id || candidate.phoneNumber || candidate.lid;
+              if (target && !['admin', 'superadmin'].includes(candidate.admin)) {
+                try {
+                  await sock.groupParticipantsUpdate(receptionId, [target], 'remove');
+                  console.log('WABAM: removed newly joined primary member from reception:', number || target);
+                } catch (error) {
+                  console.warn('Could not remove primary member from reception:', error?.message || error);
+                }
+              }
+            }
+          }
         }
       } catch (error) {
         console.error('Group welcome:', groupJid, error?.stack || error?.message || error);
