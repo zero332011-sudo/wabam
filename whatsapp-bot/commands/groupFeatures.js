@@ -14,7 +14,7 @@ const DEFAULT_LAWS = [
   '📵 ممنوع السبام وتكرار الرسائل وإغراق المجموعة.',
   '🔗 ممنوع نشر الروابط والإعلانات دون إذن الإدارة.',
   '🛡️ احترام المشرفين وقرارات إدارة المجموعة.',
-  '🌌 الالتزام بموضوع المجموعة وعدم إثارة المشاكل.'
+  '🌀 الالتزام بموضوع المجموعة وعدم إثارة المشاكل.'
 ];
 
 const dayKey = () => new Intl.DateTimeFormat('en-CA', {
@@ -125,7 +125,7 @@ async function invitePackageMembers(sock, jid, sender, count) {
   const db = getDB();
   db.packageInvites ||= {};
   const details = [
-    '🌌 دعوة من WABAM للاشتراك في الباقة الإسلامية',
+    '🌀 دعوة من WABAM للاشتراك في الباقة الإسلامية',
     '',
     '🌿 باقة طاعة الله — مجانية',
     '🕌 تذكيرات الصلاة الاختيارية بمواقيت سوهاج.',
@@ -175,7 +175,7 @@ async function invitePackageNumbers(sock, jid, numbers) {
   const db = getDB();
   db.packageInvites ||= {};
   const details = [
-    '🌌 دعوة من WABAM للاشتراك في الباقة الإسلامية',
+    '🌀 دعوة من WABAM للاشتراك في الباقة الإسلامية',
     '',
     '🌿 باقة طاعة الله — مجانية',
     '🕌 تذكيرات الصلاة بمواقيت سوهاج بدون منشن.',
@@ -307,9 +307,9 @@ export async function groupFeaturesCommand(sock, m, text) {
     for (let i = 0; i < members.length; i += 20) {
       const batch = members.slice(i, i + 20);
       await sock.sendMessage(jid, {
-        text: '> 📝 مطلوب من الأعضاء التاليين تسجيل ألقابهم:\\n\\n' +
-          batch.map(item => '👤 @' + item.number + ' — اكتب .لقبي لقبك').join('\\n') +
-          '\\n\\n> اكتب الأمر واللقب في نفس الرسالة، مثال: .لقبي مالك',
+        text: '> 📝 مطلوب من الأعضاء التاليين تسجيل ألقابهم:\n\n' +
+          batch.map(item => '👤 @' + item.number + ' — اكتب .لقبي لقبك').join('\n') +
+          '\n\n> اكتب الأمر واللقب في نفس الرسالة، مثال: .لقبي مالك',
         mentions: batch.map(item => item.mentionJid)
       }, { quoted: m });
     }
@@ -413,7 +413,7 @@ export async function groupFeaturesCommand(sock, m, text) {
       return true;
     }
     const laws = db.groups[jid]?.laws || DEFAULT_LAWS;
-    await sock.sendMessage(jid, { text: ['🌌 ═══ ⚖️ قوانين WABAM ⚖️ ═══', '', ...laws.map((law, i) => `${i + 1}️⃣ ${law}`), '', '🛡️ المخالفة قد تؤدي إلى تحذير أو كتم أو طرد حسب خطورتها.', '🌌 ═════════════════════'].join('\n') }, { quoted: m });
+    await sock.sendMessage(jid, { text: ['🌀 ═══ ⚖️ قوانين WABAM ⚖️ ═══', '', ...laws.map((law, i) => `${i + 1}️⃣ ${law}`), '', '🛡️ المخالفة قد تؤدي إلى تحذير أو كتم أو طرد حسب خطورتها.', '🌀 ═════════════════════'].join('\n') }, { quoted: m });
     return true;
   }
 
