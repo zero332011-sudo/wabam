@@ -367,19 +367,6 @@ export async function messageHandler(sock, update) {
         saveDB(db);
       }
       if (text && await islamicMessage(sock, m, text)) continue;
-      // In relay/private mode, let Islamic package commands and their numeric
-      // menu replies run first; all other private messages go to developer contact.
-      if (process.env.BOT_ROLE === 'relay' && !jid.endsWith('@g.us') && !jid.endsWith('@broadcast') &&
-          (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid')) && !isDeveloper(privateSender) &&
-          !/^\.معلومات(?:\s|$)/.test(text.trim())) {
-        await sock.sendMessage(jid, { text: `🌌 WABAM — خدمة التواصل
-
-هذا الرقم مخصص للمجموعات فقط ولا يستقبل المحادثات الخاصة.
-
-للتواصل مع المطور لربط حسابك بالبوت:
-📞 ${process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184'}` });
-        continue;
-      }
       // Route dot-commands before content filters and game input handlers so group commands
       // cannot be swallowed by a game session or another message-specific handler.
       if (text && await commandHandler(sock, m, text)) continue;
