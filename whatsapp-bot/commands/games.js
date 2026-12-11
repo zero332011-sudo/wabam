@@ -1,9 +1,9 @@
-import { startGuess, addGuessParticipant, leaveGuess, endGuess } from '../games/guess.js';
-import { startXO, addXOInvite, playXO, endXO } from '../games/xo.js';
-import { startSpy, spyMessage, endSpy } from '../games/spy.js';
-import { startChess, endChess } from '../games/chess.js';
-import { startLudo, endLudo } from '../games/ludo.js';
-import { startDuel, endDuel } from '../games/duel.js';
+import { addGuessParticipant, leaveGuess, endGuess } from '../games/guess.js';
+import { addXOInvite, playXO, endXO } from '../games/xo.js';
+import { endSpy } from '../games/spy.js';
+import { endChess } from '../games/chess.js';
+import { endLudo } from '../games/ludo.js';
+import { endDuel } from '../games/duel.js';
 import { getTargetJid, getMentioned } from '../utils/helpers.js';
 import { sendTelegramGameToWhatsApp } from '../games/telegramBridge.js';
 
