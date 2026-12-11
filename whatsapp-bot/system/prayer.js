@@ -81,7 +81,7 @@ async function sendPersonalReminders(sock) {
   for (const [jid, user] of Object.entries(db.users || {})) {
     const settings = user?.islamicPackage;
     if (!settings?.active || settings.prayerEnabled !== true) continue;
-    const city = user.timezoneCity || config.prayerCity;
+    const city = user.prayerCity || config.prayerCity;
     const country = user.timezoneCountry || config.prayerCountry;
     const timeZone = safeTimeZone(user.timezone || config.timezone);
     try {
