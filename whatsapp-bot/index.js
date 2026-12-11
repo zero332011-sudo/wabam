@@ -1,4 +1,4 @@
-import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion, makeCacheableSignalKeyStore, useMultiFileAuthState } from 'baileys';
+import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion, fetchLatestWaWebVersion, makeCacheableSignalKeyStore, useMultiFileAuthState } from 'baileys';
 import pino from 'pino';
 import path from 'node:path';
 import fs from 'node:fs/promises';
@@ -153,23 +153,34 @@ async function startBot() {
     }
     const { state, saveCreds } = await useMultiFileAuthState(authDir);
 
-    // Resolve the current WhatsApp Web version through Baileys 7's
-    // maintained version endpoint. If it is temporarily unavailable, let
-    // Baileys use its bundled default instead of blocking startup.
+    // Prefer the live WhatsApp Web version endpoint. The bundled/repository
+    // helper can lag behind WhatsApp rollouts and still report isLatest=true,
+    // which can cause the phone to reject a freshly-issued pairing code.
     let waVersion;
     let versionSource = 'baileys-bundled-default';
     try {
-      const latest = await fetchLatestBaileysVersion();
-      if (Array.isArray(latest?.version) && latest.version.length === 3 &&
-          latest.version.every(value => Number.isSafeInteger(value) && value > 0)) {
-        waVersion = latest.version;
-        versionSource = 'baileys-latest-version';
-        console.log(`🌐 إصدار WhatsApp Web: ${waVersion.join('.')} | المصدر: Baileys`);
+      const live = await fetchLatestWaWebVersion();
+      if (Array.isArray(live?.version) && live.version.length === 3 &&
+          live.version.every(value => Number.isSafeInteger(value) && value > 0)) {
+        waVersion = live.version;
+        versionSource = 'live-whatsapp-web';
+        console.log(`🌐 إصدار WhatsApp Web المباشر: ${waVersion.join('.')} | المصدر: web.whatsapp.com`);
       } else {
-        console.warn('⚠️ إصدار WhatsApp Web الذي أعاده Baileys غير صالح؛ سيتم استخدام الإصدار المضمّن.');
+        throw new Error('النسخة المباشرة التي أعادها واتساب غير صالحة.');
       }
-    } catch (error) {
-      console.warn('⚠️ تعذر جلب إصدار WhatsApp Web من Baileys؛ سيتم استخدام الإصدار المضمّن:', error?.message || error);
+    } catch (liveError) {
+      console.warn('⚠️ تعذر جلب إصدار واتساب المباشر:', liveError?.message || liveError);
+      try {
+        const bundled = await fetchLatestBaileysVersion();
+        if (Array.isArray(bundled?.version) && bundled.version.length === 3 &&
+            bundled.version.every(value => Number.isSafeInteger(value) && value > 0)) {
+          waVersion = bundled.version;
+          versionSource = 'baileys-bundled-helper-fallback';
+          console.warn(`⚠️ استخدام إصدار Baileys الاحتياطي: ${waVersion.join('.')} `);
+        }
+      } catch (fallbackError) {
+        console.warn('⚠️ تعذر جلب الإصدار الاحتياطي؛ سيتم استخدام إصدار المكتبة المضمّن:', fallbackError?.message || fallbackError);
+      }
     }
 
     const waLogger = pino({ level: process.env.WA_LOG_LEVEL || 'warn' });
