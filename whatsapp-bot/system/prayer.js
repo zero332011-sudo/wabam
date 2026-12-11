@@ -17,6 +17,43 @@ const names = { Fajr: 'الفجر', Dhuhr: 'الظهر', Asr: 'العصر', Magh
 const wakeDua = 'الحمد لله الذي أحيانا بعدما أماتنا وإليه النشور.';
 const sleepDua = 'باسمك اللهم أموت وأحيا.';
 const mosqueDua = 'عند الخروج من المنزل: بسم الله، توكلت على الله، ولا حول ولا قوة إلا بالله.\nوعند دخول المسجد: اللهم افتح لي أبواب رحمتك.';
+
+const afterPrayerDua = 'اللهم أعنّي على ذكرك وشكرك وحسن عبادتك.';
+const afterPrayerDuaSource = 'https://hadeethenc.com/ar/browse/hadith/3518';
+const hijriFormatter = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura-nu-latn', {
+  timeZone: config.timezone, day: 'numeric', month: 'numeric', year: 'numeric'
+});
+
+function hijriParts(date) {
+  const parts = hijriFormatter.formatToParts(date);
+  return Object.fromEntries(parts.filter(part => part.type !== 'literal').map(part => [part.type, Number(part.value)]));
+}
+
+function ramadanCountdown() {
+  try {
+    const today = cairoParts();
+    const startOfToday = Date.UTC(Number(today.year), Number(today.month) - 1, Number(today.day), 12);
+    for (let offset = 0; offset <= 370; offset++) {
+      const candidate = new Date(startOfToday + offset * 86400000);
+      const hijri = hijriParts(candidate);
+      if (hijri.month === 9 && hijri.day === 1) {
+        return offset === 0 ? '🌙 اليوم أول أيام رمضان وفق تقويم أم القرى.' :
+          '🌙 متبقي ' + offset + ' يومًا على رمضان (موعد تقريبي وفق تقويم أم القرى).';
+      }
+    }
+  } catch (error) {
+    console.warn('Ramadan countdown unavailable:', error?.message || error);
+  }
+  return '🌙 اقترب شهر رمضان، نسأل الله أن يبلغنا إياه.';
+}
+
+function prayerDuaBlock() {
+  let isRajab = false;
+  try { isRajab = hijriParts(new Date()).month === 7; } catch {}
+  return (isRajab ? '🤲 دعاء عام في شهر رجب (ليس دعاءً مخصوصًا للشهر):\n' : '🤲 دعاء صحيح يُقال بعد الصلاة:\n') +
+    afterPrayerDua + '\n📚 المصدر: حديث صحيح — سنن أبي داود (1522)\n🔗 ' + afterPrayerDuaSource;
+}
+
 const timingsUrl = new URL('https://api.aladhan.com/v1/timingsByCity');
 timingsUrl.search = new URLSearchParams({
   city: config.prayerCity, country: config.prayerCountry, method: '5'
@@ -51,7 +88,7 @@ async function sendPersonalReminders(sock, timings, date, now) {
     if (settings.sleepTime === now) reminders.push(['sleep', '🌙 دعاء النوم', sleepDua]);
     for (const [key, label] of Object.entries(names)) {
       if (String(timings[key]).slice(0, 5) === now) {
-        reminders.push(['prayer-' + key, '🕌 حان وقت صلاة ' + label, 'حان وقت الصلاة. لا تنسَ الاستعداد لها، وهذه أدعية الخروج إلى المسجد ودخوله:\n\n' + mosqueDua]);
+        reminders.push(['prayer-' + key, '🕌 حان وقت صلاة ' + label, 'حان وقت الصلاة. لا تنسَ الاستعداد لها.\n\n' + mosqueDua + '\n\n' + ramadanCountdown() + '\n\n' + prayerDuaBlock()]);
       }
     }
     for (const [kind, title, body] of reminders) {
@@ -86,7 +123,7 @@ export async function checkPrayer(sock) {
       if (group?.prayerEnabled === false) continue;
       try {
         await sock.sendMessage(jid, {
-          text: '🕌 حان الآن موعد صلاة ' + prayer[1] + ' بتوقيت ' + config.prayerCityLabel + '، الساعة ' + formatClock(now) + '. تقبل الله منكم.\n\n🌿 لا تنسوا الصلاة — WABAM'
+          text: '🕌 حان الآن موعد صلاة ' + prayer[1] + ' بتوقيت ' + config.prayerCityLabel + '، الساعة ' + formatClock(now) + '. تقبل الله منكم.\n\n' + ramadanCountdown() + '\n\n' + prayerDuaBlock() + '\n\n🌿 لا تنسوا الصلاة — WABAM'
         });
       } catch (error) {
         console.error('Prayer group:', jid, error?.message || error);

@@ -21,6 +21,7 @@ import { islamicMessage } from '../system/islamic.js';
 import { consumeInstallCode } from '../system/installAccess.js';
 
 const installSessions = new Map();
+const greetingCooldowns = new Map();
 const pendingAuthorityVerifications = new Map();
 const phoneDigits = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
 
@@ -108,6 +109,34 @@ async function resolveSenderJid(sock, jid) {
   }
 }
 
+function greetingReply(value) {
+  const normalized = String(value || '').normalize('NFKC').toLocaleLowerCase('ar')
+    .replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا')
+    .replace(/[؟?!،,.؛:ـ]/g, '').replace(/\s+/g, ' ').trim();
+  const replies = [
+    [/^(السلام عليكم|سلام عليكم|السلام عليكم ورحمه الله وبركاته|السلام عليكم ورحمة الله وبركاته)$/, 'وعليكم السلام ورحمة الله وبركاته 🌿'],
+    [/^(صباح الخير|صباح النور)$/, 'صباح النور والسرور، جعل الله يومك خيرًا وبركة ☀️'],
+    [/^(مساء الخير|مساء النور)$/, 'مساء النور، أسأل الله أن يجعل مساءك طيبًا 🌙'],
+    [/^(مرحبا|مرحباً|اهلا|اهلا وسهلا|اهلين|هلا|يا هلا)$/, 'أهلًا وسهلًا بك 🌸'],
+    [/^(جزاك الله خيرا|جزاك الله خير|بارك الله فيك)$/, 'وإياك، بارك الله فيك ونفع بك 🤲'],
+    [/^(جمعه مباركه|جمعة مباركة)$/, 'بارك الله فيك، وجعلها جمعة خير ورحمة 🌿']
+  ];
+  return replies.find(([pattern]) => pattern.test(normalized))?.[1] || null;
+}
+
+async function replyToGreeting(sock, m, text, sender) {
+  if (!text || text.trim().startsWith('.')) return false;
+  const reply = greetingReply(text);
+  if (!reply) return false;
+  const key = m.key.remoteJid + ':' + String(sender || '');
+  const last = greetingCooldowns.get(key) || 0;
+  if (Date.now() - last < 10 * 60 * 1000) return true;
+  await sock.sendMessage(m.key.remoteJid, { text: reply }, { quoted: m });
+  greetingCooldowns.set(key, Date.now());
+  if (greetingCooldowns.size > 3000) greetingCooldowns.clear();
+  return true;
+}
+
 function activityPeriods(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: process.env.TIMEZONE || 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
   const values = Object.fromEntries(parts.filter(x => x.type !== 'literal').map(x => [x.type, x.value]));
@@ -127,9 +156,9 @@ export async function messageHandler(sock, update) {
     const text = getText(m);
     const isGroupChat = jid.endsWith('@g.us');
     // WhatsApp marks messages sent from the linked bot account as fromMe.
-    // Allow only dot-commands from that account in groups; ignore ordinary bot replies
+    // Allow dot-commands from the linked account in private chats and groups; ignore ordinary bot replies
     // to prevent the bot from processing its own messages recursively.
-    if (m.key.fromMe && !(isGroupChat && text.startsWith('.'))) continue;
+    if (m.key.fromMe && !text.startsWith('.')) continue;
 
     // Cache media in the background so a slow download cannot delay a caption command.
     cacheIncomingMedia(sock, m).catch(error => {
@@ -335,9 +364,8 @@ export async function messageHandler(sock, update) {
         const privateDb = getDB();
         privateDb.welcomedPrivate ||= [];
         if (!privateDb.welcomedPrivate.includes(privateSender)) {
-          privateDb.welcomedPrivate.push(privateSender);
-          saveDB(privateDb);
-          await sock.sendMessage(jid, { text: `🌀 أهلاً بك في WABAM!
+          try {
+            await sock.sendMessage(jid, { text: `🌀 أهلاً بك في WABAM!
 
 > هذا بوت واتساب متعدد الوظائف.
 > يمكنك استخدام الأوامر الأساسية والاطلاع على الباقات ومعلومات البوت.
@@ -345,6 +373,11 @@ export async function messageHandler(sock, update) {
 > 📞 ${process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184'}
 
 نتمنى لك تجربة ممتعة مع WABAM 🍥` });
+            privateDb.welcomedPrivate.push(privateSender);
+            saveDB(privateDb);
+          } catch (error) {
+            console.warn('Private welcome could not be sent; continuing command handling:', error?.message || error);
+          }
         }
       }
       if (isGroupChat && !m.key.fromMe && (m.message?.contactMessage || m.message?.contactsArrayMessage)) {
@@ -372,6 +405,7 @@ export async function messageHandler(sock, update) {
         if (!db.groups[jid]) db.groups[jid] = { prayerEnabled: true };
         saveDB(db);
       }
+      if (text && await replyToGreeting(sock, m, text, privateSender)) continue;
       if (text && await islamicMessage(sock, m, text)) continue;
       // Route dot-commands before content filters and game input handlers so group commands
       // cannot be swallowed by a game session or another message-specific handler.

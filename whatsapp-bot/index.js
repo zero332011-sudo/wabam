@@ -382,7 +382,7 @@ async function startBot() {
         const receptionId = db.communityGroups?.welcome?.id;
         const isPrimary = primaryId === groupJid;
         const isReception = receptionId === groupJid;
-        if (!isPrimary && !isReception) return;
+        // Send a basic welcome in every group; primary/reception groups keep their onboarding extras.
 
         const botIds = new Set([sock.user?.id, sock.user?.lid].filter(Boolean));
         const botNumbers = new Set([sock.user?.id, sock.user?.lid].map(value =>
@@ -405,7 +405,7 @@ async function startBot() {
           return value;
         };
         const metadata = await sock.groupMetadata(groupJid).catch(() => null);
-        const subject = metadata?.subject || (isReception ? 'جروب الاستقبال' : 'الجروب الأساسي');
+        const subject = metadata?.subject || (isReception ? 'جروب الاستقبال' : isPrimary ? 'الجروب الأساسي' : 'المجموعة');
         let receptionLink = db.communityGroups?.welcome?.link || '';
         if (isReception && !receptionLink) {
           try {
@@ -441,7 +441,7 @@ async function startBot() {
             '👤 العضو: @' + number,
             registered ? '🏷️ اللقب: ' + nickname : '🏷️ اللقب: لم يتم التسجيل بعد',
             picture ? '🖼️ صورة الملف: متاحة' : '🖼️ صورة الملف: غير متاحة',
-            isReception ? '📥 أنت الآن في جروب الاستقبال.' : '⭐ نورت الجروب الأساسي!',
+            isReception ? '📥 أنت الآن في جروب الاستقبال.' : isPrimary ? '⭐ نورت الجروب الأساسي!' : '⭐ نورت المجموعة!',
             isReception ? '📝 سجّل لقبك بالأمر: .لقبي لقبك' :
               (!registered ? '📝 سجّل لقبك بالأمر: .لقبي لقبك' : ''),
             isReception && receptionLink ? '🔗 رابط جروب الاستقبال: ' + receptionLink : '',
