@@ -1,6 +1,6 @@
+import { config } from './config.js';
 import '../games-app/server.js';
 import { bot } from './bot.js';
-import { config } from './config.js';
 import { restoreWhatsApp } from './process-manager.js';
 
 console.log('WABAM starting...');
