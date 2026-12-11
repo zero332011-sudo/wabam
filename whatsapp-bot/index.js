@@ -318,6 +318,13 @@ async function startBot() {
 
     sock.ev.on('creds.update', saveCreds);
     sock.ev.on('messages.upsert', update => {
+      // Baileys emits both live notifications and historical append batches.
+      // Only notify contains newly received messages; replaying append can rerun
+      // one-shot commands (especially .نشر) after reconnect/restart.
+      if (update?.type !== 'notify') {
+        console.log(`[WA EVENT] ignored non-live upsert type=${update?.type || 'unknown'} batch=${update?.messages?.length || 0}`);
+        return;
+      }
       const batch = update.messages || [];
       const receivedCount = batch.filter(message =>
         !message?.key?.fromMe && message?.key?.remoteJid !== 'status@broadcast'
