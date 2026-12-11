@@ -51,7 +51,7 @@ export async function sendProfile(sock, message, target) {
     '👛 المحفظة: ' + (developer ? '∞' : Number(profile.wallet || 0) + ' جنيه'),
     '⭐ نقاط الخبرة: ' + (developer ? '∞' : Number(profile.xp || 0)),
     '💬 الرسائل المسجلة: ' + Number(profile.xpMessageCount || 0),
-    '🌍 التوقيت: ' + getUserTimeZone(profile).city + ' — ' + getLocalClock(getUserTimeZone(profile).timezone),
+    '🌍 التوقيت: ' + getUserTimeZone(profile).city + '، ' + getUserTimeZone(profile).countryName + ' — ' + getLocalClock(getUserTimeZone(profile).timezone),
     '🏠 الممتلكات: ' + (ownedProperties.map(item => item.emoji + ' ' + item.name + ' ×' + item.count).join('، ') || 'لا توجد'),
     '💎 قيمة الممتلكات: ' + propertyValue.toLocaleString('en-US') + ' ج',
     '⚠️ التحذيرات: ' + Number(profile.warnings || 0)
