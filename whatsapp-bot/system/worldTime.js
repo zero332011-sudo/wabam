@@ -92,7 +92,7 @@ async function showCityPicker(sock, jid, countryId) {
 
 export function getUserTimeZone(user = {}) {
   const timezone = validZone(user.timezone) ? user.timezone : 'Africa/Cairo';
-  return { timezone, city: user.timezoneCity || 'القاهرة', country: user.timezoneCountry || 'Egypt', prayerCity: user.prayerCity || 'Cairo' };
+  return { timezone, city: user.timezoneCity || 'القاهرة', country: user.timezoneCountry || 'Egypt', countryName: user.timezoneCountryName || 'مصر', prayerCity: user.prayerCity || 'Cairo' };
 }
 
 export function getLocalClock(timezone, date = new Date()) {
@@ -147,7 +147,7 @@ export async function worldTimeCommand(sock, message, text) {
     const user = getUser(sender);
     const location = getUserTimeZone(user);
     await sock.sendMessage(jid, { text:
-      '🕒 توقيتك المحلي\\n📍 ' + location.city + '، ' + location.country +
+      '🕒 توقيتك المحلي\\n📍 ' + location.city + '، ' + location.countryName +
       '\\n🌍 ' + location.timezone + '\\n⏰ ' + getLocalClock(location.timezone) +
       '\\n\\nلتغيير موقعك استخدم .توقيت'
     }, { quoted: message });
