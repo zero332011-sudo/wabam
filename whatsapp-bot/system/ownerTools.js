@@ -28,7 +28,7 @@ export async function ownerTools(sock, m, text) {
     await sock.sendMessage(jid, {
       text: '🌀 معلومات المطور\n👤 الاسم: ' + (profile.name || 'لم يتم ضبطه بعد') +
         '\n🎂 السن: ' + (profile.age || 'غير محدد') +
-        '\n🏷️ اللقب: ' + (developerUser.nickname && developerUser.nickname !== 'عضو جديد' ? developerUser.nickname : 'يُسجل باستخدام .لقبي اللقب')
+        '\n🏷️ اللقب: ' + (profile.nickname || 'يُسجل باستخدام .لقبي اللقب')
     });
     return true;
   }
