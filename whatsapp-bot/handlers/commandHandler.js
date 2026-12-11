@@ -10,7 +10,6 @@ import { ownerTools } from '../system/ownerTools.js';
 import { marriageCommand } from '../system/marriage.js';
 import { createBroadcast } from '../system/broadcast.js';
 import { isDeveloper } from '../utils/permissions.js';
-import { islamicMessage } from '../system/islamic.js';
 import { aiCommand, aiMessage } from '../system/ai.js';
 import { competitionCommand } from '../system/competition.js';
 
@@ -59,7 +58,8 @@ export async function commandHandler(sock, m, text) {
   }
 
   if (await competitionCommand(sock, m, text)) return true;
-  if (await islamicMessage(sock, m, text)) return true;
+  // islamicMessage already runs once in messageHandler so numeric menu replies
+  // are handled before command routing. Do not invoke it a second time here.
   if (await aiCommand(sock, m, text)) return true;
 
   const handlers = [

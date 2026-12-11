@@ -64,7 +64,28 @@ export function startBroadcastReceiver(sock, options = {}) {
       if (state.completedAt) return;
       if (Date.now() < Number(state.nextRetryAt || 0)) return;
 
-      const groups = await sock.groupFetchAllParticipating();
+      let groups;
+      try {
+        groups = await sock.groupFetchAllParticipating();
+        state.fetchFailures = 0;
+      } catch (error) {
+        // Group-list fetch failures happen before the per-group retry loop, so
+        // persist their backoff here instead of polling every 30 seconds forever.
+        state.fetchFailures = Number(state.fetchFailures || 0) + 1;
+        const rateLimited = isRateLimit(error);
+        const backoff = Math.min(RETRY_MAX_MS, RETRY_BASE_MS * (2 ** Math.min(state.fetchFailures - 1, 4)));
+        state.lastAttemptAt = new Date().toISOString();
+        state.nextRetryAt = Date.now() + (rateLimited ? Math.max(backoff, 3 * RETRY_BASE_MS) : backoff);
+        await persist(state);
+        console.warn('Broadcast group-list fetch failed; retry scheduled:', {
+          number,
+          rateLimited,
+          failures: state.fetchFailures,
+          nextRetryAt: new Date(state.nextRetryAt).toISOString(),
+          error: error?.message || String(error)
+        });
+        return;
+      }
       const groupIds = Object.keys(groups || {}).filter(id => id.endsWith('@g.us'));
       const completed = new Set(state.completedGroups || []);
       const selfIds = new Set([sock.user?.id, sock.user?.lid].filter(Boolean));
