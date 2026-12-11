@@ -125,7 +125,7 @@ export async function rankCommand(sock, m, text) {
     const name = trimmed.slice(cmd.length).trim();
     if (!name) {
       const user = getUser(sender);
-      await sock.sendMessage(jid, { text: '🏷️ لقبك الحالي: ' + (user.nickname || 'عضو جديد') + '\n✏️ لتغييره اكتب: .لقبي اللقب الجديد', mentions: [sender] }, { quoted: m });
+      await sock.sendMessage(jid, { text: '📝 لتسجيل لقبك أو تغييره، اكتب الأمر واللقب في نفس الرسالة.\nمثال: .لقبي مالك\n\n🏷️ لقبك الحالي: ' + (user.nickname || 'عضو جديد'), mentions: [sender] }, { quoted: m });
       return true;
     }
     const db = getDB();
@@ -154,11 +154,25 @@ export async function rankCommand(sock, m, text) {
     user.nicknameChangeFreeUsed = true;
     db.users[sender] = user;
     saveDB(db);
-    await sock.sendMessage(jid, {
-      text: '🏷️ تم تغيير لقبك بنجاح إلى: ' + user.nickname +
-        '\n💰 تكلفة العملية: ' + (cost === 0 ? 'مجانًا (أول مرة)' : '50 ج') +
-        (cost ? '\n💵 المتبقي في محفظتك: ' + user.wallet + ' ج' : '')
-    });
+    const receptionId = db.communityGroups?.welcome?.id;
+    const primary = db.communityGroups?.primary;
+    if (jid.endsWith('@g.us') && jid === receptionId && primary?.id) {
+      let link = primary.link || '';
+      if (!link) {
+        try { link = 'https://chat.whatsapp.com/' + await sock.groupInviteCode(primary.id); } catch {}
+      }
+      await sock.sendMessage(jid, {
+        text: '✅ تم تسجيل لقبك: ' + user.nickname +
+          (link ? '\n🔗 رابط الجروب الأساسي: ' + link : '\n⚠️ تعذر جلب رابط الجروب الأساسي حاليًا.'),
+        mentions: [sender]
+      }, { quoted: m });
+    } else {
+      await sock.sendMessage(jid, {
+        text: '🏷️ تم تغيير لقبك بنجاح إلى: ' + user.nickname +
+          '\n💰 تكلفة العملية: ' + (cost === 0 ? 'مجانًا (أول مرة)' : '50 ج') +
+          (cost ? '\n💵 المتبقي في محفظتك: ' + user.wallet + ' ج' : '')
+      });
+    }
     return true;
   }
 
