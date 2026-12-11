@@ -8,6 +8,7 @@ import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppIn
 
 const bot = new Bot(config.token);
 let fadeHostDeployInProgress = false;
+let fadeHostDeployPromptAt = 0;
 
 // Track the single Telegram panel message used for menu navigation and admin input.
 // Keep every Telegram text reply visually consistent without changing its content or actions.
@@ -229,12 +230,46 @@ async function sendTelegramMedia(ctx, media, caption) {
 const ownerOnly = ctx => ctx.from?.id === config.ownerId;
 
 const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
-function requestFadeHostDeploy() {
+const fadeHostDeployStateFile = path.resolve(config.dataDir, 'shared', 'fadehost-deploy-state.json');
+
+function readFadeHostDeployState() {
+  try {
+    const state = JSON.parse(fs.readFileSync(fadeHostDeployStateFile, 'utf8'));
+    return { cooldownUntil: Math.max(0, Number(state?.cooldownUntil) || 0) };
+  } catch {
+    return { cooldownUntil: 0 };
+  }
+}
+
+function writeFadeHostDeployState(state) {
+  fs.mkdirSync(path.dirname(fadeHostDeployStateFile), { recursive: true });
+  const temp = fadeHostDeployStateFile + '.tmp';
+  fs.writeFileSync(temp, JSON.stringify(state, null, 2));
+  fs.renameSync(temp, fadeHostDeployStateFile);
+}
+
+function getFadeHostCooldownMs() {
+  return Math.max(0, readFadeHostDeployState().cooldownUntil - Date.now());
+}
+
+function formatWaitTime(ms) {
+  const seconds = Math.max(1, Math.ceil(ms / 1000));
+  const minutes = Math.floor(seconds / 60);
+  const remainder = seconds % 60;
+  return minutes ? (minutes + ' دقيقة' + (remainder ? ' و' + remainder + ' ثانية' : '')) : seconds + ' ثانية';
+}
+
+function requestFadeHostDeploy(onRateLimit = async () => {}) {
   const token = String(process.env.FADEHOST_TOKEN || '').trim();
   const appId = String(process.env.FADEHOST_APP_ID || '').trim();
   if (!token) throw new Error('أضف FADEHOST_TOKEN في Environment Variables.');
   if (!appId) throw new Error('أضف FADEHOST_APP_ID باسم التطبيق أو معرّفه من FadeHost.');
   if (!/^[A-Za-z0-9_-]{2,100}$/.test(appId)) throw new Error('قيمة FADEHOST_APP_ID غير صحيحة.');
+
+  const cooldownMs = getFadeHostCooldownMs();
+  if (cooldownMs > 0) {
+    throw new Error('FadeHost طلب الانتظار بسبب حدّ الطلبات. جرّب مرة أخرى بعد ' + formatWaitTime(cooldownMs) + '.');
+  }
 
   const runOnce = () => new Promise((resolve, reject) => {
     const child = spawn('npx', ['--yes', 'fadehost', 'apps', 'deploy', appId, '--json'], {
@@ -256,19 +291,36 @@ function requestFadeHostDeploy() {
 
   return (async () => {
     let lastError;
-    for (let attempt = 1; attempt <= 4; attempt++) {
+    let sawRateLimit = false;
+    const retryDelays = [30_000, 60_000, 120_000];
+
+    for (let attempt = 0; attempt <= retryDelays.length; attempt++) {
       try {
-        return await runOnce();
+        const result = await runOnce();
+        writeFadeHostDeployState({ cooldownUntil: 0 });
+        return result;
       } catch (error) {
         lastError = error;
         const message = String(error?.message || error);
         const limited = /slow down|rate.?limit|too many|429|throttl|asked for a pause/i.test(message);
-        if (!limited || attempt === 4) break;
-        const waitMs = Math.min(90_000, 15_000 * (2 ** (attempt - 1)));
-        console.warn(`FadeHost rate limit; retry ${attempt}/3 after ${waitMs}ms:`, message);
+        if (!limited) break;
+
+        sawRateLimit = true;
+        if (attempt >= retryDelays.length) break;
+
+        const waitMs = retryDelays[attempt];
+        console.warn(`FadeHost rate limit; retry ${attempt + 1}/3 after ${waitMs}ms:`, message);
+        await onRateLimit({ attempt: attempt + 1, total: retryDelays.length, waitMs });
         await wait(waitMs);
       }
     }
+
+    if (sawRateLimit) {
+      const cooldownUntil = Date.now() + 5 * 60_000;
+      writeFadeHostDeployState({ cooldownUntil });
+      throw new Error('FadeHost ما زال يرفض الطلبات بسبب حدّ الاستخدام. أوقفت المحاولات لحماية التطبيق؛ جرّب بعد 5 دقائق.');
+    }
+
     throw lastError || new Error('تعذر بدء النشر على FadeHost.');
   })();
 }
@@ -1190,28 +1242,57 @@ bot.callbackQuery('wa:logs', async ctx => {
 });
 bot.callbackQuery('host:deploy', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
-  await ctx.answerCallbackQuery();
-  if (fadeHostDeployInProgress) return ctx.reply('⏳ يوجد تحديث للاستضافة قيد التنفيذ بالفعل.');
+  if (fadeHostDeployInProgress) {
+    try { await ctx.answerCallbackQuery({ text: 'التحديث قيد التنفيذ بالفعل.' }); } catch {}
+    return ctx.reply('⏳ يوجد تحديث للاستضافة قيد التنفيذ بالفعل.');
+  }
+
+  const cooldownMs = getFadeHostCooldownMs();
+  if (cooldownMs > 0) {
+    try { await ctx.answerCallbackQuery({ text: 'انتظر قبل طلب تحديث جديد.' }); } catch {}
+    return ctx.reply('🕒 FadeHost طلب فترة انتظار بسبب حدّ الطلبات. يمكنك المحاولة بعد ' + formatWaitTime(cooldownMs) + '.');
+  }
+
+  if (Date.now() - fadeHostDeployPromptAt < 5000) {
+    try { await ctx.answerCallbackQuery({ text: 'انتظر لحظة.' }); } catch {}
+    return;
+  }
+  fadeHostDeployPromptAt = Date.now();
+  try { await ctx.answerCallbackQuery(); } catch {}
   await ctx.reply(
-    '🚀 تحديث الاستضافة من GitHub؟\nسيتم سحب أحدث نسخة من المستودع، تثبيت التبعيات، ثم إعادة تشغيل التطبيق بالكامل. قد يتوقف بوت تيليجرام وواتساب مؤقتًا أثناء التحديث.',
+    '🚀 تحديث الاستضافة من GitHub؟\nسيتم سحب أحدث نسخة من المستودع، تثبيت التبعيات، ثم إعادة تشغيل التطبيق بالكامل. لن يُرسل أكثر من طلب تحديث في نفس الوقت.',
     { reply_markup: new InlineKeyboard().text('✅ تأكيد التحديث', 'host:deploy:confirm').text('❌ إلغاء', 'admin:home') }
   );
 });
 
 bot.callbackQuery('host:deploy:confirm', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
-  await ctx.answerCallbackQuery();
-  if (fadeHostDeployInProgress) return ctx.reply('⏳ يوجد تحديث للاستضافة قيد التنفيذ بالفعل.');
+
+  // Acquire the lock before the first await so simultaneous taps cannot start parallel deploys.
+  if (fadeHostDeployInProgress) {
+    try { await ctx.answerCallbackQuery({ text: 'التحديث قيد التنفيذ بالفعل.' }); } catch {}
+    return ctx.reply('⏳ يوجد تحديث للاستضافة قيد التنفيذ بالفعل.');
+  }
+
+  const cooldownMs = getFadeHostCooldownMs();
+  if (cooldownMs > 0) {
+    try { await ctx.answerCallbackQuery({ text: 'FadeHost طلب الانتظار.' }); } catch {}
+    return ctx.reply('🕒 تم إيقاف طلب التحديث مؤقتًا لتجنب حدّ الطلبات. جرّب بعد ' + formatWaitTime(cooldownMs) + '.');
+  }
+
   fadeHostDeployInProgress = true;
-  await ctx.reply('⏳ جاري إرسال طلب التحديث إلى FadeHost. لو ظهر حدّ طلبات مؤقت، سيحاول البوت مرة أخرى تلقائيًا.');
   try {
-    await requestFadeHostDeploy();
-    fadeHostDeployInProgress = false;
+    try { await ctx.answerCallbackQuery(); } catch {}
+    await ctx.reply('⏳ جاري إرسال طلب التحديث إلى FadeHost. لو ظهر حدّ طلبات، سينتظر البوت بين المحاولات ويمنع أي طلب متزامن.');
+    await requestFadeHostDeploy(async ({ attempt, total, waitMs }) => {
+      await ctx.reply('⚠️ FadeHost طلب تهدئة الطلبات. المحاولة ' + attempt + ' من ' + total + ' بعد ' + formatWaitTime(waitMs) + '. لن يتم إرسال طلب آخر أثناء الانتظار.');
+    });
     await ctx.reply('✅ أكد FadeHost قبول أمر النشر. انتظر حتى يعود البوت للعمل.');
   } catch (error) {
-    fadeHostDeployInProgress = false;
     console.error('FadeHost deploy request failed:', error?.message || error);
     await ctx.reply('❌ تعذر بدء النشر: ' + String(error?.message || error).slice(0, 700));
+  } finally {
+    fadeHostDeployInProgress = false;
   }
 });
 
