@@ -23,27 +23,31 @@ function sourcePage(title) {
   return 'https://commons.wikimedia.org/wiki/' + encodeURIComponent(String(title || '').replace(/ /g, '_'));
 }
 async function searchCommons(query, kind) {
-  const params = new URLSearchParams({
-    action: 'query', format: 'json', formatversion: '2', generator: 'search',
-    gsrnamespace: '6', gsrlimit: '18', gsrsearch: query + ' filetype:' + ({ image: 'bitmap', audio: 'audio', video: 'video' })[kind],
-    prop: 'imageinfo', iiprop: 'url|mime|size', iiurlwidth: '1280'
-  });
-  const response = await fetch(API + '?' + params, {
-    headers: { 'User-Agent': 'WABAM/2.0 (WhatsApp media search; contact: project repository)' },
-    signal: AbortSignal.timeout(20_000)
-  });
-  if (!response.ok) throw new Error('COMMONS_HTTP_' + response.status);
-  const data = await response.json();
-  return (data?.query?.pages || []).map(page => {
-    const info = page.imageinfo?.[0] || {};
-    return {
-      title: String(page.title || '').replace(/^File:/, ''),
-      url: info.url, mime: info.mime, size: Number(info.size || 0),
-      pageUrl: sourcePage(page.title)
-    };
-  }).filter(item => item.url && safeFileKind(item.mime, kind) && item.size > 0 && item.size <= MAX_BYTES[kind]);
-}
-async function downloadMedia(item, kind) {
+  const searches = [query + ' filetype:' + ({ image: 'bitmap', audio: 'audio', video: 'video' })[kind], query];
+  for (const searchText of searches) {
+    const params = new URLSearchParams({
+      action: 'query', format: 'json', formatversion: '2', generator: 'search',
+      gsrnamespace: '6', gsrlimit: '18', gsrsearch: searchText,
+      prop: 'imageinfo', iiprop: 'url|mime|size', iiurlwidth: '1280'
+    });
+    const response = await fetch(API + '?' + params, {
+      headers: { 'User-Agent': 'WABAM/2.0 (WhatsApp media search; contact: project repository)' },
+      signal: AbortSignal.timeout(20_000)
+    });
+    if (!response.ok) throw new Error('COMMONS_HTTP_' + response.status);
+    const data = await response.json();
+    const results = (data?.query?.pages || []).map(page => {
+      const info = page.imageinfo?.[0] || {};
+      return {
+        title: String(page.title || '').replace(/^File:/, ''),
+        url: info.url, mime: info.mime, size: Number(info.size || 0),
+        pageUrl: sourcePage(page.title)
+      };
+    }).filter(item => item.url && safeFileKind(item.mime, kind) && item.size > 0 && item.size <= MAX_BYTES[kind]);
+    if (results.length) return results;
+  }
+  return [];
+}async function downloadMedia(item, kind) {
   const url = new URL(item.url);
   if (url.hostname !== 'upload.wikimedia.org') throw new Error('UNTRUSTED_MEDIA_HOST');
   const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
