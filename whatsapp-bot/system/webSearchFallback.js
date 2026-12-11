@@ -66,16 +66,85 @@ function parseResults(html, provider) {
   return results.slice(0, 8);
 }
 
+async function searchWikipedia(query) {
+  const languageOrder = /[؀-ۿ]/.test(query) ? ['ar', 'en'] : ['en', 'ar'];
+  for (const language of languageOrder) {
+    const params = new URLSearchParams({
+      action: 'query', format: 'json', formatversion: '2',
+      list: 'search', srsearch: query, srlimit: '5', srprop: 'snippet'
+    });
+    const response = await fetch('https://' + language + '.wikipedia.org/w/api.php?' + params, {
+      headers: { 'User-Agent': 'WABAM/2.0 (educational search fallback)' },
+      signal: AbortSignal.timeout(12_000)
+    });
+    if (!response.ok) throw new Error('WIKIPEDIA_' + language.toUpperCase() + '_HTTP_' + response.status);
+    const data = await response.json();
+    const rows = data?.query?.search || [];
+    if (rows.length) {
+      const results = rows.slice(0, 5).map(row => ({
+        title: stripHtml(row.title),
+        url: 'https://' + language + '.wikipedia.org/wiki/' + encodeURIComponent(String(row.title || '').replace(/ /g, '_')),
+        snippet: stripHtml(row.snippet || '')
+      }));
+      return {
+        text: '🔎 نتائج موسوعية بديلة:\n\n' + results.map((item, index) =>
+          (index + 1) + '. ' + item.title + (item.snippet ? '\n' + item.snippet : '') + '\n' + item.url
+        ).join('\n\n'),
+        citations: results.map(({ title, url }) => ({ title, url }))
+      };
+    }
+  }
+  return null;
+}
+
+async function searchDuckDuckGoInstant(query) {
+  const params = new URLSearchParams({ q: query, format: 'json', no_html: '1', skip_disambig: '1' });
+  const response = await fetch('https://api.duckduckgo.com/?' + params, {
+    headers: { 'User-Agent': 'WABAM/2.0 (educational search fallback)' },
+    signal: AbortSignal.timeout(12_000)
+  });
+  if (!response.ok) throw new Error('DUCKDUCKGO_API_HTTP_' + response.status);
+  const data = await response.json();
+  const rows = [];
+  if (data?.AbstractText && data?.AbstractURL) rows.push({ title: data.Heading || 'ملخص', url: data.AbstractURL, snippet: data.AbstractText });
+  const collect = items => {
+    for (const item of items || []) {
+      if (item?.FirstURL && item?.Text) rows.push({ title: item.Text.split(' - ')[0], url: item.FirstURL, snippet: item.Text });
+      if (item?.Topics) collect(item.Topics);
+    }
+  };
+  collect(data?.RelatedTopics);
+  const results = [...new Map(rows.map(item => [item.url, item])).values()].slice(0, 5);
+  if (!results.length) return null;
+  return {
+    text: '🔎 نتائج بحث بديلة:\n\n' + results.map((item, index) =>
+      (index + 1) + '. ' + item.title + '\n' + item.snippet + '\n' + item.url
+    ).join('\n\n'),
+    citations: results.map(({ title, url }) => ({ title, url }))
+  };
+}
+
 export async function searchWebFallback(query) {
   if (restrictedQuery.test(String(query || ''))) throw new Error('SEARCH_NOT_AVAILABLE_FOR_THIS_QUERY');
-  const q = encodeURIComponent(String(query || '').trim());
+  const cleanedQuery = String(query || '').trim();
+  const apiErrors = [];
+  for (const provider of [searchWikipedia, searchDuckDuckGoInstant]) {
+    try {
+      const result = await provider(cleanedQuery);
+      if (result?.citations?.length) return result;
+    } catch (error) {
+      apiErrors.push(String(error?.message || error));
+      console.warn('WABAM API search fallback failed:', error?.message || error);
+    }
+  }
+  const q = encodeURIComponent(cleanedQuery);
   const providers = [
     { name: 'bing', url: 'https://www.bing.com/search?q=' + q },
     { name: 'google', url: 'https://www.google.com/search?udm=14&q=' + q },
     { name: 'duckduckgo', url: 'https://html.duckduckgo.com/html/?q=' + q },
     { name: 'duckduckgo-lite', url: 'https://lite.duckduckgo.com/lite/?q=' + q }
   ];
-  const errors = [];
+  const errors = [...apiErrors];
   for (const provider of providers) {
     try {
       const response = await fetch(provider.url, {
