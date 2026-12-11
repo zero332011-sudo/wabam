@@ -408,8 +408,13 @@ async function startBot() {
           const saved = savedEntry?.[1] || {};
           const nickname = String(saved.nickname || '').trim();
           const registered = nickname && nickname !== 'عضو جديد';
-          let picture = null;
-          try { picture = await sock.profilePictureUrl(newcomer, 'image'); } catch {}
+          let picture = saved.profilePhotoPath || null;
+          if (picture) {
+            try { await fs.access(picture); } catch { picture = null; }
+          }
+          if (!picture) {
+            try { picture = await sock.profilePictureUrl(newcomer, 'image'); } catch {}
+          }
           const lines = [
             '🌀 WABAM',
             '🎉 أهلًا وسهلًا بالعضو الجديد!',
