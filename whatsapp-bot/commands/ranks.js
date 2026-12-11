@@ -29,7 +29,7 @@ export async function rankCommand(sock, m, text) {
       members = Object.keys(db.users || {}).map(id => ({ mentionJid: id, aliases: [id] }));
     }
     const mentions = [];
-    const lines = ['🌌 ═══════════════════════', '        👑 الرتب العليا', '        رقم الإمبراطور: 0', '🌌 ═══════════════════════', ''];
+    const lines = ['🌀 ═══════════════════════', '        👑 الرتب العليا', '        رقم الإمبراطور: 0', '🌀 ═══════════════════════', ''];
     // عرض الرتب العليا الست فقط: الإمبراطور ثم الرتب الخمس التي تحته.
     for (let number = 50; number >= 45; number--) {
       const holders = members.filter(member => {
@@ -49,7 +49,7 @@ export async function rankCommand(sock, m, text) {
       const displayNumber = number === 50 ? 0 : number;
       lines.push((ranks[number] || 'رتبة غير مسماة') + ' — ' + displayNumber + (tags.length ? ' | ' + tags.join('، ') : ''));
     }
-    lines.push('', '🌌 ═══════════════════════');
+    lines.push('', '🌀 ═══════════════════════');
     await sock.sendMessage(jid, { text: lines.join('\n'), mentions: [...new Set(mentions)] });
     return true;
   }
