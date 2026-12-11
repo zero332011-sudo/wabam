@@ -300,7 +300,7 @@ export async function groupFeaturesCommand(sock, m, text) {
       )?.[1];
       const nickname = String(saved?.nickname || '').trim();
       if (nickname && nickname !== 'عضو جديد') continue;
-      const mentionJid = participant.id || participant.phoneNumber || participant.lid;
+      const mentionJid = participant.phoneNumber || participant.id || participant.lid;
       if (mentionJid) members.push({ mentionJid, number });
     }
     if (!members.length) {
