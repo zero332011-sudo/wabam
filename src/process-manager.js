@@ -137,6 +137,20 @@ async function spawnOne(number, config) {
   const sharedDir = path.resolve(config.dataDir, 'shared');
   const instanceDir = path.join(dataDir, 'instances', number);
   await mkdir(instanceDir, { recursive: true });
+  const instanceDbDir = path.join(instanceDir, 'database');
+  const instanceDbFile = path.join(instanceDbDir, 'data.json');
+  await mkdir(instanceDbDir, { recursive: true });
+  // Preserve the existing primary bot database on the first move to per-instance storage.
+  const legacyDbFile = path.join(dataDir, 'database', 'data.json');
+  if (store.primaryNumber === number && !fs.existsSync(instanceDbFile) && fs.existsSync(legacyDbFile)) {
+    await fs.promises.copyFile(legacyDbFile, instanceDbFile);
+    logLine(number, 'تم نقل قاعدة بيانات WABAM القديمة إلى مساحة النسخة الأساسية دون حذف الأصل.');
+  }
+  const legacyProfiles = path.join(dataDir, 'profiles');
+  const instanceProfiles = path.join(instanceDir, 'profiles');
+  if (store.primaryNumber === number && fs.existsSync(legacyProfiles) && !fs.existsSync(instanceProfiles)) {
+    await fs.promises.cp(legacyProfiles, instanceProfiles, { recursive: true });
+  }
   const oldAuthDir = path.join(dataDir, 'auth_info_baileys');
   // Remove the obsolete shared auth folder. Per-number sessions remain untouched.
   if (store.primaryNumber === number && fs.existsSync(oldAuthDir)) {
