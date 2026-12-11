@@ -362,8 +362,8 @@ export async function messageHandler(sock, update) {
       }
       if (!jid.endsWith('@g.us') && !jid.endsWith('@broadcast') && (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'))) {
         const privateDb = getDB();
-        privateDb.welcomedPrivate ||= [];
-        if (!privateDb.welcomedPrivate.includes(privateSender)) {
+        privateDb.welcomedPrivateV2 ||= [];
+        if (!privateDb.welcomedPrivateV2.includes(privateSender)) {
           try {
             await sock.sendMessage(jid, { text: `🌀 أهلاً بك في WABAM!
 
@@ -373,7 +373,7 @@ export async function messageHandler(sock, update) {
 > 📞 ${process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184'}
 
 نتمنى لك تجربة ممتعة مع WABAM 🍥` });
-            privateDb.welcomedPrivate.push(privateSender);
+            privateDb.welcomedPrivateV2.push(privateSender);
             saveDB(privateDb);
           } catch (error) {
             console.warn('Private welcome could not be sent; continuing command handling:', error?.message || error);
