@@ -26,6 +26,13 @@ export async function commandHandler(sock, m, text) {
   if (pendingBroadcast && !String(text).trim().startsWith('.')) {
     const rawIndex = String(text).trim().replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
     if (/^\d+$/.test(rawIndex)) {
+      const isRootDeveloper = digitsOnly(sender) === digitsOnly(process.env.DEVELOPER_NUMBER);
+      if (rawIndex === '0' && isRootDeveloper) {
+        pendingBroadcastSelections.delete(pendingKey);
+        await createBroadcast(pendingBroadcast.body, { sender: String(sender), source: String(jid) });
+        await sock.sendMessage(jid, { text: '> ✅ تم اختيار النشر العام. سيتم الإرسال إلى جروبات كل نسخ WABAM المرتبطة.' }, { quoted: m });
+        return true;
+      }
       const selected = pendingBroadcast.groups[Number(rawIndex) - 1];
       pendingBroadcastSelections.delete(pendingKey);
       if (!selected) {
@@ -84,9 +91,10 @@ export async function commandHandler(sock, m, text) {
     }
     pendingBroadcastSelections.set(pendingKey, { body, groups });
     const list = groups.map((group, index) => (index + 1) + ' - ' + group.name).join('\n');
+    const isRootDeveloper = digitsOnly(sender) === digitsOnly(process.env.DEVELOPER_NUMBER);
     await sock.sendMessage(jid, {
-      text: '> 📢 اختر الجروب الذي تريد النشر فيه:\n\n' + list +
-        '\n\n> أرسل رقم الجروب فقط. سيتم النشر من نسخة واتساب الحالية إلى الجروب المختار وحده.'
+      text: '> 📢 اختر جروب النشر:\n\n' + (isRootDeveloper ? '0 - كل جروبات نسخ WABAM المرتبطة\n' : '') + list +
+        '\n\n> أرسل رقم الجروب فقط. مالك النسخة الثانوية يختار من جروبات نسخته فقط.'
     }, { quoted: m });
     return true;
   }
