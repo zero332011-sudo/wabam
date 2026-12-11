@@ -101,6 +101,7 @@ export async function storeCommand(sock, message, text) {
 
   if (command.startsWith('store:yes:') || command === '.تأكيد_شراء') {
     const pending = user.pendingStorePurchase;
+    if (pending && Date.now() - Number(pending.createdAt || 0) > 10 * 60 * 1000) delete user.pendingStorePurchase;
     const id = command.startsWith('store:yes:') ? command.split(':')[2] : pending?.id;
     const item = items.find(entry => entry.id === id);
     if (!pending || !item || pending.id !== item.id) {
