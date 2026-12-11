@@ -292,7 +292,7 @@ export async function groupFeaturesCommand(sock, m, text) {
     const botIds = new Set([sock.user?.id, sock.user?.lid].filter(Boolean));
     const botNumbers = new Set([sock.user?.id, sock.user?.lid].map(digits).filter(Boolean));
     for (const participant of metadata.participants || []) {
-      const aliases = [participant.id, participant.phoneNumber, participant.lid].filter(Boolean);
+      const aliases = [participant.phoneNumber, participant.id, participant.lid].filter(Boolean);
       const number = aliases.map(digits).find(Boolean);
       if (!number || aliases.some(id => botIds.has(id)) || botNumbers.has(number)) continue;
       const saved = Object.entries(db.users || {}).find(([id, user]) =>
