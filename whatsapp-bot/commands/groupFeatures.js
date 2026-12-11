@@ -273,7 +273,7 @@ export async function groupFeaturesCommand(sock, m, text) {
 
   if (cmd === '.تحقق' && trimmed === '.تحقق') {
     if (!isDeveloper(sender)) {
-      await sock.sendMessage(jid, { text: '⛔ أمر التحقق مخصص للمطور أو مدير المجموعة.' }, { quoted: m });
+      await sock.sendMessage(jid, { text: '⛔ أمر التحقق مخصص لمالك النسخة أو المطور.' }, { quoted: m });
       return true;
     }
     const receptionId = db.communityGroups?.welcome?.id;
@@ -289,10 +289,12 @@ export async function groupFeaturesCommand(sock, m, text) {
     }
     const digits = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
     const members = [];
+    const botIds = new Set([sock.user?.id, sock.user?.lid].filter(Boolean));
+    const botNumbers = new Set([sock.user?.id, sock.user?.lid].map(digits).filter(Boolean));
     for (const participant of metadata.participants || []) {
       const aliases = [participant.id, participant.phoneNumber, participant.lid].filter(Boolean);
       const number = aliases.map(digits).find(Boolean);
-      if (!number) continue;
+      if (!number || aliases.some(id => botIds.has(id)) || botNumbers.has(number)) continue;
       const saved = Object.entries(db.users || {}).find(([id, user]) =>
         aliases.includes(id) || digits(id) === number
       )?.[1];
