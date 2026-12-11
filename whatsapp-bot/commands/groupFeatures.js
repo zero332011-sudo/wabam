@@ -1,4 +1,5 @@
 import fs from 'node:fs/promises';
+import path from 'node:path';
 import { getDB, getUser, saveDB } from '../database/db.js';
 import { getTargetJid, jidNumber } from '../utils/helpers.js';
 import { ranks, config } from '../config/settings.js';
@@ -48,6 +49,52 @@ const normalize = value => String(value || '').normalize('NFKC').toLowerCase()
 const activeQuestions = new Map();
 const pendingPackageSelections = new Map();
 const pendingPackageNumbers = new Map();
+
+
+async function cleanHostingTempFiles() {
+  const dataRoot = path.resolve(process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || '.');
+  const projectRoot = path.resolve('.');
+  const relativeTargets = ['tmp', 'temp', 'cache', '.cache', 'media-cache', 'node_modules/.cache', 'downloads/tmp', 'media/tmp'];
+  const targets = new Set();
+  for (const root of new Set([dataRoot, projectRoot])) {
+    for (const relative of relativeTargets) targets.add(path.resolve(root, relative));
+  }
+  const protectedRoots = [
+    path.resolve(dataRoot, 'instances'),
+    path.resolve(dataRoot, 'database'),
+    path.resolve(dataRoot, 'welcome-profiles'),
+    path.resolve(dataRoot, 'anime-library.json')
+  ];
+  const inside = (child, parent) => child === parent || child.startsWith(parent + path.sep);
+  let removedFiles = 0, removedBytes = 0, cleanedDirs = 0;
+  async function clearDirectory(dir) {
+    for (const entry of await fs.readdir(dir, { withFileTypes: true })) {
+      const target = path.join(dir, entry.name);
+      if (protectedRoots.some(root => inside(target, root) || inside(root, target))) continue;
+      const stat = await fs.lstat(target);
+      if (stat.isDirectory() && !stat.isSymbolicLink()) {
+        await clearDirectory(target);
+        await fs.rmdir(target).catch(() => {});
+      } else {
+        removedBytes += stat.size || 0;
+        removedFiles++;
+        await fs.rm(target, { force: true, recursive: false });
+      }
+    }
+    cleanedDirs++;
+  }
+  for (const target of targets) {
+    if (protectedRoots.some(root => inside(target, root) || inside(root, target))) continue;
+    try {
+      const stat = await fs.lstat(target);
+      if (!stat.isDirectory() || stat.isSymbolicLink()) continue;
+      await clearDirectory(target);
+    } catch (error) {
+      if (error?.code !== 'ENOENT') console.warn('Hosting cleanup skipped:', target, error?.message || error);
+    }
+  }
+  return { removedFiles, removedBytes, cleanedDirs };
+}
 
 function normalizeCount(value) {
   return String(value || '').replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
@@ -434,18 +481,22 @@ export async function groupFeaturesCommand(sock, m, text) {
   }
 
   if (cmd === '.تنظيف') {
-    if (!isGroup(jid)) {
-      await sock.sendMessage(jid, { text: '🧹 أمر التنظيف يعمل داخل المجموعة فقط.' });
-      return true;
-    }
     if (!isDeveloper(sender)) {
-      await sock.sendMessage(jid, { text: '⛔ تنظيف رسائل البوت مخصص لرقم واتساب الأساسي والمطور فقط.' });
+      await sock.sendMessage(jid, { text: '⛔ تنظيف ملفات الاستضافة مخصص للمطور فقط.' }, { quoted: m });
       return true;
     }
-    const amount = Math.max(1, Math.min(50, Number(trimmed.split(/\s+/)[1]) || 10));
-    const { cleanTrackedMessages } = await import('../system/messageTracker.js');
-    const deleted = await cleanTrackedMessages(sock, jid, amount);
-    await sock.sendMessage(jid, { text: `🧹 تم حذف ${deleted} من آخر رسائل WABAM المسجلة.` });
+    if (isGroup(jid)) {
+      await sock.sendMessage(jid, { text: '🧹 استخدم .تنظيف في الخاص حتى لا تختلط نتيجة تنظيف الاستضافة برسائل المجموعة.' }, { quoted: m });
+      return true;
+    }
+    const result = await cleanHostingTempFiles();
+    const mb = (result.removedBytes / (1024 * 1024)).toFixed(2);
+    await sock.sendMessage(jid, {
+      text: '🧹 تنظيف ملفات الاستضافة اكتمل.\n📁 المجلدات المؤقتة المفحوصة: ' + result.cleanedDirs +
+        '\n🗑️ الملفات المحذوفة: ' + result.removedFiles +
+        '\n💾 المساحة المحررة تقريبًا: ' + mb + ' MB' +
+        '\n🛡️ لم يتم لمس جلسات واتساب أو قواعد البيانات أو ملفات الأعضاء.'
+    }, { quoted: m });
     return true;
   }
 
