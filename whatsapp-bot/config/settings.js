@@ -2,23 +2,31 @@ import 'dotenv/config';
 
 const digits = value => String(value || '').replace(/\D/g, '');
 
-function normalizeEgyptianNumber(value) {
-  let number = digits(value);
+function normalizePhoneNumber(value) {
+  const raw = String(value || '').trim();
+  let number = digits(raw);
   if (!number) return '';
-  if (number.startsWith('0020')) number = number.slice(2);
-  else if (number.startsWith('0')) number = '20' + number.slice(1);
-  else if (!number.startsWith('20')) number = '20' + number;
+
+  // Explicit international formats must never receive Egypt's +20 prefix.
+  // Accept +48..., 0048..., and other E.164 country codes unchanged.
+  if (raw.startsWith('+')) return number;
+  if (raw.startsWith('00')) return number.slice(2);
+
+  // Keep backwards compatibility for Egyptian local numbers only.
+  if (number.startsWith('0')) return '20' + number.slice(1);
+
+  // A number already entered with a country code is treated as international.
   return number;
 }
 
 export const config = {
   name: process.env.BOT_NAME || 'WABAM',
   developerId: String(process.env.DEVELOPER_ID || '69033026138303').replace(/\D/g, ''),
-  developerNumber: normalizeEgyptianNumber(process.env.DEVELOPER_NUMBER || '01032219184'),
+  developerNumber: normalizePhoneNumber(process.env.DEVELOPER_NUMBER || '01032219184'),
   contactNumber: process.env.CONTACT_NUMBER || '01032219184',
-  owner: normalizeEgyptianNumber(process.env.OWNER_NUMBER),
+  owner: normalizePhoneNumber(process.env.OWNER_NUMBER),
   ownerJid: String(process.env.OWNER_JID || ''),
-  pairingNumber: normalizeEgyptianNumber(process.env.PAIRING_NUMBER),
+  pairingNumber: normalizePhoneNumber(process.env.PAIRING_NUMBER),
   timezone: process.env.TIMEZONE || 'Africa/Cairo',
   prayerCity: process.env.PRAYER_CITY || 'Sohag',
   prayerCityLabel: 'سوهاج',
