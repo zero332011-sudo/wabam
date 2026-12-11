@@ -81,10 +81,29 @@ export async function moderationCommand(sock,m,text) {
  }
  const mute=cmd==='.كتم';
  if(mute&&!await isBotAdmin(sock,jid)){await sock.sendMessage(jid,{text:'❌ لازم البوت يكون مشرفًا حتى يستطيع حذف رسائل العضو المكتوم.'});return true;}
+ let memberAliases=[target];
+ let memberTarget=target;
+ try {
+  const meta=await sock.groupMetadata(jid);
+  const member=(meta.participants||[]).find(p=>
+   [p.id,p.lid,p.phoneNumber].filter(Boolean).some(id=>id===target||(jidNumber(id)&&jidNumber(id)===jidNumber(target)))
+  );
+  if(member) {
+   memberAliases=[target,member.id,member.lid,member.phoneNumber].filter((value,index,array)=>value&&array.indexOf(value)===index);
+   memberTarget=member.phoneNumber||member.id||member.lid||target;
+  }
+ } catch(error) {
+  console.warn('تعذر توحيد هوية العضو لأمر الكتم:',error?.message||error);
+ }
  const db=getDB();
- if(mute) db.muted[target]={until:0,group:jid,manual:true,by:sender};
- else for(const key of Object.keys(db.muted)) if(key===target||(jidNumber(key)&&jidNumber(key)===jidNumber(target))) delete db.muted[key];
+ if(mute) db.muted[memberTarget]={until:0,group:jid,manual:true,by:sender,aliases:memberAliases};
+ else {
+  for(const [key,record] of Object.entries(db.muted||{})) {
+   const aliases=[key,...(Array.isArray(record.aliases)?record.aliases:[])];
+   if(aliases.some(alias=>memberAliases.some(candidate=>alias===candidate||(jidNumber(alias)&&jidNumber(alias)===jidNumber(candidate))))) delete db.muted[key];
+  }
+ }
  saveDB(db);
- await sock.sendMessage(jid,{text:mute?'🔇 تم كتم @'+target.split('@')[0]+'. سيتم حذف أي رسالة يرسلها في هذه المجموعة حتى تستخدم .فك كتم.':'🔊 تم فك كتم @'+target.split('@')[0]+'. لن يتم حذف رسائله بعد الآن.',mentions:[target]});
+ await sock.sendMessage(jid,{text:mute?'🔇 تم كتم @'+jidNumber(memberTarget)+'. سيتم حذف رسائله تلقائيًا في هذه المجموعة فقط حتى تستخدم .فك كتم.':'🔊 تم فك كتم @'+jidNumber(memberTarget)+'. لن يتم حذف رسائله بعد الآن.',mentions:[memberTarget]});
  return true;
 }
