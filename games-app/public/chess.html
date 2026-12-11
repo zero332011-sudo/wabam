@@ -1,43 +1,96 @@
 <!doctype html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#111827"><title>WABAM Chess</title>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#111827">
+<title>WABAM Chess</title>
 <style>
-*{box-sizing:border-box}body{margin:0;background:#111827;color:#f8fafc;font-family:system-ui,Arial,sans-serif}
+*{box-sizing:border-box}
+body{margin:0;background:#111827;color:#f8fafc;font-family:system-ui,Arial,sans-serif}
 main{max-width:520px;margin:auto;padding:18px 14px calc(24px + env(safe-area-inset-bottom))}
 header{padding:14px 16px;border:1px solid #334155;border-radius:18px;background:#1e293b}
 h1{font-size:22px;margin:0 0 5px}.muted{color:#cbd5e1;font-size:13px;margin:0}
-#status{margin:14px 2px;padding:11px 13px;background:#1e293b;border-radius:12px;font-size:14px}
+#status{margin:14px 2px;padding:11px 13px;background:#1e293b;border-radius:12px;font-size:14px;line-height:1.6}
 #board{display:grid;grid-template-columns:repeat(8,1fr);border:3px solid #64748b;border-radius:8px;overflow:hidden;aspect-ratio:1}
 .square{border:0;border-radius:0;aspect-ratio:1;display:grid;place-items:center;padding:0;font-size:clamp(25px,8vw,43px);line-height:1;color:#111827}
 .light{background:#e5e7eb}.dark{background:#64748b}.selected{outline:4px solid #facc15;outline-offset:-4px}.target{box-shadow:inset 0 0 0 4px #22c55e}
-.controls{display:flex;gap:8px;margin-top:13px}.controls button{flex:1;padding:12px;border:1px solid #475569;border-radius:12px;background:#334155;color:white;font-weight:700}
-#moves{margin-top:12px;color:#cbd5e1;font-size:13px;line-height:1.7}
+.controls{display:flex;gap:8px;margin-top:13px;flex-wrap:wrap}
+.controls button{flex:1;min-width:120px;padding:12px;border:1px solid #475569;border-radius:12px;background:#334155;color:white;font-weight:700}
+.controls .primary{background:#166534;border-color:#22c55e}
+#moves{margin-top:12px;color:#cbd5e1;font-size:13px;line-height:1.7;white-space:pre-wrap}
 </style>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
 </head>
 <body><main>
-<header><h1>♟️ شطرنج WABAM</h1><p class="muted">نسخة اختبار واجهة الرقعة داخل واتساب</p></header>
-<div id="status">جاري تحميل محرك الشطرنج...</div>
+<header><h1>♟️ شطرنج WABAM</h1><p class="muted">لوحة تفاعلية داخل تيليجرام، ويمكن تنزيل نسخة HTML لفتحها من واتساب.</p></header>
+<div id="status">جاري تحميل اللعبة...</div>
 <div id="board" aria-label="رقعة الشطرنج"></div>
-<div class="controls"><button id="reset">إعادة المباراة</button><button id="flip">قلب الرقعة</button></div>
+<div class="controls">
+  <button id="reset">إعادة المباراة</button>
+  <button id="flip">قلب الرقعة</button>
+  <button id="send-whatsapp" class="primary" hidden>إرسال نسخة تنزيل إلى واتساب</button>
+</div>
 <div id="moves"></div>
 </main>
 <script type="module">
 import { Chess } from 'https://esm.sh/chess.js@1.4.0';
-const game=new Chess(), board=document.querySelector('#board'), status=document.querySelector('#status'), moves=document.querySelector('#moves');
+const game=new Chess();
+const board=document.querySelector('#board');
+const status=document.querySelector('#status');
+const moves=document.querySelector('#moves');
+const sendButton=document.querySelector('#send-whatsapp');
+const tg=window.Telegram?.WebApp;
 const glyph={wk:'♔',wq:'♕',wr:'♖',wb:'♗',wn:'♘',wp:'♙',bk:'♚',bq:'♛',br:'♜',bb:'♝',bn:'♞',bp:'♟'};
-let selected=null, targets=[], flipped=false;
-function draw(){
- board.replaceChildren();const files=flipped?['h','g','f','e','d','c','b','a']:['a','b','c','d','e','f','g','h'];
- const ranks=flipped?[1,2,3,4,5,6,7,8]:[8,7,6,5,4,3,2,1];
- for(const rank of ranks)for(const file of files){const sq=file+rank,p=game.get(sq),b=document.createElement('button');b.className='square '+((files.indexOf(file)+ranks.indexOf(rank))%2?'dark':'light');if(sq===selected)b.classList.add('selected');if(targets.includes(sq))b.classList.add('target');b.textContent=p?glyph[p.color+p.type]:'';b.setAttribute('aria-label',sq);b.onclick=()=>tap(sq);board.append(b)}
- status.textContent=game.isCheckmate()?'كش مات!':game.isDraw()?'انتهت المباراة بالتعادل':(game.turn()==='w'?'دور الأبيض':'دور الأسود')+(game.isCheck()?' — كش!':'');
- moves.textContent='النقلات: '+(game.history().join(' ، ')||'لم تبدأ بعد')+'\nملاحظة: دي تجربة واجهة محلية؛ النقلات لا تنتقل بعد إلى لاعب آخر.';
+let selected=null,targets=[],flipped=false,sessionLabel='نسخة محمّلة';
+
+async function prepareTelegramSession(){
+  if(!tg?.initData){sessionLabel='نسخة محمّلة — اللعب محلي على هذا الجهاز';return;}
+  tg.ready();tg.expand();
+  const response=await fetch('/api/session',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({initData:tg.initData})});
+  if(!response.ok)throw new Error('تعذر التحقق من جلسة تيليجرام. أغلق اللعبة وافتحها من زر البوت.');
+  const data=await response.json();
+  sessionLabel='مرحبًا '+(data.user?.first_name||'بك')+' — لعبة محلية للاعبين';
+  sendButton.hidden=false;
 }
-function tap(sq){const p=game.get(sq);if(!selected){if(p&&p.color===game.turn()){selected=sq;targets=game.moves({square:sq,verbose:true}).map(m=>m.to)}draw();return}
- try{const m=game.move({from:selected,to:sq,promotion:'q'});if(!m&&p&&p.color===game.turn()){selected=sq;targets=game.moves({square:sq,verbose:true}).map(x=>x.to)}else{selected=null;targets=[]}}catch{selected=null;targets=[]}draw()}
-document.querySelector('#reset').onclick=()=>{game.reset();selected=null;targets=[];draw()};
-document.querySelector('#flip').onclick=()=>{flipped=!flipped;draw()};
-draw();
+function draw(){
+  board.replaceChildren();
+  const files=flipped?['h','g','f','e','d','c','b','a']:['a','b','c','d','e','f','g','h'];
+  const ranks=flipped?[1,2,3,4,5,6,7,8]:[8,7,6,5,4,3,2,1];
+  for(const rank of ranks)for(const file of files){
+    const sq=file+rank,p=game.get(sq),b=document.createElement('button');
+    b.className='square '+((files.indexOf(file)+ranks.indexOf(rank))%2?'dark':'light');
+    if(sq===selected)b.classList.add('selected');
+    if(targets.includes(sq))b.classList.add('target');
+    b.textContent=p?glyph[p.color+p.type]:'';
+    b.setAttribute('aria-label',sq);
+    b.onclick=()=>tap(sq);
+    board.append(b);
+  }
+  const result=game.isCheckmate()?'كش مات!':game.isDraw()?'انتهت المباراة بالتعادل':(game.turn()==='w'?'دور الأبيض':'دور الأسود')+(game.isCheck()?' — كش!':'');
+  status.textContent=sessionLabel+'\n'+result;
+  moves.textContent='النقلات: '+(game.history().join(' ، ')||'لم تبدأ بعد')+'\nملاحظة: هذه نسخة محلية للاعبين على نفس اللوحة؛ النقلات لا تنتقل تلقائيًا بين حسابين.';
+}
+function tap(sq){
+  const p=game.get(sq);
+  if(!selected){
+    if(p&&p.color===game.turn()){selected=sq;targets=game.moves({square:sq,verbose:true}).map(m=>m.to);}
+    draw();return;
+  }
+  try{
+    const move=game.move({from:selected,to:sq,promotion:'q'});
+    if(!move&&p&&p.color===game.turn()){selected=sq;targets=game.moves({square:sq,verbose:true}).map(x=>x.to);}
+    else{selected=null;targets=[];}
+  }catch{selected=null;targets=[];}
+  draw();
+}
+document.querySelector('#reset').onclick=()=>{game.reset();selected=null;targets=[];draw();};
+document.querySelector('#flip').onclick=()=>{flipped=!flipped;draw();};
+sendButton.onclick=()=>{
+  if(!tg?.initData)return;
+  tg.sendData(JSON.stringify({action:'send_chess_file'}));
+  status.textContent='تم إرسال طلب تجهيز ملف الشطرنج لواتساب. ارجع إلى محادثة البوت.';
+};
+try{await prepareTelegramSession();draw();}
+catch(error){status.textContent=error?.message||'تعذر فتح اللعبة.';board.replaceChildren();sendButton.hidden=true;}
 </script></body></html>
