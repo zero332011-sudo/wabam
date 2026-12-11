@@ -35,7 +35,7 @@ export function rememberOwnerIdentity(message) {
 }
 export function isOwner(jid) {
   const db = getDB();
-  return (!!config.owner && normalizeEgyptianJidNumber(jid) === config.owner) || (db.ownerJids || []).includes(jid);
+  return (!!config.owner && normalizeEgyptianJidNumber(jid) === config.owner) || (!!config.ownerJid && String(jid || '') === config.ownerJid) || (db.ownerJids || []).includes(jid);
 }
 export function isDeveloper(jid) {
   const db = getDB();
