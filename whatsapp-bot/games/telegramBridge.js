@@ -1,5 +1,4 @@
 import fs from 'node:fs/promises';
-import { fileURLToPath } from 'node:url';
 
 const GAME_FILES = {
   xo: { file: '../../games-app/public/play.html', name: 'إكس أو', fileName: 'WABAM-XO.html', marker: true },
