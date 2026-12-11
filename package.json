@@ -6,7 +6,7 @@
   "main": "src/index.js",
   "scripts": {
     "start": "node scripts/sync-on-start.js && node src/index.js",
-    "check": "node --check src/index.js && node --check src/bot.js && node --check src/process-manager.js && node --check games-app/server.js && npm run check --workspace=whatsapp-bot",
+    "check": "node --check src/index.js && node --check src/bot.js && node --check src/process-manager.js && node --check games-app/server.js && node --check scripts/check-chess-html.js && node scripts/check-chess-html.js && npm run check --workspace=whatsapp-bot",
     "games": "node games-app/server.js"
   },
   "engines": {
