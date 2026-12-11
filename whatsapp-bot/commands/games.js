@@ -1,10 +1,9 @@
-import { addGuessParticipant, leaveGuess, endGuess } from '../games/guess.js';
-import { addXOInvite, playXO, endXO } from '../games/xo.js';
+import { endGuess } from '../games/guess.js';
+import { endXO } from '../games/xo.js';
 import { endSpy } from '../games/spy.js';
 import { endChess } from '../games/chess.js';
 import { endLudo } from '../games/ludo.js';
 import { endDuel } from '../games/duel.js';
-import { getTargetJid, getMentioned } from '../utils/helpers.js';
 import { sendTelegramGameToWhatsApp } from '../games/telegramBridge.js';
 
 export async function gamesCommand(sock, m, text) {
