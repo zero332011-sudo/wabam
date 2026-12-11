@@ -49,8 +49,8 @@ export async function commandHandler(sock, m, text) {
   }
   // الأوامر في المحادثات الخاصة للمطورين فقط؛ تظل أوامر المجموعات خاضعة لصلاحياتها المعتادة.
   const privateCommand = text.trim().split(/\s+/)[0];
-  const publicPrivateCommands = ['.بروفايل', '.لقبي', '.معلومات', '.الباقات', '.صلاه', '.مواقيت', '.تذكير', '.قرآن', '.قران', '.المصحف', '.تفسير', '.دعاء', '.ادعية', '.أدعية', '.حديث', '.احاديث', '.أحاديث', '.سوره', '.سورة', '.صوت', '.ص', '.فيديو', '.فديو', '.ف', '.وسائط', '.و'];
-  const privateHelpCommands = ['.اوامر', '.الأوامر', '.الاوامر', '.رئيسيه', '.رئيسية', '.حاله'];
+  const publicPrivateCommands = ['.بروفايل', '.لقبي', '.معلومات', '.معلومات المطور', '.الباقات', '.صلاه', '.مواقيت', '.تذكير', '.قرآن', '.قران', '.المصحف', '.تفسير', '.دعاء', '.ادعية', '.أدعية', '.حديث', '.احاديث', '.أحاديث', '.سوره', '.سورة', '.صوت', '.ص', '.فيديو', '.فديو', '.ف', '.وسائط', '.و'];
+  const privateHelpCommands = ['.اوامر', '.الأوامر', '.الاوامر', '.رئيسيه', '.رئيسية', '.حاله', '.المطور'];
   const allowedPrivateCommand = publicPrivateCommands.includes(privateCommand) || text.trim() === '.تفسير قرآن' || text.trim() === '.تفسير قران' || text.trim() === '.الباقات المتوفرة' || text.trim() === '.الانظمة الي في الباقة' || text.trim() === '.الأنظمة الي في الباقة' || text.trim() === '.الانظمة في الباقة' || text.trim() === '.دعاء عشوائي';
   const allowedPrivateHelp = privateHelpCommands.includes(privateCommand);
   if (!jid.endsWith('@g.us') && !isDeveloper(sender) && !allowedPrivateCommand && !allowedPrivateHelp) {
