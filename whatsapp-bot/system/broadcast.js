@@ -18,7 +18,9 @@ export async function createBroadcast(message, meta = {}) {
     createdAt: new Date().toISOString(),
     message: text,
     sender: meta.sender || '',
-    source: meta.source || ''
+    source: meta.source || '',
+    targetGroup: meta.targetGroup || '',
+    targetInstanceNumber: String(meta.targetInstanceNumber || '').replace(/\D/g, '')
   };
   const temp = file + '.tmp';
   await fs.writeFile(temp, JSON.stringify(payload, null, 2), 'utf8');
@@ -86,7 +88,18 @@ export function startBroadcastReceiver(sock, options = {}) {
         });
         return;
       }
-      const groupIds = Object.keys(groups || {}).filter(id => id.endsWith('@g.us'));
+      const ownNumber = String(number).replace(/\D/g, '');
+      const targetNumber = String(payload.targetInstanceNumber || '').replace(/\D/g, '');
+      if (targetNumber && ownNumber !== targetNumber) return;
+      const groupIds = payload.targetGroup
+        ? (Object.prototype.hasOwnProperty.call(groups || {}, payload.targetGroup) ? [payload.targetGroup] : [])
+        : Object.keys(groups || {}).filter(id => id.endsWith('@g.us'));
+      if (payload.targetGroup && !groupIds.length) {
+        state.completedAt = new Date().toISOString();
+        state.lastError = 'target-group-not-joined-by-selected-instance';
+        await persist(state);
+        return;
+      }
       const completed = new Set(state.completedGroups || []);
       const selfIds = new Set([sock.user?.id, sock.user?.lid].filter(Boolean));
       const selfNumbers = new Set([sock.user?.id, sock.user?.lid]
