@@ -52,7 +52,7 @@ export async function commandHandler(sock, m, text) {
   const publicPrivateCommands = ['.بروفايل', '.لقبي', '.معلومات', '.الباقات', '.صلاه', '.مواقيت', '.تذكير', '.قرآن', '.قران', '.المصحف', '.تفسير', '.دعاء', '.ادعية', '.أدعية', '.حديث', '.احاديث', '.أحاديث', '.سوره', '.سورة', '.صوت', '.ص', '.فيديو', '.فديو', '.ف', '.وسائط', '.و'];
   const privateHelpCommands = ['.اوامر', '.الأوامر', '.الاوامر', '.رئيسيه', '.رئيسية', '.حاله'];
   const allowedPrivateCommand = publicPrivateCommands.includes(privateCommand) || text.trim() === '.تفسير قرآن' || text.trim() === '.تفسير قران' || text.trim() === '.الباقات المتوفرة' || text.trim() === '.الانظمة الي في الباقة' || text.trim() === '.الأنظمة الي في الباقة' || text.trim() === '.الانظمة في الباقة' || text.trim() === '.دعاء عشوائي';
-  const allowedPrivateHelp = process.env.BOT_ROLE !== 'relay' && privateHelpCommands.includes(privateCommand);
+  const allowedPrivateHelp = privateHelpCommands.includes(privateCommand);
   if (!jid.endsWith('@g.us') && !isDeveloper(sender) && !allowedPrivateCommand && !allowedPrivateHelp) {
     await sock.sendMessage(jid, { text: '⛔ أوامر WABAM في الخاص متاحة للمطور فقط. استخدم الأوامر داخل المجموعة حسب صلاحياتك.' }, { quoted: m });
     return true;
