@@ -8,28 +8,28 @@ const regions = [
 ];
 
 const countries = [
-  { id:'EG', region:'north-africa', name:'مصر', country:'Egypt', cities:[['القاهرة','Africa/Cairo'],['الإسكندرية','Africa/Cairo'],['سوهاج','Africa/Cairo'],['أسوان','Africa/Cairo'],['المنصورة','Africa/Cairo']] },
-  { id:'LY', region:'north-africa', name:'ليبيا', country:'Libya', cities:[['طرابلس','Africa/Tripoli'],['بنغازي','Africa/Tripoli'],['مصراتة','Africa/Tripoli']] },
-  { id:'TN', region:'north-africa', name:'تونس', country:'Tunisia', cities:[['تونس','Africa/Tunis'],['صفاقس','Africa/Tunis'],['سوسة','Africa/Tunis']] },
-  { id:'DZ', region:'north-africa', name:'الجزائر', country:'Algeria', cities:[['الجزائر','Africa/Algiers'],['وهران','Africa/Algiers'],['قسنطينة','Africa/Algiers']] },
-  { id:'MA', region:'north-africa', name:'المغرب', country:'Morocco', cities:[['الرباط','Africa/Casablanca'],['الدار البيضاء','Africa/Casablanca'],['مراكش','Africa/Casablanca'],['طنجة','Africa/Casablanca']] },
-  { id:'MR', region:'north-africa', name:'موريتانيا', country:'Mauritania', cities:[['نواكشوط','Africa/Nouakchott'],['نواذيبو','Africa/Nouakchott']] },
-  { id:'JO', region:'levant', name:'الأردن', country:'Jordan', cities:[['عمّان','Asia/Amman'],['إربد','Asia/Amman'],['العقبة','Asia/Amman']] },
-  { id:'LB', region:'levant', name:'لبنان', country:'Lebanon', cities:[['بيروت','Asia/Beirut'],['طرابلس','Asia/Beirut'],['صيدا','Asia/Beirut']] },
-  { id:'PS', region:'levant', name:'فلسطين', country:'Palestine', cities:[['القدس','Asia/Hebron'],['غزة','Asia/Gaza'],['رام الله','Asia/Hebron']] },
-  { id:'SY', region:'levant', name:'سوريا', country:'Syria', cities:[['دمشق','Asia/Damascus'],['حلب','Asia/Damascus'],['اللاذقية','Asia/Damascus']] },
-  { id:'IQ', region:'levant', name:'العراق', country:'Iraq', cities:[['بغداد','Asia/Baghdad'],['البصرة','Asia/Baghdad'],['الموصل','Asia/Baghdad'],['أربيل','Asia/Baghdad']] },
-  { id:'SA', region:'gulf', name:'السعودية', country:'Saudi Arabia', cities:[['الرياض','Asia/Riyadh'],['مكة المكرمة','Asia/Riyadh'],['جدة','Asia/Riyadh'],['الدمام','Asia/Riyadh'],['المدينة المنورة','Asia/Riyadh']] },
-  { id:'AE', region:'gulf', name:'الإمارات', country:'United Arab Emirates', cities:[['أبوظبي','Asia/Dubai'],['دبي','Asia/Dubai'],['الشارقة','Asia/Dubai']] },
-  { id:'QA', region:'gulf', name:'قطر', country:'Qatar', cities:[['الدوحة','Asia/Qatar'],['الوكرة','Asia/Qatar']] },
-  { id:'KW', region:'gulf', name:'الكويت', country:'Kuwait', cities:[['مدينة الكويت','Asia/Kuwait'],['الجهراء','Asia/Kuwait']] },
-  { id:'BH', region:'gulf', name:'البحرين', country:'Bahrain', cities:[['المنامة','Asia/Bahrain'],['المحرق','Asia/Bahrain']] },
-  { id:'OM', region:'gulf', name:'عُمان', country:'Oman', cities:[['مسقط','Asia/Muscat'],['صلالة','Asia/Muscat'],['صحار','Asia/Muscat']] },
-  { id:'YE', region:'gulf', name:'اليمن', country:'Yemen', cities:[['صنعاء','Asia/Aden'],['عدن','Asia/Aden'],['تعز','Asia/Aden']] },
-  { id:'SD', region:'east-africa', name:'السودان', country:'Sudan', cities:[['الخرطوم','Africa/Khartoum'],['أم درمان','Africa/Khartoum'],['بورتسودان','Africa/Khartoum']] },
-  { id:'SO', region:'east-africa', name:'الصومال', country:'Somalia', cities:[['مقديشو','Africa/Mogadishu'],['هرجيسا','Africa/Mogadishu']] },
-  { id:'DJ', region:'east-africa', name:'جيبوتي', country:'Djibouti', cities:[['جيبوتي','Africa/Djibouti']] },
-  { id:'KM', region:'east-africa', name:'جزر القمر', country:'Comoros', cities:[['موروني','Indian/Comoro']] }
+  { id:'EG', region:'north-africa', name:'مصر', country:'Egypt', cities:[['القاهرة','Africa/Cairo','Cairo'],['الإسكندرية','Africa/Cairo','Alexandria'],['سوهاج','Africa/Cairo','Sohag'],['أسوان','Africa/Cairo','Aswan'],['المنصورة','Africa/Cairo','Mansoura']] },
+  { id:'LY', region:'north-africa', name:'ليبيا', country:'Libya', cities:[['طرابلس','Africa/Tripoli','Tripoli'],['بنغازي','Africa/Tripoli','Benghazi'],['مصراتة','Africa/Tripoli','Misrata']] },
+  { id:'TN', region:'north-africa', name:'تونس', country:'Tunisia', cities:[['تونس','Africa/Tunis','Tunis'],['صفاقس','Africa/Tunis','Sfax'],['سوسة','Africa/Tunis','Sousse']] },
+  { id:'DZ', region:'north-africa', name:'الجزائر', country:'Algeria', cities:[['الجزائر','Africa/Algiers','Algiers'],['وهران','Africa/Algiers','Oran'],['قسنطينة','Africa/Algiers','Constantine']] },
+  { id:'MA', region:'north-africa', name:'المغرب', country:'Morocco', cities:[['الرباط','Africa/Casablanca','Rabat'],['الدار البيضاء','Africa/Casablanca','Casablanca'],['مراكش','Africa/Casablanca','Marrakesh'],['طنجة','Africa/Casablanca','Tangier']] },
+  { id:'MR', region:'north-africa', name:'موريتانيا', country:'Mauritania', cities:[['نواكشوط','Africa/Nouakchott','Nouakchott'],['نواذيبو','Africa/Nouakchott','Nouadhibou']] },
+  { id:'JO', region:'levant', name:'الأردن', country:'Jordan', cities:[['عمّان','Asia/Amman','Amman'],['إربد','Asia/Amman','Irbid'],['العقبة','Asia/Amman','Aqaba']] },
+  { id:'LB', region:'levant', name:'لبنان', country:'Lebanon', cities:[['بيروت','Asia/Beirut','Beirut'],['طرابلس','Asia/Beirut'],['صيدا','Asia/Beirut','Sidon']] },
+  { id:'PS', region:'levant', name:'فلسطين', country:'Palestine', cities:[['القدس','Asia/Hebron','Jerusalem'],['غزة','Asia/Gaza','Gaza'],['رام الله','Asia/Hebron','Ramallah']] },
+  { id:'SY', region:'levant', name:'سوريا', country:'Syria', cities:[['دمشق','Asia/Damascus','Damascus'],['حلب','Asia/Damascus','Aleppo'],['اللاذقية','Asia/Damascus','Latakia']] },
+  { id:'IQ', region:'levant', name:'العراق', country:'Iraq', cities:[['بغداد','Asia/Baghdad','Baghdad'],['البصرة','Asia/Baghdad','Basra'],['الموصل','Asia/Baghdad','Mosul'],['أربيل','Asia/Baghdad','Erbil']] },
+  { id:'SA', region:'gulf', name:'السعودية', country:'Saudi Arabia', cities:[['الرياض','Asia/Riyadh','Riyadh'],['مكة المكرمة','Asia/Riyadh','Mecca'],['جدة','Asia/Riyadh','Jeddah'],['الدمام','Asia/Riyadh','Dammam'],['المدينة المنورة','Asia/Riyadh','Medina']] },
+  { id:'AE', region:'gulf', name:'الإمارات', country:'United Arab Emirates', cities:[['أبوظبي','Asia/Dubai','Abu Dhabi'],['دبي','Asia/Dubai','Dubai'],['الشارقة','Asia/Dubai','Sharjah']] },
+  { id:'QA', region:'gulf', name:'قطر', country:'Qatar', cities:[['الدوحة','Asia/Qatar','Doha'],['الوكرة','Asia/Qatar','Al Wakrah']] },
+  { id:'KW', region:'gulf', name:'الكويت', country:'Kuwait', cities:[['مدينة الكويت','Asia/Kuwait','Kuwait City'],['الجهراء','Asia/Kuwait','Al Jahra']] },
+  { id:'BH', region:'gulf', name:'البحرين', country:'Bahrain', cities:[['المنامة','Asia/Bahrain','Manama'],['المحرق','Asia/Bahrain','Muharraq']] },
+  { id:'OM', region:'gulf', name:'عُمان', country:'Oman', cities:[['مسقط','Asia/Muscat','Muscat'],['صلالة','Asia/Muscat','Salalah'],['صحار','Asia/Muscat','Sohar']] },
+  { id:'YE', region:'gulf', name:'اليمن', country:'Yemen', cities:[['صنعاء','Asia/Aden','Sanaa'],['عدن','Asia/Aden','Aden'],['تعز','Asia/Aden','Taiz']] },
+  { id:'SD', region:'east-africa', name:'السودان', country:'Sudan', cities:[['الخرطوم','Africa/Khartoum','Khartoum'],['أم درمان','Africa/Khartoum','Omdurman'],['بورتسودان','Africa/Khartoum','Port Sudan']] },
+  { id:'SO', region:'east-africa', name:'الصومال', country:'Somalia', cities:[['مقديشو','Africa/Mogadishu','Mogadishu'],['هرجيسا','Africa/Mogadishu','Hargeisa']] },
+  { id:'DJ', region:'east-africa', name:'جيبوتي', country:'Djibouti', cities:[['جيبوتي','Africa/Djibouti','Djibouti']] },
+  { id:'KM', region:'east-africa', name:'جزر القمر', country:'Comoros', cities:[['موروني','Indian/Comoro','Moroni']] }
 ];
 
 const regionById = id => regions.find(item => item.id === id);
@@ -92,7 +92,7 @@ async function showCityPicker(sock, jid, countryId) {
 
 export function getUserTimeZone(user = {}) {
   const timezone = validZone(user.timezone) ? user.timezone : 'Africa/Cairo';
-  return { timezone, city: user.timezoneCity || 'القاهرة', country: user.timezoneCountry || 'Egypt' };
+  return { timezone, city: user.timezoneCity || 'القاهرة', country: user.timezoneCountry || 'Egypt', prayerCity: user.prayerCity || 'Cairo' };
 }
 
 export function getLocalClock(timezone, date = new Date()) {
@@ -186,6 +186,7 @@ export async function worldTimeCommand(sock, message, text) {
     const user = getUser(sender);
     user.timezone = city[1];
     user.timezoneCity = city[0];
+    user.prayerCity = city[2] || country.cities[0][2] || 'Cairo';
     user.timezoneCountry = country.country;
     user.timezoneCountryName = country.name;
     user.timezoneUpdatedAt = Date.now();
