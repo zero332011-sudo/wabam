@@ -797,9 +797,9 @@ bot.on('message:web_app_data', async ctx => {
   catch { return ctx.reply('⚠️ بيانات اللعبة غير صالحة. افتح اللعبة مرة أخرى وحاول مجددًا.'); }
   if (payload.action !== 'send_chess_file') return;
   try {
-    await ctx.reply('📤 جاري تجهيز ملف الشطرنج وإرساله إلى الجروب الأساسي...');
+    await ctx.reply('📤 جاري إرسال زر تجربة Telegram Mini App للشطرنج إلى الجروب الأساسي...');
     const result = await sendTelegramChessFile(config);
-    await ctx.reply('✅ تم إرسال ملف الشطرنج إلى الجروب الأساسي.' + (result?.groupName ? '\n🏘️ الجروب: ' + result.groupName : '') + '\nافتح واتساب واضغط تنزيل على ملف WABAM-Chess.html.');
+    await ctx.reply('✅ تم إرسال زر تجربة الشطرنج إلى الجروب الأساسي.' + (result?.groupName ? '\n🏘️ الجروب: ' + result.groupName : '') + '\nافتح واتساب واضغط «فتح لعبة الشطرنج». ستفتح اللعبة في المتصفح كنسخة مستقلة على الجهاز.');
   } catch (error) {
     await ctx.reply('❌ تعذر إرسال ملف الشطرنج: ' + (error?.message || error));
   }
