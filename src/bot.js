@@ -768,7 +768,6 @@ bot.callbackQuery('games:home', async ctx => {
   });
 });
 bot.callbackQuery('games:chess', async ctx => {
-  if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
   if (ctx.chat?.type !== 'private') return ctx.reply('افتح محادثة البوت الخاصة ثم شغّل لعبة الشطرنج من هناك.');
   if (!config.gamesAppUrl || !config.gamesAppUrl.startsWith('https://')) {
