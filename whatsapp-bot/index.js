@@ -388,7 +388,7 @@ async function startBot() {
             isPrimary ? '✨ نورت الجروب الأساسي!' : isReception ? '💌 أهلًا بك في جروب الاستقبال.' : '💫 نورت مجموعة ' + subject,
             '🤝 نتمنى لك وقتًا ممتعًا معنا.','╰━━━━━━━━━━━━━━━━━━━━╯'
           ].filter(Boolean);
-          await sock.sendMessage(groupJid, { text: lines.join('\n') + '\n\n@all 🎉', mentions: [newcomer], mentionAll: true });\n          console.log('Group welcome sent:', { groupJid, newcomer, mentionAllRequested: true });
+          await sock.sendMessage(groupJid, { text: lines.join('\n') + '\n\n@all 🎉', mentions: [newcomer], mentionAll: true });
         }
       } catch (error) {
         console.error('Group welcome:', groupJid, error?.stack || error?.message || error);
