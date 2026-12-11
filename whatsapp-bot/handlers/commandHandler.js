@@ -91,7 +91,7 @@ export async function commandHandler(sock, m, text) {
     }
     pendingBroadcastSelections.set(pendingKey, { body, groups });
     const list = groups.map((group, index) => (index + 1) + ' - ' + group.name).join('\n');
-    const isRootDeveloper = digitsOnly(sender) === digitsOnly(process.env.DEVELOPER_NUMBER);
+    const isRootDeveloper = digitsOnly(sender).slice(-10) === digitsOnly(process.env.DEVELOPER_NUMBER).slice(-10);
     await sock.sendMessage(jid, {
       text: '> 📢 اختر جروب النشر:\n\n' + (isRootDeveloper ? '0 - كل جروبات نسخ WABAM المرتبطة\n' : '') + list +
         '\n\n> أرسل رقم الجروب فقط. مالك النسخة الثانوية يختار من جروبات نسخته فقط.'
