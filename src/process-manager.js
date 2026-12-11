@@ -20,6 +20,17 @@ let pairingNotifier = async () => {};
 let activeConfig = null;
 
 function digits(value) { return String(value || '').replace(/\D/g, ''); }
+
+// Accept international E.164 numbers from any country; keep digits only for Baileys/JIDs.
+export function normalizeInternationalNumber(value) {
+  const raw = String(value || '').trim();
+  if (!/^\+?[0-9\s().-]+$/.test(raw)) throw new Error('صيغة الرقم غير صحيحة. استخدم مفتاح الدولة والأرقام فقط.');
+  const normalized = digits(raw);
+  if (normalized.length < 7 || normalized.length > 15 || normalized.startsWith('0')) {
+    throw new Error('الرقم الدولي يجب أن يكون من 7 إلى 15 رقمًا، ويبدأ بمفتاح الدولة وليس بصفر محلي.');
+  }
+  return normalized;
+}
 function storePath(config = activeConfig) {
   if (!config) throw new Error('إعدادات WABAM غير جاهزة.');
   return path.resolve(config.dataDir, 'whatsapp', 'instances.json');
@@ -337,8 +348,7 @@ export async function restoreWhatsApp(config = activeConfig) {
 }
 export async function startWhatsApp(number, chatId, config = activeConfig) {
   activeConfig = config;
-  const value = digits(number);
-  if (value.length < 10 || value.length > 15) throw new Error('رقم غير صحيح. أرسله مع مفتاح الدولة.');
+  const value = normalizeInternationalNumber(number);
   const store = readStore(config);
   if (store.instances[value] && chatId && typeof chatId === 'object' && chatId.channel === 'whatsapp') {
     throw new Error('هذا الرقم مرتبط بالفعل بالبوت. تواصل مع المطور إذا كنت تريد إعادة ربطه.');
@@ -347,7 +357,7 @@ export async function startWhatsApp(number, chatId, config = activeConfig) {
   const previousAuthority = store.authorityNumber || '';
   const requestedAuthority = digits(chatId && typeof chatId === 'object' ? chatId.authorityNumber : '');
   const requestedAuthorityJid = String(chatId && typeof chatId === 'object' ? chatId.authorityJid || '' : '');
-  if (requestedAuthority && (requestedAuthority.length < 10 || requestedAuthority.length > 15)) throw new Error('رقم الصلاحيات الأساسي غير صحيح.');
+  if (requestedAuthority && (requestedAuthority.length < 7 || requestedAuthority.length > 15)) throw new Error('رقم الصلاحيات الأساسي غير صحيح.');
   if (!store.authorityNumber) store.authorityNumber = digits(config.whatsappOwnerNumber) || (!store.primaryNumber ? value : '');
   const authorityChanged = store.authorityNumber !== previousAuthority;
   if (authorityChanged && previousAuthority) clearRememberedOwnerIdentities(config);

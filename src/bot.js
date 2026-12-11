@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { config } from './config.js';
-import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppInstances, setPrimaryWhatsApp, setPairingNotifier, resendPairingCode, startWhatsApp, sendTelegramChessFile, stopWhatsApp, restartWhatsApp, unlinkWhatsApp, resetAllWhatsAppSessions } from './process-manager.js';
+import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppInstances, setPrimaryWhatsApp, setPairingNotifier, resendPairingCode, startWhatsApp, normalizeInternationalNumber, sendTelegramChessFile, stopWhatsApp, restartWhatsApp, unlinkWhatsApp, resetAllWhatsAppSessions } from './process-manager.js';
 
 const bot = new Bot(config.token);
 let fadeHostDeployInProgress = false;
@@ -711,7 +711,7 @@ setPairingNotifier(async (chatId, code, number) => {
   });
 });
 
-bot.callbackQuery(/^wa:pair:resend:(\d{10,15})$/, async ctx => {
+bot.callbackQuery(/^wa:pair:resend:(\d{7,15})$/, async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   const number = ctx.match[1];
   const now = Date.now();
@@ -1130,7 +1130,7 @@ bot.callbackQuery('wa:unlink', async ctx => {
   kb.text('↩️ إدارة واتساب', 'admin:whatsapp');
   await ctx.reply('🔓 اختر الرقم الذي تريد إلغاء ربطه:', { reply_markup: kb });
 });
-bot.callbackQuery(/^wa:unlink:select:(\d{10,15})$/, async ctx => {
+bot.callbackQuery(/^wa:unlink:select:(\d{7,15})$/, async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
   const number = ctx.match[1];
@@ -1143,7 +1143,7 @@ bot.callbackQuery(/^wa:unlink:select:(\d{10,15})$/, async ctx => {
     reply_markup: new InlineKeyboard().text('✅ نعم، إلغاء الربط', 'wa:unlink:confirm:' + number).text('❌ تراجع', 'admin:whatsapp')
   });
 });
-bot.callbackQuery(/^wa:unlink:confirm:(\d{10,15})$/, async ctx => {
+bot.callbackQuery(/^wa:unlink:confirm:(\d{7,15})$/, async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
   try {
@@ -1161,7 +1161,7 @@ bot.callbackQuery('wa:primary:choose', async ctx => {
   if (!items.length) return ctx.reply('اربط رقم واتساب أولًا.', { reply_markup: whatsappKeyboard() });
   await ctx.reply('⭐ اختر الرقم الذي تريد تعيينه أساسيًا. سيتم تحويل باقي الأرقام إلى أرقام توجيهية:', { reply_markup: whatsappNumbersKeyboard(items) });
 });
-bot.callbackQuery(/^wa:primary:set:(\d{10,15})$/, async ctx => {
+bot.callbackQuery(/^wa:primary:set:(\d{7,15})$/, async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
   try {
@@ -1173,7 +1173,7 @@ bot.callbackQuery('wa:pair', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
   waitingForNumber.add(ctx.from.id);
-  await ctx.reply('📲 أرسل رقم واتساب بصيغة دولية مع مفتاح الدولة، أرقام فقط. أرسل /cancel للإلغاء.');
+  await ctx.reply('📲 أرسل رقم واتساب بصيغة دولية مع مفتاح الدولة، مثل +48 729 755 267. أرسل /cancel للإلغاء.');
 });
 bot.callbackQuery('wa:status', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
@@ -1259,10 +1259,12 @@ bot.on('message', async ctx => {
   }
   if (!waitingForNumber.has(ctx.from.id)) return;
   const value = ctx.message.text?.trim() || '';
-  if (!/^\+?[0-9\s()-]{10,22}$/.test(value)) return ctx.reply('❌ الرقم غير صحيح. أرسله مع مفتاح الدولة.');
+  let normalizedNumber;
+  try { normalizedNumber = normalizeInternationalNumber(value); }
+  catch (error) { return ctx.reply('❌ ' + error.message + '\nأرسل الرقم مع مفتاح الدولة، مثل +48 729 755 267.'); }
   waitingForNumber.delete(ctx.from.id);
   try {
-    await startWhatsApp(value, ctx.chat.id, config);
+    await startWhatsApp(normalizedNumber, ctx.chat.id, config);
     await ctx.reply('⏳ بدأ تشغيل بوت واتساب. سأرسل رمز الربط هنا فور ظهوره.');
   } catch (err) { await ctx.reply('❌ ' + err.message); }
 });

@@ -130,7 +130,7 @@ async function startBot() {
 
   try {
     const phoneNumber = String(config.pairingNumber || '').replace(/\D/g, '');
-    if (!phoneNumber || phoneNumber.length < 10) {
+    if (!phoneNumber || phoneNumber.length < 7 || phoneNumber.length > 15) {
       throw new Error('رقم الربط غير مضبوط. أضف PAIRING_NUMBER في متغيرات الاستضافة بصيغة دولية وأرقام فقط.');
     }
 
@@ -479,8 +479,8 @@ async function startBot() {
     });
 
     sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
-      console.log('حالة اتصال واتساب:', connection || (qr ? 'QR/جاهز لطلب الرمز' : 'تحديث'));
-      if ((connection === 'connecting' || qr) && !state.creds.registered) {
+      console.log('حالة اتصال واتساب:', connection || 'تحديث');
+      if (connection === 'connecting' && !state.creds.registered) {
         requestPairingCode().catch(error => console.error('Pairing code:', error?.message || error));
       }
 
