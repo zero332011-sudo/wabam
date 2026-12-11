@@ -228,6 +228,7 @@ async function sendTelegramMedia(ctx, media, caption) {
 }
 const ownerOnly = ctx => ctx.from?.id === config.ownerId;
 
+const wait = ms => new Promise(resolve => setTimeout(resolve, ms));
 function requestFadeHostDeploy() {
   const token = String(process.env.FADEHOST_TOKEN || '').trim();
   const appId = String(process.env.FADEHOST_APP_ID || '').trim();
@@ -235,21 +236,41 @@ function requestFadeHostDeploy() {
   if (!appId) throw new Error('أضف FADEHOST_APP_ID باسم التطبيق أو معرّفه من FadeHost.');
   if (!/^[A-Za-z0-9_-]{2,100}$/.test(appId)) throw new Error('قيمة FADEHOST_APP_ID غير صحيحة.');
 
-  return new Promise((resolve, reject) => {
+  const runOnce = () => new Promise((resolve, reject) => {
     const child = spawn('npx', ['--yes', 'fadehost', 'apps', 'deploy', appId, '--json'], {
       env: { ...process.env, FADEHOST_TOKEN: token },
-      stdio: ['ignore', 'ignore', 'pipe'],
+      stdio: ['ignore', 'pipe', 'pipe'],
       shell: false
     });
-    let stderr = '';
+    let stdout = '', stderr = '';
+    child.stdout?.setEncoding('utf8');
     child.stderr?.setEncoding('utf8');
-    child.stderr?.on('data', chunk => { stderr = (stderr + chunk).slice(-2000); });
+    child.stdout?.on('data', chunk => { stdout = (stdout + chunk).slice(-2000); });
+    child.stderr?.on('data', chunk => { stderr = (stderr + chunk).slice(-3000); });
     child.once('error', error => reject(new Error('تعذر تشغيل أداة FadeHost: ' + error.message)));
     child.once('close', code => {
-      if (code === 0) resolve(true);
-      else reject(new Error((stderr.trim() || 'انتهى أمر النشر برمز ' + code).slice(-900)));
+      if (code === 0) resolve(stdout.trim() || true);
+      else reject(new Error((stderr.trim() || stdout.trim() || 'انتهى أمر النشر برمز ' + code).slice(-1200)));
     });
   });
+
+  return (async () => {
+    let lastError;
+    for (let attempt = 1; attempt <= 4; attempt++) {
+      try {
+        return await runOnce();
+      } catch (error) {
+        lastError = error;
+        const message = String(error?.message || error);
+        const limited = /slow down|rate.?limit|too many|429|throttl|asked for a pause/i.test(message);
+        if (!limited || attempt === 4) break;
+        const waitMs = Math.min(90_000, 15_000 * (2 ** (attempt - 1)));
+        console.warn(`FadeHost rate limit; retry ${attempt}/3 after ${waitMs}ms:`, message);
+        await wait(waitMs);
+      }
+    }
+    throw lastError || new Error('تعذر بدء النشر على FadeHost.');
+  })();
 }
 function linksAdminKeyboard(settings = readTelegramSettings()) {
   return new InlineKeyboard()
@@ -1154,7 +1175,7 @@ bot.callbackQuery('host:deploy:confirm', async ctx => {
   await ctx.answerCallbackQuery();
   if (fadeHostDeployInProgress) return ctx.reply('⏳ يوجد تحديث للاستضافة قيد التنفيذ بالفعل.');
   fadeHostDeployInProgress = true;
-  await ctx.reply('⏳ تم إرسال طلب تحديث الاستضافة إلى FadeHost. سيعود البوت تلقائيًا بعد اكتمال النشر.');
+  await ctx.reply('⏳ جاري إرسال طلب التحديث إلى FadeHost. لو ظهر حدّ طلبات مؤقت، سيحاول البوت مرة أخرى تلقائيًا.');
   try {
     await requestFadeHostDeploy();
     fadeHostDeployInProgress = false;
