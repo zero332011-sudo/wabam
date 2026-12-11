@@ -366,7 +366,6 @@ async function startBot() {
       if (!newcomers.length) return;
       try {
         const db = getDB();
-        if (db.groups?.[groupJid]?.welcomeEnabled === false) return;
         if (db.welcomeProfiles && Object.keys(db.welcomeProfiles).length) {
           db.welcomeProfiles = {};
           saveDB(db);
@@ -389,7 +388,7 @@ async function startBot() {
             isPrimary ? '✨ نورت الجروب الأساسي!' : isReception ? '💌 أهلًا بك في جروب الاستقبال.' : '💫 نورت مجموعة ' + subject,
             '🤝 نتمنى لك وقتًا ممتعًا معنا.','╰━━━━━━━━━━━━━━━━━━━━╯'
           ].filter(Boolean);
-          await sock.sendMessage(groupJid, { text: lines.join('\n'), mentions: [newcomer] });
+          await sock.sendMessage(groupJid, { text: lines.join('\n') + '\n\n@all 🎉', mentions: [newcomer], mentionAll: true });
         }
       } catch (error) {
         console.error('Group welcome:', groupJid, error?.stack || error?.message || error);
