@@ -287,7 +287,7 @@ export async function groupFeaturesCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '❌ تعذر قراءة أعضاء جروب الاستقبال.' }, { quoted: m });
       return true;
     }
-    const digits = value => String(value || '').split('@')[0].split(':')[0].replace(/\\D/g, '');
+    const digits = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
     const members = [];
     for (const participant of metadata.participants || []) {
       const aliases = [participant.id, participant.phoneNumber, participant.lid].filter(Boolean);
@@ -379,7 +379,7 @@ export async function groupFeaturesCommand(sock, m, text) {
     return true;
   }
 
-  if (cmd === '.قوانين') {
+  if (cmd === '.قوانين' || cmd === '.القوانين') {
     if (!isGroup(jid)) {
       await sock.sendMessage(jid, { text: '📜 أمر القوانين يعرض قوانين المجموعة، استخدمه داخل الجروب.' }, { quoted: m });
       return true;
