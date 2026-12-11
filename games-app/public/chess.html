@@ -51,7 +51,7 @@ async function prepareTelegramSession(){
   if(!response.ok)throw new Error('تعذر التحقق من جلسة تيليجرام. أغلق اللعبة وافتحها من زر البوت.');
   const data=await response.json();
   sessionLabel='مرحبًا '+(data.user?.first_name||'بك')+' — لعبة محلية للاعبين';
-  sendButton.hidden=false;
+  sendButton.hidden=!data.user?.isOwner;
 }
 function draw(){
   board.replaceChildren();
