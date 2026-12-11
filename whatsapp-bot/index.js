@@ -5,7 +5,7 @@ import fs from 'node:fs/promises';
 import 'dotenv/config';
 import { messageHandler } from './handlers/messageHandler.js';
 import { AsyncLocalStorage } from 'node:async_hooks';
-import { config } from './config/settings.js';
+import { config, ranks } from './config/settings.js';
 import { startPrayerSystem } from './system/prayer.js';
 import { startCommunityAwards } from './system/communityAwards.js';
 import { startBroadcastReceiver } from './system/broadcast.js';
@@ -440,6 +440,7 @@ async function startBot() {
             '🎉 أهلًا وسهلًا بالعضو الجديد!',
             '👤 العضو: @' + number,
             registered ? '🏷️ اللقب: ' + nickname : '🏷️ اللقب: لم يتم التسجيل بعد',
+            '👑 الرتبة الحالية: ' + (ranks[Math.max(1, Math.min(50, Number(saved.rank) || 1))] || 'عبد فقير'),
             picture ? '🖼️ صورة الملف: متاحة' : '🖼️ صورة الملف: غير متاحة',
             isReception ? '📥 أنت الآن في جروب الاستقبال.' : isPrimary ? '⭐ نورت الجروب الأساسي!' : '⭐ نورت المجموعة!',
             isReception ? '📝 سجّل لقبك بالأمر: .لقبي لقبك' :

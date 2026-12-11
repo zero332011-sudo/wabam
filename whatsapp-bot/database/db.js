@@ -5,11 +5,11 @@ const dataRoot = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH |
 const file = path.resolve(process.env.DB_FILE || path.join(dataRoot, 'database', 'data.json'));
 const dir = path.dirname(file);
 const defaults = () => ({
-  schemaVersion: 3,
+  schemaVersion: 4,
   users: {}, groups: {}, developers: [], ownerJids: [], botName: '', messageStats: {}, welcomedPrivate: [], packageInvites: {}, welcomeProfiles: {}, onboardingScans: {},
   communityAwards: { lastDailyRun: '', lastWeeklyRun: '', dailySent: {}, weeklySent: {} },
   muted: {}, blockedWords: [], blockedEmojis: [], anime: {},
-  games: {}, marriages: {}, transfers: [], mediaCache: {}, islamicSessions: {}
+  games: {}, marriages: {}, transfers: [], mediaCache: {}, islamicSessions: {}, storeItems: [], timezoneSessions: {}
 });
 
 fs.mkdirSync(dir, { recursive: true });
@@ -41,7 +41,7 @@ function normalize(data = {}) {
     }
   }
   return {
-    ...base, ...safeData, schemaVersion: 3,
+    ...base, ...safeData, schemaVersion: 4,
     users, groups,
     developers: data.developers || [], ownerJids: data.ownerJids || [],
     botName: data.botName || '', messageStats: data.messageStats || {}, welcomedPrivate: data.welcomedPrivate || [],
@@ -50,7 +50,7 @@ function normalize(data = {}) {
     muted: data.muted || {}, anime: data.anime || {}, games: data.games || {},
     blockedWords: data.blockedWords || [], blockedEmojis: data.blockedEmojis || [],
     marriages: data.marriages || {},
-    transfers: data.transfers || [], islamicSessions: data.islamicSessions || {}, mediaCache: Object.fromEntries(Object.entries(data.mediaCache || {}).filter(([, record]) => record?.kind !== 'sticker'))
+    transfers: data.transfers || [], islamicSessions: data.islamicSessions || {}, storeItems: Array.isArray(data.storeItems) ? data.storeItems : [], timezoneSessions: data.timezoneSessions || {}, mediaCache: Object.fromEntries(Object.entries(data.mediaCache || {}).filter(([, record]) => record?.kind !== 'sticker'))
   };
 }
 

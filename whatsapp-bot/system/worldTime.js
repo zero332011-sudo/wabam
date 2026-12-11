@@ -1,0 +1,257 @@
+import { getDB, getUser, saveDB } from '../database/db.js';
+
+const regions = [
+  { id: 'north-africa', name: 'شمال أفريقيا' },
+  { id: 'levant', name: 'بلاد الشام والعراق' },
+  { id: 'gulf', name: 'الخليج والجزيرة العربية' },
+  { id: 'east-africa', name: 'شرق أفريقيا' }
+];
+
+const countries = [
+  { id:'EG', region:'north-africa', name:'مصر', country:'Egypt', cities:[['القاهرة','Africa/Cairo','Cairo'],['الإسكندرية','Africa/Cairo','Alexandria'],['سوهاج','Africa/Cairo','Sohag'],['أسوان','Africa/Cairo','Aswan'],['المنصورة','Africa/Cairo','Mansoura']] },
+  { id:'LY', region:'north-africa', name:'ليبيا', country:'Libya', cities:[['طرابلس','Africa/Tripoli','Tripoli'],['بنغازي','Africa/Tripoli','Benghazi'],['مصراتة','Africa/Tripoli','Misrata']] },
+  { id:'TN', region:'north-africa', name:'تونس', country:'Tunisia', cities:[['تونس','Africa/Tunis','Tunis'],['صفاقس','Africa/Tunis','Sfax'],['سوسة','Africa/Tunis','Sousse']] },
+  { id:'DZ', region:'north-africa', name:'الجزائر', country:'Algeria', cities:[['الجزائر','Africa/Algiers','Algiers'],['وهران','Africa/Algiers','Oran'],['قسنطينة','Africa/Algiers','Constantine']] },
+  { id:'MA', region:'north-africa', name:'المغرب', country:'Morocco', cities:[['الرباط','Africa/Casablanca','Rabat'],['الدار البيضاء','Africa/Casablanca','Casablanca'],['مراكش','Africa/Casablanca','Marrakesh'],['طنجة','Africa/Casablanca','Tangier']] },
+  { id:'MR', region:'north-africa', name:'موريتانيا', country:'Mauritania', cities:[['نواكشوط','Africa/Nouakchott','Nouakchott'],['نواذيبو','Africa/Nouakchott','Nouadhibou']] },
+  { id:'JO', region:'levant', name:'الأردن', country:'Jordan', cities:[['عمّان','Asia/Amman','Amman'],['إربد','Asia/Amman','Irbid'],['العقبة','Asia/Amman','Aqaba']] },
+  { id:'LB', region:'levant', name:'لبنان', country:'Lebanon', cities:[['بيروت','Asia/Beirut','Beirut'],['طرابلس','Asia/Beirut','Tripoli'],['صيدا','Asia/Beirut','Sidon']] },
+  { id:'PS', region:'levant', name:'فلسطين', country:'Palestine', cities:[['القدس','Asia/Hebron','Jerusalem'],['غزة','Asia/Gaza','Gaza'],['رام الله','Asia/Hebron','Ramallah']] },
+  { id:'SY', region:'levant', name:'سوريا', country:'Syria', cities:[['دمشق','Asia/Damascus','Damascus'],['حلب','Asia/Damascus','Aleppo'],['اللاذقية','Asia/Damascus','Latakia']] },
+  { id:'IQ', region:'levant', name:'العراق', country:'Iraq', cities:[['بغداد','Asia/Baghdad','Baghdad'],['البصرة','Asia/Baghdad','Basra'],['الموصل','Asia/Baghdad','Mosul'],['أربيل','Asia/Baghdad','Erbil']] },
+  { id:'SA', region:'gulf', name:'السعودية', country:'Saudi Arabia', cities:[['الرياض','Asia/Riyadh','Riyadh'],['مكة المكرمة','Asia/Riyadh','Mecca'],['جدة','Asia/Riyadh','Jeddah'],['الدمام','Asia/Riyadh','Dammam'],['المدينة المنورة','Asia/Riyadh','Medina']] },
+  { id:'AE', region:'gulf', name:'الإمارات', country:'United Arab Emirates', cities:[['أبوظبي','Asia/Dubai','Abu Dhabi'],['دبي','Asia/Dubai','Dubai'],['الشارقة','Asia/Dubai','Sharjah']] },
+  { id:'QA', region:'gulf', name:'قطر', country:'Qatar', cities:[['الدوحة','Asia/Qatar','Doha'],['الوكرة','Asia/Qatar','Al Wakrah']] },
+  { id:'KW', region:'gulf', name:'الكويت', country:'Kuwait', cities:[['مدينة الكويت','Asia/Kuwait','Kuwait City'],['الجهراء','Asia/Kuwait','Al Jahra']] },
+  { id:'BH', region:'gulf', name:'البحرين', country:'Bahrain', cities:[['المنامة','Asia/Bahrain','Manama'],['المحرق','Asia/Bahrain','Muharraq']] },
+  { id:'OM', region:'gulf', name:'عُمان', country:'Oman', cities:[['مسقط','Asia/Muscat','Muscat'],['صلالة','Asia/Muscat','Salalah'],['صحار','Asia/Muscat','Sohar']] },
+  { id:'YE', region:'gulf', name:'اليمن', country:'Yemen', cities:[['صنعاء','Asia/Aden','Sanaa'],['عدن','Asia/Aden','Aden'],['تعز','Asia/Aden','Taiz']] },
+  { id:'SD', region:'east-africa', name:'السودان', country:'Sudan', cities:[['الخرطوم','Africa/Khartoum','Khartoum'],['أم درمان','Africa/Khartoum','Omdurman'],['بورتسودان','Africa/Khartoum','Port Sudan']] },
+  { id:'SO', region:'east-africa', name:'الصومال', country:'Somalia', cities:[['مقديشو','Africa/Mogadishu','Mogadishu'],['هرجيسا','Africa/Mogadishu','Hargeisa']] },
+  { id:'DJ', region:'east-africa', name:'جيبوتي', country:'Djibouti', cities:[['جيبوتي','Africa/Djibouti','Djibouti']] },
+  { id:'KM', region:'east-africa', name:'جزر القمر', country:'Comoros', cities:[['موروني','Indian/Comoro','Moroni']] }
+];
+
+const regionById = id => regions.find(item => item.id === id);
+const countryById = id => countries.find(item => item.id === id);
+const normalizeDigits = value => String(value || '').replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+const validZone = zone => {
+  try { new Intl.DateTimeFormat('en', { timeZone: zone }); return true; } catch { return false; }
+};
+
+function senderOf(message) {
+  const jid = message.key.remoteJid || '';
+  if (jid.endsWith('@g.us')) {
+    return message.key.participantPn || message.key.participantAlt || message.key.participant ||
+      message.key.senderPn || jid;
+  }
+  return message.key.remoteJidAlt || message.key.senderPn || message.key.participantPn ||
+    message.key.participantAlt || message.key.participant || jid;
+}
+
+async function showList(sock, jid, title, description, rows) {
+  const safeRows = rows.slice(0, 10).map(row => ({
+    id: row.id, title: row.title.slice(0, 24),
+    ...(row.description ? { description: row.description.slice(0, 72) } : {})
+  }));
+  try {
+    const { sendList } = await import('baileys-buttons');
+    await sendList(sock, jid, {
+      title, text: description, footer: '🌀 WABAM',
+      buttonText: 'اختيار', sections: [{ title: 'الاختيارات', rows: safeRows }], ai: false
+    });
+  } catch (error) {
+    console.warn('Timezone picker list fallback:', error?.message || error);
+    await sock.sendMessage(jid, { text: description + '\n\n' + rows.map((row, index) => (index + 1) + '. ' + row.title).join('\n') + '\n\nأرسل رقم الاختيار.' });
+  }
+}
+
+function timeLabel(timeZone, date = new Date()) {
+  return new Intl.DateTimeFormat('ar-EG', {
+    timeZone, hour: '2-digit', minute: '2-digit', hour12: true
+  }).format(date);
+}
+
+async function showRegionPicker(sock, jid) {
+  await showList(sock, jid, '🌍 اختر المنطقة', 'اختر المنطقة التي توجد بها دولتك:', regions.map(region => ({
+    id: 'worldtime:region:' + region.id, title: region.name
+  })));
+}
+
+async function showCountryPicker(sock, jid, regionId) {
+  const region = regionById(regionId);
+  const list = countries.filter(country => country.region === regionId);
+  if (!region || !list.length) return showRegionPicker(sock, jid);
+  await showList(sock, jid, '🌐 اختر الدولة', 'المنطقة: ' + region.name + '\nاختر دولتك:', list.map(country => ({
+    id: 'worldtime:country:' + country.id, title: country.name
+  })));
+}
+
+async function showCityPicker(sock, jid, countryId) {
+  const country = countryById(countryId);
+  if (!country) return showRegionPicker(sock, jid);
+  await showList(sock, jid, '📍 اختر المحافظة أو المدينة', 'الدولة: ' + country.name + '\nاختر أقرب مدينة لمكانك:', country.cities.map((city, index) => ({
+    id: 'worldtime:city:' + country.id + ':' + index, title: city[0], description: country.name
+  })));
+}
+
+export function getUserTimeZone(user = {}) {
+  const timezone = validZone(user.timezone) ? user.timezone : 'Africa/Cairo';
+  return { timezone, city: user.timezoneCity || 'القاهرة', country: user.timezoneCountry || 'Egypt', countryName: user.timezoneCountryName || 'مصر', prayerCity: user.prayerCity || 'Cairo' };
+}
+
+export function getLocalClock(timezone, date = new Date()) {
+  if (!validZone(timezone)) timezone = 'Africa/Cairo';
+  return timeLabel(timezone, date);
+}
+
+export async function worldTimeCommand(sock, message, text) {
+  const jid = message.key.remoteJid;
+  const sender = senderOf(message);
+  const command = String(text || '').trim();
+  const sessionKey = sender + ':' + jid;
+
+  if (command === '.توقيت_الجروب') {
+    if (!jid.endsWith('@g.us')) {
+      await sock.sendMessage(jid, { text: 'استخدم .توقيت_الجروب داخل المجموعة.' }, { quoted: message });
+      return true;
+    }
+    let allowed = false;
+    try {
+      const metadata = await sock.groupMetadata(jid);
+      const senderNumber = String(sender).split('@')[0].split(':')[0].replace(/\D/g, '');
+      const member = (metadata.participants || []).find(item =>
+        [item.id, item.phoneNumber, item.lid].filter(Boolean).some(id =>
+          id === sender || String(id).split('@')[0].split(':')[0].replace(/\D/g, '') === senderNumber
+        )
+      );
+      allowed = ['admin', 'superadmin'].includes(member?.admin);
+    } catch {}
+    if (!allowed) {
+      await sock.sendMessage(jid, { text: '⛔ تغيير توقيت المجموعة متاح لمشرفيها فقط.' }, { quoted: message });
+      return true;
+    }
+    const db = getDB();
+    db.timezoneSessions ||= {};
+    db.timezoneSessions[sessionKey] = { step: 'region', targetGroup: jid, updatedAt: Date.now() };
+    saveDB(db);
+    await showRegionPicker(sock, jid);
+    return true;
+  }
+
+  if (command === '.توقيت' || command === '.منطقتي') {
+    const db = getDB();
+    db.timezoneSessions ||= {};
+    db.timezoneSessions[sessionKey] = { step: 'region', updatedAt: Date.now() };
+    saveDB(db);
+    await showRegionPicker(sock, jid);
+    return true;
+  }
+
+  if (command === '.وقتي' || command === '.الساعة') {
+    const user = getUser(sender);
+    const location = getUserTimeZone(user);
+    await sock.sendMessage(jid, { text:
+      '🕒 توقيتك المحلي\\n📍 ' + location.city + '، ' + location.countryName +
+      '\\n🌍 ' + location.timezone + '\\n⏰ ' + getLocalClock(location.timezone) +
+      '\\n\\nلتغيير موقعك استخدم .توقيت'
+    }, { quoted: message });
+    return true;
+  }
+
+  const db = getDB();
+  db.timezoneSessions ||= {};
+  const session = db.timezoneSessions[sessionKey];
+  if (!session) return false;
+  if (Date.now() - Number(session.updatedAt || 0) > 10 * 60 * 1000) {
+    delete db.timezoneSessions[sessionKey];
+    saveDB(db);
+    return false;
+  }
+  session.updatedAt = Date.now();
+
+  if (command === 'worldtime:cancel' || command === '.الغاء_التوقيت') {
+    delete db.timezoneSessions[sessionKey];
+    saveDB(db);
+    await sock.sendMessage(jid, { text: 'تم إلغاء اختيار التوقيت.' }, { quoted: message });
+    return true;
+  }
+
+  let selected = command;
+  const numeric = normalizeDigits(command);
+  if (/^\d{1,2}$/.test(numeric)) {
+    const index = Number(numeric) - 1;
+    if (session.step === 'region') selected = 'worldtime:region:' + (regions[index]?.id || '');
+    else if (session.step === 'country') {
+      const choices = countries.filter(country => country.region === session.regionId);
+      selected = 'worldtime:country:' + (choices[index]?.id || '');
+    } else if (session.step === 'city') selected = 'worldtime:city:' + session.countryId + ':' + index;
+  }
+
+  if (selected.startsWith('worldtime:region:') && session.step === 'region') {
+    const regionId = selected.split(':')[2];
+    if (!regionById(regionId)) { await showRegionPicker(sock, jid); return true; }
+    session.step = 'country';
+    session.regionId = regionId;
+    saveDB(db);
+    await showCountryPicker(sock, jid, regionId);
+    return true;
+  }
+
+  if (selected.startsWith('worldtime:country:') && session.step === 'country') {
+    const countryId = selected.split(':')[2];
+    const country = countryById(countryId);
+    if (!country || country.region !== session.regionId) {
+      await showCountryPicker(sock, jid, session.regionId);
+      return true;
+    }
+    session.step = 'city';
+    session.countryId = countryId;
+    saveDB(db);
+    await showCityPicker(sock, jid, countryId);
+    return true;
+  }
+
+  if (selected.startsWith('worldtime:city:') && session.step === 'city') {
+    const [, , countryId, indexValue] = selected.split(':');
+    const country = countryById(countryId);
+    const city = country?.cities[Number(indexValue)];
+    if (!country || countryId !== session.countryId || !city || !validZone(city[1])) {
+      await showCityPicker(sock, jid, session.countryId);
+      return true;
+    }
+    if (session.targetGroup) {
+      const group = db.groups[session.targetGroup] ||= {};
+      group.timezone = city[1];
+      group.timezoneCity = city[0];
+      group.prayerCity = city[2] || country.cities[0][2] || 'Cairo';
+      group.prayerCountry = country.country;
+      group.prayerCityLabel = city[0];
+    } else {
+      const user = getUser(sender);
+      user.timezone = city[1];
+      user.timezoneCity = city[0];
+      user.prayerCity = city[2] || country.cities[0][2] || 'Cairo';
+      user.timezoneCountry = country.country;
+      user.timezoneCountryName = country.name;
+      user.timezoneUpdatedAt = Date.now();
+      db.users[sender] = user;
+    }
+    delete db.timezoneSessions[sessionKey];
+    saveDB(db);
+    await sock.sendMessage(jid, { text:
+      '✅ تم حفظ التوقيت المحلي' + (session.targetGroup ? ' للمجموعة' : ' لك') +
+      '\\n📍 الدولة: ' + country.name +
+      '\\n🏙️ المدينة: ' + city[0] +
+      '\\n🌍 المنطقة الزمنية: ' + city[1] +
+      '\\n⏰ الساعة الآن: ' + getLocalClock(city[1]) +
+      (session.targetGroup ? '\\n\\nستُستخدم هذه المنطقة لمواعيد المجموعة وتنبيهات الصلاة.' : '\\n\\nسيُستخدم هذا التوقيت في عرض مواعيدك وتنبيهاتك الشخصية.')
+    }, { quoted: message });
+    return true;
+  }
+
+  if (session.step === 'region') await showRegionPicker(sock, jid);
+  else if (session.step === 'country') await showCountryPicker(sock, jid, session.regionId);
+  else await showCityPicker(sock, jid, session.countryId);
+  return true;
+}

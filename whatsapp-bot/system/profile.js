@@ -1,6 +1,8 @@
 import { getDB, getUser, saveDB } from '../database/db.js';
 import { ranks } from '../config/settings.js';
 import { isDeveloper } from '../utils/permissions.js';
+import { getLocalClock, getUserTimeZone } from './worldTime.js';
+import { getOwnedProperties } from './store.js';
 
 export function getProfile(jid) {
   return getUser(jid);
@@ -36,6 +38,8 @@ export async function sendProfile(sock, message, target) {
 
   const number = profile.whatsappNumber ||
     (String(phoneJid).endsWith('@s.whatsapp.net') ? phoneJid.split('@')[0].split(':')[0] : '');
+  const ownedProperties = getOwnedProperties(profile);
+  const propertyValue = ownedProperties.reduce((sum, item) => sum + item.value, 0);
   const caption = [
     '👤 ═══ معلومات العضو ═══',
     '🏷️ اللقب: ' + (profile.nickname || 'عضو جديد'),
@@ -43,9 +47,13 @@ export async function sendProfile(sock, message, target) {
     '🆔 معرف واتساب: ' + (whatsappId || 'غير متاح'),
     '👑 الرتبة: ' + (developer ? 'المطور 👑' : (ranks[profile.rank] || 'غير محددة')),
     '🛡️ الصفة: ' + (developer ? 'المطور' : 'عضو'),
-    '🏦 البنك: ' + Number(profile.bank || 0) + ' جنيه',
-    '👛 المحفظة: ' + Number(profile.wallet || 0) + ' جنيه',
-    '⭐ نقاط الخبرة: ' + Number(profile.xp || 0),
+    '🏦 البنك: ' + (developer ? '∞' : Number(profile.bank || 0) + ' جنيه'),
+    '👛 المحفظة: ' + (developer ? '∞' : Number(profile.wallet || 0) + ' جنيه'),
+    '⭐ نقاط الخبرة: ' + (developer ? '∞' : Number(profile.xp || 0)),
+    '💬 الرسائل المسجلة: ' + Number(profile.xpMessageCount || 0),
+    '🌍 التوقيت: ' + getUserTimeZone(profile).city + '، ' + getUserTimeZone(profile).countryName + ' — ' + getLocalClock(getUserTimeZone(profile).timezone),
+    '🏠 الممتلكات: ' + (ownedProperties.map(item => item.emoji + ' ' + item.name + ' ×' + item.count).join('، ') || 'لا توجد'),
+    '💎 قيمة الممتلكات: ' + propertyValue.toLocaleString('en-US') + ' ج',
     '⚠️ التحذيرات: ' + Number(profile.warnings || 0)
   ].join('\n');
 

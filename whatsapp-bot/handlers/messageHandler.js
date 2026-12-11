@@ -19,6 +19,7 @@ import { isBotManager, isDeveloper } from '../utils/permissions.js';
 import { redeemInfoCode } from '../system/infoAccess.js';
 import { islamicMessage } from '../system/islamic.js';
 import { consumeInstallCode } from '../system/installAccess.js';
+import { ranks } from '../config/settings.js';
 
 const installSessions = new Map();
 const greetingCooldowns = new Map();
@@ -387,8 +388,13 @@ export async function messageHandler(sock, update) {
       if (jid.endsWith('@g.us') && !m.key.fromMe) {
         const sender = m.key.participant || jid;
         const xpUser = getUser(sender);
+        const previousRank = Number(xpUser.rank || 1);
         xpUser.xpMessageCount = Number(xpUser.xpMessageCount || 0) + 1;
         xpUser.xp = Math.floor(xpUser.xpMessageCount / 10);
+        // Automatic progression covers ordinary ranks only; the top ranks remain manually assigned.
+        if (!isDeveloper(sender) && previousRank < 45) {
+          xpUser.rank = Math.max(previousRank, Math.min(44, 1 + Math.floor(Number(xpUser.xp || 0))));
+        }
         db.users[sender] = xpUser;
         const stats = db.messageStats[jid] ||= { total: 0, members: {}, daily: {}, weekly: {} };
         stats.daily ||= {}; stats.weekly ||= {};
@@ -404,6 +410,14 @@ export async function messageHandler(sock, update) {
         while (oldWeeks.length > 3) delete stats.weekly[oldWeeks.shift()];
         if (!db.groups[jid]) db.groups[jid] = { prayerEnabled: true };
         saveDB(db);
+        if (!isDeveloper(sender) && Number(xpUser.rank || 1) > previousRank) {
+          await sock.sendMessage(jid, {
+            text: '🎉 ترقية تلقائية!\n👤 @' + String(sender).split('@')[0].split(':')[0] +
+              '\n⬆️ رتبتك الجديدة: ' + (ranks[xpUser.rank] || 'رتبة جديدة') +
+              '\n⭐ خبرتك: ' + xpUser.xp + ' XP',
+            mentions: [sender]
+          });
+        }
       }
       if (text && await replyToGreeting(sock, m, text, privateSender)) continue;
       if (text && await islamicMessage(sock, m, text)) continue;

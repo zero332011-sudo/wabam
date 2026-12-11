@@ -1,0 +1,198 @@
+import { getDB, getUser, saveDB } from '../database/db.js';
+import { isDeveloper } from '../utils/permissions.js';
+
+const DEFAULT_ITEMS = [
+  { id:'castle', name:'قصر ملكي', emoji:'🏰', price:1000000, imageCode:'1F3F0', description:'قصر فاخر يضاف إلى ممتلكاتك.' },
+  { id:'villa', name:'فيلا', emoji:'🏡', price:450000, imageCode:'1F3E1', description:'فيلا خاصة ضمن ممتلكاتك.' },
+  { id:'apartment', name:'شقة فاخرة', emoji:'🏢', price:180000, imageCode:'1F3E2', description:'شقة في برج سكني.' },
+  { id:'plane', name:'طائرة خاصة', emoji:'✈️', price:2500000, imageCode:'2708', description:'طائرة خاصة باسمك.' },
+  { id:'car', name:'سيارة رياضية', emoji:'🏎️', price:350000, imageCode:'1F3CE', description:'سيارة رياضية في مرآبك.' },
+  { id:'yacht', name:'يخت', emoji:'🛥️', price:800000, imageCode:'1F6E5', description:'يخت للرحلات البحرية.' },
+  { id:'computer', name:'كمبيوتر ألعاب', emoji:'💻', price:90000, imageCode:'1F4BB', description:'جهاز ألعاب متطور.' },
+  { id:'tv', name:'تلفزيون ذكي', emoji:'📺', price:45000, imageCode:'1F4FA', description:'شاشة ذكية في منزلك.' },
+  { id:'watch', name:'ساعة ذهبية', emoji:'⌚', price:120000, imageCode:'231A', description:'ساعة فاخرة.' },
+  { id:'ring', name:'خاتم ألماس', emoji:'💍', price:200000, imageCode:'1F48D', description:'خاتم نادر ضمن مقتنياتك.' },
+  { id:'diamond', name:'ماسة نادرة', emoji:'💎', price:300000, imageCode:'1F48E', description:'ماسة نادرة للعرض.' }
+];
+
+function catalog(db) {
+  if (!Array.isArray(db.storeItems) || !db.storeItems.length) db.storeItems = DEFAULT_ITEMS.map(item => ({ ...item }));
+  return db.storeItems;
+}
+export function getOwnedProperties(user = {}) {
+  const db = getDB();
+  const items = catalog(db);
+  return Object.entries(user.properties || {}).filter(([, count]) => Number(count) > 0)
+    .map(([id, count]) => {
+      const item = items.find(entry => entry.id === id);
+      return item ? { id, name: item.name, emoji: item.emoji, count: Number(count), value: item.price * Number(count) } : null;
+    }).filter(Boolean);
+}
+
+function imageUrl(item) {
+  if (!item.imageCode) return null;
+  return 'https://cdn.jsdelivr.net/gh/hfg-gmuend/openmoji@master/color/618x618/' + item.imageCode + '.png';
+}
+function currency(value) { return Number(value || 0).toLocaleString('en-US') + ' ج'; }
+
+async function sendButtons(sock, jid, item) {
+  try {
+    const { sendButtons: send } = await import('baileys-buttons');
+    await send(sock, jid, {
+      title: 'تأكيد الشراء',
+      text: 'هل تريد شراء ' + item.name + ' مقابل ' + currency(item.price) + '؟',
+      footer: '🌀 WABAM',
+      buttons: [
+        { id: 'store:yes:' + item.id, displayText: 'تأكيد الشراء' },
+        { id: 'store:no', displayText: 'إلغاء' }
+      ],
+      ai: false
+    });
+  } catch {
+    await sock.sendMessage(jid, { text: 'للتأكيد اكتب .تأكيد_شراء، وللإلغاء اكتب .الغاء_شراء.' });
+  }
+}
+
+async function showItem(sock, jid, item, quoted) {
+  const caption = item.emoji + ' ' + item.name + '\n💰 السعر: ' + currency(item.price) + '\n📝 ' + item.description;
+  const url = imageUrl(item);
+  if (url) {
+    try { await sock.sendMessage(jid, { image: { url }, caption }, { quoted }); }
+    catch { await sock.sendMessage(jid, { text: caption }, { quoted }); }
+  } else await sock.sendMessage(jid, { text: caption }, { quoted });
+}
+
+export async function storeCommand(sock, message, text) {
+  const jid = message.key.remoteJid;
+  const sender = jid.endsWith('@g.us')
+    ? (message.key.participantPn || message.key.participantAlt || message.key.participant || message.key.senderPn || jid)
+    : (message.key.remoteJidAlt || message.key.senderPn || message.key.participantPn || message.key.participantAlt || message.key.participant || jid);
+  const command = String(text || '').trim();
+  const recognized = command === '.متجر' || command === '.المتجر' ||
+    command === '.ممتلكاتي' || command === '.املاكي' || command === '.أملاكي' ||
+    command.startsWith('.شراء') || command.startsWith('.متجر_اضافة') ||
+    command.startsWith('store:yes:') || command === 'store:no' ||
+    command === '.تأكيد_شراء' || command === '.الغاء_شراء';
+  if (!recognized) return false;
+  const db = getDB();
+  const user = getUser(sender);
+  const items = catalog(db);
+
+  if (command === '.متجر' || command === '.المتجر') {
+    const lines = ['🛒 متجر WABAM', 'اختر رقم السلعة لعرضها وشرائها:', ''];
+    for (const [index, item] of items.entries()) {
+      lines.push((index + 1) + '. ' + item.emoji + ' ' + item.name + ' — ' + currency(item.price));
+    }
+    lines.push('', '💵 رصيد المحفظة: ' + currency(user.wallet), '🏦 رصيد البنك: ' + (isDeveloper(sender) ? '∞' : currency(user.bank)), '', 'للشراء: .شراء رقم السلعة');
+    await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted: message });
+    saveDB(db);
+    return true;
+  }
+
+  if (command === '.ممتلكاتي' || command === '.املاكي' || command === '.أملاكي') {
+    const inventory = user.properties || {};
+    const owned = Object.entries(inventory).filter(([, count]) => Number(count) > 0);
+    const lines = ['🏠 ممتلكاتك في WABAM', ''];
+    if (!owned.length) lines.push('لا تمتلك أي مقتنيات حتى الآن. ابدأ من .متجر');
+    let total = 0;
+    for (const [id, count] of owned) {
+      const item = items.find(entry => entry.id === id);
+      if (!item) continue;
+      total += item.price * Number(count);
+      lines.push(item.emoji + ' ' + item.name + ' × ' + count + ' — ' + currency(item.price * Number(count)));
+    }
+    lines.push('', '📦 عدد القطع: ' + owned.reduce((sum, [, count]) => sum + Number(count), 0), '💎 القيمة الإجمالية: ' + currency(total));
+    await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted: message });
+    return true;
+  }
+
+  if (command.startsWith('store:yes:') || command === '.تأكيد_شراء') {
+    const pending = user.pendingStorePurchase;
+    if (pending && Date.now() - Number(pending.createdAt || 0) > 10 * 60 * 1000) {
+      delete user.pendingStorePurchase;
+      saveDB(db);
+      await sock.sendMessage(jid, { text: '⌛ انتهت صلاحية تأكيد الشراء. ابدأ من .متجر مرة أخرى.' }, { quoted: message });
+      return true;
+    }
+    const id = command.startsWith('store:yes:') ? command.split(':')[2] : pending?.id;
+    const item = items.find(entry => entry.id === id);
+    if (!pending || !item || pending.id !== item.id) {
+      await sock.sendMessage(jid, { text: '⚠️ لا توجد عملية شراء معلّقة. افتح .متجر واختر السلعة من جديد.' }, { quoted: message });
+      return true;
+    }
+    const price = Number(item.price);
+    const wallet = Math.max(0, Number(user.wallet || 0));
+    const bank = Math.max(0, Number(user.bank || 0));
+    if (!isDeveloper(sender) && wallet + bank < price) {
+      delete user.pendingStorePurchase;
+      saveDB(db);
+      await sock.sendMessage(jid, { text: '❌ رصيدك غير كافٍ. تحتاج ' + currency(price) + '، ورصيدك الكلي ' + currency(wallet + bank) + '.' }, { quoted: message });
+      return true;
+    }
+    if (!isDeveloper(sender)) {
+      const fromWallet = Math.min(wallet, price);
+      user.wallet = wallet - fromWallet;
+      user.bank = bank - (price - fromWallet);
+    }
+    user.properties ||= {};
+    user.properties[item.id] = Number(user.properties[item.id] || 0) + 1;
+    user.purchaseHistory ||= [];
+    user.purchaseHistory.push({ itemId: item.id, price, at: Date.now() });
+    delete user.pendingStorePurchase;
+    db.users[sender] = user;
+    saveDB(db);
+    await sock.sendMessage(jid, { text:
+      '🎉 تمت عملية الشراء بنجاح!\n' + item.emoji + ' ' + item.name +
+      '\n💰 القيمة: ' + currency(price) +
+      '\n👛 المحفظة: ' + (isDeveloper(sender) ? '∞' : currency(user.wallet)) +
+      '\n🏦 البنك: ' + (isDeveloper(sender) ? '∞' : currency(user.bank)) +
+      '\n📦 أُضيفت السلعة إلى .ممتلكاتي'
+    }, { quoted: message });
+    return true;
+  }
+
+  if (command === 'store:no' || command === '.الغاء_شراء') {
+    delete user.pendingStorePurchase;
+    saveDB(db);
+    await sock.sendMessage(jid, { text: 'تم إلغاء عملية الشراء.' }, { quoted: message });
+    return true;
+  }
+
+  if (command.startsWith('.شراء')) {
+    const token = command.slice('.شراء'.length).trim();
+    const index = Number(token) - 1;
+    const item = items.find(entry => entry.id === token) || items[index];
+    if (!item) {
+      await sock.sendMessage(jid, { text: '⚠️ اختر رقمًا صحيحًا من قائمة .متجر.' }, { quoted: message });
+      return true;
+    }
+    user.pendingStorePurchase = { id: item.id, createdAt: Date.now() };
+    db.users[sender] = user;
+    saveDB(db);
+    await showItem(sock, jid, item, message);
+    await sendButtons(sock, jid, item);
+    return true;
+  }
+
+  if (command.startsWith('.متجر_اضافة')) {
+    if (!isDeveloper(sender)) {
+      await sock.sendMessage(jid, { text: '⛔ إضافة سلع للمتجر متاحة للمطور فقط.' }, { quoted: message });
+      return true;
+    }
+    const raw = command.slice('.متجر_اضافة'.length).trim();
+    const [priceText, name, emoji] = raw.split('|').map(value => value.trim());
+    const price = Number(priceText);
+    if (!Number.isSafeInteger(price) || price <= 0 || !name || !emoji) {
+      await sock.sendMessage(jid, { text: 'الاستخدام: .متجر_اضافة السعر | اسم السلعة | رمز تعبيري' }, { quoted: message });
+      return true;
+    }
+    const id = 'custom-' + Date.now().toString(36);
+    const imageCode = [...emoji].map(char => char.codePointAt(0).toString(16).toUpperCase()).filter(code => code !== 'FE0F').join('-');
+    items.push({ id, name: name.slice(0, 50), emoji, price, imageCode, description: 'سلعة مضافة بواسطة المطور.' });
+    saveDB(db);
+    await sock.sendMessage(jid, { text: '✅ تمت إضافة ' + name + ' للمتجر.\nرقمها: ' + (items.length) + '\nالسعر: ' + currency(price) }, { quoted: message });
+    return true;
+  }
+
+  return false;
+}
