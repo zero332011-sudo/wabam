@@ -15,7 +15,7 @@ const countries = [
   { id:'MA', region:'north-africa', name:'المغرب', country:'Morocco', cities:[['الرباط','Africa/Casablanca','Rabat'],['الدار البيضاء','Africa/Casablanca','Casablanca'],['مراكش','Africa/Casablanca','Marrakesh'],['طنجة','Africa/Casablanca','Tangier']] },
   { id:'MR', region:'north-africa', name:'موريتانيا', country:'Mauritania', cities:[['نواكشوط','Africa/Nouakchott','Nouakchott'],['نواذيبو','Africa/Nouakchott','Nouadhibou']] },
   { id:'JO', region:'levant', name:'الأردن', country:'Jordan', cities:[['عمّان','Asia/Amman','Amman'],['إربد','Asia/Amman','Irbid'],['العقبة','Asia/Amman','Aqaba']] },
-  { id:'LB', region:'levant', name:'لبنان', country:'Lebanon', cities:[['بيروت','Asia/Beirut','Beirut'],['طرابلس','Asia/Beirut'],['صيدا','Asia/Beirut','Sidon']] },
+  { id:'LB', region:'levant', name:'لبنان', country:'Lebanon', cities:[['بيروت','Asia/Beirut','Beirut'],['طرابلس','Asia/Beirut','Tripoli'],['صيدا','Asia/Beirut','Sidon']] },
   { id:'PS', region:'levant', name:'فلسطين', country:'Palestine', cities:[['القدس','Asia/Hebron','Jerusalem'],['غزة','Asia/Gaza','Gaza'],['رام الله','Asia/Hebron','Ramallah']] },
   { id:'SY', region:'levant', name:'سوريا', country:'Syria', cities:[['دمشق','Asia/Damascus','Damascus'],['حلب','Asia/Damascus','Aleppo'],['اللاذقية','Asia/Damascus','Latakia']] },
   { id:'IQ', region:'levant', name:'العراق', country:'Iraq', cities:[['بغداد','Asia/Baghdad','Baghdad'],['البصرة','Asia/Baghdad','Basra'],['الموصل','Asia/Baghdad','Mosul'],['أربيل','Asia/Baghdad','Erbil']] },
