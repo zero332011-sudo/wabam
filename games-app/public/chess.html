@@ -21,6 +21,7 @@ h1{font-size:22px;margin:0 0 5px}.muted{color:#cbd5e1;font-size:13px;margin:0}
 #moves{margin-top:12px;color:#cbd5e1;font-size:13px;line-height:1.7;white-space:pre-wrap}
 </style>
 <script src="https://telegram.org/js/telegram-web-app.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chess.js@0.10.3/chess.min.js"></script>
 </head>
 <body><main>
 <header><h1>♟️ شطرنج WABAM</h1><p class="muted">لوحة تفاعلية داخل تيليجرام، ويمكن تنزيل نسخة HTML لفتحها من واتساب.</p></header>
@@ -33,8 +34,7 @@ h1{font-size:22px;margin:0 0 5px}.muted{color:#cbd5e1;font-size:13px;margin:0}
 </div>
 <div id="moves"></div>
 </main>
-<script type="module">
-import { Chess } from 'https://esm.sh/chess.js@1.4.0';
+<script>
 const game=new Chess();
 const board=document.querySelector('#board');
 const status=document.querySelector('#status');
@@ -53,6 +53,9 @@ async function prepareTelegramSession(){
   sessionLabel='مرحبًا '+(data.user?.first_name||'بك')+' — لعبة محلية للاعبين';
   sendButton.hidden=!data.user?.isOwner;
 }
+function isCheckmate(){return typeof game.isCheckmate==='function'?game.isCheckmate():game.in_checkmate();}
+function isDraw(){return typeof game.isDraw==='function'?game.isDraw():game.in_draw();}
+function isCheck(){return typeof game.isCheck==='function'?game.isCheck():game.in_check();}
 function draw(){
   board.replaceChildren();
   const files=flipped?['h','g','f','e','d','c','b','a']:['a','b','c','d','e','f','g','h'];
@@ -67,7 +70,7 @@ function draw(){
     b.onclick=()=>tap(sq);
     board.append(b);
   }
-  const result=game.isCheckmate()?'كش مات!':game.isDraw()?'انتهت المباراة بالتعادل':(game.turn()==='w'?'دور الأبيض':'دور الأسود')+(game.isCheck()?' — كش!':'');
+  const result=isCheckmate()?'كش مات!':isDraw()?'انتهت المباراة بالتعادل':(game.turn()==='w'?'دور الأبيض':'دور الأسود')+(isCheck()?' — كش!':'');
   status.textContent=sessionLabel+'\n'+result;
   moves.textContent='النقلات: '+(game.history().join(' ، ')||'لم تبدأ بعد')+'\nملاحظة: هذه نسخة محلية للاعبين على نفس اللوحة؛ النقلات لا تنتقل تلقائيًا بين حسابين.';
 }
@@ -91,6 +94,6 @@ sendButton.onclick=()=>{
   tg.sendData(JSON.stringify({action:'send_chess_file'}));
   status.textContent='تم إرسال طلب تجهيز ملف الشطرنج لواتساب. ارجع إلى محادثة البوت.';
 };
-try{await prepareTelegramSession();draw();}
-catch(error){status.textContent=error?.message||'تعذر فتح اللعبة.';board.replaceChildren();sendButton.hidden=true;}
+(async()=>{try{await prepareTelegramSession();draw();}
+catch(error){status.textContent=error?.message||'تعذر فتح اللعبة.';board.replaceChildren();sendButton.hidden=true;}})();
 </script></body></html>
