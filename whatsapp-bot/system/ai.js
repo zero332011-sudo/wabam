@@ -79,11 +79,11 @@ function formatReply(result) {
 async function sendAI(sock, jid, prompt, useSearch, quoted) {
   await sock.sendMessage(jid, { text: useSearch ? '🔎 جاري البحث وتجهيز الإجابة...' : '🤖 جاري التفكير...' }, quoted ? { quoted } : {});
   try {
-    const result = await askGemini(prompt, useSearch);
+    console.log(useSearch ? 'WABAM search request started.' : 'WABAM AI request started.');\n    const result = await askGemini(prompt, useSearch);
     await sock.sendMessage(jid, { text: formatReply(result) }, quoted ? { quoted } : {});
     return;
   } catch (error) {
-    console.error('WABAM Gemini:', error?.stack || error?.message || error);
+    console.error(useSearch ? 'WABAM Gemini search failed:' : 'WABAM Gemini:', error?.stack || error?.message || error);
     if (useSearch) {
       try {
         const fallbackResult = await searchWebFallback(prompt);
@@ -91,7 +91,7 @@ async function sendAI(sock, jid, prompt, useSearch, quoted) {
         return;
       } catch (fallbackError) {
         console.error('WABAM web search fallback:', fallbackError?.stack || fallbackError?.message || fallbackError);
-        await sock.sendMessage(jid, { text: '⚠️ Gemini غير متاح حاليًا، وتعذر تشغيل البحث البديل. جرّب لاحقًا. يمكنك مراجعة الحصة من https://ai.dev/rate-limit' }, quoted ? { quoted } : {});
+        const reason = String(fallbackError?.message || fallbackError || 'unknown').slice(0, 260);\n        await sock.sendMessage(jid, { text: '⚠️ تعذر تنفيذ البحث من جميع المصادر حاليًا.\nسبب الفشل: ' + reason + '\nجرّب مرة أخرى لاحقًا.' }, quoted ? { quoted } : {});
         return;
       }
     }
