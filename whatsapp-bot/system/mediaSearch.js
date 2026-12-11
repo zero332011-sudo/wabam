@@ -47,17 +47,81 @@ async function searchCommons(query, kind) {
     if (results.length) return results;
   }
   return [];
-}async function downloadMedia(item, kind) {
+}function isSafePublicMediaHost(hostname) {
+  const host = String(hostname || '').toLowerCase();
+  if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.includes(':')) return false;
+  const octets = host.split('.').map(Number);
+  if (octets.length === 4 && octets.every(value => Number.isInteger(value) && value >= 0 && value <= 255)) {
+    const [a, b] = octets;
+    if (a === 0 || a === 10 || a === 127 || a >= 224 ||
+        (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
+        (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) ||
+        (a === 198 && (b === 18 || b === 19))) return false;
+  }
+  return host.includes('.');
+}
+
+async function downloadMedia(item, kind) {
   const url = new URL(item.url);
-  if (url.hostname !== 'upload.wikimedia.org') throw new Error('UNTRUSTED_MEDIA_HOST');
-  const response = await fetch(url, { signal: AbortSignal.timeout(30_000) });
+  if (url.protocol !== 'https:' || !isSafePublicMediaHost(url.hostname)) throw new Error('UNTRUSTED_MEDIA_HOST');
+  const response = await fetch(url, { redirect: 'error', signal: AbortSignal.timeout(30_000) });
   if (!response.ok) throw new Error('MEDIA_DOWNLOAD_' + response.status);
+  const declaredSize = Number(response.headers.get('content-length') || 0);
+  if (declaredSize > MAX_BYTES[kind]) throw new Error('MEDIA_TOO_LARGE');
   const buffer = Buffer.from(await response.arrayBuffer());
   if (!buffer.length || buffer.length > MAX_BYTES[kind]) throw new Error('MEDIA_TOO_LARGE');
   const mime = String(response.headers.get('content-type') || item.mime || '').split(';')[0];
   if (!safeFileKind(mime, kind) && !safeFileKind(item.mime, kind)) throw new Error('MEDIA_MIME_MISMATCH');
   return buffer;
 }
+function openverseMime(filetype, kind) {
+  const value = String(filetype || '').toLowerCase().replace(/^\./, '');
+  if (kind === 'image') {
+    return ({ jpg: 'image/jpeg', jpeg: 'image/jpeg', png: 'image/png', gif: 'image/gif', webp: 'image/webp' })[value] || '';
+  }
+  return ({ mp3: 'audio/mpeg', mpeg: 'audio/mpeg', ogg: 'audio/ogg', oga: 'audio/ogg', wav: 'audio/wav', flac: 'audio/flac', m4a: 'audio/mp4', aac: 'audio/aac' })[value] || '';
+}
+
+async function searchOpenverse(query, kind) {
+  if (!['image', 'audio'].includes(kind)) return [];
+  const endpoint = kind === 'image' ? 'images' : 'audio';
+  const params = new URLSearchParams({ q: query, page_size: '12', mature: 'false' });
+  const response = await fetch('https://api.openverse.org/v1/' + endpoint + '/?' + params, {
+    headers: { 'User-Agent': 'WABAM/2.0 (open media search)' },
+    signal: AbortSignal.timeout(15_000)
+  });
+  if (!response.ok) throw new Error('OPENVERSE_HTTP_' + response.status);
+  const data = await response.json();
+  const allowedLicenses = new Set(['by', 'by-sa', 'by-nd', 'by-nc', 'by-nc-sa', 'by-nc-nd', 'cc0', 'pdm']);
+  return (data?.results || []).map(item => ({
+    title: String(item.title || 'Openly licensed media'),
+    url: item.url,
+    mime: openverseMime(item.filetype, kind),
+    size: Number(item.filesize || MAX_BYTES[kind]),
+    pageUrl: item.foreign_landing_url || item.detail_url || 'https://openverse.org/',
+    license: String(item.license || '').toLowerCase(),
+    creator: String(item.creator || '')
+  })).filter(item =>
+    item.url && item.mime && safeFileKind(item.mime, kind) &&
+    allowedLicenses.has(item.license) && item.size > 0 && item.size <= MAX_BYTES[kind]
+  );
+}
+
+async function searchMediaProviders(query, kind) {
+  const errors = [];
+  for (const provider of [searchCommons, searchOpenverse]) {
+    try {
+      const results = await provider(query, kind);
+      if (results.length) return results;
+    } catch (error) {
+      errors.push(String(error?.message || error));
+      console.warn('WABAM media search provider failed:', error?.message || error);
+    }
+  }
+  if (errors.length) console.warn('WABAM media search providers exhausted:', errors.join(' | '));
+  return [];
+}
+
 async function toWhatsAppMp4(buffer) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'wabam-media-'));
   const input = path.join(directory, 'source-media');
@@ -120,9 +184,9 @@ export async function mediaSearchCommand(sock, m, text) {
   cooldowns.set(jid, Date.now());
   await sock.sendMessage(jid, { text: '🔎 أبحث عن ' + kindLabel(kind) + ' مناسبة: ' + query }, { quoted: m });
   try {
-    const results = await searchCommons(query, kind);
+    const results = await searchMediaProviders(query, kind);
     if (!results.length) {
-      await sock.sendMessage(jid, { text: 'لم أجد ملفًا مناسبًا وقابلًا للإرسال لهذا البحث. جرّب وصفًا آخر أو صياغة أبسط.' }, { quoted: m });
+      await sock.sendMessage(jid, { text: 'لم أعثر على ملف مناسب قابل للإرسال من المصادر المتاحة. جرّب وصفًا أوضح، أو أعد المحاولة لاحقًا.' }, { quoted: m });
       return true;
     }
     let sent = false;
@@ -130,7 +194,7 @@ export async function mediaSearchCommand(sock, m, text) {
     for (const item of results.slice(0, 5)) {
       try {
         const buffer = await downloadMedia(item, kind);
-        const attribution = '📎 ' + item.title.slice(0, 180) + '\n🔗 المصدر: ' + item.pageUrl + '\n🪪 ملف من Wikimedia Commons؛ راجع صفحة المصدر لمعرفة الترخيص والإسناد.';
+        const attribution = '📎 ' + item.title.slice(0, 180) + (item.creator ? '\n👤 المنشئ: ' + item.creator.slice(0, 120) : '') + (item.license ? '\n⚖️ الترخيص: ' + item.license.toUpperCase() : '') + '\n🔗 المصدر: ' + item.pageUrl + '\n🪪 راجع صفحة المصدر لمعرفة شروط الترخيص والإسناد.';
         if (kind === 'image') await sock.sendMessage(jid, { image: buffer, caption: attribution }, { quoted: m });
         else if (kind === 'audio') {
           await sock.sendMessage(jid, { audio: buffer, mimetype: item.mime || 'audio/mpeg', ptt: false }, { quoted: m });
