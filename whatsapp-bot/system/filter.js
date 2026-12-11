@@ -82,7 +82,7 @@ async function handleLink(sock, m, jid, sender) {
 export async function filterMessage(sock, m, text) {
   const jid = m.key.remoteJid, sender = m.key.participant || jid;
   if (!jid.endsWith('@g.us') || isDeveloper(sender)) return false;
-  if (isMuted(sender, jid)) return true;
+  if (isMuted(sender, jid, [m.key.participant, m.key.participantPn, m.key.participantAlt, m.key.senderPn, m.key.senderLid].filter(Boolean))) return true;
 
   const hasLink = LINK_PATTERN.test(String(text || ''));
   const db = getDB(), tokens = normalizedTokens(text), compact = tokens.join('');
