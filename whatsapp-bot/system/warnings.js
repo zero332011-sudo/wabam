@@ -15,19 +15,21 @@ const sameIdentity = (a, b) => a === b || (jidNumber(a) && jidNumber(a) === jidN
 export function isMuted(jid,group,aliases=[]) {
  const candidates=identityValues(jid,aliases);
  const db=getDB();
+ let changed=false;
  for(const [key,mute] of Object.entries(db.muted||{})) {
   if(mute.group&&group&&mute.group!==group) continue;
   if(Number(mute.until)>0&&Number(mute.until)<=Date.now()) {
    delete db.muted[key];
+   changed=true;
    continue;
   }
   const stored=identityValues(key,mute.aliases||[]);
   if(candidates.some(candidate=>stored.some(alias=>sameIdentity(candidate,alias)))) {
-   saveDB(db);
+   if(changed) saveDB(db);
    return true;
   }
  }
- saveDB(db);
+ if(changed) saveDB(db);
  return false;
 }
 
