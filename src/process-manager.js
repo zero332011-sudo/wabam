@@ -24,7 +24,7 @@ function digits(value) { return String(value || '').replace(/\D/g, ''); }
 // Accept international E.164 numbers from any country; keep digits only for Baileys/JIDs.
 export function normalizeInternationalNumber(value) {
   const raw = String(value || '').trim();
-  if (!/^\\+?[0-9\\s().-]+$/.test(raw)) throw new Error('صيغة الرقم غير صحيحة. استخدم مفتاح الدولة والأرقام فقط.');
+  if (!/^\+?[0-9\s().-]+$/.test(raw)) throw new Error('صيغة الرقم غير صحيحة. استخدم مفتاح الدولة والأرقام فقط.');
   const normalized = digits(raw);
   if (normalized.length < 7 || normalized.length > 15 || normalized.startsWith('0')) {
     throw new Error('الرقم الدولي يجب أن يكون من 7 إلى 15 رقمًا، ويبدأ بمفتاح الدولة وليس بصفر محلي.');
