@@ -26,7 +26,7 @@ export async function commandHandler(sock, m, text) {
   if (pendingBroadcast && !String(text).trim().startsWith('.')) {
     const rawIndex = String(text).trim().replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
     if (/^\d+$/.test(rawIndex)) {
-      const isRootDeveloper = digitsOnly(sender) === digitsOnly(process.env.DEVELOPER_NUMBER);
+      const isRootDeveloper = digitsOnly(sender).slice(-10) === digitsOnly(process.env.DEVELOPER_NUMBER).slice(-10);
       if (rawIndex === '0' && isRootDeveloper) {
         pendingBroadcastSelections.delete(pendingKey);
         await createBroadcast(pendingBroadcast.body, { sender: String(sender), source: String(jid) });
