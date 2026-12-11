@@ -156,7 +156,7 @@ export async function messageHandler(sock, update) {
     const text = getText(m);
     const isGroupChat = jid.endsWith('@g.us');
     // WhatsApp marks messages sent from the linked bot account as fromMe.
-    // Allow only dot-commands from that account in groups; ignore ordinary bot replies
+    // Allow dot-commands from the linked account in private chats and groups; ignore ordinary bot replies
     // to prevent the bot from processing its own messages recursively.
     if (m.key.fromMe && !text.startsWith('.')) continue;
 
@@ -364,7 +364,8 @@ export async function messageHandler(sock, update) {
         const privateDb = getDB();
         privateDb.welcomedPrivate ||= [];
         if (!privateDb.welcomedPrivate.includes(privateSender)) {
-          await sock.sendMessage(jid, { text: `🌀 أهلاً بك في WABAM!
+          try {
+            await sock.sendMessage(jid, { text: `🌀 أهلاً بك في WABAM!
 
 > هذا بوت واتساب متعدد الوظائف.
 > يمكنك استخدام الأوامر الأساسية والاطلاع على الباقات ومعلومات البوت.
@@ -372,8 +373,11 @@ export async function messageHandler(sock, update) {
 > 📞 ${process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184'}
 
 نتمنى لك تجربة ممتعة مع WABAM 🍥` });
-          privateDb.welcomedPrivate.push(privateSender);
-          saveDB(privateDb);
+            privateDb.welcomedPrivate.push(privateSender);
+            saveDB(privateDb);
+          } catch (error) {
+            console.warn('Private welcome could not be sent; continuing command handling:', error?.message || error);
+          }
         }
       }
       if (isGroupChat && !m.key.fromMe && (m.message?.contactMessage || m.message?.contactsArrayMessage)) {
