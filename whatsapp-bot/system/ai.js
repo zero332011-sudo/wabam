@@ -92,10 +92,11 @@ async function sendAI(sock, jid, prompt, useSearch, quoted) {
         return;
       } catch (fallbackError) {
         console.error('WABAM web search fallback:', fallbackError?.stack || fallbackError?.message || fallbackError);
-        const reason = String(fallbackError?.message || fallbackError || 'unknown').slice(0, 260);
-        await sock.sendMessage(jid, {
-          text: '⚠️ تعذر تنفيذ البحث من جميع المصادر حاليًا.\nسبب الفشل: ' + reason + '\nجرّب مرة أخرى لاحقًا.'
-        }, quoted ? { quoted } : {});
+        const reason = String(fallbackError?.message || fallbackError || 'unknown');
+        const userMessage = reason.startsWith('SEARCH_PROVIDERS_FAILED')
+          ? '⚠️ محركات البحث غير متاحة حاليًا، ولم أتمكن من الوصول إلى نتائج موثوقة. جرّب صياغة أبسط أو أعد المحاولة لاحقًا.'
+          : '⚠️ لم أجد نتائج مناسبة لهذا البحث. جرّب كلمات أوضح أو موضوعًا أكثر تحديدًا.';
+        await sock.sendMessage(jid, { text: userMessage }, quoted ? { quoted } : {});
         return;
       }
     }
