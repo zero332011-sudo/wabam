@@ -384,7 +384,7 @@ export async function groupFeaturesCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '📜 أمر القوانين يعرض قوانين المجموعة، استخدمه داخل الجروب.' }, { quoted: m });
       return true;
     }
-    const rest = trimmed.slice('.قوانين'.length).trim();
+    const rest = trimmed.slice(cmd.length).trim();
     if (rest.startsWith('تعديل')) {
       if (!isDeveloper(sender)) {
         await sock.sendMessage(jid, { text: '⛔ تعديل قوانين WABAM متاح للمطور فقط.' }, { quoted: m });
