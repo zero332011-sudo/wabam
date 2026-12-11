@@ -270,7 +270,7 @@ export async function groupFeaturesCommand(sock, m, text) {
     return invitePackageMembers(sock, jid, sender, count);
   }
 
-  if (cmd === '.تحقق' && (trimmed === '.تحقق' || trimmed === '.تحقق خاص')) {
+  if (cmd === '.تحقق' && (trimmed === '.تحقق' || trimmed === '.تحقق خاص')) {\n    console.log('WABAM .تحقق command received:', { jid, sender, privateCheck: trimmed === '.تحقق خاص' });
     if (!isDeveloper(sender)) {
       await sock.sendMessage(jid, { text: '⛔ أمر التحقق مخصص للمطور فقط.' }, { quoted: m });
       return true;
