@@ -154,10 +154,12 @@ async function spawnOne(number, config) {
       INSTANCE_NUMBER: number,
       BOT_ROLE: role,
       PRIMARY_BOT_NUMBER: store.primaryNumber,
-      OWNER_NUMBER: store.authorityNumber || config.whatsappOwnerNumber || '',
-      OWNER_JID: store.authorityJid || '',
-      PRIMARY_AUTHORITY_NUMBER: store.authorityNumber || config.whatsappOwnerNumber || '',
-      PRIMARY_AUTHORITY_JID: store.authorityJid || '',
+      OWNER_NUMBER: instance.authorityNumber || store.authorityNumber || config.whatsappOwnerNumber || '',
+      OWNER_JID: instance.authorityJid || store.authorityJid || '',
+      PRIMARY_AUTHORITY_NUMBER: instance.authorityNumber || store.authorityNumber || config.whatsappOwnerNumber || '',
+      PRIMARY_AUTHORITY_JID: instance.authorityJid || store.authorityJid || '',
+      DB_FILE: path.join(instanceDir, 'database', 'data.json'),
+      PROFILE_DIR: path.join(instanceDir, 'profiles'),
       CONTACT_NUMBER: process.env.CONTACT_NUMBER || config.whatsappOwnerNumber || '01032219184',
       DEVELOPER_NUMBER: process.env.DEVELOPER_NUMBER || '01032219184',
       DATA_DIR: dataDir,
@@ -294,14 +296,19 @@ export async function startWhatsApp(number, chatId, config = activeConfig) {
   if (store.instances[value] && isRunning(children.get(value))) throw new Error('هذا الرقم مرتبط ويعمل بالفعل.');
   const previousAuthority = store.authorityNumber || '';
   const requestedAuthority = digits(chatId && typeof chatId === 'object' ? chatId.authorityNumber : '');
-   const requestedAuthorityJid = String(chatId && typeof chatId === 'object' ? chatId.authorityJid || '' : '');
+  const requestedAuthorityJid = String(chatId && typeof chatId === 'object' ? chatId.authorityJid || '' : '');
   if (requestedAuthority && (requestedAuthority.length < 10 || requestedAuthority.length > 15)) throw new Error('رقم الصلاحيات الأساسي غير صحيح.');
-  if (requestedAuthority) store.authorityNumber = requestedAuthority;
-   if (requestedAuthorityJid) store.authorityJid = requestedAuthorityJid;
-  else if (!store.authorityNumber) store.authorityNumber = digits(config.whatsappOwnerNumber) || (!store.primaryNumber ? value : '');
+  if (!store.authorityNumber) store.authorityNumber = digits(config.whatsappOwnerNumber) || (!store.primaryNumber ? value : '');
   const authorityChanged = store.authorityNumber !== previousAuthority;
   if (authorityChanged && previousAuthority) clearRememberedOwnerIdentities(config);
-  store.instances[value] = { ...(store.instances[value] || {}), chatId: chatId || store.instances[value]?.chatId || null, addedAt: store.instances[value]?.addedAt || new Date().toISOString() };
+  const previousInstance = store.instances[value] || {};
+  store.instances[value] = {
+    ...previousInstance,
+    authorityNumber: requestedAuthority || previousInstance.authorityNumber || store.authorityNumber,
+    authorityJid: requestedAuthorityJid || previousInstance.authorityJid || store.authorityJid || '',
+    chatId: chatId || previousInstance.chatId || null,
+    addedAt: previousInstance.addedAt || new Date().toISOString()
+  };
   if (!store.primaryNumber) store.primaryNumber = value;
   writeStore(store, config);
   await spawnOne(value, config);
