@@ -104,11 +104,40 @@ export async function worldTimeCommand(sock, message, text) {
   const jid = message.key.remoteJid;
   const sender = senderOf(message);
   const command = String(text || '').trim();
+  const sessionKey = sender + ':' + jid;
+
+  if (command === '.توقيت_الجروب') {
+    if (!jid.endsWith('@g.us')) {
+      await sock.sendMessage(jid, { text: 'استخدم .توقيت_الجروب داخل المجموعة.' }, { quoted: message });
+      return true;
+    }
+    let allowed = false;
+    try {
+      const metadata = await sock.groupMetadata(jid);
+      const senderNumber = String(sender).split('@')[0].split(':')[0].replace(/\\D/g, '');
+      const member = (metadata.participants || []).find(item =>
+        [item.id, item.phoneNumber, item.lid].filter(Boolean).some(id =>
+          id === sender || String(id).split('@')[0].split(':')[0].replace(/\\D/g, '') === senderNumber
+        )
+      );
+      allowed = ['admin', 'superadmin'].includes(member?.admin);
+    } catch {}
+    if (!allowed) {
+      await sock.sendMessage(jid, { text: '⛔ تغيير توقيت المجموعة متاح لمشرفيها فقط.' }, { quoted: message });
+      return true;
+    }
+    const db = getDB();
+    db.timezoneSessions ||= {};
+    db.timezoneSessions[sessionKey] = { step: 'region', targetGroup: jid, updatedAt: Date.now() };
+    saveDB(db);
+    await showRegionPicker(sock, jid);
+    return true;
+  }
 
   if (command === '.توقيت' || command === '.منطقتي') {
     const db = getDB();
     db.timezoneSessions ||= {};
-    db.timezoneSessions[sender] = { step: 'region', updatedAt: Date.now() };
+    db.timezoneSessions[sessionKey] = { step: 'region', updatedAt: Date.now() };
     saveDB(db);
     await showRegionPicker(sock, jid);
     return true;
@@ -118,20 +147,26 @@ export async function worldTimeCommand(sock, message, text) {
     const user = getUser(sender);
     const location = getUserTimeZone(user);
     await sock.sendMessage(jid, { text:
-      '🕒 توقيتك المحلي\n📍 ' + location.city + '، ' + location.country +
-      '\n🌍 ' + location.timezone + '\n⏰ ' + getLocalClock(location.timezone) +
-      '\n\nلتغيير موقعك استخدم .توقيت'
+      '🕒 توقيتك المحلي\\n📍 ' + location.city + '، ' + location.country +
+      '\\n🌍 ' + location.timezone + '\\n⏰ ' + getLocalClock(location.timezone) +
+      '\\n\\nلتغيير موقعك استخدم .توقيت'
     }, { quoted: message });
     return true;
   }
 
   const db = getDB();
   db.timezoneSessions ||= {};
-  const session = db.timezoneSessions[sender];
+  const session = db.timezoneSessions[sessionKey];
   if (!session) return false;
+  if (Date.now() - Number(session.updatedAt || 0) > 10 * 60 * 1000) {
+    delete db.timezoneSessions[sessionKey];
+    saveDB(db);
+    return false;
+  }
+  session.updatedAt = Date.now();
 
   if (command === 'worldtime:cancel' || command === '.الغاء_التوقيت') {
-    delete db.timezoneSessions[sender];
+    delete db.timezoneSessions[sessionKey];
     saveDB(db);
     await sock.sendMessage(jid, { text: 'تم إلغاء اختيار التوقيت.' }, { quoted: message });
     return true;
@@ -139,7 +174,7 @@ export async function worldTimeCommand(sock, message, text) {
 
   let selected = command;
   const numeric = normalizeDigits(command);
-  if (/^\d{1,2}$/.test(numeric)) {
+  if (/^\\d{1,2}$/.test(numeric)) {
     const index = Number(numeric) - 1;
     if (session.step === 'region') selected = 'worldtime:region:' + (regions[index]?.id || '');
     else if (session.step === 'country') {
@@ -150,10 +185,7 @@ export async function worldTimeCommand(sock, message, text) {
 
   if (selected.startsWith('worldtime:region:') && session.step === 'region') {
     const regionId = selected.split(':')[2];
-    if (!regionById(regionId)) {
-      await showRegionPicker(sock, jid);
-      return true;
-    }
+    if (!regionById(regionId)) { await showRegionPicker(sock, jid); return true; }
     session.step = 'country';
     session.regionId = regionId;
     saveDB(db);
@@ -183,22 +215,32 @@ export async function worldTimeCommand(sock, message, text) {
       await showCityPicker(sock, jid, session.countryId);
       return true;
     }
-    const user = getUser(sender);
-    user.timezone = city[1];
-    user.timezoneCity = city[0];
-    user.prayerCity = city[2] || country.cities[0][2] || 'Cairo';
-    user.timezoneCountry = country.country;
-    user.timezoneCountryName = country.name;
-    user.timezoneUpdatedAt = Date.now();
-    db.users[sender] = user;
-    delete db.timezoneSessions[sender];
+    if (session.targetGroup) {
+      const group = db.groups[session.targetGroup] ||= {};
+      group.timezone = city[1];
+      group.timezoneCity = city[0];
+      group.prayerCity = city[2] || country.cities[0][2] || 'Cairo';
+      group.prayerCountry = country.country;
+      group.prayerCityLabel = city[0];
+    } else {
+      const user = getUser(sender);
+      user.timezone = city[1];
+      user.timezoneCity = city[0];
+      user.prayerCity = city[2] || country.cities[0][2] || 'Cairo';
+      user.timezoneCountry = country.country;
+      user.timezoneCountryName = country.name;
+      user.timezoneUpdatedAt = Date.now();
+      db.users[sender] = user;
+    }
+    delete db.timezoneSessions[sessionKey];
     saveDB(db);
     await sock.sendMessage(jid, { text:
-      '✅ تم حفظ توقيتك المحلي\n📍 الدولة: ' + country.name +
-      '\n🏙️ المدينة: ' + city[0] +
-      '\n🌍 المنطقة الزمنية: ' + city[1] +
-      '\n⏰ الساعة الآن: ' + getLocalClock(city[1]) +
-      '\n\nسيُستخدم هذا التوقيت في عرض مواعيدك وتنبيهاتك الشخصية.'
+      '✅ تم حفظ التوقيت المحلي' + (session.targetGroup ? ' للمجموعة' : ' لك') +
+      '\\n📍 الدولة: ' + country.name +
+      '\\n🏙️ المدينة: ' + city[0] +
+      '\\n🌍 المنطقة الزمنية: ' + city[1] +
+      '\\n⏰ الساعة الآن: ' + getLocalClock(city[1]) +
+      (session.targetGroup ? '\\n\\nستُستخدم هذه المنطقة لمواعيد المجموعة وتنبيهات الصلاة.' : '\\n\\nسيُستخدم هذا التوقيت في عرض مواعيدك وتنبيهاتك الشخصية.')
     }, { quoted: message });
     return true;
   }
