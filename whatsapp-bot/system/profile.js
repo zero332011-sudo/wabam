@@ -1,6 +1,7 @@
 import { getDB, getUser, saveDB } from '../database/db.js';
 import { ranks } from '../config/settings.js';
 import { isDeveloper } from '../utils/permissions.js';
+import { getLocalClock, getUserTimeZone } from './worldTime.js';
 
 export function getProfile(jid) {
   return getUser(jid);
@@ -45,7 +46,10 @@ export async function sendProfile(sock, message, target) {
     '🛡️ الصفة: ' + (developer ? 'المطور' : 'عضو'),
     '🏦 البنك: ' + Number(profile.bank || 0) + ' جنيه',
     '👛 المحفظة: ' + Number(profile.wallet || 0) + ' جنيه',
-    '⭐ نقاط الخبرة: ' + Number(profile.xp || 0),
+    '⭐ نقاط الخبرة: ' + (developer ? '∞' : Number(profile.xp || 0)),
+    '💬 الرسائل المسجلة: ' + Number(profile.xpMessageCount || 0),
+    '🌍 التوقيت: ' + getUserTimeZone(profile).city + ' — ' + getLocalClock(getUserTimeZone(profile).timezone),
+    '🏠 الممتلكات: ' + (Object.entries(profile.properties || {}).filter(([, count]) => Number(count) > 0).map(([id, count]) => id + ' ×' + count).join('، ') || 'لا توجد'),
     '⚠️ التحذيرات: ' + Number(profile.warnings || 0)
   ].join('\n');
 
