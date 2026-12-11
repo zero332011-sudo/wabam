@@ -7,6 +7,10 @@ import { fileURLToPath } from 'node:url';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const children = new Map();
 const logs = new Map();
+const intentionalStops = new Set();
+const restartTimers = new Map();
+const restartAttempts = new Map();
+const stableTimers = new Map();
 const pairingChats = new Map();
 const verificationWaiters = new Map();
 const chessStartWaiters = new Map();
@@ -81,8 +85,15 @@ function pipeLines(number, stream) {
 }
 function isRunning(child) { return Boolean(child && child.exitCode === null); }
 async function stopOne(number) {
+  const restartTimer = restartTimers.get(number);
+  if (restartTimer) clearTimeout(restartTimer);
+  restartTimers.delete(number);
+  const stableTimer = stableTimers.get(number);
+  if (stableTimer) clearTimeout(stableTimer);
+  stableTimers.delete(number);
   const child = children.get(number);
   if (!isRunning(child)) { children.delete(number); return; }
+  intentionalStops.add(number);
   await new Promise(resolve => {
     const timer = setTimeout(() => {
       if (isRunning(child)) child.kill('SIGKILL');
@@ -93,6 +104,27 @@ async function stopOne(number) {
     child.kill('SIGTERM');
   });
   children.delete(number);
+  intentionalStops.delete(number);
+}
+function scheduleRestart(number, config, reason = 'unexpected exit') {
+  if (restartTimers.has(number) || intentionalStops.has(number)) return;
+  if (!readStore(config).instances[number]) return;
+  const attempt = Number(restartAttempts.get(number) || 0) + 1;
+  restartAttempts.set(number, attempt);
+  const waitMs = Math.min(5 * 60_000, 5_000 * (2 ** Math.min(attempt - 1, 6)));
+  logLine(number, `إعادة تشغيل تلقائية بعد ${Math.round(waitMs / 1000)} ثانية (محاولة ${attempt}): ${reason}`);
+  const timer = setTimeout(async () => {
+    restartTimers.delete(number);
+    if (!readStore(config).instances[number] || isRunning(children.get(number))) return;
+    try {
+      await spawnOne(number, config);
+    } catch (error) {
+      logLine(number, 'فشلت إعادة التشغيل التلقائية: ' + (error?.message || error));
+      scheduleRestart(number, config, 'spawn failure');
+    }
+  }, waitMs);
+  timer.unref?.();
+  restartTimers.set(number, timer);
 }
 async function spawnOne(number, config) {
   const store = readStore(config);
@@ -189,10 +221,27 @@ async function spawnOne(number, config) {
   });
   pipeLines(number, child.stdout);
   pipeLines(number, child.stderr);
-  child.on('error', err => logLine(number, 'تعذر تشغيل بوت واتساب: ' + err.message));
+  child.once('spawn', () => {
+    const previous = stableTimers.get(number);
+    if (previous) clearTimeout(previous);
+    const stableTimer = setTimeout(() => {
+      if (children.get(number) === child && isRunning(child)) restartAttempts.delete(number);
+      stableTimers.delete(number);
+    }, 5 * 60_000);
+    stableTimer.unref?.();
+    stableTimers.set(number, stableTimer);
+  });
+  child.on('error', err => {
+    logLine(number, 'تعذر تشغيل بوت واتساب: ' + err.message);
+    if (!intentionalStops.has(number)) scheduleRestart(number, config, 'process error');
+  });
   child.on('exit', (code, signal) => {
     logLine(number, 'انتهت جلسة واتساب. code=' + code + ', signal=' + signal);
+    const stableTimer = stableTimers.get(number);
+    if (stableTimer) clearTimeout(stableTimer);
+    stableTimers.delete(number);
     if (children.get(number) === child) children.delete(number);
+    if (!intentionalStops.has(number)) scheduleRestart(number, config, `exit code=${code}, signal=${signal}`);
   });
   logLine(number, 'بدأ تشغيل الرقم بدور: ' + (role === 'primary' ? 'أساسي' : 'توجيهي'));
 }
