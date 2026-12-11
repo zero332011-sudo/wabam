@@ -166,7 +166,7 @@ export async function generalCommand(sock, m, text) {
   }
 
   if (cmd === '.حاله') {
-    await sendProfile(sock, m, getTargetJid(m) || sender);
+    await sendProfile(sock, m, getTargetJid(m) || (jid.endsWith('@g.us') ? m.key.participant || sender : sender));
     await sock.sendMessage(jid, { text: '🟢 WABAM يعمل\n⏱️ مدة التشغيل: ' + Math.floor(process.uptime()) + ' ثانية' }, { quoted: m });
     return true;
   }
