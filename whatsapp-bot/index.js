@@ -352,7 +352,7 @@ async function startBot() {
 
     // Group joins receive a greeting only; no nickname/photo form is requested.
     sock.ev.on('group-participants.update', async update => {
-      if (!['add', 'invite'].includes(update.action)) return;
+      if (!['add', 'invite'].includes(update.action)) return;\n      console.log('Group join event received:', { groupJid: update.id, action: update.action, participants: update.participants?.length || 0 });
       const groupJid = update.id;
       if (!groupJid?.endsWith('@g.us')) return;
       const botNumbers = new Set([sock.user?.id, sock.user?.lid].map(value =>
@@ -388,7 +388,7 @@ async function startBot() {
             isPrimary ? '✨ نورت الجروب الأساسي!' : isReception ? '💌 أهلًا بك في جروب الاستقبال.' : '💫 نورت مجموعة ' + subject,
             '🤝 نتمنى لك وقتًا ممتعًا معنا.','╰━━━━━━━━━━━━━━━━━━━━╯'
           ].filter(Boolean);
-          await sock.sendMessage(groupJid, { text: lines.join('\n') + '\n\n@all 🎉', mentions: [newcomer], mentionAll: true });
+          await sock.sendMessage(groupJid, { text: lines.join('\n') + '\n\n@all 🎉', mentions: [newcomer], mentionAll: true });\n          console.log('Group welcome sent:', { groupJid, newcomer, mentionAllRequested: true });
         }
       } catch (error) {
         console.error('Group welcome:', groupJid, error?.stack || error?.message || error);
