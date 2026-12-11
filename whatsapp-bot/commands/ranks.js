@@ -82,7 +82,7 @@ export async function rankCommand(sock, m, text) {
       return true;
     }
     try {
-      const profileDir = path.resolve(process.env.DATA_DIR || '.', 'profiles');
+      const profileDir = path.resolve(process.env.PROFILE_DIR || path.join(process.env.DATA_DIR || '.', 'profiles'));
       await fs.mkdir(profileDir, { recursive: true });
       const ext = path.extname(cached.filePath) || '.jpg';
       const fileName = createHash('sha256').update(String(sender)).digest('hex') + ext;
