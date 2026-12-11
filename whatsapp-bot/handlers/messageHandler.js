@@ -412,9 +412,9 @@ export async function messageHandler(sock, update) {
         saveDB(db);
         if (!isDeveloper(sender) && Number(xpUser.rank || 1) > previousRank) {
           await sock.sendMessage(jid, {
-            text: '🎉 ترقية تلقائية!\\n👤 @' + String(sender).split('@')[0].split(':')[0] +
-              '\\n⬆️ رتبتك الجديدة: ' + (ranks[xpUser.rank] || 'رتبة جديدة') +
-              '\\n⭐ خبرتك: ' + xpUser.xp + ' XP',
+            text: '🎉 ترقية تلقائية!\n👤 @' + String(sender).split('@')[0].split(':')[0] +
+              '\n⬆️ رتبتك الجديدة: ' + (ranks[xpUser.rank] || 'رتبة جديدة') +
+              '\n⭐ خبرتك: ' + xpUser.xp + ' XP',
             mentions: [sender]
           });
         }
