@@ -63,9 +63,9 @@ export async function sendChessAppFileFromTelegram(sock, groupJid, ownerJid) {
     document: html,
     mimetype: 'application/octet-stream',
     fileName: 'WABAM-Chess.html',
-    caption: '♟️ لعبة شطرنج WABAM\\nاضغط تنزيل ثم افتح الملف بمتصفح هاتفك لتشغيل الرقعة التفاعلية.\\n' +
+    caption: '♟️ لعبة شطرنج WABAM\nاضغط تنزيل ثم افتح الملف بمتصفح هاتفك لتشغيل الرقعة التفاعلية.\n' +
       (mention ? '👑 طلب الإرسال من: ' + mention : '') +
-      '\\nملاحظة: واتساب لا يشغّل أزرار Telegram Mini App داخل المحادثة؛ هذا ملف لعبة قابل للتنزيل والفتح.',
+      '\nملاحظة: واتساب لا يشغّل أزرار Telegram Mini App داخل المحادثة؛ هذا ملف لعبة قابل للتنزيل والفتح.',
     mentions: ownerJid ? [ownerJid] : []
   });
   return { groupName: metadata.subject || '' };
