@@ -393,7 +393,7 @@ export async function messageHandler(sock, update) {
         xpUser.xp = Math.floor(xpUser.xpMessageCount / 10);
         // Automatic progression covers ordinary ranks only; the top ranks remain manually assigned.
         if (!isDeveloper(sender) && previousRank < 45) {
-          xpUser.rank = Math.min(44, 1 + Math.floor(Number(xpUser.xp || 0) / 5));
+          xpUser.rank = Math.max(previousRank, Math.min(44, 1 + Math.floor(Number(xpUser.xp || 0))));
         }
         db.users[sender] = xpUser;
         const stats = db.messageStats[jid] ||= { total: 0, members: {}, daily: {}, weekly: {} };
