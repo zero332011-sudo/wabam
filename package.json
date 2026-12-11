@@ -5,7 +5,7 @@
   "type": "module",
   "main": "src/index.js",
   "scripts": {
-    "start": "node src/index.js",
+    "start": "node scripts/sync-on-start.js && node src/index.js",
     "check": "node --check src/index.js && node --check src/bot.js && node --check src/process-manager.js && npm run check --workspace=whatsapp-bot",
     "games": "node games-app/server.js"
   },
