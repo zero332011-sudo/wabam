@@ -16,7 +16,7 @@ function frameMessage(value) {
   if (!content || content.startsWith('╭━━━━━━━━━━━━━━━━━━━━━━╮')) return content;
   return [
     '╭━━━━━━━━━━━━━━━━━━━━━━╮',
-    '        🌌 W A B A M',
+    '        🌀 W A B A M',
     '╰━━━━━━━━━━━━━━━━━━━━━━╯',
     '',
     content,
@@ -443,7 +443,7 @@ async function publishEpisodesToChannels(ctx, anime, section, episodes) {
   const failures = [];
   for (const destination of destinations) {
     for (const episode of episodes) {
-      const caption = frameMessage('🍥 ' + anime + '\n📁 ' + section + '\n🎬 الحلقة ' + episode.number + '\n🌌 WABAM');
+      const caption = frameMessage('🍥 ' + anime + '\n📁 ' + section + '\n🎬 الحلقة ' + episode.number + '\n🌀 WABAM');
       try {
         await sendEpisodeToDestination(destination.id, episode, caption);
         success++;
@@ -763,7 +763,7 @@ bot.command('done', async ctx => {
 bot.callbackQuery('home', async ctx => { await ctx.answerCallbackQuery(); await showHome(ctx); });
 bot.callbackQuery('games:home', async ctx => {
   await ctx.answerCallbackQuery();
-  await ctx.reply('🎮 ألعاب WABAM\\nاختر لعبة الشطرنج لفتح الرقعة التفاعلية داخل تيليجرام:', {
+  await ctx.reply('🎮 ألعاب WABAM\nاختر لعبة الشطرنج لفتح الرقعة التفاعلية داخل تيليجرام:', {
     reply_markup: new InlineKeyboard().text('♟️ فتح لعبة الشطرنج', 'games:chess').row().text('↩️ الرئيسية', 'home')
   });
 });
@@ -774,8 +774,8 @@ bot.callbackQuery('games:chess', async ctx => {
   if (!config.gamesAppUrl || !config.gamesAppUrl.startsWith('https://')) {
     return ctx.reply('⚠️ رابط لعبة تيليجرام غير مضبوط. أضف متغير GAMES_APP_URL برابط HTTPS الخاص بتطبيق الألعاب في FadeHost.');
   }
-  const url = config.gamesAppUrl.replace(/\\/+$/, '') + '/chess.html';
-  await ctx.reply('♟️ شطرنج WABAM\\nافتح الرقعة التفاعلية. ومن داخل اللعبة اضغط «إرسال نسخة تنزيل إلى واتساب» لإرسال ملف اللعبة إلى الجروب الأساسي.', {
+  const url = config.gamesAppUrl + '/chess.html';
+  await ctx.reply('♟️ شطرنج WABAM\nافتح الرقعة التفاعلية. ومن داخل اللعبة اضغط «إرسال نسخة تنزيل إلى واتساب» لإرسال ملف اللعبة إلى الجروب الأساسي.', {
     reply_markup: new InlineKeyboard().webApp('♟️ فتح الرقعة', url).row().text('↩️ ألعاب WABAM', 'games:home')
   });
 });
@@ -788,7 +788,7 @@ bot.on('message:web_app_data', async ctx => {
   try {
     await ctx.reply('📤 جاري تجهيز ملف الشطرنج وإرساله إلى الجروب الأساسي...');
     const result = await sendTelegramChessFile(config);
-    await ctx.reply('✅ تم إرسال ملف الشطرنج إلى الجروب الأساسي.' + (result?.groupName ? '\\n🏘️ الجروب: ' + result.groupName : '') + '\\nافتح واتساب واضغط تنزيل على ملف WABAM-Chess.html.');
+    await ctx.reply('✅ تم إرسال ملف الشطرنج إلى الجروب الأساسي.' + (result?.groupName ? '\n🏘️ الجروب: ' + result.groupName : '') + '\nافتح واتساب واضغط تنزيل على ملف WABAM-Chess.html.');
   } catch (error) {
     await ctx.reply('❌ تعذر إرسال ملف الشطرنج: ' + (error?.message || error));
   }
