@@ -17,6 +17,7 @@ export const config = {
   developerNumber: normalizeEgyptianNumber(process.env.DEVELOPER_NUMBER || '01032219184'),
   contactNumber: process.env.CONTACT_NUMBER || '01032219184',
   owner: normalizeEgyptianNumber(process.env.OWNER_NUMBER),
+  ownerJid: String(process.env.OWNER_JID || ''),
   pairingNumber: normalizeEgyptianNumber(process.env.PAIRING_NUMBER),
   timezone: process.env.TIMEZONE || 'Africa/Cairo',
   prayerCity: process.env.PRAYER_CITY || 'Sohag',
