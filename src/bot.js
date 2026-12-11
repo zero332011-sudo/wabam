@@ -316,20 +316,16 @@ const mainKeyboard = (isOwner = false) => {
   return kb;
 };
 const whatsappKeyboard = () => new InlineKeyboard()
-  .text('✏️ تغيير اسم البوت', 'admin:rename-bot').row()
-  .text('➕ ربط رقم واتساب', 'wa:pair').row()
-  .text('🔑 تعيين/تغيير كلمة سر .تنصيب', 'admin:install-codes').row()
-  .text('🔐 تعيين/تغيير كود .معلومات', 'admin:info-codes').row()
-  .text('📱 الأرقام المرتبطة', 'wa:list').row()
-  .text('🔓 إلغاء ربط رقم', 'wa:unlink').row()
-  .text('⭐ اختيار الرقم الأساسي', 'wa:primary:choose').row()
+  .text('✏️ تغيير الاسم', 'admin:rename-bot').text('➕ ربط رقم', 'wa:pair').row()
+  .text('🔑 كلمة سر التنصيب', 'admin:install-codes').text('🔐 كود المعلومات', 'admin:info-codes').row()
+  .text('📱 الأرقام المرتبطة', 'wa:list').text('🔓 إلغاء ربط', 'wa:unlink').row()
+  .text('⭐ اختيار الأساسي', 'wa:primary:choose').row()
   .text('📊 الحالة', 'wa:status').text('📜 السجلات', 'wa:logs').row()
-  .text('⏹ إيقاف الكل', 'wa:stop').text('🔄 إعادة تشغيل الكل', 'wa:restart').row()
+  .text('⏹ إيقاف الكل', 'wa:stop').text('🔄 إعادة التشغيل', 'wa:restart').row()
   .text('🧹 مسح كل الجلسات', 'wa:reset').row()
   .text('↩️ لوحة الإدارة', 'admin:home');
 const adminKeyboard = () => new InlineKeyboard()
-  .text('📱 إدارة الواتس', 'admin:whatsapp')
-  .text('🍥 أنمي', 'admin:anime').row()
+  .text('📱 إدارة الواتس', 'admin:whatsapp').text('🍥 إدارة الأنمي', 'admin:anime').row()
   .text('🚀 تحديث الاستضافة', 'host:deploy');
 const whatsappNumbersKeyboard = (items, prefix = 'wa:primary:set:') => {
   const kb = new InlineKeyboard();
