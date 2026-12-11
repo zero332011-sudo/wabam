@@ -352,7 +352,7 @@ async function startBot() {
 
     // Group joins receive a greeting only; no nickname/photo form is requested.
     sock.ev.on('group-participants.update', async update => {
-      if (!['add', 'invite'].includes(update.action)) return;\n      console.log('Group join event received:', { groupJid: update.id, action: update.action, participants: update.participants?.length || 0 });
+      if (!['add', 'invite'].includes(update.action)) return;
       const groupJid = update.id;
       if (!groupJid?.endsWith('@g.us')) return;
       const botNumbers = new Set([sock.user?.id, sock.user?.lid].map(value =>
