@@ -405,7 +405,7 @@ async function startBot() {
           return value;
         };
         const metadata = await sock.groupMetadata(groupJid).catch(() => null);
-        const subject = metadata?.subject || (isReception ? 'جروب الاستقبال' : 'الجروب الأساسي');
+        const subject = metadata?.subject || (isReception ? 'جروب الاستقبال' : isPrimary ? 'الجروب الأساسي' : 'المجموعة');
         let receptionLink = db.communityGroups?.welcome?.link || '';
         if (isReception && !receptionLink) {
           try {
