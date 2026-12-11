@@ -12,6 +12,8 @@ import { createBroadcast } from '../system/broadcast.js';
 import { isDeveloper } from '../utils/permissions.js';
 import { aiCommand, aiMessage } from '../system/ai.js';
 import { competitionCommand } from '../system/competition.js';
+import { worldTimeCommand } from '../system/worldTime.js';
+import { storeCommand } from '../system/store.js';
 
 const pendingBroadcastSelections = new Map();
 const digitsOnly = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
@@ -48,6 +50,8 @@ export async function commandHandler(sock, m, text) {
       return true;
     }
   }
+  if (await worldTimeCommand(sock, m, text)) return true;
+  if (await storeCommand(sock, m, text)) return true;
   if (!text.startsWith('.')) {
     if (await competitionCommand(sock, m, text)) return true;
     if (await aiMessage(sock, m, text)) return true;
