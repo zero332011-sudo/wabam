@@ -67,6 +67,12 @@ export async function storeCommand(sock, message, text) {
   const sender = message.key.remoteJidAlt || message.key.senderPn || message.key.participantPn ||
     message.key.participantAlt || message.key.participant || jid;
   const command = String(text || '').trim();
+  const recognized = command === '.متجر' || command === '.المتجر' ||
+    command === '.ممتلكاتي' || command === '.املاكي' || command === '.أملاكي' ||
+    command.startsWith('.شراء') || command.startsWith('.متجر_اضافة') ||
+    command.startsWith('store:yes:') || command === 'store:no' ||
+    command === '.تأكيد_شراء' || command === '.الغاء_شراء';
+  if (!recognized) return false;
   const db = getDB();
   const user = getUser(sender);
   const items = catalog(db);
