@@ -64,8 +64,9 @@ async function showItem(sock, jid, item, quoted) {
 
 export async function storeCommand(sock, message, text) {
   const jid = message.key.remoteJid;
-  const sender = message.key.remoteJidAlt || message.key.senderPn || message.key.participantPn ||
-    message.key.participantAlt || message.key.participant || jid;
+  const sender = jid.endsWith('@g.us')
+    ? (message.key.participantPn || message.key.participantAlt || message.key.participant || message.key.senderPn || jid)
+    : (message.key.remoteJidAlt || message.key.senderPn || message.key.participantPn || message.key.participantAlt || message.key.participant || jid);
   const command = String(text || '').trim();
   const recognized = command === '.متجر' || command === '.المتجر' ||
     command === '.ممتلكاتي' || command === '.املاكي' || command === '.أملاكي' ||
@@ -107,7 +108,12 @@ export async function storeCommand(sock, message, text) {
 
   if (command.startsWith('store:yes:') || command === '.تأكيد_شراء') {
     const pending = user.pendingStorePurchase;
-    if (pending && Date.now() - Number(pending.createdAt || 0) > 10 * 60 * 1000) delete user.pendingStorePurchase;
+    if (pending && Date.now() - Number(pending.createdAt || 0) > 10 * 60 * 1000) {
+      delete user.pendingStorePurchase;
+      saveDB(db);
+      await sock.sendMessage(jid, { text: '⌛ انتهت صلاحية تأكيد الشراء. ابدأ من .متجر مرة أخرى.' }, { quoted: message });
+      return true;
+    }
     const id = command.startsWith('store:yes:') ? command.split(':')[2] : pending?.id;
     const item = items.find(entry => entry.id === id);
     if (!pending || !item || pending.id !== item.id) {
