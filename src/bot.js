@@ -763,19 +763,31 @@ bot.command('done', async ctx => {
 bot.callbackQuery('home', async ctx => { await ctx.answerCallbackQuery(); await showHome(ctx); });
 bot.callbackQuery('games:home', async ctx => {
   await ctx.answerCallbackQuery();
-  await ctx.reply('🎮 ألعاب WABAM\nاختر لعبة الشطرنج لفتح الرقعة التفاعلية داخل تيليجرام:', {
-    reply_markup: new InlineKeyboard().text('♟️ فتح لعبة الشطرنج', 'games:chess').row().text('↩️ الرئيسية', 'home')
+  const keyboard = new InlineKeyboard();
+  if (config.gamesAppUrl && config.gamesAppUrl.startsWith('https://')) {
+    keyboard.webApp('🎮 فتح مكتبة الألعاب', config.gamesAppUrl.replace(/\/+$/, '')).row();
+  }
+  keyboard
+    .text('♟️ الشطرنج', 'games:chess').text('⭕ إكس أو', 'games:xo').row()
+    .text('🕵️ الجاسوس', 'games:spy').text('🧩 خمن شخصية', 'games:guess').row()
+    .text('🎲 لودو', 'games:ludo').text('⚔️ المبارزة', 'games:duel').row()
+    .text('↩️ الرئيسية', 'home');
+  await ctx.reply('🎮 ألعاب WABAM\nاختر اللعبة لفتحها داخل Telegram. ويمكن تنزيل نفس ملفات الألعاب من أوامر WhatsApp دون إرسال روابط.', {
+    reply_markup: keyboard
   });
 });
-bot.callbackQuery('games:chess', async ctx => {
+bot.callbackQuery(/^games:(xo|guess|spy|ludo|duel|chess)$/, async ctx => {
   await ctx.answerCallbackQuery();
-  if (ctx.chat?.type !== 'private') return ctx.reply('افتح محادثة البوت الخاصة ثم شغّل لعبة الشطرنج من هناك.');
+  if (ctx.chat?.type !== 'private') return ctx.reply('افتح محادثة البوت الخاصة ثم شغّل اللعبة من هناك.');
   if (!config.gamesAppUrl || !config.gamesAppUrl.startsWith('https://')) {
-    return ctx.reply('⚠️ رابط لعبة تيليجرام غير مضبوط. أضف متغير GAMES_APP_URL برابط HTTPS الخاص بتطبيق الألعاب في FadeHost.');
+    return ctx.reply('⚠️ رابط ألعاب تيليجرام غير مضبوط. أضف متغير GAMES_APP_URL برابط HTTPS الخاص بتطبيق الألعاب في FadeHost.');
   }
-  const url = config.gamesAppUrl + '/chess.html';
-  await ctx.reply('♟️ شطرنج WABAM\nافتح الرقعة التفاعلية. ومن داخل اللعبة اضغط «إرسال نسخة تنزيل إلى واتساب» لإرسال ملف اللعبة إلى الجروب الأساسي.', {
-    reply_markup: new InlineKeyboard().webApp('♟️ فتح الرقعة', url).row().text('↩️ ألعاب WABAM', 'games:home')
+  const game = ctx.match[1];
+  const names = { chess: 'الشطرنج', xo: 'إكس أو', guess: 'خمن شخصية', spy: 'الجاسوس', ludo: 'لودو', duel: 'المبارزة' };
+  const page = game === 'chess' ? '/chess.html' : '/play.html?game=' + game;
+  const url = config.gamesAppUrl.replace(/\/+$/, '') + page;
+  await ctx.reply('🎮 ' + names[game] + ' — WABAM\nافتح اللعبة داخل Telegram. ويمكنك استخدام أمر اللعبة في WhatsApp لاستلام ملف قابل للتنزيل بدل الرابط.', {
+    reply_markup: new InlineKeyboard().webApp('▶️ فتح اللعبة', url).row().text('↩️ ألعاب WABAM', 'games:home')
   });
 });
 bot.on('message:web_app_data', async ctx => {

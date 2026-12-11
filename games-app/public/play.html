@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101522">
+<title>WABAM Games</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui,-apple-system,"Segoe UI",sans-serif;background:#101522;color:#f5f7fb}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 90% 0,#24385a 0,transparent 38%),#101522}
+main{width:min(720px,100%);margin:auto;padding:18px 14px calc(28px + env(safe-area-inset-bottom))}
+header,.panel{border:1px solid #34425c;border-radius:20px;background:#192337;padding:18px;margin-bottom:14px}
+h1{font-size:23px;margin:0 0 6px}h2{font-size:18px;margin:0 0 12px}.muted{color:#bdc8da;line-height:1.7;margin:6px 0}
+#status{font-size:13px;color:#a9e8c2;margin-top:8px}
+button,input,select{font:inherit}button{border:1px solid #52617b;border-radius:12px;background:#2a3b56;color:#fff;padding:11px 13px;cursor:pointer}
+button.primary{background:#17633f;border-color:#35a36d}button:disabled{opacity:.45;cursor:not-allowed}
+input,select{width:100%;padding:12px;border:1px solid #52617b;border-radius:12px;background:#101a2b;color:#fff;margin:6px 0 12px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.card{min-height:104px;text-align:right;display:flex;flex-direction:column;gap:6px;justify-content:center}
+.card b{font-size:17px}.card span{font-size:28px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.row button{flex:1}
+.board{display:grid;gap:8px;margin:14px auto;max-width:420px}
+.xo{grid-template-columns:repeat(3,1fr)}.cell{aspect-ratio:1;font-size:clamp(36px,12vw,64px);font-weight:800;background:#263854}
+.track{display:grid;gap:9px}.trackrow{background:#101a2b;border-radius:12px;padding:10px}
+.bar{height:10px;background:#33445e;border-radius:99px;overflow:hidden;margin-top:8px}.fill{height:100%;background:#45c78b;width:0}
+.hidden{display:none!important}.big{font-size:32px;font-weight:800;text-align:center;padding:12px}
+#notice{color:#c7d4e8;line-height:1.7;font-size:13px;margin-top:12px}
+@media(max-width:390px){.grid{grid-template-columns:1fr}}
+</style>
+</head>
+<body>
+<main>
+<header>
+<h1>🎮 WABAM Games</h1>
+<p class="muted" id="subtitle">ألعاب خفيفة تعمل بعد تنزيل الملف وفتحه في المتصفح.</p>
+<div id="status">وضع اللعب المحلي — لا يحتاج إلى تسجيل دخول.</div>
+</header>
+<section id="home" class="panel">
+<h2>اختر اللعبة</h2>
+<div class="grid">
+<button class="card" data-open="xo"><span>⭕</span><b>إكس أو</b><small>لاعبان على نفس الجهاز</small></button>
+<button class="card" data-open="guess"><span>🧩</span><b>خمن شخصية</b><small>تلميحات وأسئلة أنمي</small></button>
+<button class="card" data-open="spy"><span>🕵️</span><b>الجاسوس</b><small>مرّر الهاتف بين اللاعبين</small></button>
+<button class="card" data-open="ludo"><span>🎲</span><b>لودو مصغّرة</b><small>سباق نرد محلي</small></button>
+<button class="card" data-open="duel"><span>⚔️</span><b>المبارزة</b><small>مبارزة بطاقات أصلية</small></button>
+<button class="card" data-open="chess"><span>♟️</span><b>الشطرنج</b><small>افتح لعبة الشطرنج</small></button>
+</div>
+<div id="notice">هذه نسخة قابلة للتنزيل. اللعب الجماعي هنا يتم على جهاز واحد بتمرير الهاتف بين اللاعبين؛ لا توجد مزامنة مباشرة بين هواتف مختلفة.</div>
+</section>
+<section id="game" class="panel hidden">
+<div class="row" style="margin-top:0;margin-bottom:12px"><button id="back">⬅️ قائمة الألعاب</button><button id="restart">إعادة اللعبة</button></div>
+<h2 id="gameTitle">اللعبة</h2>
+<div id="gameArea"></div>
+<div id="gameActions" class="row"></div>
+</section>
+</main>
+<script>
+window.WABAM_GAME = 'all';
+(() => {
+  const initial = window.WABAM_GAME && window.WABAM_GAME !== 'all'
+    ? window.WABAM_GAME : new URLSearchParams(location.search).get('game') || 'all';
+  const home=document.getElementById('home'), panel=document.getElementById('game');
+  const area=document.getElementById('gameArea'), actions=document.getElementById('gameActions');
+  const title=document.getElementById('gameTitle'), subtitle=document.getElementById('subtitle');
+  let current='all', state={};
+
+  const games={
+    xo:{title:'⭕ إكس أو',start:xo},
+    guess:{title:'🧩 خمن شخصية',start:guess},
+    spy:{title:'🕵️ الجاسوس',start:spy},
+    ludo:{title:'🎲 لودو مصغّرة',start:ludo},
+    duel:{title:'⚔️ المبارزة',start:duel},
+    chess:{title:'♟️ الشطرنج',start:()=>{location.href='chess.html';}}
+  };
+  function el(tag,attrs={},text=''){
+    const node=document.createElement(tag);
+    for(const [key,value] of Object.entries(attrs)){
+      if(key==='class')node.className=value;else if(key.startsWith('on'))node.addEventListener(key.slice(2).toLowerCase(),value);else node.setAttribute(key,value);
+    }
+    if(text)node.textContent=text;
+    return node;
+  }
+  function button(label,fn,primary=false){
+    const b=el('button',{class:primary?'primary':''},label);b.addEventListener('click',fn);return b;
+  }
+  function show(id){
+    current=id;state={};home.classList.add('hidden');panel.classList.remove('hidden');
+    title.textContent=games[id]?.title||'WABAM Games';area.replaceChildren();actions.replaceChildren();
+    if(games[id])games[id].start();
+  }
+  function goHome(){current='all';panel.classList.add('hidden');home.classList.remove('hidden');}
+  document.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.open)));
+  document.getElementById('back').onclick=goHome;
+  document.getElementById('restart').onclick=()=>show(current);
+
+  function xo(){
+    state.board=Array(9).fill('');state.turn='X';state.over=false;
+    const board=el('div',{class:'board xo'});area.append(board);
+    const status=el('div',{class:'big'},'دور اللاعب X');area.append(status);
+    function draw(){
+      board.replaceChildren();
+      state.board.forEach((value,index)=>{
+        const cell=button(value||'·',()=>{
+          if(state.over||value)return;
+          state.board[index]=state.turn;
+          const wins=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
+          const win=wins.some(line=>line.every(i=>state.board[i]===state.turn));
+          if(win){state.over=true;status.textContent='🏆 اللاعب '+state.turn+' فاز!';}
+          else if(state.board.every(Boolean)){state.over=true;status.textContent='🤝 تعادل!';}
+          else{state.turn=state.turn==='X'?'O':'X';status.textContent='دور اللاعب '+state.turn;}
+          draw();
+        });
+        cell.className='cell';cell.disabled=Boolean(value)||state.over;board.append(cell);
+      });
+    }
+    draw();
+  }
+
+  const questions=[
+    ['غوكو','شخصية من دراغون بول، يحب القتال ويستخدم الكي.'],
+    ['ناروتو','نينجا من قرية الورق ويحلم بأن يصبح الهوكاجي.'],
+    ['لوفي','قائد قراصنة قبعة القش ويبحث عن الكنز الأسطوري.'],
+    ['إيتشيغو','بطل بليتش الذي يقاتل الأرواح الشريرة.'],
+    ['تانجيرو','صياد شياطين يحمل سيفًا ويتنفس أساليب قتالية.'],
+    ['ليفاي','جندي مشهور بمهارته في قتال العمالقة.'],
+    ['كيلوا','صديق غون وينتمي إلى عائلة قتلة مشهورة.'],
+    ['سايتاما','بطل يستطيع هزيمة خصومه بلكمة واحدة.']
+  ];
+  function guess(){
+    state.points=0;state.index=Math.floor(Math.random()*questions.length);state.used=[];
+    const score=el('p',{class:'muted'},'النقاط: 0');area.append(score);
+    const hint=el('div',{class:'panel'},'');area.append(hint);
+    const input=el('input',{placeholder:'اكتب اسم الشخصية'});
+    area.append(input);
+    const feedback=el('p',{class:'muted'});area.append(feedback);
+    function next(){
+      if(state.used.length===questions.length){feedback.textContent='انتهت الأسئلة! مجموع نقاطك: '+state.points;return;}
+      let i=Math.floor(Math.random()*questions.length);
+      while(state.used.includes(i))i=(i+1)%questions.length;
+      state.index=i;state.used.push(i);hint.textContent='💡 '+questions[i][1];input.value='';feedback.textContent='';
+    }
+    actions.append(button('تحقق',()=>{
+      const answer=input.value.trim().replace(/\s/g,'').toLowerCase();
+      const expected=questions[state.index][0].replace(/\s/g,'').toLowerCase();
+      if(answer===expected){state.points++;score.textContent='النقاط: '+state.points;feedback.textContent='✅ إجابة صحيحة!';next();}
+      else feedback.textContent='جرّب مرة أخرى.';
+    },true),button('سؤال جديد',next));
+    next();
+  }
+
+  const words=['السفينة','المدرسة','المطار','المستشفى','الحديقة','المكتبة','المطعم','الملعب','القطار','القمر'];
+  function spy(){
+    const setup=el('div',{});area.append(setup);
+    setup.append(el('p',{class:'muted'},'اكتب أسماء اللاعبين مفصولة بفاصلة، من 3 إلى 10 لاعبين.'));
+    const names=el('input',{placeholder:'أحمد، سارة، علي، ...'});setup.append(names);
+    const feedback=el('p',{class:'muted'});setup.append(feedback);
+    actions.append(button('توزيع الأدوار',()=>{
+      const players=names.value.split(/[،,]/).map(x=>x.trim()).filter(Boolean);
+      if(players.length<3||players.length>10){feedback.textContent='أدخل من 3 إلى 10 لاعبين.';return;}
+      state.players=players;state.spy=Math.floor(Math.random()*players.length);
+      state.word=words[Math.floor(Math.random()*words.length)];state.index=0;state.revealed=false;
+      drawSpy();
+    },true));
+    function drawSpy(){
+      area.replaceChildren();actions.replaceChildren();
+      const player=state.players[state.index];
+      area.append(el('div',{class:'big'},'مرّر الهاتف إلى: '+player));
+      const card=el('div',{class:'panel'},'اضغط لإظهار بطاقتك فقط. لا تجعل الآخرين يرون الشاشة.');
+      area.append(card);
+      actions.append(button(state.revealed?'إخفاء البطاقة':'إظهار البطاقة',()=>{
+        state.revealed=!state.revealed;
+        card.textContent=state.revealed?(state.index===state.spy?'🕵️ أنت الجاسوس':'🔑 الكلمة السرية: '+state.word):'اضغط لإظهار بطاقتك فقط. لا تجعل الآخرين يرون الشاشة.';
+      },true));
+      actions.append(button(state.index===state.players.length-1?'إنهاء التوزيع':'التالي',()=>{
+        state.revealed=false;
+        if(state.index===state.players.length-1){area.replaceChildren(el('div',{class:'big'},'🎭 بدأ النقاش! اكتشفوا من الجاسوس.'));actions.replaceChildren(button('إعادة التوزيع',()=>show('spy'),true));return;}
+        state.index++;drawSpy();
+      }));
+    }
+  }
+
+  function ludo(){
+    const count=el('select',{});[2,3,4].forEach(n=>count.append(el('option',{value:n},n+' لاعبين')));
+    area.append(el('label',{},'عدد اللاعبين'));area.append(count);
+    const start=button('ابدأ السباق',()=>{
+      state.players=Array.from({length:Number(count.value)},(_,i)=>({name:'اللاعب '+(i+1),pos:0}));
+      state.turn=0;state.winner=false;draw();
+    },true);actions.append(start);
+    const status=el('p',{class:'muted'});area.append(status);
+    const track=el('div',{class:'track'});area.append(track);
+    function draw(){
+      track.replaceChildren();
+      state.players.forEach((p,i)=>{
+        const row=el('div',{class:'trackrow'});
+        row.append(el('b',{},p.name+' — '+p.pos+'/30'));
+        const bar=el('div',{class:'bar'});const fill=el('div',{class:'fill'});
+        fill.style.width=(p.pos/30*100)+'%';bar.append(fill);row.append(bar);track.append(row);
+      });
+      status.textContent=state.winner?'🏆 '+state.winner+' فاز!':'الدور: '+state.players[state.turn].name;
+      actions.replaceChildren(button('🎲 ارْمِ النرد',()=>{
+        if(state.winner)return;
+        const roll=1+Math.floor(Math.random()*6);
+        const p=state.players[state.turn];p.pos=Math.min(30,p.pos+roll);
+        status.textContent=p.name+' رمى '+roll+' وتقدم إلى '+p.pos;
+        if(p.pos>=30){state.winner=p.name;status.textContent='🏆 '+p.name+' فاز!';}
+        else state.turn=(state.turn+1)%state.players.length;
+        draw();
+      },true));
+    }
+  }
+
+  function duel(){
+    state.hp=[20,20];state.turn=0;state.actions=[];
+    const status=el('p',{class:'muted'});area.append(status);
+    const stats=el('div',{class:'grid'});area.append(stats);
+    function draw(){
+      stats.replaceChildren();
+      stats.append(el('div',{class:'trackrow'},'🔴 اللاعب الأول: '+state.hp[0]+' صحة'));
+      stats.append(el('div',{class:'trackrow'},'🔵 اللاعب الثاني: '+state.hp[1]+' صحة'));
+      status.textContent=state.hp.some(x=>x<=0)?'🏆 '+(state.hp[0]>0?'اللاعب الأول':'اللاعب الثاني')+' فاز!':'الدور: اللاعب '+(state.turn+1);
+      actions.replaceChildren();
+      if(state.hp.some(x=>x<=0))return;
+      [['⚔️ هجوم','attack'],['🛡️ دفاع','defend'],['💚 علاج','heal']].forEach(([label,action])=>{
+        actions.append(button(label,()=>play(action),false));
+      });
+    }
+    function play(action){
+      const player=state.turn;state.actions[player]=action;
+      status.textContent='تم اختيار الحركة للاعب '+(player+1)+'. مرّر الجهاز للاعب الآخر.';
+      if(player===0){state.turn=1;draw();status.textContent='الدور: اللاعب 2 — اختر حركتك.';return;}
+      const [a,b]=state.actions;
+      const damage=(move,opponentMove)=>move==='attack'?(opponentMove==='defend'?2:5):0;
+      const heal=move=>move==='heal'?3:0;
+      state.hp[0]=Math.min(20,state.hp[0]+heal(a)-damage(b,a));
+      state.hp[1]=Math.min(20,state.hp[1]+heal(b)-damage(a,b));
+      state.actions=[];state.turn=0;draw();
+    }
+    draw();
+  }
+
+  if(initial!=='all'&&games[initial])show(initial);
+  const tg=window.Telegram?.WebApp;
+  if(tg){try{tg.ready();tg.expand();document.getElementById('status').textContent='تم فتح الألعاب من تيليجرام؛ ويمكن اللعب محليًا.';}catch{}}
+})();
+</script>
+</body>
+</html>

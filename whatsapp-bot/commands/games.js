@@ -1,23 +1,26 @@
-import { startGuess, addGuessParticipant, leaveGuess, endGuess } from '../games/guess.js';
-import { startXO, addXOInvite, playXO, endXO } from '../games/xo.js';
-import { startSpy, spyMessage, endSpy } from '../games/spy.js';
-import { startChess, endChess } from '../games/chess.js';
-import { startLudo, endLudo } from '../games/ludo.js';
-import { startDuel, endDuel } from '../games/duel.js';
-import { getTargetJid, getMentioned } from '../utils/helpers.js';
+import { endGuess } from '../games/guess.js';
+import { endXO } from '../games/xo.js';
+import { endSpy } from '../games/spy.js';
+import { endChess } from '../games/chess.js';
+import { endLudo } from '../games/ludo.js';
+import { endDuel } from '../games/duel.js';
+import { sendTelegramGameToWhatsApp } from '../games/telegramBridge.js';
 
 export async function gamesCommand(sock, m, text) {
   const parts = text.trim().split(/\s+/);
   const cmd = parts[0];
   const trimmed = text.trim();
-  if (trimmed === '.اكس اوه' || trimmed.startsWith('.اكس اوه ')) return startXO(sock, m, getTargetJid(m));
-  if (cmd === '.بكاسا' || cmd === '.الجاسوس') return startSpy(sock, m);
-  if (cmd === '.شطرنج') return startChess(sock, m, getTargetJid(m));
-  if (cmd === '.لودو') return startLudo(sock, m, getMentioned(m));
-  if (cmd === '.يوغي' || cmd === '.مبارزة') return startDuel(sock, m, getTargetJid(m));
+  // Game source files live in the Telegram Mini App; WhatsApp receives the playable file itself, never a web link.
+  if (trimmed === '.اكس اوه' || trimmed.startsWith('.اكس اوه ') ||
+      cmd === '.اكس' || cmd === '.كس' || cmd === '.كس اوه') {
+    return sendTelegramGameToWhatsApp(sock, m, 'xo');
+  }
+  if (cmd === '.بكاسا' || cmd === '.الجاسوس') return sendTelegramGameToWhatsApp(sock, m, 'spy');
+  if (cmd === '.شطرنج') return sendTelegramGameToWhatsApp(sock, m, 'chess');
+  if (cmd === '.لودو') return sendTelegramGameToWhatsApp(sock, m, 'ludo');
+  if (cmd === '.يوغي' || cmd === '.مبارزة') return sendTelegramGameToWhatsApp(sock, m, 'duel');
   if (cmd === '.تصويت' || cmd === '.كلمه') return false;
-  if (cmd === '.خمن') return startGuess(sock, m, getMentioned(m).length ? getMentioned(m) : [getTargetJid(m)].filter(Boolean));
-  if (cmd === '.اكس' || cmd === '.اكس اوه' || cmd === '.كس' || cmd === '.كس اوه') return startXO(sock, m, getTargetJid(m));
+  if (cmd === '.خمن') return sendTelegramGameToWhatsApp(sock, m, 'guess');
   if (cmd === '.نهاء' || cmd === '.انهاء') {
     const jid = m.key.remoteJid;
     const sender = m.key.participant || jid;
@@ -29,19 +32,15 @@ export async function gamesCommand(sock, m, text) {
     } else if (denied) {
       await sock.sendMessage(jid, { text: '⛔ إنهاء اللعبة متاح لمن بدأها فقط.' });
     } else {
-      await sock.sendMessage(jid, { text: 'ℹ️ لا توجد لعبة نشطة لإنهائها في هذه المجموعة.' });
+      await sock.sendMessage(jid, { text: 'ℹ️ لا توجد جلسة داخل المحادثة. إذا نزّلت ملف اللعبة، أغلق صفحة المتصفح لإنهائها.' });
     }
     return true;
   }
-  if (cmd === '.انسحب') {
-    if (await leaveGuess(sock, m)) return true;
-    return playXO(sock, m, 'انسحب');
+  if (cmd === '.انسحب' || cmd === '.مشارك' || cmd === '.لعب') {
+    await sock.sendMessage(m.key.remoteJid, {
+      text: 'ℹ️ ألعاب WABAM الحالية تُرسل كملفات قابلة للتنزيل. افتح الملف ومرّر الجهاز بين اللاعبين؛ لا توجد جلسة تفاعلية داخل المحادثة.'
+    }, { quoted: m });
+    return true;
   }
-  if (cmd === '.مشارك') {
-    const target = getMentioned(m).length ? getMentioned(m) : getTargetJid(m);
-    if (await addGuessParticipant(sock, m, target)) return true;
-    return addXOInvite(sock, m, target);
-  }
-  if (cmd === '.لعب') return playXO(sock, m, parts[1]);
   return false;
 }

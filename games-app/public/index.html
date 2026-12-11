@@ -16,7 +16,7 @@
     .dot{width:8px;height:8px;border-radius:50%;background:#49d18c}
     h2{font-size:18px;margin:26px 4px 12px}
     .games{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
-    .game{min-height:130px;text-align:right;border:1px solid #34425c;border-radius:18px;padding:17px;background:#192337;color:inherit}
+    .game{min-height:130px;text-align:right;border:1px solid #34425c;border-radius:18px;padding:17px;background:#192337;color:inherit;font:inherit;cursor:pointer}
     .game strong{display:block;font-size:17px;margin:9px 0 4px}.game span{font-size:30px}
     .soon{font-size:12px;color:#f4cb83}
     #notice{margin-top:18px;padding:14px;border-radius:14px;background:#202c41;color:#d7e2f4}
@@ -32,16 +32,23 @@
   </header>
   <h2>اختر لعبتك</h2>
   <section class="games" aria-label="الألعاب">
-    <div class="game"><span>♟️</span><strong>الشطرنج</strong><small class="soon">تجهيز نظام اللعب والغرف</small></div>
-    <div class="game"><span>🃏</span><strong>يوغي يو</strong><small class="soon">تجهيز ساحة المبارزة والبطاقات</small></div>
-    <div class="game"><span>🕵️</span><strong>بكاسا – الجاسوس</strong><small class="soon">تجهيز اللعب الجماعي</small></div>
-    <div class="game"><span>⭕</span><strong>إكس أو</strong><small class="soon">تجهيز اللعب الجماعي</small></div>
-    <div class="game"><span>🎲</span><strong>لودو</strong><small class="soon">تجهيز الغرف</small></div>
+    <button class="game" data-game="chess"><span>♟️</span><strong>الشطرنج</strong><small>لوحة تفاعلية للاعبين</small></button>
+    <button class="game" data-game="duel"><span>⚔️</span><strong>المبارزة</strong><small>مبارزة أدوار وبطاقات أصلية</small></button>
+    <button class="game" data-game="spy"><span>🕵️</span><strong>الجاسوس</strong><small>توزيع الأدوار والكلمة السرية</small></button>
+    <button class="game" data-game="xo"><span>⭕</span><strong>إكس أو</strong><small>لاعبان على نفس الجهاز</small></button>
+    <button class="game" data-game="ludo"><span>🎲</span><strong>لودو مصغّرة</strong><small>سباق النرد المحلي</small></button>
+    <button class="game" data-game="guess"><span>🧩</span><strong>خمن شخصية</strong><small>تلميحات وأسئلة أنمي</small></button>
   </section>
-  <div id="notice">تم تجهيز بوابة Mini App. الألعاب نفسها ستُفعّل بعد إكمال نظام الغرف وقواعد كل لعبة.</div>
+  <div id="notice">اختر لعبة لفتحها داخل Telegram. أو استخدم أمر اللعبة في WhatsApp لاستلام نفس اللعبة كملف قابل للتنزيل، بدون روابط.</div>
 </main>
 <script>
 (async () => {
+  document.querySelectorAll('[data-game]').forEach(button => {
+    button.addEventListener('click', () => {
+      const game = button.dataset.game;
+      window.location.href = game === 'chess' ? 'chess.html' : 'play.html?game=' + encodeURIComponent(game);
+    });
+  });
   const tg = window.Telegram?.WebApp;
   const connection = document.getElementById('connection');
   const welcome = document.getElementById('welcome');
@@ -60,7 +67,7 @@
     const result = await response.json();
     if (!response.ok || !result.ok) throw new Error(result.error || 'تعذر التحقق من الحساب');
     connection.textContent = 'تم توثيق حساب تيليجرام';
-    welcome.textContent = 'أهلًا ' + (result.user.first_name || 'بلاعب WABAM') + '، اختر لعبتك عندما تصبح متاحة.';
+    welcome.textContent = 'أهلًا ' + (result.user.first_name || 'بلاعب WABAM') + '، اختر لعبتك وابدأ اللعب.';
   } catch (error) {
     connection.textContent = 'لم يتم توثيق الجلسة';
     document.getElementById('notice').textContent = error.message;
