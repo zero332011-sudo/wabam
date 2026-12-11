@@ -270,34 +270,50 @@ export async function groupFeaturesCommand(sock, m, text) {
     return invitePackageMembers(sock, jid, sender, count);
   }
 
-  if (cmd === '.تحقق' && (trimmed === '.تحقق' || trimmed === '.تحقق خاص')) {
+  if (cmd === '.تحقق' && trimmed === '.تحقق') {
     if (!isDeveloper(sender)) {
-      await sock.sendMessage(jid, { text: '⛔ أمر التحقق مخصص للمطور فقط.' }, { quoted: m });
+      await sock.sendMessage(jid, { text: '⛔ أمر التحقق مخصص للمطور أو مدير المجموعة.' }, { quoted: m });
       return true;
     }
-    const primaryId = db.communityGroups?.primary?.id;
     const receptionId = db.communityGroups?.welcome?.id;
-    const privateCheck = trimmed === '.تحقق خاص';
-    if (privateCheck && isGroup(jid)) {
-      await sock.sendMessage(jid, { text: '📩 استخدم .تحقق خاص في محادثة البوت الخاصة.' }, { quoted: m });
+    if (!receptionId || jid !== receptionId) {
+      await sock.sendMessage(jid, { text: '⚠️ استخدم .تحقق داخل جروب الاستقبال المحدد.' }, { quoted: m });
       return true;
     }
-    if (!privateCheck && (!isGroup(jid) || (jid !== primaryId && jid !== receptionId))) {
-      await sock.sendMessage(jid, { text: '⛔ أمر .تحقق يعمل فقط داخل الجروب الأساسي أو جروب الاستقبال المحددين.' }, { quoted: m });
+    let metadata;
+    try { metadata = await sock.groupMetadata(receptionId); }
+    catch {
+      await sock.sendMessage(jid, { text: '❌ تعذر قراءة أعضاء جروب الاستقبال.' }, { quoted: m });
       return true;
     }
-    if (!primaryId || !receptionId) {
-      await sock.sendMessage(jid, { text: '⚠️ عيّن الجروبين أولًا باستخدام .تحديد الأساسي و.تحديد الاستقبال.' }, { quoted: m });
+    const digits = value => String(value || '').split('@')[0].split(':')[0].replace(/\\D/g, '');
+    const members = [];
+    for (const participant of metadata.participants || []) {
+      const aliases = [participant.id, participant.phoneNumber, participant.lid].filter(Boolean);
+      const number = aliases.map(digits).find(Boolean);
+      if (!number) continue;
+      const saved = Object.entries(db.users || {}).find(([id, user]) =>
+        aliases.includes(id) || digits(id) === number
+      )?.[1];
+      const nickname = String(saved?.nickname || '').trim();
+      if (nickname && nickname !== 'عضو جديد') continue;
+      const mentionJid = participant.id || participant.phoneNumber || participant.lid;
+      if (mentionJid) members.push({ mentionJid, number });
+    }
+    if (!members.length) {
+      await sock.sendMessage(jid, { text: '> ✅ كل أعضاء الاستقبال لديهم ألقاب مسجلة.' }, { quoted: m });
       return true;
     }
-    if (typeof process.send !== 'function') {
-      await sock.sendMessage(jid, { text: '⚠️ الفحص الشامل يحتاج مدير الأرقام المرتبطة. أعد تشغيل البوت من لوحة الاستضافة.' });
-      return true;
+    for (let i = 0; i < members.length; i += 20) {
+      const batch = members.slice(i, i + 20);
+      await sock.sendMessage(jid, {
+        text: '> 📝 مطلوب من الأعضاء التاليين تسجيل ألقابهم:\\n\\n' +
+          batch.map(item => '👤 @' + item.number + ' — اكتب .لقبي لقبك').join('\\n') +
+          '\\n\\n> اكتب الأمر واللقب في نفس الرسالة، مثال: .لقبي مالك',
+        mentions: batch.map(item => item.mentionJid)
+      }, { quoted: m });
     }
-    process.send({ type: 'verify-all-groups', requestedBy: sender, requestedFrom: privateCheck ? 'private' : jid });
-    await sock.sendMessage(jid, {
-      text: '🔎 بدأ فحص عضوية الجروب الأساسي وجروب الاستقبال فقط.\n🧹 سيتم إخراج العضو الموجود في الجروبين من جروب الاستقبال فقط.\n🛡️ مشرفو الاستقبال مستثنون، ولن يتم حذف أي عضو من الجروب الأساسي.\n🚫 لا توجد استمارات أو طلبات ألقاب أو صور ضمن أمر التحقق.'
-    });
+    await sock.sendMessage(jid, { text: '> 📋 انتهى الفحص. عدد الأعضاء المطلوب منهم التسجيل: ' + members.length }, { quoted: m });
     return true;
   }
 
