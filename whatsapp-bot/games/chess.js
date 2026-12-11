@@ -1,5 +1,4 @@
 import { Chess } from 'chess.js';
-import fs from 'node:fs/promises';
 import { sendGameCard } from './controls.js';
 
 const games = new Map();
@@ -54,21 +53,34 @@ export async function startChess(sock,m,opponent) {
 }
 export async function sendChessAppFileFromTelegram(sock, groupJid, ownerJid) {
   if (!groupJid?.endsWith('@g.us')) throw new Error('الجروب الأساسي غير محدد.');
-  const htmlUrl = new URL('../../games-app/public/chess.html', import.meta.url);
-  const html = await fs.readFile(htmlUrl);
-  if (!html.length) throw new Error('ملف لعبة الشطرنج غير موجود.');
+
+  // Experiment 2: launch the same hosted Mini App from a WhatsApp URL button.
+  // Telegram initData is intentionally not required by the standalone chess page;
+  // outside Telegram it runs locally in the browser on the recipient's device.
+  const appBase = String(process.env.GAMES_APP_URL || '').trim().replace(/\/+$/, '');
+  if (!/^https:\/\//i.test(appBase)) {
+    throw new Error('رابط تطبيق الألعاب غير مضبوط. أضف GAMES_APP_URL برابط HTTPS في الاستضافة.');
+  }
+  const gameUrl = appBase + '/chess.html?source=whatsapp';
   const metadata = await sock.groupMetadata(groupJid);
-  const mention = ownerJid ? '@' + String(ownerJid).split('@')[0].split(':')[0] : '';
+  const mentionText = ownerJid ? mention(ownerJid) : '';
+
   await sock.sendMessage(groupJid, {
-    document: html,
-    mimetype: 'application/octet-stream',
-    fileName: 'WABAM-Chess.html',
-    caption: '♟️ لعبة شطرنج WABAM\nاضغط تنزيل ثم افتح الملف بمتصفح هاتفك لتشغيل الرقعة التفاعلية.\n' +
-      (mention ? '👑 طلب الإرسال من: ' + mention : '') +
-      '\nملاحظة: واتساب لا يشغّل أزرار Telegram Mini App داخل المحادثة؛ هذا ملف لعبة قابل للتنزيل والفتح.',
+    text: '♟️ تجربة الشطرنج — Telegram Mini App\n' +
+      'اضغط الزر لفتح نفس صفحة اللعبة المستضافة، بدل إرسال ملف HTML.\n' +
+      'ملاحظة: واتساب سيفتح صفحة اللعبة في المتصفح؛ هذه تجربة تشغيل Mini App كرابط زر وليست إعادة توجيه لنوع رسالة تيليجرام الأصلي.' +
+      (mentionText ? '\n👑 طلب التجربة من: ' + mentionText : ''),
+    templateButtons: [{
+      index: 1,
+      urlButton: {
+        displayText: '▶️ فتح لعبة الشطرنج',
+        url: gameUrl
+      }
+    }],
     mentions: ownerJid ? [ownerJid] : []
   });
-  return { groupName: metadata.subject || '' };
+
+  return { groupName: metadata.subject || '', gameUrl };
 }
 
 export async function startChessFromTelegram(sock, groupJid, ownerJid, opponentJid) {
