@@ -192,6 +192,7 @@ export async function messageHandler(sock, update) {
           type: 'install-secondary',
           number: pendingAuthority.botNumber,
           authorityNumber: pendingAuthority.authorityNumber,
+          authorityJid: pendingAuthority.authorityJid,
           requesterJid: pendingAuthority.requesterJid
         });
         await sock.sendMessage(jid, { text: '✅ تم تأكيد ملكية الرقم الأساسي. بدأنا الآن ربط رقم البوت الثانوي.' }, { quoted: m });
@@ -237,7 +238,7 @@ export async function messageHandler(sock, update) {
             continue;
           }
           installSessions.delete(installSender);
-          process.send({ type: 'install-secondary', number: state.botNumber, authorityNumber: state.botNumber, requesterJid: jid });
+          process.send({ type: 'install-secondary', number: state.botNumber, authorityNumber: state.botNumber, authorityJid: sock.user?.id || null, requesterJid: jid });
           await sock.sendMessage(jid, { text: '⏳ تم اختيار رقم البوت كرقم أساسي للصلاحيات. أرسلنا طلب الربط إلى مدير WABAM.' }, { quoted: m });
           continue;
         }
@@ -261,7 +262,7 @@ export async function messageHandler(sock, update) {
         }
         if (authorityNumber === state.botNumber || authorityNumber === phoneDigits(process.env.INSTANCE_NUMBER)) {
           installSessions.delete(installSender);
-          process.send({ type: 'install-secondary', number: state.botNumber, authorityNumber, requesterJid: jid });
+          process.send({ type: 'install-secondary', number: state.botNumber, authorityNumber, authorityJid: sock.user?.id || null, requesterJid: jid });
           await sock.sendMessage(jid, { text: '✅ الرقم الأساسي هو رقم واتساب مرتبط بالفعل. بدأنا طلب ربط الرقم الثانوي.' }, { quoted: m });
           continue;
         }
@@ -279,6 +280,7 @@ export async function messageHandler(sock, update) {
             code,
             botNumber: state.botNumber,
             authorityNumber: verifiedNumber,
+            authorityJid: account.jid,
             requesterJid: jid,
             expiresAt: Date.now() + 5 * 60 * 1000
           });
