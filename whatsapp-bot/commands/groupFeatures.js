@@ -288,93 +288,83 @@ export async function groupFeaturesCommand(sock, m, text) {
     }
     let primaryMeta, receptionMeta;
     try {
-      [primaryMeta, receptionMeta] = await Promise.all([
-        sock.groupMetadata(primaryId),
-        sock.groupMetadata(receptionId)
-      ]);
+      [primaryMeta, receptionMeta] = await Promise.all([sock.groupMetadata(primaryId), sock.groupMetadata(receptionId)]);
     } catch {
       await sock.sendMessage(jid, { text: '❌ تعذر قراءة أعضاء الأساسي أو الاستقبال. تأكد أن البوت ما زال عضوًا في الجروبين.' }, { quoted: m });
       return true;
     }
     const digits = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
-    const aliasesOf = participant => [participant.phoneNumber, participant.id, participant.lid]
-      .filter(Boolean).map(value => String(value));
-    const identityKeys = participant => {
-      const aliases = aliasesOf(participant);
-      const keys = new Set(aliases);
-      for (const alias of aliases) {
-        const number = digits(alias);
-        if (number) keys.add('n:' + number);
-      }
+    const aliasesOf = p => [p.phoneNumber, p.id, p.lid].filter(Boolean).map(String);
+    const keysOf = p => {
+      const keys = new Set(aliasesOf(p));
+      for (const alias of aliasesOf(p)) { const n = digits(alias); if (n) keys.add('n:' + n); }
       return keys;
     };
     const botIds = new Set([sock.user?.id, sock.user?.lid].filter(Boolean).map(String));
     const botNumbers = new Set([sock.user?.id, sock.user?.lid].map(digits).filter(Boolean));
-    const receptionKeys = new Set();
+    const receptionByKey = new Map();
     for (const member of receptionMeta.participants || []) {
-      const aliases = aliasesOf(member);
-      const number = aliases.map(digits).find(Boolean);
-      if (!number || aliases.some(alias => botIds.has(alias)) || botNumbers.has(number)) continue;
-      for (const key of identityKeys(member)) receptionKeys.add(key);
+      const aliases = aliasesOf(member), number = aliases.map(digits).find(Boolean);
+      if (!number || aliases.some(x => botIds.has(x)) || botNumbers.has(number)) continue;
+      for (const key of keysOf(member)) if (!receptionByKey.has(key)) receptionByKey.set(key, member);
     }
-    const duplicateMembers = [];
+    const duplicates = [], duplicateReceptionIds = new Set();
     for (const member of primaryMeta.participants || []) {
-      const aliases = aliasesOf(member);
-      const number = aliases.map(digits).find(Boolean);
-      if (!number || aliases.some(alias => botIds.has(alias)) || botNumbers.has(number)) continue;
-      const keys = identityKeys(member);
-      if (![...keys].some(key => receptionKeys.has(key))) continue;
-      const target = member.id || member.phoneNumber || member.lid;
-      if (target) duplicateMembers.push({ target, number, admin: member.admin });
+      const aliases = aliasesOf(member), number = aliases.map(digits).find(Boolean);
+      if (!number || aliases.some(x => botIds.has(x)) || botNumbers.has(number)) continue;
+      const receptionMember = [...keysOf(member)].map(key => receptionByKey.get(key)).find(Boolean);
+      if (!receptionMember) continue;
+      const target = receptionMember.id || receptionMember.phoneNumber || receptionMember.lid;
+      if (target) {
+        duplicates.push({ target, number, admin: receptionMember.admin });
+        duplicateReceptionIds.add(String(target));
+      }
     }
     let removed = 0, failed = 0, protectedAdmins = 0;
-    for (const member of duplicateMembers) {
-      if (['admin', 'superadmin'].includes(member.admin)) {
-        protectedAdmins++;
-        continue;
-      }
+    for (const member of duplicates) {
+      if (['admin', 'superadmin'].includes(member.admin)) { protectedAdmins++; continue; }
       try {
-        await sock.groupParticipantsUpdate(primaryId, [member.target], 'remove');
+        // إزالة العضو من الاستقبال فقط؛ لا يتم تعديل عضوية الأساسي.
+        await sock.groupParticipantsUpdate(receptionId, [member.target], 'remove');
         removed++;
       } catch (error) {
         failed++;
-        console.warn('WABAM duplicate cleanup failed:', member.number, error?.message || error);
+        console.warn('WABAM duplicate reception cleanup failed:', member.number, error?.message || error);
       }
     }
-
     const unregistered = [];
     for (const participant of receptionMeta.participants || []) {
-      const aliases = aliasesOf(participant);
-      const number = aliases.map(digits).find(Boolean);
-      if (!number || aliases.some(alias => botIds.has(alias)) || botNumbers.has(number)) continue;
-      const saved = Object.entries(db.users || {}).find(([id, user]) =>
-        aliases.includes(id) || digits(id) === number
-      )?.[1];
+      const aliases = aliasesOf(participant), number = aliases.map(digits).find(Boolean);
+      if (!number || aliases.some(x => botIds.has(x)) || botNumbers.has(number)) continue;
+      const target = participant.id || participant.phoneNumber || participant.lid;
+      if (target && duplicateReceptionIds.has(String(target))) continue;
+      const saved = Object.entries(db.users || {}).find(([id]) => aliases.includes(id) || digits(id) === number)?.[1];
       const nickname = String(saved?.nickname || '').trim();
-      if (nickname && nickname !== 'عضو جديد') continue;
-      const mentionJid = participant.phoneNumber || participant.id || participant.lid;
-      if (mentionJid) unregistered.push({ mentionJid, number });
+      if (!nickname || nickname === 'عضو جديد') {
+        const mentionJid = participant.phoneNumber || participant.id || participant.lid;
+        if (mentionJid) unregistered.push({ mentionJid, number });
+      }
     }
     if (unregistered.length) {
       for (let i = 0; i < unregistered.length; i += 20) {
         const batch = unregistered.slice(i, i + 20);
         await sock.sendMessage(receptionId, {
           text: '> 📝 الأعضاء دول محتاجين يسجلوا ألقابهم:\n\n' +
-            batch.map(item => '👤 @' + item.number + ' — اكتب .لقبي لقبك').join('\n') +
+            batch.map(x => '👤 @' + x.number + ' — اكتب .لقبي لقبك').join('\n') +
             '\n\n> اكتب الأمر واللقب في نفس الرسالة، مثال: .لقبي مالك',
-          mentions: batch.map(item => item.mentionJid)
+          mentions: batch.map(x => x.mentionJid)
         });
       }
     } else {
-      await sock.sendMessage(receptionId, { text: '> ✅ كل أعضاء الاستقبال لديهم ألقاب مسجلة.' });
+      await sock.sendMessage(receptionId, { text: '> ✅ كل أعضاء الاستقبال المتبقين لديهم ألقاب مسجلة.' });
     }
     await sock.sendMessage(jid, {
       text: '> 🔎 انتهى فحص الجروبين.\n' +
-        '🔁 أعضاء مكرّرون بين الجروبين: ' + duplicateMembers.length + '\n' +
-        '🚪 تم طردهم من الأساسي فقط: ' + removed + '\n' +
-        '📥 ظلّوا في الاستقبال: ' + removed + '\n' +
-        (protectedAdmins ? '🛡️ مشرفون مكرّرون لم يتم طردهم: ' + protectedAdmins + '\n' : '') +
-        (failed ? '⚠️ تعذّر طرد: ' + failed + '\n' : '') +
+        '🔁 أعضاء مكرّرون بين الجروبين: ' + duplicates.length + '\n' +
+        '🚪 تم طردهم من الاستقبال فقط: ' + removed + '\n' +
+        '🏠 ظلّوا في الأساسي: ' + removed + '\n' +
+        (protectedAdmins ? '🛡️ مشرفون في الاستقبال لم يتم طردهم: ' + protectedAdmins + '\n' : '') +
+        (failed ? '⚠️ تعذّر طردهم من الاستقبال: ' + failed + '\n' : '') +
         '🏷️ أعضاء الاستقبال المطلوب منهم تسجيل لقب: ' + unregistered.length
     }, { quoted: m });
     return true;
