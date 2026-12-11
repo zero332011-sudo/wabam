@@ -33,19 +33,15 @@ export async function gamesCommand(sock, m, text) {
     } else if (denied) {
       await sock.sendMessage(jid, { text: '⛔ إنهاء اللعبة متاح لمن بدأها فقط.' });
     } else {
-      await sock.sendMessage(jid, { text: 'ℹ️ لا توجد لعبة نشطة لإنهائها في هذه المجموعة.' });
+      await sock.sendMessage(jid, { text: 'ℹ️ لا توجد جلسة داخل المحادثة. إذا نزّلت ملف اللعبة، أغلق صفحة المتصفح لإنهائها.' });
     }
     return true;
   }
-  if (cmd === '.انسحب') {
-    if (await leaveGuess(sock, m)) return true;
-    return playXO(sock, m, 'انسحب');
+  if (cmd === '.انسحب' || cmd === '.مشارك' || cmd === '.لعب') {
+    await sock.sendMessage(m.key.remoteJid, {
+      text: 'ℹ️ ألعاب WABAM الحالية تُرسل كملفات قابلة للتنزيل. افتح الملف ومرّر الجهاز بين اللاعبين؛ لا توجد جلسة تفاعلية داخل المحادثة.'
+    }, { quoted: m });
+    return true;
   }
-  if (cmd === '.مشارك') {
-    const target = getMentioned(m).length ? getMentioned(m) : getTargetJid(m);
-    if (await addGuessParticipant(sock, m, target)) return true;
-    return addXOInvite(sock, m, target);
-  }
-  if (cmd === '.لعب') return playXO(sock, m, parts[1]);
   return false;
 }
