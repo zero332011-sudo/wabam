@@ -62,6 +62,7 @@ async function cleanHostingTempFiles() {
   const protectedRoots = [
     path.resolve(dataRoot, 'instances'),
     path.resolve(dataRoot, 'database'),
+    path.resolve(process.env.DB_FILE ? path.dirname(process.env.DB_FILE) : path.join(dataRoot, 'database')),
     path.resolve(dataRoot, 'welcome-profiles'),
     path.resolve(dataRoot, 'anime-library.json')
   ];
