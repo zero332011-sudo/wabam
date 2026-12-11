@@ -192,6 +192,7 @@ export async function messageHandler(sock, update) {
           type: 'install-secondary',
           number: pendingAuthority.botNumber,
           authorityNumber: pendingAuthority.authorityNumber,
+          authorityJid: pendingAuthority.authorityJid,
           requesterJid: pendingAuthority.requesterJid
         });
         await sock.sendMessage(jid, { text: '✅ تم تأكيد ملكية الرقم الأساسي. بدأنا الآن ربط رقم البوت الثانوي.' }, { quoted: m });
@@ -201,7 +202,7 @@ export async function messageHandler(sock, update) {
         continue;
       }
     }
-    if (isPrivateChat && process.env.BOT_ROLE !== 'relay') {
+    if (isPrivateChat) {
       const state = installSessions.get(installSender);
       if (text.trim() === '.تنصيب') {
         installSessions.set(installSender, { step: 'password' });
@@ -237,7 +238,7 @@ export async function messageHandler(sock, update) {
             continue;
           }
           installSessions.delete(installSender);
-          process.send({ type: 'install-secondary', number: state.botNumber, authorityNumber: state.botNumber, requesterJid: jid });
+          process.send({ type: 'install-secondary', number: state.botNumber, authorityNumber: state.botNumber, authorityJid: sock.user?.id || null, requesterJid: jid });
           await sock.sendMessage(jid, { text: '⏳ تم اختيار رقم البوت كرقم أساسي للصلاحيات. أرسلنا طلب الربط إلى مدير WABAM.' }, { quoted: m });
           continue;
         }
@@ -261,7 +262,7 @@ export async function messageHandler(sock, update) {
         }
         if (authorityNumber === state.botNumber || authorityNumber === phoneDigits(process.env.INSTANCE_NUMBER)) {
           installSessions.delete(installSender);
-          process.send({ type: 'install-secondary', number: state.botNumber, authorityNumber, requesterJid: jid });
+          process.send({ type: 'install-secondary', number: state.botNumber, authorityNumber, authorityJid: sock.user?.id || null, requesterJid: jid });
           await sock.sendMessage(jid, { text: '✅ الرقم الأساسي هو رقم واتساب مرتبط بالفعل. بدأنا طلب ربط الرقم الثانوي.' }, { quoted: m });
           continue;
         }
@@ -279,6 +280,7 @@ export async function messageHandler(sock, update) {
             code,
             botNumber: state.botNumber,
             authorityNumber: verifiedNumber,
+            authorityJid: account.jid,
             requesterJid: jid,
             expiresAt: Date.now() + 5 * 60 * 1000
           });
@@ -323,17 +325,18 @@ export async function messageHandler(sock, update) {
         await sock.sendMessage(jid, { text: '✅ تم تفعيل صلاحية أمر .معلومات لك بنجاح!\n🎟️ لديك استخدام واحد فقط، وبعده تنتهي الصلاحية.' }, { quoted: m });
         continue;
       }
-      if (process.env.BOT_ROLE !== 'relay' && !jid.endsWith('@g.us') && !jid.endsWith('@broadcast') && (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'))) {
+      if (!jid.endsWith('@g.us') && !jid.endsWith('@broadcast') && (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'))) {
         const privateDb = getDB();
         privateDb.welcomedPrivate ||= [];
         if (!privateDb.welcomedPrivate.includes(privateSender)) {
           privateDb.welcomedPrivate.push(privateSender);
           saveDB(privateDb);
-          await sock.sendMessage(jid, { text: `🌌 أهلاً بك في WABAM!
+          await sock.sendMessage(jid, { text: `🌀 أهلاً بك في WABAM!
 
-مرحبًا بك 👋
-${process.env.BOT_ROLE === 'relay' ? 'للتواصل مع المطور لربط حسابك بالبوت:' : 'للاستفسارات أو التواصل مع إدارة البوت:'}
-📞 ${process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184'}
+> هذا بوت واتساب متعدد الوظائف.
+> يمكنك استخدام الأوامر الأساسية والاطلاع على الباقات ومعلومات البوت.
+> إذا أردت ربط رقمك بنسخة مستقلة من WABAM، تواصل مع المطور للحصول على كلمة سر التنصيب.
+> 📞 ${process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184'}
 
 نتمنى لك تجربة ممتعة مع WABAM 🍥` });
         }
@@ -364,19 +367,6 @@ ${process.env.BOT_ROLE === 'relay' ? 'للتواصل مع المطور لربط 
         saveDB(db);
       }
       if (text && await islamicMessage(sock, m, text)) continue;
-      // In relay/private mode, let Islamic package commands and their numeric
-      // menu replies run first; all other private messages go to developer contact.
-      if (process.env.BOT_ROLE === 'relay' && !jid.endsWith('@g.us') && !jid.endsWith('@broadcast') &&
-          (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid')) && !isDeveloper(privateSender) &&
-          !/^\.معلومات(?:\s|$)/.test(text.trim())) {
-        await sock.sendMessage(jid, { text: `🌌 WABAM — خدمة التواصل
-
-هذا الرقم مخصص للمجموعات فقط ولا يستقبل المحادثات الخاصة.
-
-للتواصل مع المطور لربط حسابك بالبوت:
-📞 ${process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184'}` });
-        continue;
-      }
       // Route dot-commands before content filters and game input handlers so group commands
       // cannot be swallowed by a game session or another message-specific handler.
       if (text && await commandHandler(sock, m, text)) continue;

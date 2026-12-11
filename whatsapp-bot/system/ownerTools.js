@@ -4,8 +4,10 @@ import { isOwner, isBotManager, isDeveloper } from '../utils/permissions.js';
 export async function ownerTools(sock, m, text) {
   const jid = m.key.remoteJid, sender = m.key.participant || jid;
   const trimmed = text.trim();
-  const renameCommand = trimmed.startsWith('.تغير اسم') ? '.تغير اسم' : '.تعديل اسم';
-  const rename = trimmed === renameCommand || trimmed.startsWith(renameCommand + ' ');
+  const renameCommand = ['.اسم البوت', '.تغير اسم', '.تعديل اسم'].find(command =>
+    trimmed === command || trimmed.startsWith(command + ' ')
+  );
+  const rename = Boolean(renameCommand);
   if (rename) {
     if (!isDeveloper(sender)) {
       await sock.sendMessage(jid, { text: '⛔ تغيير اسم البوت للمطور الأساسي فقط.' });
@@ -13,11 +15,39 @@ export async function ownerTools(sock, m, text) {
     }
     const name = trimmed.slice(renameCommand.length).trim();
     if (!name) {
-      await sock.sendMessage(jid, { text: '✏️ اكتب الاسم الجديد: .تغير اسم WABAM الجديد' });
+      await sock.sendMessage(jid, { text: '✏️ اكتب الاسم الجديد: .اسم البوت WABAM الجديد' });
       return true;
     }
     const db = getDB(); db.botName = name.slice(0, 40); saveDB(db);
     await sock.sendMessage(jid, { text: '✅ تم تغيير اسم البوت إلى: ' + db.botName });
+    return true;
+  }
+  if (trimmed === '.معلومات المطور') {
+    const db = getDB();
+    const profile = db.developerProfile || {};
+    await sock.sendMessage(jid, {
+      text: '🌀 معلومات المطور\n👤 الاسم: ' + (profile.name || 'لم يتم ضبطه بعد') +
+        '\n🎂 السن: ' + (profile.age || 'غير محدد') +
+        '\n🏷️ اللقب: ' + (profile.nickname || 'يُسجل باستخدام .لقبي اللقب')
+    });
+    return true;
+  }
+  if (trimmed === '.تعديل المطور' || trimmed.startsWith('.تعديل المطور ')) {
+    if (!isDeveloper(sender)) {
+      await sock.sendMessage(jid, { text: '⛔ تعديل معلومات المطور للمطور المعتمد فقط.' });
+      return true;
+    }
+    const value = trimmed.slice('.تعديل المطور'.length).trim();
+    const [name, ageText] = value.split('|').map(part => part.trim());
+    const age = Number(ageText);
+    if (!name || !Number.isInteger(age) || age < 13 || age > 99) {
+      await sock.sendMessage(jid, { text: '✏️ الصيغة: .تعديل المطور الاسم الكامل | السن\nمثال: .تعديل المطور اسمك الكامل | 15' });
+      return true;
+    }
+    const db = getDB();
+    db.developerProfile = { ...(db.developerProfile || {}), name: name.slice(0, 80), age, updatedAt: Date.now() };
+    saveDB(db);
+    await sock.sendMessage(jid, { text: '✅ تم تحديث معلومات المطور. استخدم .معلومات المطور لمراجعتها.' });
     return true;
   }
   const commands = ['.اضافه ايموجي', '.حذف ايموجي', '.اضافه كلمه', '.حذف كلمه'];

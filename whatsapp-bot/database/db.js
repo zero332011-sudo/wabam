@@ -2,8 +2,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 
 const dataRoot = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || '.';
-const dir = path.join(dataRoot, 'database');
-const file = path.join(dir, 'data.json');
+const file = path.resolve(process.env.DB_FILE || path.join(dataRoot, 'database', 'data.json'));
+const dir = path.dirname(file);
 const defaults = () => ({
   schemaVersion: 3,
   users: {}, groups: {}, developers: [], ownerJids: [], botName: '', messageStats: {}, welcomedPrivate: [], packageInvites: {}, welcomeProfiles: {}, onboardingScans: {},

@@ -29,7 +29,7 @@ export async function rankCommand(sock, m, text) {
       members = Object.keys(db.users || {}).map(id => ({ mentionJid: id, aliases: [id] }));
     }
     const mentions = [];
-    const lines = ['🌌 ═══════════════════════', '        👑 الرتب العليا', '        رقم الإمبراطور: 0', '🌌 ═══════════════════════', ''];
+    const lines = ['🌀 ═══════════════════════', '        👑 الرتب العليا', '        رقم الإمبراطور: 0', '🌀 ═══════════════════════', ''];
     // عرض الرتب العليا الست فقط: الإمبراطور ثم الرتب الخمس التي تحته.
     for (let number = 50; number >= 45; number--) {
       const holders = members.filter(member => {
@@ -49,7 +49,7 @@ export async function rankCommand(sock, m, text) {
       const displayNumber = number === 50 ? 0 : number;
       lines.push((ranks[number] || 'رتبة غير مسماة') + ' — ' + displayNumber + (tags.length ? ' | ' + tags.join('، ') : ''));
     }
-    lines.push('', '🌌 ═══════════════════════');
+    lines.push('', '🌀 ═══════════════════════');
     await sock.sendMessage(jid, { text: lines.join('\n'), mentions: [...new Set(mentions)] });
     return true;
   }
@@ -82,7 +82,7 @@ export async function rankCommand(sock, m, text) {
       return true;
     }
     try {
-      const profileDir = path.resolve(process.env.DATA_DIR || '.', 'profiles');
+      const profileDir = path.resolve(process.env.PROFILE_DIR || path.join(process.env.DATA_DIR || '.', 'profiles'));
       await fs.mkdir(profileDir, { recursive: true });
       const ext = path.extname(cached.filePath) || '.jpg';
       const fileName = createHash('sha256').update(String(sender)).digest('hex') + ext;
@@ -125,7 +125,7 @@ export async function rankCommand(sock, m, text) {
     const name = trimmed.slice(cmd.length).trim();
     if (!name) {
       const user = getUser(sender);
-      await sock.sendMessage(jid, { text: '🏷️ لقبك الحالي: ' + (user.nickname || 'عضو جديد') + '\n✏️ لتغييره اكتب: .لقبي اللقب الجديد', mentions: [sender] }, { quoted: m });
+      await sock.sendMessage(jid, { text: '📝 لتسجيل لقبك أو تغييره، اكتب الأمر واللقب في نفس الرسالة.\nمثال: .لقبي مالك\n\n🏷️ لقبك الحالي: ' + (user.nickname || 'عضو جديد'), mentions: [sender] }, { quoted: m });
       return true;
     }
     const db = getDB();
@@ -153,12 +153,30 @@ export async function rankCommand(sock, m, text) {
     user.nickname = name.slice(0, 30).trim();
     user.nicknameChangeFreeUsed = true;
     db.users[sender] = user;
+    if (isDeveloper(sender)) {
+      db.developerProfile ||= {};
+      db.developerProfile.nickname = user.nickname;
+    }
     saveDB(db);
-    await sock.sendMessage(jid, {
-      text: '🏷️ تم تغيير لقبك بنجاح إلى: ' + user.nickname +
-        '\n💰 تكلفة العملية: ' + (cost === 0 ? 'مجانًا (أول مرة)' : '50 ج') +
-        (cost ? '\n💵 المتبقي في محفظتك: ' + user.wallet + ' ج' : '')
-    });
+    const receptionId = db.communityGroups?.welcome?.id;
+    const primary = db.communityGroups?.primary;
+    if (jid.endsWith('@g.us') && jid === receptionId && primary?.id) {
+      let link = primary.link || '';
+      if (!link) {
+        try { link = 'https://chat.whatsapp.com/' + await sock.groupInviteCode(primary.id); } catch {}
+      }
+      await sock.sendMessage(jid, {
+        text: '✅ تم تسجيل لقبك: ' + user.nickname +
+          (link ? '\n🔗 رابط الجروب الأساسي: ' + link : '\n⚠️ تعذر جلب رابط الجروب الأساسي حاليًا.'),
+        mentions: [sender]
+      }, { quoted: m });
+    } else {
+      await sock.sendMessage(jid, {
+        text: '🏷️ تم تغيير لقبك بنجاح إلى: ' + user.nickname +
+          '\n💰 تكلفة العملية: ' + (cost === 0 ? 'مجانًا (أول مرة)' : '50 ج') +
+          (cost ? '\n💵 المتبقي في محفظتك: ' + user.wallet + ' ج' : '')
+      });
+    }
     return true;
   }
 

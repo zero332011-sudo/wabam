@@ -28,7 +28,7 @@ function readStore(config = activeConfig) {
   const file = storePath(config);
   try {
     const value = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return { primaryNumber: digits(value.primaryNumber), authorityNumber: digits(value.authorityNumber), instances: value.instances && typeof value.instances === 'object' ? value.instances : {} };
+    return { primaryNumber: digits(value.primaryNumber), authorityNumber: digits(value.authorityNumber), authorityJid: String(value.authorityJid || ''), instances: value.instances && typeof value.instances === 'object' ? value.instances : {} };
   } catch { return { primaryNumber: '', authorityNumber: '', instances: {} }; }
 }
 function clearRememberedOwnerIdentities(config) {
@@ -137,6 +137,20 @@ async function spawnOne(number, config) {
   const sharedDir = path.resolve(config.dataDir, 'shared');
   const instanceDir = path.join(dataDir, 'instances', number);
   await mkdir(instanceDir, { recursive: true });
+  const instanceDbDir = path.join(instanceDir, 'database');
+  const instanceDbFile = path.join(instanceDbDir, 'data.json');
+  await mkdir(instanceDbDir, { recursive: true });
+  // Preserve the existing primary bot database on the first move to per-instance storage.
+  const legacyDbFile = path.join(dataDir, 'database', 'data.json');
+  if (store.primaryNumber === number && !fs.existsSync(instanceDbFile) && fs.existsSync(legacyDbFile)) {
+    await fs.promises.copyFile(legacyDbFile, instanceDbFile);
+    logLine(number, 'تم نقل قاعدة بيانات WABAM القديمة إلى مساحة النسخة الأساسية دون حذف الأصل.');
+  }
+  const legacyProfiles = path.join(dataDir, 'profiles');
+  const instanceProfiles = path.join(instanceDir, 'profiles');
+  if (store.primaryNumber === number && fs.existsSync(legacyProfiles) && !fs.existsSync(instanceProfiles)) {
+    await fs.promises.cp(legacyProfiles, instanceProfiles, { recursive: true });
+  }
   const oldAuthDir = path.join(dataDir, 'auth_info_baileys');
   // Remove the obsolete shared auth folder. Per-number sessions remain untouched.
   if (store.primaryNumber === number && fs.existsSync(oldAuthDir)) {
@@ -154,8 +168,12 @@ async function spawnOne(number, config) {
       INSTANCE_NUMBER: number,
       BOT_ROLE: role,
       PRIMARY_BOT_NUMBER: store.primaryNumber,
-      OWNER_NUMBER: store.authorityNumber || config.whatsappOwnerNumber || '',
-      PRIMARY_AUTHORITY_NUMBER: store.authorityNumber || config.whatsappOwnerNumber || '',
+      OWNER_NUMBER: instance.authorityNumber || store.authorityNumber || config.whatsappOwnerNumber || '',
+      OWNER_JID: instance.authorityJid || store.authorityJid || '',
+      PRIMARY_AUTHORITY_NUMBER: instance.authorityNumber || store.authorityNumber || config.whatsappOwnerNumber || '',
+      PRIMARY_AUTHORITY_JID: instance.authorityJid || store.authorityJid || '',
+      DB_FILE: path.join(instanceDir, 'database', 'data.json'),
+      PROFILE_DIR: path.join(instanceDir, 'profiles'),
       CONTACT_NUMBER: process.env.CONTACT_NUMBER || config.whatsappOwnerNumber || '01032219184',
       DEVELOPER_NUMBER: process.env.DEVELOPER_NUMBER || '01032219184',
       DATA_DIR: dataDir,
@@ -203,7 +221,7 @@ async function spawnOne(number, config) {
     if (message?.type !== 'install-secondary') return;
     try {
       const result = await startWhatsApp(message.number, {
-        channel: 'whatsapp', viaNumber: number, requesterJid: message.requesterJid, authorityNumber: message.authorityNumber
+        channel: 'whatsapp', viaNumber: number, requesterJid: message.requesterJid, authorityNumber: message.authorityNumber, authorityJid: message.authorityJid
       }, config);
       if (child.connected) child.send({ type: 'install-result', ok: true, number: result.number, target: message.requesterJid });
       if (result.authorityChanged) {
@@ -292,12 +310,19 @@ export async function startWhatsApp(number, chatId, config = activeConfig) {
   if (store.instances[value] && isRunning(children.get(value))) throw new Error('هذا الرقم مرتبط ويعمل بالفعل.');
   const previousAuthority = store.authorityNumber || '';
   const requestedAuthority = digits(chatId && typeof chatId === 'object' ? chatId.authorityNumber : '');
+  const requestedAuthorityJid = String(chatId && typeof chatId === 'object' ? chatId.authorityJid || '' : '');
   if (requestedAuthority && (requestedAuthority.length < 10 || requestedAuthority.length > 15)) throw new Error('رقم الصلاحيات الأساسي غير صحيح.');
-  if (requestedAuthority) store.authorityNumber = requestedAuthority;
-  else if (!store.authorityNumber) store.authorityNumber = digits(config.whatsappOwnerNumber) || (!store.primaryNumber ? value : '');
+  if (!store.authorityNumber) store.authorityNumber = digits(config.whatsappOwnerNumber) || (!store.primaryNumber ? value : '');
   const authorityChanged = store.authorityNumber !== previousAuthority;
   if (authorityChanged && previousAuthority) clearRememberedOwnerIdentities(config);
-  store.instances[value] = { ...(store.instances[value] || {}), chatId: chatId || store.instances[value]?.chatId || null, addedAt: store.instances[value]?.addedAt || new Date().toISOString() };
+  const previousInstance = store.instances[value] || {};
+  store.instances[value] = {
+    ...previousInstance,
+    authorityNumber: requestedAuthority || previousInstance.authorityNumber || store.authorityNumber,
+    authorityJid: requestedAuthorityJid || previousInstance.authorityJid || store.authorityJid || '',
+    chatId: chatId || previousInstance.chatId || null,
+    addedAt: previousInstance.addedAt || new Date().toISOString()
+  };
   if (!store.primaryNumber) store.primaryNumber = value;
   writeStore(store, config);
   await spawnOne(value, config);
