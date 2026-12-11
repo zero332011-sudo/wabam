@@ -765,7 +765,7 @@ bot.callbackQuery('games:home', async ctx => {
   await ctx.answerCallbackQuery();
   const keyboard = new InlineKeyboard();
   if (config.gamesAppUrl && config.gamesAppUrl.startsWith('https://')) {
-    keyboard.webApp('🎮 فتح مكتبة الألعاب', config.gamesAppUrl.replace(/\\/+$/, '')).row();
+    keyboard.webApp('🎮 فتح مكتبة الألعاب', config.gamesAppUrl.replace(/\/+$/, '')).row();
   }
   keyboard
     .text('♟️ الشطرنج', 'games:chess').text('⭕ إكس أو', 'games:xo').row()
@@ -785,7 +785,7 @@ bot.callbackQuery(/^games:(xo|guess|spy|ludo|duel|chess)$/, async ctx => {
   const game = ctx.match[1];
   const names = { chess: 'الشطرنج', xo: 'إكس أو', guess: 'خمن شخصية', spy: 'الجاسوس', ludo: 'لودو', duel: 'المبارزة' };
   const page = game === 'chess' ? '/chess.html' : '/play.html?game=' + game;
-  const url = config.gamesAppUrl.replace(/\\/+$/, '') + page;
+  const url = config.gamesAppUrl.replace(/\/+$/, '') + page;
   await ctx.reply('🎮 ' + names[game] + ' — WABAM\nافتح اللعبة داخل Telegram. ويمكنك استخدام أمر اللعبة في WhatsApp لاستلام ملف قابل للتنزيل بدل الرابط.', {
     reply_markup: new InlineKeyboard().webApp('▶️ فتح اللعبة', url).row().text('↩️ ألعاب WABAM', 'games:home')
   });
