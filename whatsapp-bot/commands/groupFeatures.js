@@ -482,7 +482,7 @@ export async function groupFeaturesCommand(sock, m, text) {
 
   if (cmd === '.نقاطي') {
     const user = getUser(sender);
-    await sock.sendMessage(jid, { text: `⭐ نقاط خبرتك: ${Number(user.xp || 0)} XP\n🏅 رتبتك: ${isDeveloper(sender) ? 'المطور 👑' : (ranks[user.rank] || '🌑 البداية')}\n💬 رسائلك في هذه المجموعة: ${Number(db.messageStats?.[jid]?.members?.[sender] || 0)}` });
+    await sock.sendMessage(jid, { text: `⭐ نقاط خبرتك: ${isDeveloper(sender) ? '∞' : Number(user.xp || 0)} XP\n🏅 رتبتك: ${isDeveloper(sender) ? 'المطور 👑' : (ranks[user.rank] || '🌑 البداية')}\n💬 رسائلك في هذه المجموعة: ${Number(db.messageStats?.[jid]?.members?.[sender] || 0)}` });
     return true;
   }
 
@@ -501,7 +501,7 @@ export async function groupFeaturesCommand(sock, m, text) {
     const user = getUser(sender);
     const groupCount = Number(db.messageStats?.[jid]?.members?.[sender] || 0);
     const daily = Number(db.messageStats?.[jid]?.daily?.[dayKey()]?.members?.[sender] || 0);
-    await sock.sendMessage(jid, { text: `🏅 ═══ إنجازاتي ═══\n💬 رسائل في المجموعة: ${groupCount}\n📅 رسائل اليوم: ${daily}\n⭐ نقاط الخبرة: ${Number(user.xp || 0)}\n👑 الرتبة: ${isDeveloper(sender) ? 'المطور' : (ranks[user.rank] || 'البداية')}\n⚠️ التحذيرات: ${Number(user.warnings || 0)}\n🏅 ═════════════` });
+    await sock.sendMessage(jid, { text: `🏅 ═══ إنجازاتي ═══\n💬 رسائل في المجموعة: ${groupCount}\n📅 رسائل اليوم: ${daily}\n⭐ نقاط الخبرة: ${isDeveloper(sender) ? '∞' : Number(user.xp || 0)}\n👑 الرتبة: ${isDeveloper(sender) ? 'المطور' : (ranks[user.rank] || 'البداية')}\n⚠️ التحذيرات: ${Number(user.warnings || 0)}\n🏅 ═════════════` });
     return true;
   }
 
