@@ -12,7 +12,7 @@ import { startBroadcastReceiver } from './system/broadcast.js';
 import { trackBotMessages } from './system/messageTracker.js';
 import { getText } from './utils/helpers.js';
 import { getDB, getUser, saveDB, reloadDB } from './database/db.js';
-import { startChessFromTelegram } from './games/chess.js';
+import { startChessFromTelegram, sendChessAppFileFromTelegram } from './games/chess.js';
 
 const PAIRING_DELAY_MS = 5_000;
 const PAIRING_RETRY_DELAY_MS = 10_000;
@@ -290,6 +290,18 @@ async function startBot() {
           if (process.send) process.send({ type: 'telegram-chess-start-result', requestId: message.requestId, ok: true, groupName: metadata.subject || '' });
         } catch (error) {
           if (process.send) process.send({ type: 'telegram-chess-start-result', requestId: message.requestId, ok: false, error: error?.message || 'تعذر بدء المباراة.' });
+        }
+        return;
+      }
+      if (message.type === 'telegram-send-chess-file') {
+        try {
+          const db = reloadDB();
+          const group = db.communityGroups?.primary;
+          if (!group?.id?.endsWith('@g.us')) throw new Error('لم يتم تحديد الجروب الأساسي في إعدادات WABAM.');
+          const result = await sendChessAppFileFromTelegram(sock, group.id, message.ownerJid);
+          if (process.send) process.send({ type: 'telegram-chess-file-result', requestId: message.requestId, ok: true, groupName: result?.groupName || '' });
+        } catch (error) {
+          if (process.send) process.send({ type: 'telegram-chess-file-result', requestId: message.requestId, ok: false, error: error?.message || 'تعذر إرسال ملف الشطرنج.' });
         }
         return;
       }

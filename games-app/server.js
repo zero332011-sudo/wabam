@@ -33,7 +33,7 @@ function verifyTelegramInitData(initData) {
   try {
     const user = JSON.parse(params.get('user') || 'null');
     if (!user || !Number.isSafeInteger(user.id)) return null;
-    return { id: user.id, first_name: String(user.first_name || ''), username: String(user.username || '') };
+    return { id: user.id, first_name: String(user.first_name || ''), username: String(user.username || ''), isOwner: user.id === Number(process.env.OWNER_TELEGRAM_ID) };
   } catch {
     return null;
   }

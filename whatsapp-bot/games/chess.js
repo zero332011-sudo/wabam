@@ -1,4 +1,5 @@
 import { Chess } from 'chess.js';
+import fs from 'node:fs/promises';
 import { sendGameCard } from './controls.js';
 
 const games = new Map();
@@ -51,6 +52,25 @@ export async function startChess(sock,m,opponent) {
   await render(sock,jid,game,'🚀 بدأت المباراة فورًا دون انتظار قبول الخصم.');
   return true;
 }
+export async function sendChessAppFileFromTelegram(sock, groupJid, ownerJid) {
+  if (!groupJid?.endsWith('@g.us')) throw new Error('الجروب الأساسي غير محدد.');
+  const htmlUrl = new URL('../../games-app/public/chess.html', import.meta.url);
+  const html = await fs.readFile(htmlUrl);
+  if (!html.length) throw new Error('ملف لعبة الشطرنج غير موجود.');
+  const metadata = await sock.groupMetadata(groupJid);
+  const mention = ownerJid ? '@' + String(ownerJid).split('@')[0].split(':')[0] : '';
+  await sock.sendMessage(groupJid, {
+    document: html,
+    mimetype: 'application/octet-stream',
+    fileName: 'WABAM-Chess.html',
+    caption: '♟️ لعبة شطرنج WABAM\nاضغط تنزيل ثم افتح الملف بمتصفح هاتفك لتشغيل الرقعة التفاعلية.\n' +
+      (mention ? '👑 طلب الإرسال من: ' + mention : '') +
+      '\nملاحظة: واتساب لا يشغّل أزرار Telegram Mini App داخل المحادثة؛ هذا ملف لعبة قابل للتنزيل والفتح.',
+    mentions: ownerJid ? [ownerJid] : []
+  });
+  return { groupName: metadata.subject || '' };
+}
+
 export async function startChessFromTelegram(sock, groupJid, ownerJid, opponentJid) {
   const message = { key: { remoteJid: groupJid, participant: ownerJid } };
   return startChess(sock, message, opponentJid);

@@ -190,6 +190,11 @@ async function spawnOne(number, config) {
       if (finish) { chessStartWaiters.delete(message.requestId); finish(message); }
       return;
     }
+    if (message?.type === 'telegram-chess-file-result') {
+      const finish = chessStartWaiters.get(message.requestId);
+      if (finish) { chessStartWaiters.delete(message.requestId); finish(message); }
+      return;
+    }
     if (message?.type === 'verify-groups-done') {
       const finish = verificationWaiters.get(message.requestId);
       if (finish) { verificationWaiters.delete(message.requestId); finish(); }
@@ -293,6 +298,37 @@ export async function startTelegramChessGame(opponentNumber, config = activeConf
     catch (error) { clearTimeout(timeout); chessStartWaiters.delete(requestId); reject(error); }
   });
 }
+export async function sendTelegramChessFile(config = activeConfig) {
+  if (!config) throw new Error('إعدادات WABAM غير جاهزة.');
+  const store = readStore(config);
+  const primary = store.primaryNumber;
+  if (!primary) throw new Error('لا يوجد رقم واتساب أساسي مرتبط.');
+  const child = children.get(primary);
+  if (!isRunning(child) || !child.connected) throw new Error('بوت واتساب الأساسي غير متصل.');
+  const instance = store.instances?.[primary] || {};
+  const ownerNumber = digits(instance.authorityNumber || store.authorityNumber || config.whatsappOwnerNumber || process.env.OWNER_NUMBER);
+  const ownerJid = instance.authorityJid || store.authorityJid || (ownerNumber ? ownerNumber + '@s.whatsapp.net' : '');
+  if (!ownerJid) throw new Error('تعذر تحديد معرّف مالك النسخة الأساسي.');
+  const requestId = 'tgchessfile-' + Date.now() + '-' + Math.random().toString(36).slice(2, 8);
+  return await new Promise((resolve, reject) => {
+    const timeout = setTimeout(() => {
+      chessStartWaiters.delete(requestId);
+      reject(new Error('انتهت مهلة انتظار إرسال ملف الشطرنج.'));
+    }, 20000);
+    timeout.unref();
+    chessStartWaiters.set(requestId, result => {
+      clearTimeout(timeout);
+      result?.ok ? resolve(result) : reject(new Error(result?.error || 'تعذر إرسال ملف الشطرنج.'));
+    });
+    try { child.send({ type: 'telegram-send-chess-file', requestId, ownerJid }); }
+    catch (error) {
+      clearTimeout(timeout);
+      chessStartWaiters.delete(requestId);
+      reject(error);
+    }
+  });
+}
+
 export async function restoreWhatsApp(config = activeConfig) {
   activeConfig = config;
   const store = readStore(config);

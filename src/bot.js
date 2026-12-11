@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { config } from './config.js';
-import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppInstances, setPrimaryWhatsApp, setPairingNotifier, resendPairingCode, startWhatsApp, startTelegramChessGame, stopWhatsApp, restartWhatsApp, unlinkWhatsApp, resetAllWhatsAppSessions } from './process-manager.js';
+import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppInstances, setPrimaryWhatsApp, setPairingNotifier, resendPairingCode, startWhatsApp, sendTelegramChessFile, stopWhatsApp, restartWhatsApp, unlinkWhatsApp, resetAllWhatsAppSessions } from './process-manager.js';
 
 const bot = new Bot(config.token);
 let fadeHostDeployInProgress = false;
@@ -16,7 +16,7 @@ function frameMessage(value) {
   if (!content || content.startsWith('╭━━━━━━━━━━━━━━━━━━━━━━╮')) return content;
   return [
     '╭━━━━━━━━━━━━━━━━━━━━━━╮',
-    '        🌌 W A B A M',
+    '        🌀 W A B A M',
     '╰━━━━━━━━━━━━━━━━━━━━━━╯',
     '',
     content,
@@ -443,7 +443,7 @@ async function publishEpisodesToChannels(ctx, anime, section, episodes) {
   const failures = [];
   for (const destination of destinations) {
     for (const episode of episodes) {
-      const caption = frameMessage('🍥 ' + anime + '\n📁 ' + section + '\n🎬 الحلقة ' + episode.number + '\n🌌 WABAM');
+      const caption = frameMessage('🍥 ' + anime + '\n📁 ' + section + '\n🎬 الحلقة ' + episode.number + '\n🌀 WABAM');
       try {
         await sendEpisodeToDestination(destination.id, episode, caption);
         success++;
@@ -495,15 +495,6 @@ async function handleAdminInput(ctx, value) {
     pendingInput.delete(ctx.from.id);
     await ctx.reply('↩️ تم إلغاء العملية.');
     return true;
-  }
-  if (state.step === 'telegram-chess-opponent') {
-    const digits = value.replace(/\D/g, '');
-    if (digits.length < 10 || digits.length > 15) return ctx.reply('❌ رقم الخصم غير صحيح. أرسله مع مفتاح الدولة.');
-    try {
-      const result = await startTelegramChessGame(digits);
-      pendingInput.delete(ctx.from.id);
-      return ctx.reply('✅ تم إرسال طلب بدء الشطرنج إلى جروب واتساب الأساسي.\n📱 الخصم: +' + digits + '\n' + (result?.groupName ? '🏘️ الجروب: ' + result.groupName : '')); 
-    } catch (error) { return ctx.reply('❌ تعذر بدء التجربة: ' + (error?.message || error)); }
   }
   if (state.step === 'bot-name') {
     const name = value.trim().slice(0, 40);
@@ -770,8 +761,37 @@ bot.command('done', async ctx => {
 });
 
 bot.callbackQuery('home', async ctx => { await ctx.answerCallbackQuery(); await showHome(ctx); });
-bot.callbackQuery('games:home', async ctx => { await ctx.answerCallbackQuery(); await ctx.reply('🎮 ألعاب WABAM\nاختر اللعبة التي تريد إرسالها إلى جروب واتساب الأساسي:', { reply_markup: new InlineKeyboard().text('♟️ تجربة الشطرنج', 'games:chess').row().text('↩️ الرئيسية', 'home') }); });
-bot.callbackQuery('games:chess', async ctx => { if (!ownerOnly(ctx)) return ownerDeny(ctx); await ctx.answerCallbackQuery(); pendingInput.set(ctx.from.id, { step: 'telegram-chess-opponent' }); await ctx.reply('♟️ تجربة الشطرنج\nأرسل رقم واتساب الخصم مع مفتاح الدولة، أرقام فقط.\nسيتم إرسال المباراة إلى الجروب الأساسي المحدد في إعدادات WABAM.\nاكتب /cancel للإلغاء.'); });
+bot.callbackQuery('games:home', async ctx => {
+  await ctx.answerCallbackQuery();
+  await ctx.reply('🎮 ألعاب WABAM\nاختر لعبة الشطرنج لفتح الرقعة التفاعلية داخل تيليجرام:', {
+    reply_markup: new InlineKeyboard().text('♟️ فتح لعبة الشطرنج', 'games:chess').row().text('↩️ الرئيسية', 'home')
+  });
+});
+bot.callbackQuery('games:chess', async ctx => {
+  await ctx.answerCallbackQuery();
+  if (ctx.chat?.type !== 'private') return ctx.reply('افتح محادثة البوت الخاصة ثم شغّل لعبة الشطرنج من هناك.');
+  if (!config.gamesAppUrl || !config.gamesAppUrl.startsWith('https://')) {
+    return ctx.reply('⚠️ رابط لعبة تيليجرام غير مضبوط. أضف متغير GAMES_APP_URL برابط HTTPS الخاص بتطبيق الألعاب في FadeHost.');
+  }
+  const url = config.gamesAppUrl + '/chess.html';
+  await ctx.reply('♟️ شطرنج WABAM\nافتح الرقعة التفاعلية. ومن داخل اللعبة اضغط «إرسال نسخة تنزيل إلى واتساب» لإرسال ملف اللعبة إلى الجروب الأساسي.', {
+    reply_markup: new InlineKeyboard().webApp('♟️ فتح الرقعة', url).row().text('↩️ ألعاب WABAM', 'games:home')
+  });
+});
+bot.on('message:web_app_data', async ctx => {
+  if (!ownerOnly(ctx)) return ctx.reply('⛔ إرسال ملف اللعبة إلى واتساب للمطور الأساسي فقط.');
+  let payload;
+  try { payload = JSON.parse(ctx.message?.web_app_data?.data || '{}'); }
+  catch { return ctx.reply('⚠️ بيانات اللعبة غير صالحة. افتح اللعبة مرة أخرى وحاول مجددًا.'); }
+  if (payload.action !== 'send_chess_file') return;
+  try {
+    await ctx.reply('📤 جاري تجهيز ملف الشطرنج وإرساله إلى الجروب الأساسي...');
+    const result = await sendTelegramChessFile(config);
+    await ctx.reply('✅ تم إرسال ملف الشطرنج إلى الجروب الأساسي.' + (result?.groupName ? '\n🏘️ الجروب: ' + result.groupName : '') + '\nافتح واتساب واضغط تنزيل على ملف WABAM-Chess.html.');
+  } catch (error) {
+    await ctx.reply('❌ تعذر إرسال ملف الشطرنج: ' + (error?.message || error));
+  }
+});
 bot.callbackQuery('library:home', async ctx => { await ctx.answerCallbackQuery(); await showLibrary(ctx); });
 bot.callbackQuery(/^lib:a:(\d+)$/, async ctx => { await ctx.answerCallbackQuery(); await showAnime(ctx, Number(ctx.match[1])); });
 bot.callbackQuery(/^lib:s:(\d+):(\d+)$/, async ctx => { await ctx.answerCallbackQuery(); await showSection(ctx, Number(ctx.match[1]), Number(ctx.match[2])); });
