@@ -374,15 +374,15 @@ async function startBot() {
 
         const botIds = new Set([sock.user?.id, sock.user?.lid].filter(Boolean));
         const botNumbers = new Set([sock.user?.id, sock.user?.lid].map(value =>
-          String(value || '').split('@')[0].split(':')[0].replace(/\\D/g, '')
+          String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '')
         ).filter(Boolean));
         const newcomers = [...new Set((update.participants || []).filter(id =>
           typeof id === 'string' && id && !botIds.has(id) &&
-          !botNumbers.has(String(id).split('@')[0].split(':')[0].replace(/\\D/g, ''))
+          !botNumbers.has(String(id).split('@')[0].split(':')[0].replace(/\D/g, ''))
         ))];
         if (!newcomers.length) return;
 
-        const numberOf = value => String(value || '').split('@')[0].split(':')[0].replace(/\\D/g, '');
+        const numberOf = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
         const displayIdentity = async value => {
           if (String(value || '').endsWith('@lid')) {
             try {
