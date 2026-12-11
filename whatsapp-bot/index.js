@@ -418,7 +418,7 @@ async function startBot() {
           const lines = [
             '🌀 WABAM',
             '🎉 أهلًا وسهلًا بالعضو الجديد!',
-            '👤 العضو: @' + String(newcomer).split('@')[0].split(':')[0],
+            '👤 العضو: @' + number,
             registered ? '🏷️ اللقب: ' + nickname : '🏷️ اللقب: لم يتم التسجيل بعد',
             picture ? '🖼️ صورة الملف: متاحة' : '🖼️ صورة الملف: غير متاحة',
             isReception ? '📥 أنت الآن في جروب الاستقبال.' : '⭐ نورت الجروب الأساسي!',
@@ -429,8 +429,8 @@ async function startBot() {
           ].filter(Boolean);
           const caption = lines.join('\n');
           const payload = picture
-            ? { image: { url: picture }, caption, mentions: [newcomer] }
-            : { text: caption, mentions: [newcomer] };
+            ? { image: { url: picture }, caption, mentions: [resolved || newcomer] }
+            : { text: caption, mentions: [resolved || newcomer] };
           await sock.sendMessage(groupJid, payload);
 
           if (isReception && !db.communityGroups?.welcome?.link) {
