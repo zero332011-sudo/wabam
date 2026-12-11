@@ -162,21 +162,22 @@ export async function rankCommand(sock, m, text) {
     return true;
   }
 
-  if (cmd === '.ترقيه' || trimmed.startsWith('.ترقيه-')) {
+  if (cmd === '.لقبه' || cmd === '.ترقيه' || trimmed.startsWith('.ترقيه-')) {
     if (!hasRankPermission(sender)) {
       await sock.sendMessage(jid, { text: '⛔ صلاحية الترقية للرتب العليا والمطورين فقط.' });
       return true;
     }
     const target = getTargetJid(m);
     const normalizeDigits = value => String(value || '').replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
-    const rankToken = trimmed.slice('.ترقيه'.length).trim().replace(/^[-–]\s*/, '').split(/\s+/).find(token => /^\d{1,2}$/.test(normalizeDigits(token)));
+    const commandPrefix = cmd === '.لقبه' ? '.لقبه' : '.ترقيه';
+    const rankToken = trimmed.slice(commandPrefix.length).trim().replace(/^[-–]\s*/, '').split(/\s+/).find(token => /^\d{1,2}$/.test(normalizeDigits(token)));
     const number = rankToken ? Number(normalizeDigits(rankToken)) : NaN;
     if (!target) {
-      await sock.sendMessage(jid, { text: '🏅 اعمل ردًا على العضو أو منشن له، ثم اكتب رقم الرتبة.\nمثال بالرد: .ترقيه 48\nأو بالمنشن: .ترقيه @العضو 48' });
+      await sock.sendMessage(jid, { text: '🏅 اعمل ردًا على العضو أو منشن له، ثم اكتب رقم الرتبة من 45 إلى 49.\nمثال: .لقبه 48 أو .ترقيه 48' });
       return true;
     }
     if (!Number.isInteger(number) || ![45, 46, 47, 48, 49].includes(number)) {
-      await sock.sendMessage(jid, { text: '⚠️ الترقية متاحة لهذه الرتب فقط:\n🛡️ نائب الإمبراطور — 49\n👑 الملك — 48\n🛡️ نائب الملك — 47\n🤴 الأمير — 46\n🛡️ نائب الأمير — 45\nمثال: .ترقيه 48' });
+      await sock.sendMessage(jid, { text: '⚠️ الأمر متاح لهذه الرتب الخمس فقط:\n🛡️ نائب الإمبراطور — 49\n👑 الملك — 48\n🛡️ نائب الملك — 47\n🤴 الأمير — 46\n🛡️ نائب الأمير — 45\nمثال: .لقبه 48' });
       return true;
     }
     if (isDeveloper(target)) {
