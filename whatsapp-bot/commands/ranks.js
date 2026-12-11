@@ -153,6 +153,10 @@ export async function rankCommand(sock, m, text) {
     user.nickname = name.slice(0, 30).trim();
     user.nicknameChangeFreeUsed = true;
     db.users[sender] = user;
+    if (isDeveloper(sender)) {
+      db.developerProfile ||= {};
+      db.developerProfile.nickname = user.nickname;
+    }
     saveDB(db);
     const receptionId = db.communityGroups?.welcome?.id;
     const primary = db.communityGroups?.primary;
