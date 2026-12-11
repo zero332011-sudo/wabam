@@ -1,4 +1,4 @@
-import { getDB, getUser, saveDB } from '../database/db.js';
+import { getDB, saveDB } from '../database/db.js';
 import { isOwner, isBotManager, isDeveloper } from '../utils/permissions.js';
 
 export async function ownerTools(sock, m, text) {
@@ -25,7 +25,6 @@ export async function ownerTools(sock, m, text) {
   if (trimmed === '.معلومات المطور') {
     const db = getDB();
     const profile = db.developerProfile || {};
-    const developerUser = getUser(sender);
     await sock.sendMessage(jid, {
       text: '🌀 معلومات المطور\n👤 الاسم: ' + (profile.name || 'لم يتم ضبطه بعد') +
         '\n🎂 السن: ' + (profile.age || 'غير محدد') +
