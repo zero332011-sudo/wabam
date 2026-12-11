@@ -5,19 +5,23 @@ import { startChess, endChess } from '../games/chess.js';
 import { startLudo, endLudo } from '../games/ludo.js';
 import { startDuel, endDuel } from '../games/duel.js';
 import { getTargetJid, getMentioned } from '../utils/helpers.js';
+import { sendTelegramGameToWhatsApp } from '../games/telegramBridge.js';
 
 export async function gamesCommand(sock, m, text) {
   const parts = text.trim().split(/\s+/);
   const cmd = parts[0];
   const trimmed = text.trim();
-  if (trimmed === '.اكس اوه' || trimmed.startsWith('.اكس اوه ')) return startXO(sock, m, getTargetJid(m));
-  if (cmd === '.بكاسا' || cmd === '.الجاسوس') return startSpy(sock, m);
-  if (cmd === '.شطرنج') return startChess(sock, m, getTargetJid(m));
-  if (cmd === '.لودو') return startLudo(sock, m, getMentioned(m));
-  if (cmd === '.يوغي' || cmd === '.مبارزة') return startDuel(sock, m, getTargetJid(m));
+  // Game source files live in the Telegram Mini App; WhatsApp receives the playable file itself, never a web link.
+  if (trimmed === '.اكس اوه' || trimmed.startsWith('.اكس اوه ') ||
+      cmd === '.اكس' || cmd === '.كس' || cmd === '.كس اوه') {
+    return sendTelegramGameToWhatsApp(sock, m, 'xo');
+  }
+  if (cmd === '.بكاسا' || cmd === '.الجاسوس') return sendTelegramGameToWhatsApp(sock, m, 'spy');
+  if (cmd === '.شطرنج') return sendTelegramGameToWhatsApp(sock, m, 'chess');
+  if (cmd === '.لودو') return sendTelegramGameToWhatsApp(sock, m, 'ludo');
+  if (cmd === '.يوغي' || cmd === '.مبارزة') return sendTelegramGameToWhatsApp(sock, m, 'duel');
   if (cmd === '.تصويت' || cmd === '.كلمه') return false;
-  if (cmd === '.خمن') return startGuess(sock, m, getMentioned(m).length ? getMentioned(m) : [getTargetJid(m)].filter(Boolean));
-  if (cmd === '.اكس' || cmd === '.اكس اوه' || cmd === '.كس' || cmd === '.كس اوه') return startXO(sock, m, getTargetJid(m));
+  if (cmd === '.خمن') return sendTelegramGameToWhatsApp(sock, m, 'guess');
   if (cmd === '.نهاء' || cmd === '.انهاء') {
     const jid = m.key.remoteJid;
     const sender = m.key.participant || jid;
