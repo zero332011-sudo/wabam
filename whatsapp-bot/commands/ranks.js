@@ -21,8 +21,8 @@ function buildReceptionDescription(slots, primaryLink) {
     const entries = Array.isArray(slots[letter]) && slots[letter].length ? slots[letter] : [''];
     return letter + entries.map(name => '『' + name + '』').join('');
   }).join(' | ');
-  const header = '⋆⸙﷽⸙⋆\\nأهلاً بكم في استقبال 𝕬𝖓𝖎𝖒𝖊 𝕶𝖓𝖎𝖓𝖌𝖉𝖔𝖒 ♠\\nاختر لقباً غير محجوز، وممنوع الأرقام الوهمية.\\n';
-  const footer = '\\nرابط الجروب الأساسي: ' + (primaryLink || 'يُطلب من الإدارة');
+  const header = '⋆⸙﷽⸙⋆\nأهلاً بكم في استقبال 𝕬𝖓𝖎𝖒𝖊 𝕶𝖓𝖎𝖓𝖌𝖉𝖔𝖒 ♠\nاختر لقباً غير محجوز، وممنوع الأرقام الوهمية.\n';
+  const footer = '\nرابط الجروب الأساسي: ' + (primaryLink || 'يُطلب من الإدارة');
   const description = header + list + footer;
   if (description.length > 512) {
     throw new Error('RECEPTION_DESCRIPTION_LIMIT:' + description.length);
