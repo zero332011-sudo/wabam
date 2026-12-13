@@ -571,7 +571,7 @@ async function handleAdminInput(ctx, value) {
       store.codes = { [code]: { createdAt: Date.now(), usedBy: null, usedAt: null } };
       writeInstallCodes(store);
       pendingInput.delete(ctx.from.id);
-      return ctx.reply('✅ تم حفظ كلمة سر .تنصيب التي اخترتها.\n🔑 كلمة السر: ' + code + '\n📌 تلغي كلمة السر السابقة وتُستخدم مرة واحدة فقط.', { reply_markup: whatsappKeyboard() });
+      return ctx.reply('✅ تم حفظ كلمة سر .تنصيب التي اخترتها.\n🔑 كلمة السر:\n<pre><code>' + code + '</code></pre>\n📌 تلغي كلمة السر السابقة وتُستخدم مرة واحدة فقط.', { parse_mode: 'HTML', reply_markup: whatsappKeyboard() });
     }
     const store = readInfoAccess();
     store.codes = { [code]: { createdAt: Date.now(), usedBy: null } };
@@ -758,7 +758,10 @@ async function handleAdminMedia(ctx) {
 
 const pairingResendAt = new Map();
 setPairingNotifier(async (chatId, code, number) => {
-  await bot.api.sendMessage(chatId, frameMessage('🔐 رمز ربط الرقم +' + number + ':\n\n' + code + '\n\nافتح واتساب ← الأجهزة المرتبطة ← ربط جهاز ← الربط باستخدام رقم الهاتف. أدخل الرمز كما هو. لا تشاركه مع أحد.'), {
+  // Telegram renders the pairing code as a dedicated copyable code block.
+  const message = '🔐 رمز ربط الرقم +' + number + ':\n\n<pre><code>' + code + '</code></pre>\nافتح واتساب ← الأجهزة المرتبطة ← ربط جهاز ← الربط باستخدام رقم الهاتف. أدخل الرمز كما هو. لا تشاركه مع أحد.';
+  await bot.api.sendMessage(chatId, frameMessage(message), {
+    parse_mode: 'HTML',
     reply_markup: new InlineKeyboard().text('🔄 إعادة إرسال رمز الربط', 'wa:pair:resend:' + number)
   });
 });
