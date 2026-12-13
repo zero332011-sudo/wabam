@@ -7,6 +7,72 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { cacheIncomingMedia } from '../system/media.js';
 
+const RECEPTION_LETTERS = ['أ','ب','ت','ث','ج','ح','خ','د','ذ','ر','ز','س','ش','ص','ض','ط','ظ','ع','غ','ف','ق','ك','ل','م','ن','ه','و','ي'];
+
+function nicknameInitial(value) {
+  const first = String(value || '').trim().normalize('NFKC').replace(/[ًٌٍَُِّْـ]/g, '').charAt(0);
+  if (!first) return 'أ';
+  if ('اأإآ'.includes(first)) return 'أ';
+  return RECEPTION_LETTERS.includes(first) ? first : 'أ';
+}
+
+function buildReceptionDescription(slots, primaryLink) {
+  const list = RECEPTION_LETTERS.map(letter => {
+    const entries = Array.isArray(slots[letter]) && slots[letter].length ? slots[letter] : [''];
+    return letter + entries.map(name => '『' + name + '』').join('');
+  }).join(' | ');
+  const header = '⋆⸙﷽⸙⋆\\nأهلاً بكم في استقبال 𝕬𝖓𝖎𝖒𝖊 𝕶𝖓𝖎𝖓𝖌𝖉𝖔𝖒 ♠\\nاختر لقباً غير محجوز، وممنوع الأرقام الوهمية.\\n';
+  const footer = '\\nرابط الجروب الأساسي: ' + (primaryLink || 'يُطلب من الإدارة');
+  const description = header + list + footer;
+  if (description.length > 512) {
+    throw new Error('RECEPTION_DESCRIPTION_LIMIT:' + description.length);
+  }
+  return description;
+}
+
+async function syncReceptionNickname(sock, db, nickname, previousNickname = '') {
+  const receptionId = db.communityGroups?.welcome?.id;
+  if (!receptionId) return { updated: false, reason: 'missing-reception' };
+
+  const reception = db.communityGroups.welcome;
+  reception.nicknameSlots ||= Object.fromEntries(RECEPTION_LETTERS.map(letter => [letter, ['']]));
+  for (const letter of RECEPTION_LETTERS) {
+    const values = Array.isArray(reception.nicknameSlots[letter]) ? reception.nicknameSlots[letter] : [''];
+    reception.nicknameSlots[letter] = values.length ? values : [''];
+  }
+
+  if (previousNickname) {
+    for (const letter of RECEPTION_LETTERS) {
+      reception.nicknameSlots[letter] = reception.nicknameSlots[letter].map(value => value === previousNickname ? '' : value);
+    }
+  }
+
+  const letter = nicknameInitial(nickname);
+  const slots = reception.nicknameSlots[letter];
+  const emptyIndex = slots.findIndex(value => !String(value || '').trim());
+  if (emptyIndex >= 0) slots[emptyIndex] = nickname;
+  else slots.push(nickname, '');
+
+  let primaryLink = db.communityGroups?.primary?.link || '';
+  if (!primaryLink && db.communityGroups?.primary?.id) {
+    try { primaryLink = 'https://chat.whatsapp.com/' + await sock.groupInviteCode(db.communityGroups.primary.id); } catch {}
+  }
+
+  try {
+    const description = buildReceptionDescription(reception.nicknameSlots, primaryLink);
+    await sock.groupUpdateDescription(receptionId, description);
+    reception.descriptionUpdatedAt = Date.now();
+    reception.descriptionSyncError = '';
+    saveDB(db);
+    return { updated: true };
+  } catch (error) {
+    reception.descriptionSyncError = error?.message || String(error);
+    saveDB(db);
+    console.warn('Reception nickname description update failed:', error?.message || error);
+    return { updated: false, reason: error?.message || 'update-failed' };
+  }
+}
+
 export async function rankCommand(sock, m, text) {
   const jid = m.key.remoteJid, sender = m.key.participant || jid;
   const trimmed = text.trim();
@@ -130,6 +196,7 @@ export async function rankCommand(sock, m, text) {
     }
     const db = getDB();
     const user = getUser(sender);
+    const previousNickname = String(user.nickname || '').trim();
     const normalizedName = name.slice(0, 30).trim().normalize('NFKC').toLocaleLowerCase('ar')
       .replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه');
     const duplicate = Object.entries(db.users || {}).find(([id, other]) => {
@@ -159,6 +226,7 @@ export async function rankCommand(sock, m, text) {
       db.developerProfile.nickname = user.nickname;
     }
     saveDB(db);
+    const receptionSync = await syncReceptionNickname(sock, db, user.nickname, previousNickname);
     const receptionId = db.communityGroups?.welcome?.id;
     const primary = db.communityGroups?.primary;
     if (jid.endsWith('@g.us') && jid === receptionId && primary?.id) {
@@ -168,14 +236,16 @@ export async function rankCommand(sock, m, text) {
       }
       await sock.sendMessage(jid, {
         text: '✅ تم تسجيل لقبك: ' + user.nickname +
-          (link ? '\n🔗 رابط الجروب الأساسي: ' + link : '\n⚠️ تعذر جلب رابط الجروب الأساسي حاليًا.'),
+          (link ? '\n🔗 رابط الجروب الأساسي: ' + link : '\n⚠️ تعذر جلب رابط الجروب الأساسي حاليًا.') +
+          (receptionSync.updated ? '\n📝 تم تحديث قائمة الألقاب في وصف الاستقبال.' : '\n⚠️ تم حفظ لقبك، لكن تعذر تحديث وصف الاستقبال. تأكد أن البوت مشرف وأن الوصف لم يتجاوز الحد المسموح.'),
         mentions: [sender]
       }, { quoted: m });
     } else {
       await sock.sendMessage(jid, {
         text: '✅ اللقب متاح وتم تسجيله بنجاح: ' + user.nickname +
           '\n💰 تكلفة العملية: ' + (cost === 0 ? 'مجانًا (أول مرة)' : '50 ج') +
-          (cost ? '\n💵 المتبقي في محفظتك: ' + user.wallet + ' ج' : '')
+          (cost ? '\n💵 المتبقي في محفظتك: ' + user.wallet + ' ج' : '') +
+          (receptionSync.updated ? '\n📝 تم تحديث قائمة الألقاب في وصف الاستقبال تلقائيًا.' : (receptionSync.reason === 'missing-reception' ? '\n⚠️ لم يتم تعيين جروب الاستقبال بعد.' : '\n⚠️ تم حفظ لقبك، لكن تعذر تحديث وصف الاستقبال. تأكد أن البوت مشرف وأن الوصف لم يتجاوز الحد المسموح.'))
       });
     }
     return true;
