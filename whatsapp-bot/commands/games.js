@@ -48,7 +48,7 @@ async function showGamesMenu(sock, m) {
 
 export async function gamesCommand(sock, m, text) {
   const trimmed = String(text || '').trim();
-  const parts = trimmed.split(/\\s+/);
+  const parts = trimmed.split(/\s+/);
   const cmd = parts[0];
   const jid = m.key.remoteJid;
   const sender = m.key.participant || jid;
