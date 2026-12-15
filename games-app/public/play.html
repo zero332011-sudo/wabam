@@ -40,7 +40,8 @@ body:not(.authenticated) main>header,body:not(.authenticated) #roomPanel,body:no
 .chat-log{height:190px;overflow:auto;background:#101a2b;border:1px solid #34425c;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
 .chat-message{padding:7px 9px;border-radius:10px;background:#263854;max-width:90%;overflow-wrap:anywhere}.chat-message small{display:block;color:#bdc8da;font-size:10px;margin-bottom:3px}
 .chat-form{display:flex;gap:7px;margin-top:8px}.chat-form input{flex:1;min-width:0;margin:0}.chat-form button{white-space:nowrap}
-.room-controls{display:flex;flex-direction:column;gap:5px;margin:10px 0;align-items:stretch}.room-controls button{flex:none;min-width:0;width:100%;padding:7px 5px;font-size:11px;line-height:1.25;border-radius:10px}.room-role{display:flex;gap:8px;align-items:center;margin:8px 0}.room-role select{flex:1;margin:0}.in-room{padding-inline-end:82px;padding-bottom:24px}.in-room .room-controls{position:fixed;top:50%;right:7px;left:auto;bottom:auto;transform:translateY(-50%);width:68px;max-height:76vh;overflow-y:auto;z-index:80;background:#192337eF;border:1px solid #52617b;border-radius:13px;padding:5px;box-shadow:0 8px 30px #0009}.in-room #reactionPicker.open{position:fixed;top:50%;right:82px;left:auto;bottom:auto;transform:translateY(-50%);width:min(190px,48vw);z-index:85;background:#192337;border:1px solid #52617b;border-radius:12px;padding:7px;display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.in-room #reactionPicker button{padding:6px 2px;font-size:18px}.reaction-float{position:fixed;z-index:90;bottom:25%;left:50%;transform:translateX(-50%);font-size:56px;pointer-events:none;animation:reaction-pop 1.4s ease-out forwards;text-shadow:0 4px 20px #000}@keyframes reaction-pop{0%{opacity:0;transform:translate(-50%,20px) scale(.6)}20%{opacity:1;transform:translate(-50%,0) scale(1.15)}100%{opacity:0;transform:translate(-50%,-90px) scale(1)}}
+.room-controls{display:flex;flex-direction:column;gap:5px;margin:10px 0;align-items:stretch}.room-controls button{flex:none;min-width:0;width:100%;padding:7px 5px;font-size:11px;line-height:1.25;border-radius:10px}.room-role{display:flex;gap:8px;align-items:center;margin:8px 0}.room-role select{flex:1;margin:0}.in-room{padding-inline-end:12px;padding-bottom:24px}.in-room .room-controls{position:fixed;top:50%;right:7px;left:auto;bottom:auto;transform:translateY(-50%);width:68px;max-height:76vh;overflow-y:auto;z-index:80;background:#192337eF;border:1px solid #52617b;border-radius:13px;padding:5px;box-shadow:0 8px 30px #0009}.in-room #reactionPicker.open{position:fixed;top:50%;right:82px;left:auto;bottom:auto;transform:translateY(-50%);width:min(190px,48vw);z-index:85;background:#192337;border:1px solid #52617b;border-radius:12px;padding:7px;display:grid;grid-template-columns:repeat(3,1fr);gap:5px}
+@media(max-width:600px){.in-room{padding-inline:8px;padding-bottom:112px}.in-room .room-controls{top:auto;bottom:7px;left:8px;right:8px;transform:none;width:auto;max-height:none;overflow-x:auto;overflow-y:hidden;display:flex;flex-direction:row;gap:6px;align-items:center;justify-content:flex-start;padding:7px;border-radius:16px;white-space:nowrap;scrollbar-width:thin}.in-room .room-controls button{width:auto;min-width:72px;max-width:92px;min-height:48px;padding:6px 8px;font-size:10px;flex:0 0 auto}.in-room #reactionPicker.open{top:auto;bottom:72px;left:8px;right:8px;transform:none;width:auto;max-width:340px;margin-inline:auto;grid-template-columns:repeat(5,1fr)}}.in-room #reactionPicker button{padding:6px 2px;font-size:18px}.reaction-float{position:fixed;z-index:90;bottom:25%;left:50%;transform:translateX(-50%);font-size:56px;pointer-events:none;animation:reaction-pop 1.4s ease-out forwards;text-shadow:0 4px 20px #000}@keyframes reaction-pop{0%{opacity:0;transform:translate(-50%,20px) scale(.6)}20%{opacity:1;transform:translate(-50%,0) scale(1.15)}100%{opacity:0;transform:translate(-50%,-90px) scale(1)}}
 .audio-bin{display:none}
 body.offline-room #onlineGameBoard{pointer-events:none;opacity:.72}body.offline-room #roomStatus{color:#ffd27a}body.offline-room #roomChatForm button{opacity:.5}
 .room-topline{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0}
@@ -54,7 +55,7 @@ body.offline-room #onlineGameBoard{pointer-events:none;opacity:.72}body.offline-
 .ygo-card{background:#101a2b;border:1px solid #52617b;border-radius:12px;padding:8px;min-width:0}
 .ygo-card img{width:100%;max-height:220px;object-fit:contain}.ygo-card b{display:block;margin:5px 0}
 .ludo-board{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));aspect-ratio:1;width:min(100%,520px);margin:12px auto;border:3px solid #d8c78c;background:#f2f0df;gap:1px}
-.ludo-cell{background:#f8f7ef;display:grid;place-items:center;min-width:0;min-height:0;color:#172033;font-size:clamp(7px,2vw,15px);padding:0;border:0;border-radius:0}.online-chess-board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));width:min(100%,420px);aspect-ratio:1;margin:12px auto;border:2px solid #d8c78c;gap:0;direction:ltr}.online-chess-square{aspect-ratio:1;min-width:0;min-height:0;padding:0;border:0;border-radius:0;font-size:clamp(22px,7vw,42px);display:grid;place-items:center}.online-chess-square.light{background:#f0d9b5;color:#171717}.online-chess-square.dark{background:#b58863;color:#171717}.online-chess-square.black-piece{color:#111;text-shadow:0 1px 1px #fff}.online-chess-square.white-piece{color:#fff;text-shadow:0 1px 2px #111}.online-chess-square.selected{outline:3px solid #facc15;outline-offset:-3px;z-index:1}
+.ludo-cell{background:#f8f7ef;display:grid;place-items:center;min-width:0;min-height:0;color:#172033;font-size:clamp(7px,2vw,15px);padding:0;border:0;border-radius:0}.online-chess-board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));width:min(100%,420px);aspect-ratio:1;margin:12px auto;border:2px solid #d8c78c;gap:0;direction:ltr}.online-chess-square{aspect-ratio:1;min-width:0;min-height:0;padding:0;border:0;border-radius:0;font-size:clamp(22px,7vw,42px);display:grid;place-items:center}.online-chess-square.light{background:#f0d9b5;color:#171717}.online-chess-square.dark{background:#b58863;color:#171717}.online-chess-square.black-piece{color:#111;text-shadow:0 1px 1px #fff}.online-chess-square.white-piece{color:#fff;text-shadow:0 1px 2px #111}.online-chess-square.selected{outline:3px solid #facc15;outline-offset:-3px;z-index:1}.online-chess-square.legal-target:after{content:'';width:24%;height:24%;border-radius:50%;background:#176b39b8;pointer-events:none}.online-chess-square.capture-target{box-shadow:inset 0 0 0 4px #b42318}.online-chess-square.legal-target.capture-target:after{display:none}
 .ludo-red{background:#f1a5a5}.ludo-blue{background:#9ec8f0}.ludo-green{background:#a9dcae}.ludo-yellow{background:#f2df91}.ludo-center{background:conic-gradient(#e85d5d 0 25%,#4d92d5 0 50%,#63b96d 0 75%,#e6c34e 0)}
 @media(max-width:430px){.card-results{grid-template-columns:1fr}}
 .game-frame{display:block;width:100%;height:min(76vh,760px);border:1px solid #52617b;border-radius:14px;background:#101522}
@@ -387,6 +388,26 @@ window.WABAM_GAME = 'all';
   }
   async function updateRoomGame(action){if(!activeRoom)return;try{const result=await roomApi('/api/rooms/'+activeRoom.code+'/game',{peerId:roomPeerId,action,game:document.getElementById('roomGameActive')?.value});activeRoom.game=result.game;activeRoom.gameState=result.gameState;renderOnlineGame();}catch(error){roomNotice.textContent=error.message;}}
   let onlineChessSelected=null;
+  function onlineChessTargets(board,from){
+    const piece=board[Math.floor(from/8)]?.[from%8];if(!piece||piece==='.')return [];
+    const white=piece===piece.toUpperCase(),kind=piece.toLowerCase(),r=Math.floor(from/8),c=from%8,out=[];
+    const inside=(y,x)=>y>=0&&y<8&&x>=0&&x<8;
+    const at=(y,x)=>board[y][x];
+    const add=(y,x)=>{if(!inside(y,x))return false;const target=at(y,x);if(target!=='.'&&((target===target.toUpperCase())===white))return false;out.push(y*8+x);return target==='.';};
+    if(kind==='p'){
+      const dir=white?-1:1,startRow=white?6:1,one=r+dir;
+      if(inside(one,c)&&at(one,c)==='.'){add(one,c);const two=r+2*dir;if(r===startRow&&inside(two,c)&&at(two,c)==='.')add(two,c);}
+      for(const dc of [-1,1]){const y=r+dir,x=c+dc;if(inside(y,x)&&at(y,x)!=='.'&&((at(y,x)===at(y,x).toUpperCase())!==white))add(y,x);}
+    }else if(kind==='n'){
+      for(const [dy,dx] of [[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]])if(inside(r+dy,c+dx))add(r+dy,c+dx);
+    }else if(kind==='k'){
+      for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if((dy||dx)&&inside(r+dy,c+dx))add(r+dy,c+dx);
+    }else{
+      const dirs=[];if(kind==='b'||kind==='q')dirs.push([-1,-1],[-1,1],[1,-1],[1,1]);if(kind==='r'||kind==='q')dirs.push([-1,0],[1,0],[0,-1],[0,1]);
+      for(const [dy,dx] of dirs){let y=r+dy,x=c+dx;while(inside(y,x)){const empty=add(y,x);if(!empty)break;y+=dy;x+=dx;}}
+    }
+    return out;
+  }
   function renderOnlineGame(){
     const status=document.getElementById('onlineGameStatus'),board=document.getElementById('onlineGameBoard'),start=document.getElementById('startOnlineGame'),roll=document.getElementById('rollOnlineGame');if(!status||!board||!activeRoom)return;
     const owner=activeRoom.ownerId===roomPeerId,game=activeRoom.game||'ludo',state=activeRoom.gameState;const chooser=document.getElementById('roomGameActive');if(chooser){chooser.value=game;chooser.disabled=!owner||state?.status==='playing';}
@@ -394,7 +415,7 @@ window.WABAM_GAME = 'all';
     if(game==='chess'){
       start.disabled=!owner||state?.status==='playing';roll.disabled=true;
       if(!state){board.append(el('p',{class:'muted'},'صاحب الغرفة يبدأ المباراة بعد دخول لاعبين اثنين.'));return;}
-      const me=state.players.find(p=>p.peerId===roomPeerId),myTurn=me&&me.color===state.turn;
+      const me=state.players.find(p=>p.peerId===roomPeerId),myTurn=me&&me.color===state.turn&&roomRole==='player';
       status.textContent=state.status==='finished'?'انتهت المباراة — الفائز: '+(state.players.find(p=>p.peerId===state.winnerId)?.name||''):('الدور: '+(state.turn==='white'?'الأبيض':'الأسود')+(myTurn?' — دورك':' — انتظر الخصم'));
       const names=el('p',{class:'muted'},'الأبيض: '+state.players[0].name+'  •  الأسود: '+state.players[1].name);
       board.append(names);
@@ -407,12 +428,20 @@ window.WABAM_GAME = 'all';
           const pos=r*8+c;
           if(selected===null){if(piece!=='.'&&((piece===piece.toUpperCase())===(state.turn==='white')))onlineChessSelected=pos;return renderOnlineGame();}
           if(selected===pos){onlineChessSelected=null;return renderOnlineGame();}
+          const legalTargets=onlineChessTargets(state.board,selected);
+          if(!legalTargets.includes(pos)){
+            if(piece!=='.'&&((piece===piece.toUpperCase())===(state.turn==='white')))onlineChessSelected=pos;
+            else onlineChessSelected=null;
+            return renderOnlineGame();
+          }
           try{const result=await roomApi('/api/rooms/'+activeRoom.code+'/game',{peerId:roomPeerId,action:'move',from:selected,to:pos});onlineChessSelected=null;activeRoom.gameState=result.gameState;renderOnlineGame();}
           catch(error){roomNotice.textContent=error.message;onlineChessSelected=null;renderOnlineGame();}
         });
         cell.className='online-chess-square '+(((r+c)%2)?'dark':'light');
         if(piece!=='.')cell.classList.add(piece===piece.toUpperCase()?'white-piece':'black-piece');
         if(selected===r*8+c)cell.classList.add('selected');
+        const legalTargets=selected!==null&&myTurn?onlineChessTargets(state.board,selected):[];
+        if(legalTargets.includes(r*8+c)){cell.classList.add('legal-target');if(piece!=='.')cell.classList.add('capture-target');}
         cell.disabled=!navigator.onLine||!myTurn||state.status!=='playing';
         wrap.append(cell);
       }));
