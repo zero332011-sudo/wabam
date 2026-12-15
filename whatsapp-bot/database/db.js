@@ -56,8 +56,17 @@ function normalize(data = {}) {
 
 export function reloadDB() { cache = null; return getDB(); }
 
+const backupFile = file + '.bak';
+
+function writeAtomic(target, value) {
+  const tmp = target + '.tmp';
+  fs.writeFileSync(tmp, JSON.stringify(value, null, 2));
+  fs.renameSync(tmp, target);
+}
+
 export function getDB() {
   if (cache) return cache;
+  let primaryError = null;
   try {
     const stored = JSON.parse(fs.readFileSync(file, 'utf8'));
     cache = normalize(stored);
@@ -65,20 +74,50 @@ export function getDB() {
       .some(key => Object.prototype.hasOwnProperty.call(stored, key)) ||
       Object.values(stored.mediaCache || {}).some(record => record?.kind === 'sticker');
     if (cache.schemaVersion !== Number(stored.schemaVersion || 1) || hasLegacyStickerData) {
-      fs.writeFileSync(file, JSON.stringify(cache, null, 2));
+      writeAtomic(file, cache);
     }
+    return cache;
   } catch (error) {
-    console.error('تعذر قراءة قاعدة البيانات، سيتم استخدام بيانات افتراضية:', error);
-    cache = defaults();
+    primaryError = error;
   }
-  return cache;
+
+  // Never replace an unreadable database with empty defaults: that can erase
+  // every member, rank, wallet, group setting and game record on the next save.
+  try {
+    const backup = JSON.parse(fs.readFileSync(backupFile, 'utf8'));
+    cache = normalize(backup);
+    console.error('تم استرجاع قاعدة بيانات WABAM من النسخة الاحتياطية:', primaryError?.message || primaryError);
+    writeAtomic(file, cache);
+    return cache;
+  } catch (backupError) {
+    if (primaryError?.code === 'ENOENT' && backupError?.code === 'ENOENT') {
+      cache = defaults();
+      writeAtomic(file, cache);
+      return cache;
+    }
+    throw new Error('قاعدة بيانات WABAM أو نسختها الاحتياطية غير قابلة للقراءة؛ أوقفت الحفظ لحماية البيانات. السبب: ' +
+      (primaryError?.message || primaryError) + ' | النسخة الاحتياطية: ' + (backupError?.message || backupError));
+  }
 }
 
 export function saveDB(data) {
-  cache = normalize(data);
-  const tmp = file + '.tmp';
-  fs.writeFileSync(tmp, JSON.stringify(cache, null, 2));
-  fs.renameSync(tmp, file);
+  const next = normalize(data);
+  // Refresh the backup only from a valid existing database.
+  try {
+    const current = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (current && typeof current === 'object' && !Array.isArray(current)) {
+      const tempBackup = backupFile + '.tmp';
+      fs.writeFileSync(tempBackup, JSON.stringify(current, null, 2));
+      fs.renameSync(tempBackup, backupFile);
+    }
+  } catch (error) {
+    if (error?.code !== 'ENOENT') {
+      console.error('تعذر تحديث النسخة الاحتياطية؛ تم إيقاف الحفظ لحماية قاعدة البيانات:', error?.message || error);
+      throw error;
+    }
+  }
+  writeAtomic(file, next);
+  cache = next;
 }
 
 function numberOf(jid) {

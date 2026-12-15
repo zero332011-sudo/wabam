@@ -571,7 +571,7 @@ async function handleAdminInput(ctx, value) {
       store.codes = { [code]: { createdAt: Date.now(), usedBy: null, usedAt: null } };
       writeInstallCodes(store);
       pendingInput.delete(ctx.from.id);
-      return ctx.reply('✅ تم حفظ كلمة سر .تنصيب التي اخترتها.\n🔑 كلمة السر: ' + code + '\n📌 تلغي كلمة السر السابقة وتُستخدم مرة واحدة فقط.', { reply_markup: whatsappKeyboard() });
+      return ctx.reply('✅ تم حفظ كلمة سر .تنصيب التي اخترتها.\n🔑 كلمة السر:\n<pre><code>' + code + '</code></pre>\n📌 تلغي كلمة السر السابقة وتُستخدم مرة واحدة فقط.', { parse_mode: 'HTML', reply_markup: whatsappKeyboard() });
     }
     const store = readInfoAccess();
     store.codes = { [code]: { createdAt: Date.now(), usedBy: null } };

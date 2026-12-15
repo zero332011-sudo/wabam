@@ -13,7 +13,7 @@ const GAME_ROWS = [
   { title: '🎲 لودو', description: 'سباق نرد حتى 4 لاعبين', id: '.لودو' },
   { title: '🕵️ بكاسا', description: 'جاسوس وكلمة سرية وتصويت', id: '.بكاسا' },
   { title: '🃏 المبارزة', description: 'بطاقات وأدوار ونقاط حياة', id: '.يوغي' },
-  { title: '🧩 خمن شخصية', description: 'جولات تخمين شخصيات الأنمي', id: '.خمن' }
+  { title: '🔥 لعبة لهب', description: 'جولات تخمين شخصيات الأنمي والقلوب النارية', id: '.لهب' }
 ];
 
 function getMentionedPlayers(m) {
@@ -69,7 +69,7 @@ export async function gamesCommand(sock, m, text) {
   if (cmd === '.لودو') return startLudo(sock, m, targets);
   if (cmd === '.يوغي' || cmd === '.مبارزة') return startDuel(sock, m, opponent);
   if (cmd === '.تصويت' || cmd === '.كلمه') return false;
-  if (cmd === '.خمن') return startGuess(sock, m, targets);
+  if (cmd === '.لهب' || cmd === '.خمن') return startGuess(sock, m, targets);
 
   if (cmd === '.نهاء' || cmd === '.انهاء') {
     const results = [
