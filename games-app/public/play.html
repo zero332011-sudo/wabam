@@ -122,7 +122,7 @@ body:not(.authenticated) main>header,body:not(.authenticated) #roomPanel,body:no
     <h3>👥 أعضاء الغرفة</h3>
     <div id="roomMembers" class="room-members"></div>
     <section id="onlineGame" class="tournament">
-      <h3>🎲 اللعبة المشتركة</h3><p id="onlineGameStatus" class="muted">صاحب الغرفة يختار اللعبة ثم يبدأها.</p><div id="onlineGameBoard"></div>
+      <h3>🎲 اللعبة المشتركة</h3><label class="room-role">اختيار اللعبة <select id="roomGameActive"><option value="ludo">🎲 لودو (حتى 4 لاعبين)</option><option value="chess">♟️ الشطرنج</option><option value="xo">⭕ إكس أو</option></select></label><p id="onlineGameStatus" class="muted">صاحب الغرفة يختار اللعبة ثم يبدأها.</p><div id="onlineGameBoard"></div>
       <div class="row"><button id="startOnlineGame" class="primary">▶️ بدء اللعبة</button><button id="rollOnlineGame">🎲 رمي النرد</button></div>
     </section>
     <section class="tournament">
@@ -380,10 +380,10 @@ window.WABAM_GAME = 'all';
       if(description.type==='offer'){await pc.setLocalDescription();await sendRoomSignal(event.from,'description',pc.localDescription);}
     }catch(error){console.warn('Voice description:',error.message);}
   }
-  async function updateRoomGame(action){if(!activeRoom)return;try{const result=await roomApi('/api/rooms/'+activeRoom.code+'/game',{peerId:roomPeerId,action,game:document.getElementById('roomGameSelect')?.value});activeRoom.game=result.game;activeRoom.gameState=result.gameState;renderOnlineGame();}catch(error){roomNotice.textContent=error.message;}}
+  async function updateRoomGame(action){if(!activeRoom)return;try{const result=await roomApi('/api/rooms/'+activeRoom.code+'/game',{peerId:roomPeerId,action,game:document.getElementById('roomGameActive')?.value});activeRoom.game=result.game;activeRoom.gameState=result.gameState;renderOnlineGame();}catch(error){roomNotice.textContent=error.message;}}
   function renderOnlineGame(){
     const status=document.getElementById('onlineGameStatus'),board=document.getElementById('onlineGameBoard'),start=document.getElementById('startOnlineGame'),roll=document.getElementById('rollOnlineGame');if(!status||!board||!activeRoom)return;
-    const owner=activeRoom.ownerId===roomPeerId,game=activeRoom.game||'ludo',state=activeRoom.gameState;const chooser=document.getElementById('roomGameSelect');if(chooser){chooser.value=game;chooser.disabled=!owner||state?.status==='playing';}
+    const owner=activeRoom.ownerId===roomPeerId,game=activeRoom.game||'ludo',state=activeRoom.gameState;const chooser=document.getElementById('roomGameActive');if(chooser){chooser.value=game;chooser.disabled=!owner||state?.status==='playing';}
     status.textContent='اللعبة المختارة: '+(game==='ludo'?'لودو':game==='chess'?'الشطرنج':'إكس أو');board.replaceChildren();
     if(game!=='ludo'){board.append(el('p',{class:'muted'},'اختيار هذه اللعبة محفوظ للغرفة، لكن المزامنة الجماعية متاحة حاليًا للودو فقط.'));start.disabled=true;roll.disabled=true;return;}
     start.disabled=!owner||state?.status==='playing';roll.disabled=!state||state.status!=='playing'||state.players[state.turnIndex]?.peerId!==roomPeerId||state.dice===6;
@@ -393,7 +393,7 @@ window.WABAM_GAME = 'all';
     status.textContent=state.status==='playing'?'الدور: '+state.players[state.turnIndex].name:'انتهت المباراة.';
   }
   document.getElementById('startOnlineGame').onclick=()=>updateRoomGame('start');document.getElementById('rollOnlineGame').onclick=()=>updateRoomGame('roll');
-  document.getElementById('roomGameSelect').addEventListener('change',()=>{if(activeRoom&&activeRoom.ownerId===roomPeerId)updateRoomGame('select');});
+  document.getElementById('roomGameActive').addEventListener('change',()=>{if(activeRoom&&activeRoom.ownerId===roomPeerId)updateRoomGame('select');});
 
   function renderTournament(){
     tournamentState.replaceChildren();
