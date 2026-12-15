@@ -226,7 +226,7 @@ const server = http.createServer(async (req, res) => {
       const password = typeof body.password === 'string' ? body.password : '';
       const normalized = normalizeAccountName(name);
       const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
-      if (name.length < 2 || name.length > 32 || /[\u0000-\u001f<>]/.test(rawName)) return sendJson(res, 400, { ok: false, error: 'الاسم يجب أن يكون من حرفين إلى 32 حرفًا.' });
+      if (rawName.length < 2 || rawName.length > 32 || /[\u0000-\u001f<>]/.test(rawName)) return sendJson(res, 400, { ok: false, error: 'الاسم يجب أن يكون من حرفين إلى 32 حرفًا.' });
       if (password.length < 8 || password.length > 128) return sendJson(res, 400, { ok: false, error: 'كلمة السر يجب أن تكون من 8 إلى 128 حرفًا.' });
       if (authRateLimited(ip + ':' + normalized)) return sendJson(res, 429, { ok: false, error: 'محاولات كثيرة. انتظر 15 دقيقة ثم حاول مجددًا.' });
       if (url.pathname.endsWith('/register')) {
