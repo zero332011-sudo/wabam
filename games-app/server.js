@@ -453,7 +453,6 @@ const server = http.createServer(async (req, res) => {
           if (room.game !== 'ludo' || !game || game.status !== 'playing') return sendJson(res, 409, { ok: false, error: 'ابدأ مباراة لودو أولًا.' });
           const player = game.players[game.turnIndex];
           if (!player || player.peerId !== body.peerId) return sendJson(res, 403, { ok: false, error: 'ليس دورك الآن.' });
-          if (game.dice === 6) return sendJson(res, 409, { ok: false, error: 'حرّك القطعة أولًا قبل الرمية التالية.' });
           const dice = crypto.randomInt(1, 7); game.dice = dice;
           if (player.position < 0) { if (dice === 6) player.position = 0; }
           else player.position = Math.min(57, player.position + dice);
