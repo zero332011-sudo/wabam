@@ -53,7 +53,7 @@ body:not(.authenticated) main>header,body:not(.authenticated) #roomPanel,body:no
 .ygo-card{background:#101a2b;border:1px solid #52617b;border-radius:12px;padding:8px;min-width:0}
 .ygo-card img{width:100%;max-height:220px;object-fit:contain}.ygo-card b{display:block;margin:5px 0}
 .ludo-board{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));aspect-ratio:1;width:min(100%,520px);margin:12px auto;border:3px solid #d8c78c;background:#f2f0df;gap:1px}
-.ludo-cell{background:#f8f7ef;display:grid;place-items:center;min-width:0;min-height:0;color:#172033;font-size:clamp(7px,2vw,15px);padding:0;border:0;border-radius:0}
+.ludo-cell{background:#f8f7ef;display:grid;place-items:center;min-width:0;min-height:0;color:#172033;font-size:clamp(7px,2vw,15px);padding:0;border:0;border-radius:0}.online-chess-board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));width:min(100%,420px);aspect-ratio:1;margin:12px auto;border:2px solid #d8c78c;gap:0;direction:ltr}.online-chess-square{aspect-ratio:1;min-width:0;min-height:0;padding:0;border:0;border-radius:0;font-size:clamp(22px,7vw,42px);display:grid;place-items:center}.online-chess-square.light{background:#f0d9b5;color:#171717}.online-chess-square.dark{background:#b58863;color:#171717}.online-chess-square.black-piece{color:#111;text-shadow:0 1px 1px #fff}.online-chess-square.white-piece{color:#fff;text-shadow:0 1px 2px #111}.online-chess-square.selected{outline:3px solid #facc15;outline-offset:-3px;z-index:1}
 .ludo-red{background:#f1a5a5}.ludo-blue{background:#9ec8f0}.ludo-green{background:#a9dcae}.ludo-yellow{background:#f2df91}.ludo-center{background:conic-gradient(#e85d5d 0 25%,#4d92d5 0 50%,#63b96d 0 75%,#e6c34e 0)}
 @media(max-width:430px){.card-results{grid-template-columns:1fr}}
 .game-frame{display:block;width:100%;height:min(76vh,760px);border:1px solid #52617b;border-radius:14px;background:#101522}
@@ -385,7 +385,35 @@ window.WABAM_GAME = 'all';
     const status=document.getElementById('onlineGameStatus'),board=document.getElementById('onlineGameBoard'),start=document.getElementById('startOnlineGame'),roll=document.getElementById('rollOnlineGame');if(!status||!board||!activeRoom)return;
     const owner=activeRoom.ownerId===roomPeerId,game=activeRoom.game||'ludo',state=activeRoom.gameState;const chooser=document.getElementById('roomGameActive');if(chooser){chooser.value=game;chooser.disabled=!owner||state?.status==='playing';}
     status.textContent='اللعبة المختارة: '+(game==='ludo'?'لودو':game==='chess'?'الشطرنج':'إكس أو');board.replaceChildren();
-    if(game!=='ludo'){board.append(el('p',{class:'muted'},'اختيار هذه اللعبة محفوظ للغرفة، لكن المزامنة الجماعية متاحة حاليًا للودو فقط.'));start.disabled=true;roll.disabled=true;return;}
+    if(game==='chess'){
+      start.disabled=!owner||state?.status==='playing';roll.disabled=true;
+      if(!state){board.append(el('p',{class:'muted'},'صاحب الغرفة يبدأ المباراة بعد دخول لاعبين اثنين.'));return;}
+      const me=state.players.find(p=>p.peerId===roomPeerId),myTurn=me&&me.color===state.turn;
+      status.textContent=state.status==='finished'?'انتهت المباراة — الفائز: '+(state.players.find(p=>p.peerId===state.winnerId)?.name||''):('الدور: '+(state.turn==='white'?'الأبيض':'الأسود')+(myTurn?' — دورك':' — انتظر الخصم'));
+      const names=el('p',{class:'muted'},'الأبيض: '+state.players[0].name+'  •  الأسود: '+state.players[1].name);
+      board.append(names);
+      const wrap=el('div',{class:'online-chess-board'});
+      const glyphs={r:'♜',n:'♞',b:'♝',q:'♛',k:'♚',p:'♟',R:'♖',N:'♘',B:'♗',Q:'♕',K:'♔',P:'♙'};
+      let selected=null;
+      state.board.forEach((row,r)=>[...row].forEach((piece,c)=>{
+        const cell=button(piece==='.'?'':glyphs[piece],async()=>{
+          if(!myTurn||state.status!=='playing')return;
+          const pos=r*8+c;
+          if(selected===null){if(piece!=='.'&&((piece===piece.toUpperCase())===(state.turn==='white')))selected=pos;return renderOnlineGame();}
+          if(selected===pos){selected=null;return renderOnlineGame();}
+          try{const result=await roomApi('/api/rooms/'+activeRoom.code+'/game',{peerId:roomPeerId,action:'move',from:selected,to:pos});activeRoom.gameState=result.gameState;renderOnlineGame();}
+          catch(error){roomNotice.textContent=error.message;selected=null;}
+        });
+        cell.className='online-chess-square '+(((r+c)%2)?'dark':'light');
+        if(piece!=='.')cell.classList.add(piece===piece.toUpperCase()?'white-piece':'black-piece');
+        if(selected===r*8+c)cell.classList.add('selected');
+        cell.disabled=!myTurn||state.status!=='playing';
+        wrap.append(cell);
+      }));
+      board.append(wrap);
+      return;
+    }
+    if(game!=='ludo'){board.append(el('p',{class:'muted'},'هذه اللعبة الجماعية غير مفعلة بعد.'));start.disabled=true;roll.disabled=true;return;}
     start.disabled=!owner||state?.status==='playing';roll.disabled=!state||state.status!=='playing'||state.players[state.turnIndex]?.peerId!==roomPeerId||state.dice===6;
     if(!state){board.append(el('p',{class:'muted'},'في انتظار بدء لودو. أربعة لاعبين كحد أقصى؛ والباقون يشاهدون.'));return;}
     state.players.forEach((p,i)=>board.append(el('div',{class:'trackrow'},(i===state.turnIndex?'➡️ ':'')+p.color+' — '+p.name+' — '+(p.position<0?'في القاعدة':p.position+'/57')+(p.peerId===roomPeerId?' (أنت)':''))));
