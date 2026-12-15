@@ -57,6 +57,7 @@ body:not(.authenticated) main>header,body:not(.authenticated) #roomPanel,body:no
 .ludo-red{background:#f1a5a5}.ludo-blue{background:#9ec8f0}.ludo-green{background:#a9dcae}.ludo-yellow{background:#f2df91}.ludo-center{background:conic-gradient(#e85d5d 0 25%,#4d92d5 0 50%,#63b96d 0 75%,#e6c34e 0)}
 .quran-player{padding:12px;border:1px solid #52617b;border-radius:14px;background:#101a2b;margin:12px 0}
 .quran-player audio{width:100%;margin-top:10px}
+.quran-player.persistent-audio{position:fixed;z-index:50;bottom:8px;left:8px;right:8px;width:min(680px,calc(100% - 16px));margin:0 auto;background:#17243a;box-shadow:0 8px 35px #000b;max-height:40vh;overflow:auto}
 @media(max-width:430px){.card-results{grid-template-columns:1fr}}
 .game-frame{display:block;width:100%;height:min(76vh,760px);border:1px solid #52617b;border-radius:14px;background:#101522}
 @media(max-width:390px){.grid{grid-template-columns:1fr}.room-tools{grid-template-columns:1fr}}
@@ -225,6 +226,8 @@ window.WABAM_GAME = 'all';
     const b=el('button',{class:primary?'primary':''},label);b.addEventListener('click',fn);return b;
   }
   function show(id){
+    const persistentPlayer=document.querySelector('.quran-player.persistent-audio');
+    if(persistentPlayer&&id==='quran')area.append(persistentPlayer);
     current=id;state={};home.classList.add('hidden');panel.classList.remove('hidden');
     title.textContent=games[id]?.title||'WABAM Games';area.replaceChildren();actions.replaceChildren();
     if(games[id])games[id].start();
@@ -579,7 +582,7 @@ window.WABAM_GAME = 'all';
     const status=el('p',{class:'muted'},'تحميل قائمة السور والقراء...');area.append(status);
     const surahSelect=el('select',{}),reciterSelect=el('select',{});
     area.append(el('label',{},'السورة'),surahSelect,el('label',{},'القارئ'),reciterSelect);
-    const player=el('div',{class:'quran-player'});area.append(player);
+    const player=el('div',{class:'quran-player persistent-audio'});document.body.append(player);
     const audio=el('audio',{controls:'',preload:'none'});player.append(audio);
     const prayerNotice=el('p',{class:'muted'},'مواقيت الصلاة اختيارية. فعّلها للسماح للموقع بمعرفة وقت الأذان وإيقاف التلاوة مؤقتًا.');
     player.append(prayerNotice);
@@ -664,7 +667,7 @@ window.WABAM_GAME = 'all';
         const next=candidates.filter(item=>item.time.getTime()>now).sort((a,b)=>a.time-b.time)[0];
         if(next){
           prayerTimer=setTimeout(()=>pauseForPrayer(next.name),next.time.getTime()-now);
-          prayerNotice.textContent='🕌 تم تفعيل مواقيت الصلاة. التلاوة ستتوقف عند الأذان لمدة ٥ دقائق ثم يمكن استكمالها.';
+          prayerNotice.textContent='🕌 تم تفعيل مواقيت الصلاة. التلاوة ستتوقف عند الأذان، ويعمل ملف الأذان ثم تستكمل من نفس الموضع.';
         }else{
           prayerTimer=setTimeout(loadPrayerTimes,60*1000);
         }
@@ -700,8 +703,11 @@ window.WABAM_GAME = 'all';
     try{
       const [surahs,reciters]=await Promise.all([fetch('/api/quran/surahs').then(r=>r.json()),fetch('/api/quran/reciters').then(r=>r.json())]);
       (surahs.data||[]).forEach(s=>surahSelect.append(el('option',{value:s.number},s.number+'. '+s.name)));
-      (reciters.data||[]).forEach(r=>reciterSelect.append(el('option',{value:r.code},r.name)));
-      status.textContent='اختر سورة وقارئًا ثم اضغط تشغيل. يمكنك تغيير القارئ في أي وقت.';
+      const allReciters=reciters.data||[];
+      const preferred=allReciters.filter(r=>/منشاوي|المنشاوي|طبلاوي|الطبلاوي|عبد الباسط|السديس|الشريم|ماهر المعيقلي|العفاسي|الحصري|محمد صديق/i.test(r.name||''));
+      const ordered=[...preferred,...allReciters.filter(r=>!preferred.includes(r))];
+      ordered.forEach(r=>reciterSelect.append(el('option',{value:r.code},r.name)));
+      status.textContent='اختر سورة وقارئًا ثم اضغط تشغيل. المنشاوي والطبلاوي وغيرهما يظهرون في مقدمة قائمة القراء عند توفرهم.';
     }catch(error){status.textContent='تعذر تحميل قائمة القرآن: '+error.message;}
   }
   async function yugioh(){
