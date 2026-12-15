@@ -65,14 +65,14 @@ function validPeerId(value) { return typeof value === 'string' && /^[a-zA-Z0-9_-
 function roomSnapshot(room) {
   return { code: room.code, ownerId: room.ownerId, createdAt: room.createdAt,
     members: [...room.members.values()].map(({ peerId, name, online, joinedAt }) => ({ peerId, name, online, joinedAt })),
-    messages: room.messages.slice(-MAX_ROOM_MESSAGES) };
+    messages: room.messages.slice(-MAX_ROOM_MESSAGES), match: room.match || null };
 }
 function persistRooms() {
   fs.mkdirSync(path.dirname(roomsFile), { recursive: true });
   const data = [...rooms.values()].map(room => ({
     code: room.code, ownerId: room.ownerId, createdAt: room.createdAt, updatedAt: room.updatedAt,
     members: [...room.members.values()].map(({ peerId, name, joinedAt }) => ({ peerId, name, joinedAt, online: false })),
-    messages: room.messages.slice(-MAX_ROOM_MESSAGES)
+    messages: room.messages.slice(-MAX_ROOM_MESSAGES), match: room.match || null
   }));
   const temp = roomsFile + '.tmp';
   fs.writeFileSync(temp, JSON.stringify(data));
@@ -85,7 +85,7 @@ function loadRooms() {
     for (const saved of data) {
       if (!/^[A-HJ-NP-Z2-9]{6}$/.test(saved?.code || '')) continue;
       const room = { code: saved.code, ownerId: saved.ownerId || '', createdAt: saved.createdAt || new Date().toISOString(),
-        updatedAt: Number(saved.updatedAt) || Date.now(), members: new Map(), messages: Array.isArray(saved.messages) ? saved.messages.slice(-MAX_ROOM_MESSAGES) : [], clients: new Set() };
+        updatedAt: Number(saved.updatedAt) || Date.now(), members: new Map(), messages: Array.isArray(saved.messages) ? saved.messages.slice(-MAX_ROOM_MESSAGES) : [], match: saved.match || null, clients: new Set() };
       for (const member of saved.members || []) if (validPeerId(member.peerId)) room.members.set(member.peerId, { ...member, online: false });
       rooms.set(room.code, room);
     }
@@ -150,7 +150,7 @@ const server = http.createServer(async (req, res) => {
     } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message }); }
   }
 
-  const roomMatch = url.pathname.match(/^\/api\/rooms\/([A-HJ-NP-Z2-9]{6})(?:\/(events|join|messages|signal|leave|close))?$/);
+  const roomMatch = url.pathname.match(/^\/api\/rooms\/([A-HJ-NP-Z2-9]{6})(?:\/(events|join|messages|signal|leave|close|match))?$/);
   if (roomMatch) {
     const code = roomMatch[1], action = roomMatch[2] || 'state', room = findRoom(code);
     if (!room) return sendJson(res, 404, { ok: false, error: 'الغرفة غير موجودة أو انتهت صلاحيتها.' });
@@ -184,6 +184,31 @@ const server = http.createServer(async (req, res) => {
         if (member && !anotherTabIsConnected) { member.online = false; touch(room); persistRooms(); emitPresence(room); }
       });
       return;
+    }
+
+    if (action === 'match' && (req.method === 'POST' || req.method === 'GET')) {
+      try {
+        if (req.method === 'GET') return sendJson(res, 200, { ok: true, match: room.match || null });
+        const body = await readBody(req);
+        if (!room.members.has(body.peerId) || !room.members.get(body.peerId).online) return sendJson(res, 403, { ok: false, error: 'انضم للغرفة أولاً.' });
+        if (body.action === 'start') {
+          if (body.peerId !== room.ownerId) return sendJson(res, 403, { ok: false, error: 'صاحب الغرفة فقط يستطيع بدء البطولة.' });
+          const players = [...room.members.values()].filter(member => member.online).map(member => member.peerId);
+          if (players.length < 2) return sendJson(res, 400, { ok: false, error: 'تحتاج الغرفة إلى لاعبين على الأقل.' });
+          for (let i = players.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [players[i], players[j]] = [players[j], players[i]]; }
+          room.match = { status: 'playing', current: players.slice(0, 2), queue: players.slice(2), history: [], round: 1, championId: null };
+        } else if (body.action === 'winner') {
+          if (body.peerId !== room.ownerId) return sendJson(res, 403, { ok: false, error: 'صاحب الغرفة فقط يستطيع تسجيل الفائز.' });
+          const match = room.match;
+          if (!match || match.status !== 'playing' || !match.current?.includes(body.winnerId)) return sendJson(res, 409, { ok: false, error: 'لا توجد مواجهة نشطة بهذا اللاعب.' });
+          const loserId = match.current.find(id => id !== body.winnerId);
+          match.history.push({ winnerId: body.winnerId, loserId, round: match.round });
+          if (match.queue.length) { match.current = [body.winnerId, match.queue.shift()]; match.round += 1; }
+          else { match.current = []; match.status = 'finished'; match.championId = body.winnerId; }
+        } else return sendJson(res, 400, { ok: false, error: 'إجراء بطولة غير صالح.' });
+        touch(room); persistRooms(); emit(room, { type: 'tournament', match: room.match });
+        return sendJson(res, 200, { ok: true, match: room.match });
+      } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message }); }
     }
 
     if (action === 'messages' && req.method === 'POST') {
