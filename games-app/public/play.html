@@ -189,7 +189,7 @@ window.WABAM_GAME = 'all';
   function enterGames(name, role='player'){
     const clean=String(name||'').trim();
     if(clean.length<2){authMessage.textContent='اكتب اسمًا من حرفين على الأقل.';return;}
-    roomNameInput.value=clean;
+    roomNameInput.value=clean;authPassword.value='';authPassword.type='password';document.getElementById('passwordEye').textContent='◉';
     document.body.classList.add('authenticated');
     authPanel.classList.add('hidden');
     document.getElementById('status').textContent=role==='developer'?'تم تسجيل الدخول بحساب المطور — '+clean:'مرحبًا '+clean+' — جاهز للعب.';
