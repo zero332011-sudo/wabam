@@ -169,6 +169,7 @@ const server = http.createServer(async (req, res) => {
     const peerId = url.searchParams.get('peerId') || '';
     if (action === 'events' && req.method === 'GET') {
       if (!validPeerId(peerId) || !room.members.has(peerId)) return sendJson(res, 403, { ok: false, error: 'انضم للغرفة أولاً.' });
+      room.members.get(peerId).online = true; touch(room); persistRooms();
       res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache, no-transform', connection: 'keep-alive', 'x-accel-buffering': 'no' });
       res.write('retry: 2500\n\n');
       const client = { peerId, res }; room.clients.add(client);
@@ -177,7 +178,8 @@ const server = http.createServer(async (req, res) => {
       res.on('close', () => {
         clearInterval(heartbeat); room.clients.delete(client);
         const member = room.members.get(peerId);
-        if (member) { member.online = false; touch(room); persistRooms(); emitPresence(room); }
+        const anotherTabIsConnected = [...room.clients].some(item => item.peerId === peerId);
+        if (member && !anotherTabIsConnected) { member.online = false; touch(room); persistRooms(); emitPresence(room); }
       });
       return;
     }
