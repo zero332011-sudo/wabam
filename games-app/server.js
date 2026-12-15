@@ -122,11 +122,62 @@ function cleanupRooms() {
 }
 loadRooms();
 
-const mimeTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp' };
+const mimeTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.mp3': 'audio/mpeg' };
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', 'http://' + (req.headers.host || 'localhost'));
   if (url.pathname === '/health') return sendJson(res, 200, { ok: true, service: 'wabam-games', rooms: rooms.size });
+
+  if (url.pathname === '/api/guess-images' && req.method === 'GET') {
+    const imageDir = path.resolve(root, '..', 'whatsapp-bot', 'anime', 'images');
+    try {
+      const files = fs.readdirSync(imageDir).filter(name => /\.(jpe?g|png|webp)$/i.test(name));
+      return sendJson(res, 200, { ok: true, images: files.map(name => ({ file: name, name: name.replace(/\.[^.]+$/, '') })) });
+    } catch (error) { return sendJson(res, 500, { ok: false, error: 'تعذر قراءة مجلد صور لعبة خمن.' }); }
+  }
+  const guessImage = url.pathname.match(/^\/api\/guess-images\/([^/]+)$/);
+  if (guessImage && req.method === 'GET') {
+    let name;
+    try { name = decodeURIComponent(guessImage[1]); } catch { return sendJson(res, 400, { ok: false }); }
+    if (path.basename(name) !== name || !/\.(jpe?g|png|webp)$/i.test(name)) return sendJson(res, 400, { ok: false });
+    const image = path.resolve(root, '..', 'whatsapp-bot', 'anime', 'images', name);
+    if (!image.startsWith(path.resolve(root, '..', 'whatsapp-bot', 'anime', 'images') + path.sep)) return sendJson(res, 403, { ok: false });
+    return fs.readFile(image, (error, data) => {
+      if (error) return sendJson(res, 404, { ok: false });
+      const ext = path.extname(image).toLowerCase();
+      res.writeHead(200, { 'content-type': ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg', 'cache-control': 'public, max-age=3600' });
+      res.end(data);
+    });
+  }
+  if (url.pathname.startsWith('/api/quran/') && req.method === 'GET') {
+    const route = url.pathname.slice('/api/quran/'.length);
+    const allowed = new Set(['surahs', 'reciters', 'recitations']);
+    let upstream;
+    if (allowed.has(route)) upstream = 'https://api.mp3quran.net/v4/' + route + url.search;
+    else {
+      const match = route.match(/^recitations\/([a-z0-9\-/]+)\/surahs$/i);
+      if (!match) return sendJson(res, 404, { ok: false, error: 'مسار قرآن غير معروف.' });
+      upstream = 'https://api.mp3quran.net/v4/recitations/' + match[1] + '/surahs' + url.search;
+    }
+    try {
+      const response = await fetch(upstream, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(12000) });
+      const data = await response.json();
+      if (!response.ok) return sendJson(res, 502, { ok: false, error: 'تعذر تحميل بيانات التلاوات حاليًا.' });
+      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=3600' });
+      return res.end(JSON.stringify(data));
+    } catch { return sendJson(res, 502, { ok: false, error: 'خدمة القرآن غير متاحة مؤقتًا.' }); }
+  }
+  if (url.pathname === '/api/yugioh/cards' && req.method === 'GET') {
+    const query = String(url.searchParams.get('q') || '').trim().slice(0, 80);
+    if (query.length < 2) return sendJson(res, 400, { ok: false, error: 'اكتب اسم بطاقة من حرفين على الأقل.' });
+    try {
+      const upstream = 'https://db.ygoprodeck.com/api/v7/cardinfo.php?fname=' + encodeURIComponent(query) + '&num=24&offset=0';
+      const response = await fetch(upstream, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
+      const data = await response.json();
+      if (!response.ok || data.error) return sendJson(res, 200, { ok: true, cards: [] });
+      return sendJson(res, 200, { ok: true, cards: (data.data || []).slice(0, 24).map(card => ({ id: card.id, name: card.name, type: card.type, desc: card.desc, atk: card.atk, def: card.def, level: card.level, race: card.race, attribute: card.attribute, image: card.card_images?.[0]?.image_url })) });
+    } catch { return sendJson(res, 502, { ok: false, error: 'قاعدة بيانات البطاقات غير متاحة مؤقتًا.' }); }
+  }
 
   if (url.pathname === '/api/session' && req.method === 'POST') {
     try {
