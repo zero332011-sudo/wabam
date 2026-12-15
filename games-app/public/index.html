@@ -50,7 +50,7 @@ input{width:100%;padding:12px;border:1px solid #52617b;border-radius:12px;backgr
 (()=>{
 const $=id=>document.getElementById(id),panel=$('authPanel'),content=$('siteContent'),choices=$('authChoices'),form=$('authForm'),name=$('authName'),password=$('authPassword'),message=$('authMessage');
 let mode='login',currentUser=null;
-function showSite(user,guest=false){currentUser=user||{name:'ضيف',role:'guest'};panel.classList.add('hidden');content.classList.remove('hidden');$('welcome').textContent='تم الدخول باسم '+currentUser.name+(guest?' — وضع ضيف':'');}
+function showSite(user,guest=false){currentUser=user||{name:'ضيف',role:'guest'};if(guest)sessionStorage.setItem('son_guest','1');else sessionStorage.removeItem('son_guest');panel.classList.add('hidden');content.classList.remove('hidden');$('welcome').textContent='تم الدخول باسم '+currentUser.name+(guest?' — وضع ضيف':'');}
 function choose(next){mode=next;choices.classList.add('hidden');form.classList.remove('hidden');message.textContent='';const dev=next==='developer',guest=next==='guest';$('nameLabel').classList.toggle('hidden',dev);name.classList.toggle('hidden',dev);name.required=!dev&&!guest;$('passwordField').classList.toggle('hidden',guest);password.required=!guest;$('authSubmit').textContent=guest?'دخول ضيف':next==='register'?'إنشاء الحساب':dev?'دخول المطور':'تسجيل الدخول';(dev?password:name).focus();}
 $('guestMode').onclick=()=>choose('guest');$('loginMode').onclick=()=>choose('login');$('registerMode').onclick=()=>choose('register');$('developerMode').onclick=()=>choose('developer');
 $('authBack').onclick=()=>{form.classList.add('hidden');choices.classList.remove('hidden');message.textContent='';name.classList.remove('hidden');$('nameLabel').classList.remove('hidden');};
