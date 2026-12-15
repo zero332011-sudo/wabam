@@ -14,6 +14,8 @@ const dataRoot = path.resolve(process.env.WABAM_DATA_DIR || process.env.DATA_DIR
 const roomsFile = path.join(dataRoot, 'games', 'rooms.json');
 const usersFile = path.join(dataRoot, 'games', 'users.json');
 const sessionsFile = path.join(dataRoot, 'games', 'sessions.json');
+const linksFile = path.join(dataRoot, 'games', 'links.json');
+let links = [];
 let users = {};
 const sessions = new Map();
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -71,6 +73,14 @@ function normalizeAccountName(value) { return safeName(value).toLocaleLowerCase(
 function loadUsers() {
   try { const saved = JSON.parse(fs.readFileSync(usersFile, 'utf8')); if (saved && typeof saved === 'object' && !Array.isArray(saved)) users = saved; }
   catch (error) { if (error.code !== 'ENOENT') console.error('Could not load game accounts:', error.message); }
+}
+function loadLinks() {
+  try { const saved = JSON.parse(fs.readFileSync(linksFile, 'utf8')); if (Array.isArray(saved)) links = saved.filter(item => item && typeof item.id === 'string' && typeof item.url === 'string').slice(0, 100); }
+  catch (error) { if (error.code !== 'ENOENT') console.error('Could not load developer links:', error.message); }
+}
+function persistLinks() {
+  fs.mkdirSync(path.dirname(linksFile), { recursive: true });
+  const temp = linksFile + '.tmp'; fs.writeFileSync(temp, JSON.stringify(links), { mode: 0o600 }); fs.renameSync(temp, linksFile);
 }
 function persistUsers() {
   fs.mkdirSync(path.dirname(usersFile), { recursive: true });
@@ -200,6 +210,7 @@ function cleanupRooms() {
 loadRooms();
 loadUsers();
 loadSessions();
+loadLinks();
 
 const mimeTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.mp3': 'audio/mpeg' };
 
@@ -330,6 +341,45 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/auth/logout' && req.method === 'POST') {
     clearSession(req, res);
     return sendJson(res, 200, { ok: true });
+  }
+
+  if (url.pathname === '/api/links' && req.method === 'GET') return sendJson(res, 200, { ok: true, links });
+  if (url.pathname === '/api/links' && req.method === 'POST') {
+    try {
+      const current = currentSession(req);
+      if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'إدارة الروابط متاحة لحساب المطور فقط.' });
+      const body = await readBody(req, 4_000);
+      const title = String(body.title || '').trim().replace(/[\u0000-\u001f<>]/g, '').slice(0, 48);
+      const author = String(body.author || '').trim().replace(/[\u0000-\u001f<>]/g, '').slice(0, 32);
+      let parsed; try { parsed = new URL(String(body.url || '').trim()); } catch {}
+      if (title.length < 2 || author.length < 2 || !parsed || !['https:', 'http:'].includes(parsed.protocol)) return sendJson(res, 400, { ok: false, error: 'أدخل اسمًا واسم مطور ورابط HTTP أو HTTPS صحيحًا.' });
+      const entry = { id: crypto.randomUUID(), title, author, url: parsed.href, createdAt: new Date().toISOString() };
+      links.unshift(entry); links = links.slice(0, 100); persistLinks();
+      return sendJson(res, 201, { ok: true, link: entry, links });
+    } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر حفظ الرابط.' }); }
+  }
+  if (url.pathname.startsWith('/api/links/') && req.method === 'PATCH') {
+    try {
+      const current = currentSession(req);
+      if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'إدارة الروابط متاحة لحساب المطور فقط.' });
+      const id = decodeURIComponent(url.pathname.slice('/api/links/'.length)), existing = links.find(item => item.id === id);
+      if (!existing) return sendJson(res, 404, { ok: false, error: 'الرابط غير موجود.' });
+      const body = await readBody(req, 4_000);
+      const title = String(body.title || '').trim().replace(/[\u0000-\u001f<>]/g, '').slice(0, 48);
+      const author = String(body.author || '').trim().replace(/[\u0000-\u001f<>]/g, '').slice(0, 32);
+      let parsed; try { parsed = new URL(String(body.url || '').trim()); } catch {}
+      if (title.length < 2 || author.length < 2 || !parsed || !['https:', 'http:'].includes(parsed.protocol)) return sendJson(res, 400, { ok: false, error: 'بيانات الرابط غير صحيحة.' });
+      Object.assign(existing, { title, author, url: parsed.href, updatedAt: new Date().toISOString() }); persistLinks();
+      return sendJson(res, 200, { ok: true, links });
+    } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر تعديل الرابط.' }); }
+  }
+  if (url.pathname.startsWith('/api/links/') && req.method === 'DELETE') {
+    const current = currentSession(req);
+    if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'إدارة الروابط متاحة لحساب المطور فقط.' });
+    const id = decodeURIComponent(url.pathname.slice('/api/links/'.length)), previousLength = links.length;
+    links = links.filter(item => item.id !== id);
+    if (links.length === previousLength) return sendJson(res, 404, { ok: false, error: 'الرابط غير موجود.' });
+    persistLinks(); return sendJson(res, 200, { ok: true, links });
   }
 
   if (url.pathname === '/api/session' && req.method === 'POST') {
