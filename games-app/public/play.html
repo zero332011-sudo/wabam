@@ -465,6 +465,7 @@ window.WABAM_GAME = 'all';
   document.getElementById('closeRoom').onclick=()=>exitRoom(true);
   document.getElementById('micToggle').onclick=async()=>{
     if(!activeRoom)return;
+    if(roomRole!=='player'){roomNotice.textContent='المشاهدون لا يمكنهم تشغيل الميكروفون.';return;}
     try{
       if(!localAudioStream){
         localAudioStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
@@ -472,7 +473,6 @@ window.WABAM_GAME = 'all';
           if(roomRole==="player"&&pc.__audioSender)await pc.__audioSender.replaceTrack(localAudioStream.getAudioTracks()[0]||null);
         }
       }
-      if(roomRole!=="player"){roomNotice.textContent="المشاهدون لا يمكنهم تشغيل الميكروفون.";return;}
       micEnabled=!micEnabled;localAudioStream.getAudioTracks().forEach(track=>track.enabled=micEnabled);
       document.getElementById('micToggle').textContent=micEnabled?'🔇 كتم الميكروفون':'🎙️ تشغيل الميكروفون';
       roomStatus.textContent=micEnabled?'الميكروفون يعمل':'الميكروفون مكتوم';
