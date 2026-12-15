@@ -525,7 +525,7 @@ window.WABAM_GAME = 'all';
       prayerTimer=null;resumeTimer=null;
     }
     function localPrayerDate(timeText,dayOffset=0){
-      const match=String(timeText||'').match(/(\\d{1,2}):(\\d{2})/);
+      const match=String(timeText||'').match(/(\d{1,2}):(\d{2})/);
       if(!match)return null;
       const date=new Date();date.setDate(date.getDate()+dayOffset);
       date.setHours(Number(match[1]),Number(match[2]),0,0);
