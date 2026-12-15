@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
-import { spawn } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { extendPairingCooldown, getPairingCooldownRemaining, pairingGuardPath, PAIRING_COOLDOWN_MS } from '../src/utils/pairing-attempt-guard.js';
 
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'wabam-safety-'));
@@ -184,6 +184,14 @@ test('pairing cooldown persists across restarts and is isolated by WhatsApp numb
   const nextAllowedAt = await extendPairingCooldown(firstNumber, PAIRING_COOLDOWN_MS, now, 'test');
   assert.equal(nextAllowedAt, now + PAIRING_COOLDOWN_MS);
   assert.equal(await getPairingCooldownRemaining(firstNumber, now), PAIRING_COOLDOWN_MS);
+  const helperUrl = new URL('../src/utils/pairing-attempt-guard.js', import.meta.url).href;
+  const freshProcessRead = execFileSync(process.execPath, [
+    '--input-type=module', '-e',
+    `import { getPairingCooldownRemaining } from ${JSON.stringify(helperUrl)}; console.log(await getPairingCooldownRemaining(process.argv[1], Number(process.argv[2])));`,
+    firstNumber, String(now)
+  ], { encoding: 'utf8' });
+  const freshProcessRemaining = freshProcessRead.replace(/\x1B\[[0-9;]*m/g, '').trim();
+  assert.equal(Number(freshProcessRemaining), PAIRING_COOLDOWN_MS, `Fresh process output: ${JSON.stringify(freshProcessRead)}`);
   assert.equal(await getPairingCooldownRemaining(firstNumber, now + PAIRING_COOLDOWN_MS), 0);
   assert.equal(await getPairingCooldownRemaining(secondNumber, now), 0);
 
