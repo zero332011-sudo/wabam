@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101522"><title>SON Yu-Gi-Oh! Duel</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui;background:#101522;color:#f5f7fb}*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(circle at 50% 0,#44345f,transparent 48%),#101522;min-height:100vh}
+main{max-width:1050px;margin:auto;padding:16px}
+header,.panel{background:#192337;border:1px solid #465675;border-radius:18px;padding:16px;margin-bottom:14px}
+h1{font-size:24px;margin:0}h2{font-size:19px;margin:0 0 12px}.muted{color:#bdc8da;line-height:1.7}
+button,input,select{font:inherit}button{background:#2a3b56;color:white;border:1px solid #64738e;border-radius:11px;padding:10px 13px;cursor:pointer}
+button.primary{background:#7953a8;border-color:#a78bd0}button:disabled{opacity:.45;cursor:not-allowed}
+input{width:100%;background:#101a2b;color:white;border:1px solid #52617b;border-radius:10px;padding:11px;margin:6px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.row>*{flex:1}
+.results,.deck,.hand,.field{display:grid;grid-template-columns:repeat(auto-fill,minmax(135px,1fr));gap:9px}
+.card{background:#101a2b;border:1px solid #596987;border-radius:12px;padding:8px;min-width:0}
+.card img{width:100%;height:150px;object-fit:contain}.card b{display:block;font-size:13px;margin:5px 0}.card small{color:#bdc8da}
+.deck .card img,.hand .card img{height:115px}
+.duel-top{display:grid;grid-template-columns:1fr 1fr;gap:10px}.lp{font-size:25px;color:#f1d58b;font-weight:800}
+.board{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.zone{min-height:150px;padding:10px;border:1px dashed #7283a0;border-radius:12px;background:#101a2b}
+.zone h3{font-size:14px;margin:0 0 8px}.zone .card{max-width:145px}
+.hand .card{cursor:pointer}.selected{outline:2px solid #e4c66d}
+#log{max-height:180px;overflow:auto;background:#101a2b;padding:10px;border-radius:10px;font-size:13px;line-height:1.7}
+.hidden{display:none!important}.tag{font-size:12px;color:#e8d49b}.notice{font-size:12px;color:#c9d4e5}
+@media(max-width:520px){main{padding:10px}.duel-top{grid-template-columns:1fr 1fr}.card img{height:120px}}
+</style></head>
+<body><main>
+<header><div class="row"><h1>🌀 SON Yu-Gi-Oh!</h1><button onclick="location.href='play.html'">العودة للألعاب</button></div><p class="muted">ابنِ مجموعتك، ثم ابدأ مبارزة ضد الكمبيوتر أو لاعب آخر على نفس الجهاز.</p></header>
+<section id="builder" class="panel">
+<h2>🃏 بناء مجموعة البطاقات</h2><p class="muted">ابحث عن البطاقات وأضفها إلى مجموعتك. تحتاج 10 بطاقات على الأقل لبدء النسخة التجريبية من المبارزة، والحد الأقصى 20 بطاقة.</p>
+<div class="row"><input id="search" placeholder="اسم بطاقة مثل Dark Magician أو Blue-Eyes"><button id="searchBtn" class="primary">بحث</button></div>
+<div id="searchStatus" class="notice">اكتب اسم بطاقة للبحث في قاعدة البيانات.</div><div id="results" class="results"></div>
+<h3>مجموعتك <span id="deckCount">0/20</span></h3><div id="deck" class="deck"></div>
+<div class="row"><button id="clearDeck">مسح المجموعة</button><button id="cpuBtn" class="primary" disabled>مبارزة الكمبيوتر</button><button id="localBtn" disabled>لاعبان على نفس الجهاز</button></div>
+</section>
+<section id="duel" class="panel hidden">
+<div class="row"><h2>⚔️ ساحة المبارزة</h2><button id="backBuilder">العودة للمجموعة</button></div>
+<div class="duel-top"><div class="zone"><b>أنت</b><div class="lp" id="myLP">4000 LP</div><small id="myDeckCount"></small></div><div class="zone"><b id="enemyName">الكمبيوتر</b><div class="lp" id="enemyLP">4000 LP</div><small id="enemyDeckCount"></small></div></div>
+<div class="board"><div class="zone"><h3>منطقة الخصم</h3><div id="enemyMonster" class="field"></div><div id="enemySpell" class="field"></div></div><div class="zone"><h3>منطقتك</h3><div id="myMonster" class="field"></div><div id="mySpell" class="field"></div></div></div>
+<h3>يدك</h3><div id="hand" class="hand"></div>
+<div class="row"><button id="summon" class="primary" disabled>استدعاء وحش محدد</button><button id="setSpell" disabled>تفعيل/تعيين بطاقة</button><button id="attack" disabled>هجوم</button><button id="endTurn">إنهاء الدور</button></div>
+<p class="tag" id="phase">الدور الأول</p><div id="log" aria-live="polite"></div>
+</section>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),deck=[],results=$('results');let selected=-1,duel=null;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+function cardNode(c,click){const n=document.createElement('article');n.className='card';n.innerHTML=(c.image?'<img loading="lazy" src="'+esc(c.image)+'" alt="'+esc(c.name)+'">':'')+'<b>'+esc(c.name)+'</b><small>'+esc(c.type)+'<br>'+((c.atk??'—')+' ATK / '+(c.def??'—')+' DEF')+'</small>';if(click)n.onclick=click;return n;}
+function updateDeck(){ $('deckCount').textContent=deck.length+'/20';$('deck').replaceChildren();deck.forEach((c,i)=>$('deck').append(cardNode(c,()=>{deck.splice(i,1);updateDeck();})));$('cpuBtn').disabled=deck.length<10;$('localBtn').disabled=deck.length<10;}
+async function search(){const q=$('search').value.trim();if(q.length<2){$('searchStatus').textContent='اكتب حرفين على الأقل.';return;}$('searchStatus').textContent='جاري البحث...';results.replaceChildren();try{const r=await fetch('/api/yugioh/cards?q='+encodeURIComponent(q));const data=await r.json();if(!r.ok)throw Error(data.error||'تعذر البحث');(data.cards||[]).forEach(c=>{const b=cardNode(c);const add=document.createElement('button');add.textContent='إضافة للمجموعة';add.onclick=()=>{if(deck.length>=20)return alert('وصلت المجموعة إلى 20 بطاقة.');deck.push(c);updateDeck();};b.append(add);results.append(b);});$('searchStatus').textContent=(data.cards||[]).length?'اختر البطاقات التي تريد إضافتها.':'لا توجد نتائج.';}catch(e){$('searchStatus').textContent=e.message;}}
+$('searchBtn').onclick=search;$('search').onkeydown=e=>{if(e.key==='Enter')search();};$('clearDeck').onclick=()=>{deck.length=0;updateDeck();};
+function log(t){const p=document.createElement('div');p.textContent=t;$('log').prepend(p);}
+function monster(c){return /Monster/i.test(c.type||'');}
+function spell(c){return /Spell|Trap/i.test(c.type||'');}
+function start(mode){const shuffled=a=>[...a].sort(()=>Math.random()-.5);const mine=shuffled(deck);const enemy=shuffled(deck);duel={mode,turn:0,lp:[4000,4000],hands:[mine.splice(0,5),enemy.splice(0,5)],decks:[mine,enemy],monsters:[null,null],spells:[null,null],summoned:[false,false],attacked:[false,false],selected:-1,over:false};$('builder').classList.add('hidden');$('duel').classList.remove('hidden');$('enemyName').textContent=mode==='cpu'?'الكمبيوتر':'اللاعب الثاني';$('log').replaceChildren();log('بدأت المبارزة! لكل لاعب 4000 نقطة حياة.');render();}
+function render(){if(!duel)return;$('myLP').textContent=duel.lp[0]+' LP';$('enemyLP').textContent=duel.lp[1]+' LP';$('myDeckCount').textContent='المجموعة: '+duel.decks[0].length;$('enemyDeckCount').textContent='المجموعة: '+duel.decks[1].length;$('enemyMonster').replaceChildren();$('myMonster').replaceChildren();$('enemySpell').replaceChildren();$('mySpell').replaceChildren();if(duel.monsters[1])$('enemyMonster').append(cardNode(duel.monsters[1]));if(duel.monsters[0])$('myMonster').append(cardNode(duel.monsters[0]));if(duel.spells[1])$('enemySpell').append(cardNode(duel.spells[1]));if(duel.spells[0])$('mySpell').append(cardNode(duel.spells[0]));$('hand').replaceChildren();duel.hands[0].forEach((c,i)=>{const n=cardNode(c,()=>{duel.selected=i;render();});if(i===duel.selected)n.classList.add('selected');$('hand').append(n);});const c=duel.hands[0][duel.selected];$('summon').disabled=duel.over||duel.turn!==0||!c||!monster(c)||duel.summoned[0]||!!duel.monsters[0];$('setSpell').disabled=duel.over||duel.turn!==0||!c||!spell(c)||!!duel.spells[0];$('attack').disabled=duel.over||duel.turn!==0||duel.attacked[0]||!duel.monsters[0];$('endTurn').disabled=duel.over;$('phase').textContent=duel.over?'انتهت المبارزة':duel.turn===0?'دورك':'دور '+$('enemyName').textContent;}
+function draw(p){if(duel.decks[p].length)duel.hands[p].push(duel.decks[p].pop());else{duel.lp[p]=0;finish(1-p);}}
+function finish(w){duel.over=true;log((w===0?'فزت':'فاز الخصم')+'!');render();}
+function useSpell(p,c){if(/Trap/i.test(c.type||'')){duel.spells[p]=c;log('تم تعيين بطاقة فخ.');}else{duel.lp[1-p]=Math.max(0,duel.lp[1-p]-500);duel.lp[p]=Math.min(4000,duel.lp[p]+300);log('تم تفعيل '+c.name+' بتأثير تجريبي: -500 للخصم و+300 لك.');if(duel.lp[1-p]<=0)finish(p);}}
+function battle(p){const o=1-p,a=duel.monsters[p],b=duel.monsters[o];if(!a)return;if(b){const diff=Number(a.atk||0)-Number(b.atk||0);if(diff>0){duel.lp[o]-=diff;duel.monsters[o]=null;log(a.name+' هزم '+b.name+'!');}else if(diff<0){duel.lp[p]+=diff;duel.monsters[p]=null;log(a.name+' خسر أمام '+b.name+'.');}else{duel.monsters[p]=null;duel.monsters[o]=null;log('تعادل الوحشان وتمت إزالتهما.');}}else{duel.lp[o]-=Number(a.atk||0);log(a.name+' هاجم نقاط حياة الخصم.');}if(duel.spells[o]){duel.lp[p]=Math.max(0,duel.lp[p]-300);duel.spells[o]=null;log('فخ الخصم قلل 300 من نقاط حياتك.');}if(duel.lp[o]<=0)finish(p);if(duel.lp[p]<=0)finish(o);}
+$('summon').onclick=()=>{const c=duel.hands[0].splice(duel.selected,1)[0];duel.monsters[0]=c;duel.summoned[0]=true;duel.selected=-1;log('استدعيت '+c.name+'.');render();};
+$('setSpell').onclick=()=>{const c=duel.hands[0].splice(duel.selected,1)[0];useSpell(0,c);duel.selected=-1;render();};
+$('attack').onclick=()=>{battle(0);duel.attacked[0]=true;render();};
+function cpu(){if(duel.over)return;draw(1);const h=duel.hands[1];let i=h.findIndex(monster);if(i>=0&&!duel.monsters[1]){duel.monsters[1]=h.splice(i,1)[0];log('الكمبيوتر استدعى '+duel.monsters[1].name+'.');}i=h.findIndex(spell);if(i>=0&&!duel.spells[1])useSpell(1,h.splice(i,1)[0]);if(duel.monsters[1])battle(1);if(duel.lp[0]<=0){finish(1);return;}duel.turn=0;duel.summoned=[false,false];duel.attacked=[false,false];draw(0);render();}
+$('endTurn').onclick=()=>{if(duel.mode==='local'){duel.turn=1;draw(1);duel.summoned[1]=false;duel.attacked[1]=false;render();}else{duel.turn=1;render();cpu();}};
+$('backBuilder').onclick=()=>{$('duel').classList.add('hidden');$('builder').classList.remove('hidden');duel=null;};
+$('cpuBtn').onclick=()=>start('cpu');$('localBtn').onclick=()=>start('local');updateDeck();
+})();
+</script></body></html>
