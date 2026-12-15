@@ -4,7 +4,6 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import 'dotenv/config';
 import { messageHandler } from './handlers/messageHandler.js';
-import { AsyncLocalStorage } from 'node:async_hooks';
 import { config, ranks } from './config/settings.js';
 import { startPrayerSystem } from './system/prayer.js';
 import { startCommunityAwards } from './system/communityAwards.js';
@@ -19,12 +18,14 @@ const PAIRING_RETRY_DELAY_MS = 10_000;
 const MAX_PAIRING_ATTEMPTS = 3;
 const RECONNECT_DELAY_MS = 30_000;
 
-const sendContext = new AsyncLocalStorage();
 
 let starting = false;
 let prayerStarted = false;
 let stopCommunityAwards = null;
 let stopOnboardingSweep = null;
+let stopBroadcastReceiver = null;
+let processMessageHandler = null;
+let reconnectTimer = null;
 
 const ONBOARDING_SWEEP_INTERVAL_MS = 15 * 60 * 1000;
 const ONBOARDING_SWEEP_PERIOD_MS = 24 * 60 * 60 * 1000;
@@ -124,6 +125,25 @@ async function startOnboardingSweep(sock) {
   return stop;
 }
 
+function isRateLimitError(error) {
+  const status = Number(error?.output?.statusCode || error?.statusCode || 0);
+  const message = String(error?.message || error || '').toLowerCase();
+  return status === 429 || /rate.?overlimit|rate.?limit|too many|slow down|throttl|429/.test(message);
+}
+
+function scheduleReconnect(delayMs, reason) {
+  if (reconnectTimer) return;
+  console.warn('إعادة الاتصال مجدولة بعد ' + Math.ceil(delayMs / 1000) + ' ثانية: ' + reason);
+  reconnectTimer = setTimeout(() => {
+    reconnectTimer = null;
+    startBot().catch(error => {
+      starting = false;
+      console.error('فشل إعادة الاتصال:', error?.stack || error);
+    });
+  }, delayMs);
+  reconnectTimer.unref?.();
+}
+
 async function startBot() {
   if (starting) return;
   starting = true;
@@ -198,12 +218,14 @@ async function startBot() {
       keepAliveIntervalMs: 30_000
     });
 
-    // Replies triggered by incoming messages are sent immediately.
-    // Background/automatic messages remain serialized with a 5.5s minimum gap.
-    const MIN_SEND_GAP_MS = 5_500;
+    // Serialize all outgoing traffic. A rate-limit response opens a temporary
+    // circuit breaker instead of immediately retrying the same account.
+    const MIN_SEND_GAP_MS = 2_500;
+    const SEND_RATE_LIMIT_PAUSE_MS = 15 * 60_000;
     const originalSendMessage = sock.sendMessage.bind(sock);
     let sendQueue = Promise.resolve();
     let lastSendAt = 0;
+    let sendPausedUntil = 0;
 
     const prepareOutgoingContent = (content) => {
       if (!content || typeof content !== 'object') return content;
@@ -218,13 +240,10 @@ async function startBot() {
 
     sock.sendMessage = (jid, content, options) => {
       const outgoingContent = prepareOutgoingContent(content);
-
-      // Only replies in the current incoming-message task bypass the queue.
-      if (sendContext.getStore()?.immediateReplies) {
-        return originalSendMessage(jid, outgoingContent, options);
-      }
-
       const task = sendQueue.then(async () => {
+        if (Date.now() < sendPausedUntil) {
+          throw new Error('إرسال واتساب متوقف مؤقتًا بعد استجابة تحديد المعدل؛ لن تتم إعادة المحاولة تلقائيًا خلال فترة التهدئة.');
+        }
         const waitMs = Math.max(0, MIN_SEND_GAP_MS - (Date.now() - lastSendAt));
         if (waitMs) await new Promise(resolve => setTimeout(resolve, waitMs));
         try {
@@ -233,6 +252,10 @@ async function startBot() {
           return result;
         } catch (error) {
           lastSendAt = Date.now();
+          if (isRateLimitError(error)) {
+            sendPausedUntil = Date.now() + SEND_RATE_LIMIT_PAUSE_MS;
+            console.error('WhatsApp rate limit detected; outgoing sends paused for 15 minutes. No automatic retry will be attempted.');
+          }
           throw error;
         }
       });
@@ -240,7 +263,8 @@ async function startBot() {
       return task;
     };
     trackBotMessages(sock);
-    startBroadcastReceiver(sock, {
+    if (stopBroadcastReceiver) stopBroadcastReceiver();
+    stopBroadcastReceiver = startBroadcastReceiver(sock, {
       dataDir: process.env.DATA_DIR || '.',
       instanceNumber,
       contactNumber: process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184'
@@ -285,7 +309,8 @@ async function startBot() {
       }
     };
 
-    process.on('message', async message => {
+    if (processMessageHandler) process.off('message', processMessageHandler);
+    processMessageHandler = async message => {
       if (!message || typeof message !== 'object') return;
       if (message.type === 'telegram-start-chess') {
         try {
@@ -338,7 +363,8 @@ async function startBot() {
           });
         } catch (error) { console.error('Install result notify:', error?.message || error); }
       }
-    });
+    };
+    process.on('message', processMessageHandler);
 
     sock.ev.on('creds.update', saveCreds);
     sock.ev.on('messages.upsert', update => {
@@ -376,7 +402,7 @@ async function startBot() {
           status: message?.status
         })));
       }
-      sendContext.run({ immediateReplies: true }, () => messageHandler(sock, update)).catch(error => {
+      messageHandler(sock, update).catch(error => {
         console.error('خطأ في معالجة الرسالة:', error?.stack || error);
       });
     });
@@ -511,6 +537,14 @@ async function startBot() {
         socketClosed = true;
         starting = false;
         prayerStarted = false;
+        if (processMessageHandler) {
+          process.off('message', processMessageHandler);
+          processMessageHandler = null;
+        }
+        if (stopBroadcastReceiver) {
+          stopBroadcastReceiver();
+          stopBroadcastReceiver = null;
+        }
         if (stopCommunityAwards) {
           stopCommunityAwards();
           stopCommunityAwards = null;
@@ -545,13 +579,7 @@ async function startBot() {
               await fs.rename(authDir, backupDir);
               await fs.mkdir(authDir, { recursive: true });
               console.warn('🔐 تم حفظ الجلسة المرفوضة في نسخة احتياطية، وسيتم تجهيز جلسة جديدة لطلب رمز ربط رسمي مرة واحدة.');
-              setTimeout(() => {
-                starting = false;
-                startBot().catch(error => {
-                  starting = false;
-                  console.error('فشل بدء الربط الجديد:', error?.stack || error);
-                });
-              }, 1_500);
+              scheduleReconnect(1_500, 'تهيئة جلسة ربط جديدة بعد تسجيل الخروج');
               return;
             } catch (error) {
               console.error('❌ تعذر تجهيز جلسة ربط جديدة؛ لم يتم حذف النسخة القديمة:', error?.message || error);
@@ -563,22 +591,10 @@ async function startBot() {
           console.error('⛔ واتساب رفض إكمال ربط الجهاز (516). تم الاحتفاظ بملفات الجلسة وإيقاف إعادة المحاولة التلقائية.');
         } else if (statusCode === DisconnectReason.restartRequired) {
           console.log('🔄 واتساب طلب إعادة تشغيل الاتصال بعد الربط؛ ستتم إعادة المحاولة الآن.');
-          setTimeout(() => {
-            starting = false;
-            startBot().catch(error => {
-              starting = false;
-              console.error('فشل إعادة الاتصال:', error?.stack || error);
-            });
-          }, 1_000);
+          scheduleReconnect(1_000, 'واتساب طلب restartRequired');
         } else {
           console.log('🔁 ستتم إعادة محاولة الاتصال بعد 30 ثانية...');
-          setTimeout(() => {
-            starting = false;
-            startBot().catch(error => {
-              starting = false;
-              console.error('فشل إعادة الاتصال:', error?.stack || error);
-            });
-          }, RECONNECT_DELAY_MS);
+          scheduleReconnect(RECONNECT_DELAY_MS, 'انقطاع اتصال واتساب');
         }
       }
     });
