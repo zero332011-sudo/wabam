@@ -41,6 +41,16 @@ input,select{width:100%;padding:12px;border:1px solid #52617b;border-radius:12px
 .tournament{border:1px solid #8067aa;border-radius:14px;padding:12px;margin:12px 0;background:#171d31}
 .tournament h3{margin:0 0 8px}.tournament-line{padding:7px 9px;margin:5px 0;background:#101a2b;border-radius:9px}
 .emoji-picker{display:none;gap:6px;flex-wrap:wrap;margin-top:8px}.emoji-picker.open{display:flex}.emoji-picker button{padding:6px 9px}
+.guess-image{display:block;width:min(100%,360px);max-height:390px;object-fit:contain;margin:12px auto;border-radius:16px;border:1px solid #52617b;background:#101a2b}
+.card-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:12px}
+.ygo-card{background:#101a2b;border:1px solid #52617b;border-radius:12px;padding:8px;min-width:0}
+.ygo-card img{width:100%;max-height:220px;object-fit:contain}.ygo-card b{display:block;margin:5px 0}
+.ludo-board{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));aspect-ratio:1;width:min(100%,520px);margin:12px auto;border:3px solid #d8c78c;background:#f2f0df;gap:1px}
+.ludo-cell{background:#f8f7ef;display:grid;place-items:center;min-width:0;min-height:0;color:#172033;font-size:clamp(7px,2vw,15px);padding:0;border:0;border-radius:0}
+.ludo-red{background:#f1a5a5}.ludo-blue{background:#9ec8f0}.ludo-green{background:#a9dcae}.ludo-yellow{background:#f2df91}.ludo-center{background:conic-gradient(#e85d5d 0 25%,#4d92d5 0 50%,#63b96d 0 75%,#e6c34e 0)}
+.quran-player{padding:12px;border:1px solid #52617b;border-radius:14px;background:#101a2b;margin:12px 0}
+.quran-player audio{width:100%;margin-top:10px}
+@media(max-width:430px){.card-results{grid-template-columns:1fr}}
 .game-frame{display:block;width:100%;height:min(76vh,760px);border:1px solid #52617b;border-radius:14px;background:#101522}
 @media(max-width:390px){.grid{grid-template-columns:1fr}.room-tools{grid-template-columns:1fr}}
 </style>
@@ -48,7 +58,7 @@ input,select{width:100%;padding:12px;border:1px solid #52617b;border-radius:12px
 <body>
 <main>
 <header>
-<div class="row" style="justify-content:space-between;align-items:center;margin:0 0 8px"><h1>👑 Anime Kingdom</h1><button id="homeButton" class="hidden">🏠 الصفحة الرئيسية</button></div>
+<div class="row" style="justify-content:space-between;align-items:center;margin:0 0 8px"><h1>👑 Anime Kingdom</h1><div class="row" style="margin:0"><button id="quranButton">📖 القرآن</button><button id="homeButton" class="hidden">🏠 الصفحة الرئيسية</button></div></div>
 <p class="muted" id="subtitle">ألعاب خفيفة تعمل بعد تنزيل الملف وفتحه في المتصفح.</p>
 <div id="status">وضع اللعب المحلي — لا يحتاج إلى تسجيل دخول.</div>
 </header>
@@ -106,6 +116,7 @@ input,select{width:100%;padding:12px;border:1px solid #52617b;border-radius:12px
 <button class="card" data-open="spy"><span>🕵️</span><b>الجاسوس</b><small>مرّر الهاتف بين اللاعبين</small></button>
 <button class="card" data-open="ludo"><span>🎲</span><b>لودو مصغّرة</b><small>سباق نرد محلي</small></button>
 <button class="card" data-open="duel"><span>⚔️</span><b>المبارزة</b><small>مبارزة بطاقات أصلية</small></button>
+<button class="card" data-open="yugioh"><span>🃏</span><b>يوغي يو</b><small>قاعدة البطاقات وقصة تفاعلية</small></button>
 <button class="card" data-open="chess"><span>♟️</span><b>الشطرنج</b><small>افتح لعبة الشطرنج</small></button>
 </div>
 <div id="notice">هذه نسخة قابلة للتنزيل. اللعب الجماعي هنا يتم على جهاز واحد بتمرير الهاتف بين اللاعبين؛ لا توجد مزامنة مباشرة بين هواتف مختلفة.</div>
@@ -133,6 +144,7 @@ window.WABAM_GAME = 'all';
     spy:{title:'🕵️ الجاسوس',start:spy},
     ludo:{title:'🎲 لودو مصغّرة',start:ludo},
     duel:{title:'⚔️ المبارزة',start:duel},
+    yugioh:{title:'🃏 Yu-Gi-Oh! Kingdom',start:yugioh},
     chess:{title:'♟️ الشطرنج',start:()=>{const frame=el('iframe',{class:'game-frame',src:'chess.html?embedded=1',title:'لعبة الشطرنج'});frame.setAttribute('allow','microphone; autoplay');area.append(frame);}}
   };
   function el(tag,attrs={},text=''){
@@ -155,6 +167,8 @@ window.WABAM_GAME = 'all';
   document.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.open)));
   document.getElementById('back').onclick=goHome;
   document.getElementById('homeButton').onclick=goHome;
+  document.getElementById('quranButton').onclick=()=>show('quran');
+  games.quran={title:'📖 القرآن الكريم',start:quran};
   document.getElementById('restart').onclick=()=>show(current);
   const homeButton=document.getElementById('homeButton');
   const showGame=show, returnHome=goHome;
@@ -400,25 +414,30 @@ window.WABAM_GAME = 'all';
     ['كيلوا','صديق غون وينتمي إلى عائلة قتلة مشهورة.'],
     ['سايتاما','بطل يستطيع هزيمة خصومه بلكمة واحدة.']
   ];
-  function guess(){
-    state.points=0;state.index=Math.floor(Math.random()*questions.length);state.used=[];
+  async function guess(){
     const score=el('p',{class:'muted'},'النقاط: 0');area.append(score);
-    const hint=el('div',{class:'panel'},'');area.append(hint);
-    const input=el('input',{placeholder:'اكتب اسم الشخصية'});
-    area.append(input);
+    const image=el('img',{class:'guess-image',alt:'صورة شخصية أنمي'});area.append(image);
+    const prompt=el('div',{class:'panel'},'شاهد الصورة واكتب اسم الشخصية.');area.append(prompt);
+    const input=el('input',{placeholder:'اكتب اسم الشخصية الظاهرة في الصورة'});area.append(input);
     const feedback=el('p',{class:'muted'});area.append(feedback);
+    let pool=[],current=null,points=0,used=[];
+    try{const response=await fetch('/api/guess-images');const data=await response.json();pool=data.images||[];}
+    catch{feedback.textContent='تعذر تحميل صور اللعبة من مجلد الصور.';return;}
+    if(!pool.length){feedback.textContent='لا توجد صور في مجلد الصور الأساسي للعبة خمن.';return;}
     function next(){
-      if(state.used.length===questions.length){feedback.textContent='انتهت الأسئلة! مجموع نقاطك: '+state.points;return;}
-      let i=Math.floor(Math.random()*questions.length);
-      while(state.used.includes(i))i=(i+1)%questions.length;
-      state.index=i;state.used.push(i);hint.textContent='💡 '+questions[i][1];input.value='';feedback.textContent='';
+      const available=pool.filter(item=>!used.includes(item.file));
+      if(!available.length){feedback.textContent='انتهت الصور! مجموع نقاطك: '+points;input.disabled=true;return;}
+      current=available[Math.floor(Math.random()*available.length)];used.push(current.file);
+      image.src='/api/guess-images/'+encodeURIComponent(current.file);
+      image.alt='صورة شخصية أنمي';input.value='';feedback.textContent='من الشخصية؟';
     }
-    actions.append(button('تحقق',()=>{
-      const answer=input.value.trim().replace(/\s/g,'').toLowerCase();
-      const expected=questions[state.index][0].replace(/\s/g,'').toLowerCase();
-      if(answer===expected){state.points++;score.textContent='النقاط: '+state.points;feedback.textContent='✅ إجابة صحيحة!';next();}
-      else feedback.textContent='جرّب مرة أخرى.';
-    },true),button('سؤال جديد',next));
+    actions.append(button('تحقق من الاسم',()=>{
+      if(!current)return;
+      const answer=input.value.trim().replace(/[\sـًٌٍَُِّْ]/g,'').toLowerCase();
+      const expected=current.name.replace(/[\sـًٌٍَُِّْ]/g,'').toLowerCase();
+      if(answer===expected){points++;score.textContent='النقاط: '+points;feedback.textContent='✅ صحيح!';next();}
+      else feedback.textContent='❌ حاول مرة أخرى.';
+    },true),button('تخطي الصورة',next));
     next();
   }
 
@@ -454,33 +473,94 @@ window.WABAM_GAME = 'all';
   }
 
   function ludo(){
-    const count=el('select',{});[2,3,4].forEach(n=>count.append(el('option',{value:n},n+' لاعبين')));
-    area.append(el('label',{},'عدد اللاعبين'));area.append(count);
-    const start=button('ابدأ السباق',()=>{
-      state.players=Array.from({length:Number(count.value)},(_,i)=>({name:'اللاعب '+(i+1),pos:0}));
-      state.turn=0;state.winner=false;draw();
-    },true);actions.append(start);
-    const status=el('p',{class:'muted'});area.append(status);
-    const track=el('div',{class:'track'});area.append(track);
-    function draw(){
-      track.replaceChildren();
-      state.players.forEach((p,i)=>{
-        const row=el('div',{class:'trackrow'});
-        row.append(el('b',{},p.name+' — '+p.pos+'/30'));
-        const bar=el('div',{class:'bar'});const fill=el('div',{class:'fill'});
-        fill.style.width=(p.pos/30*100)+'%';bar.append(fill);row.append(bar);track.append(row);
-      });
-      status.textContent=state.winner?'🏆 '+state.winner+' فاز!':'الدور: '+state.players[state.turn].name;
-      actions.replaceChildren(button('🎲 ارْمِ النرد',()=>{
-        if(state.winner)return;
-        const roll=1+Math.floor(Math.random()*6);
-        const p=state.players[state.turn];p.pos=Math.min(30,p.pos+roll);
-        status.textContent=p.name+' رمى '+roll+' وتقدم إلى '+p.pos;
-        if(p.pos>=30){state.winner=p.name;status.textContent='🏆 '+p.name+' فاز!';}
-        else state.turn=(state.turn+1)%state.players.length;
-        draw();
-      },true));
+    const names=el('input',{placeholder:'أسماء اللاعبين مفصولة بفاصلة (2 إلى 4)'});area.append(names);
+    const status=el('p',{class:'muted'},'اكتب أسماء اللاعبين ثم ابدأ.');area.append(status);
+    const board=el('div',{class:'ludo-board'});area.append(board);
+    const path=[];for(let c=6;c<=8;c++)path.push([6,c]);for(let r=5;r>=0;r--)path.push([r,8]);for(let c=9;c<=14;c++)path.push([6,c]);for(let r=7;r<=8;r++)path.push([r,14]);for(let c=13;c>=9;c--)path.push([8,c]);for(let r=9;r<=14;r++)path.push([r,8]);for(let c=7;c>=0;c--)path.push([8,c]);for(let r=9;r<=14;r++)path.push([r,6]);for(let c=5;c>=0;c--)path.push([8,c]);for(let r=7;r<=8;r++)path.push([r,0]);for(let c=1;c<=5;c++)path.push([6,c]);for(let r=5;r>=0;r--)path.push([r,6]);
+    const colors=['🔴','🔵','🟢','🟡'],homeZones=[{r:[0,5],c:[0,5]},{r:[0,5],c:[9,14]},{r:[9,14],c:[9,14]},{r:[9,14],c:[0,5]}];
+    const pawns=el('div',{class:'row'});area.append(pawns);
+    let started=false;
+    function paint(){
+      board.replaceChildren();
+      const cells=new Map(path.map((pos,i)=>[pos.join(','),i]));
+      for(let r=0;r<15;r++)for(let c=0;c<15;c++){
+        let cls='ludo-cell',symbol='';
+        for(let z=0;z<4;z++){const q=homeZones[z];if(r>=q.r[0]&&r<=q.r[1]&&c>=q.c[0]&&c<=q.c[1])cls+=' '+['ludo-red','ludo-blue','ludo-yellow','ludo-green'][z];}
+        if(r>=6&&r<=8&&c>=6&&c<=8){cls='ludo-cell ludo-center';symbol='★';}
+        const idx=cells.get(r+','+c);if(idx!==undefined){cls='ludo-cell';symbol='·';if(started)state.players.forEach((p,i)=>{if(p.pos<52&&((p.start+ p.pos)%52)===idx)symbol=colors[i];});}
+        const cell=el('div',{class:cls},symbol);board.append(cell);
+      }
+      pawns.replaceChildren();
+      if(started)state.players.forEach((p,i)=>pawns.append(el('span',{class:'member-chip'},colors[i]+' '+p.name+': '+p.pos+'/57')));
     }
+    actions.append(button('بدء لعبة لودو',()=>{
+      const list=names.value.split(/[،,]/).map(x=>x.trim()).filter(Boolean);
+      if(list.length<2||list.length>4){status.textContent='أدخل اسمين إلى أربعة أسماء.';return;}
+      state.players=list.map((name,i)=>({name,pos:-1,start:[0,13,26,39][i]}));state.turn=0;state.winner=null;started=true;status.textContent='الدور: '+state.players[0].name;paint();rollButton.disabled=false;
+    },true));
+    const rollButton=button('🎲 رمي النرد',()=>{
+      if(!started||state.winner)return;
+      const p=state.players[state.turn],roll=1+Math.floor(Math.random()*6);
+      if(p.pos<0){if(roll===6)p.pos=0;else{status.textContent=p.name+' رمى '+roll+' ويحتاج 6 للخروج من القاعدة.';state.turn=(state.turn+1)%state.players.length;paint();return;}}
+      else p.pos=Math.min(57,p.pos+roll);
+      if(p.pos>=57){state.winner=p.name;status.textContent='🏆 '+p.name+' فاز!';}
+      else{status.textContent=p.name+' رمى '+roll+' — الدور التالي: '+state.players[(state.turn+1)%state.players.length].name;if(roll!==6)state.turn=(state.turn+1)%state.players.length;}
+      paint();
+    },true);rollButton.disabled=true;actions.append(rollButton);paint();
+  }
+
+  async function quran(){
+    const status=el('p',{class:'muted'},'تحميل قائمة السور والقراء...');area.append(status);
+    const surahSelect=el('select',{}),reciterSelect=el('select',{});area.append(el('label',{},'السورة'),surahSelect,el('label',{},'القارئ'),reciterSelect);
+    const player=el('div',{class:'quran-player'});area.append(player);
+    const audio=el('audio',{controls:'',preload:'none'});player.append(audio);
+    const play=button('▶️ تشغيل التلاوة',async()=>{
+      try{
+        const recitations=await fetch('/api/quran/recitations?reciter='+encodeURIComponent(reciterSelect.value)).then(r=>r.json());
+        const rec=(recitations.data||[])[0];if(!rec)throw new Error('لا توجد تلاوة متاحة لهذا القارئ.');
+        const list=await fetch('/api/quran/recitations/'+encodeURIComponent(rec.code)+'/surahs').then(r=>r.json());
+        const rows=list.data||[];const chosen=rows.find(x=>Number(x.number||x.surah?.number)===Number(surahSelect.value))||rows[Number(surahSelect.value)-1];
+        const url=chosen?.audio_url||chosen?.url||chosen?.audio?.url||chosen?.audio;
+        if(!url)throw new Error('رابط صوت السورة غير متوفر في بيانات التلاوة.');
+        audio.src=url;await audio.play();status.textContent='تلاوة '+surahSelect.options[surahSelect.selectedIndex].text+' بصوت '+reciterSelect.options[reciterSelect.selectedIndex].text;
+      }catch(error){status.textContent=error.message;}
+    },true);player.append(play);
+    try{
+      const [surahs,reciters]=await Promise.all([fetch('/api/quran/surahs').then(r=>r.json()),fetch('/api/quran/reciters').then(r=>r.json())]);
+      (surahs.data||[]).forEach(s=>surahSelect.append(el('option',{value:s.number},s.number+'. '+s.name)));
+      (reciters.data||[]).forEach(r=>reciterSelect.append(el('option',{value:r.code},r.name)));
+      status.textContent='اختر سورة وقارئًا ثم اضغط تشغيل. يمكنك تغيير القارئ في أي وقت.';
+    }catch(error){status.textContent='تعذر تحميل قائمة القرآن: '+error.message;}
+  }
+  async function yugioh(){
+    const intro=el('p',{class:'muted'},'ابحث في قاعدة بيانات بطاقات Yu-Gi-Oh!، أو ادخل القصة التفاعلية. بيانات البطاقات تُحمّل عند البحث من قاعدة البطاقات العامة.');area.append(intro);
+    const query=el('input',{placeholder:'ابحث باسم البطاقة أو جزء منه'});area.append(query);
+    const results=el('div',{class:'card-results'});area.append(results);
+    const feedback=el('p',{class:'muted'});area.append(feedback);
+    async function search(){
+      if(query.value.trim().length<2){feedback.textContent='اكتب حرفين على الأقل.';return;}
+      feedback.textContent='جاري البحث في قاعدة البطاقات...';results.replaceChildren();
+      try{
+        const data=await fetch('/api/yugioh/cards?q='+encodeURIComponent(query.value.trim())).then(r=>r.json());
+        (data.cards||[]).forEach(card=>{
+          const item=el('article',{class:'ygo-card'});
+          if(card.image)item.append(el('img',{src:card.image,alt:card.name,loading:'lazy'}));
+          item.append(el('b',{},card.name),el('small',{},card.type+' • '+(card.atk??'—')+' ATK / '+(card.def??'—')+' DEF'),el('p',{class:'muted'},card.desc));
+          results.append(item);
+        });
+        feedback.textContent=data.cards?.length?'عدد النتائج المعروضة: '+data.cards.length+' (يمكنك تضييق البحث بالاسم).':'لم نعثر على بطاقات بهذا الاسم.';
+      }catch(error){feedback.textContent=error.message;}
+    }
+    actions.append(button('🔎 بحث',search,true),button('📜 قصة المملكة',()=>{
+      results.replaceChildren();query.classList.add('hidden');
+      const stages=[['الفصل الأول: بوابة المملكة','تصل إلى مدينة المبارزين وتتعلم أساسيات البطاقات.'],['الفصل الثاني: اختبار المبارز','اختر بطاقة من مكتبة البطاقات واجمع فريقك.'],['الفصل الثالث: بطولة المملكة','واجه خصمًا افتراضيًا واكسب نقاط البطولة.']];
+      let stage=0;const story=el('div',{class:'panel'});results.append(story);
+      const draw=()=>{story.replaceChildren(el('h3',{},stages[stage][0]),el('p',{class:'muted'},stages[stage][1]),el('p',{class:'muted'},'نقاط القصة: '+stage));};
+      actions.replaceChildren(button('التالي',()=>{stage=Math.min(stages.length-1,stage+1);draw();if(stage===stages.length-1)feedback.textContent='أنهيت الفصول التمهيدية للقصة.';},true),button('العودة للبطاقات',()=>{query.classList.remove('hidden');story.remove();actions.replaceChildren(button('🔎 بحث',search,true));}));
+      draw();
+    }));
+    query.addEventListener('keydown',event=>{if(event.key==='Enter')search();});
+    search();
   }
 
   function duel(){
