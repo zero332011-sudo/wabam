@@ -26,6 +26,13 @@ function frameMessage(value) {
   ].join('\n');
 }
 
+bot.hears(/^\\.?ايموجي$/u, async ctx => {
+  // Telegram's sendDice method renders its built-in animated emoji.
+  const animated = ['🎲', '🎯', '🏀', '⚽', '🎳'];
+  const emoji = animated[Math.floor(Math.random() * animated.length)];
+  await ctx.replyWithDice(emoji);
+});
+
 bot.use(async (ctx, next) => {
   const originalReply = ctx.reply.bind(ctx);
   ctx.reply = async (text, other, ...rest) => {

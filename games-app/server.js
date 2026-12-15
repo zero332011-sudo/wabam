@@ -386,8 +386,13 @@ const server = http.createServer(async (req, res) => {
       try {
         const body = await readBody(req);
         if (!validPeerId(body.peerId)) return sendJson(res, 400, { ok: false, error: 'معرّف اللاعب غير صالح.' });
-        const role = body.role === 'viewer' ? 'viewer' : 'player';
+        const requestedRole = body.role === 'viewer' ? 'viewer' : 'player';
         const existing = room.members.get(body.peerId);
+        // Once a match starts, every new arrival is a spectator automatically.
+        // Existing members keep their current role until the match is over.
+        const role = existing
+          ? (room.match?.status === 'playing' ? (existing.role || 'player') : requestedRole)
+          : (room.match?.status === 'playing' ? 'viewer' : requestedRole);
         const onlinePlayers = [...room.members.values()].filter(member => member.online && (member.role || 'player') === 'player').length;
         if (!existing && role === 'player' && onlinePlayers >= MAX_ROOM_MEMBERS) return sendJson(res, 409, { ok: false, error: 'الغرفة وصلت للحد الأقصى من اللاعبين.' });
         const member = existing || { peerId: body.peerId, joinedAt: new Date().toISOString() };
