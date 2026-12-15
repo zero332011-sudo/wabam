@@ -444,10 +444,42 @@ const server = http.createServer(async (req, res) => {
           room.game = body.game; room.gameState = null;
         } else if (body.action === 'start') {
           if (body.peerId !== room.ownerId) return sendJson(res, 403, { ok: false, error: 'صاحب الغرفة فقط يبدأ اللعبة.' });
-          if (room.game !== 'ludo') return sendJson(res, 400, { ok: false, error: 'المزامنة الجماعية متاحة حاليًا للودو فقط.' });
-          const players = [...room.members.values()].filter(item => item.online && (item.role || 'player') === 'player').slice(0, 4);
-          if (players.length < 2) return sendJson(res, 400, { ok: false, error: 'تحتاج لودو إلى لاعبين على الأقل.' });
-          room.gameState = { status: 'playing', players: players.map((item,index) => ({ peerId: item.peerId, name: item.name, position: -1, color: ['أحمر','أزرق','أصفر','أخضر'][index] })), turnIndex: 0, dice: null, winnerId: null, revision: 1 };
+          const players = [...room.members.values()].filter(item => item.online && (item.role || 'player') === 'player');
+          if (room.game === 'chess') {
+            if (players.length !== 2) return sendJson(res, 400, { ok: false, error: 'الشطرنج يحتاج لاعبين اثنين بالضبط.' });
+            room.gameState = { status: 'playing', players: players.map((item,index) => ({ peerId:item.peerId,name:item.name,color:index===0?'white':'black' })), turn:'white', board:['rnbqkbnr','pppppppp','........','........','........','........','PPPPPPPP','RNBQKBNR'], selected:null, winnerId:null, revision:1 };
+          } else if (room.game === 'ludo') {
+            const ludoPlayers=players.slice(0,4);
+            if (ludoPlayers.length < 2) return sendJson(res, 400, { ok: false, error: 'تحتاج لودو إلى لاعبين على الأقل.' });
+            room.gameState = { status:'playing',players:ludoPlayers.map((item,index)=>({peerId:item.peerId,name:item.name,position:-1,color:['أحمر','أزرق','أصفر','أخضر'][index]})),turnIndex:0,dice:null,winnerId:null,revision:1 };
+          } else return sendJson(res, 400, { ok:false,error:'هذه اللعبة الجماعية غير مفعلة بعد.' });
+        } else if (body.action === 'move') {
+          const game=room.gameState;
+          if(room.game!=='chess'||!game||game.status!=='playing') return sendJson(res,409,{ok:false,error:'ابدأ مباراة شطرنج أولًا.'});
+          const player=game.players.find(item=>item.peerId===body.peerId);
+          if(!player||player.color!==game.turn) return sendJson(res,403,{ok:false,error:'ليس دورك الآن؛ انتظر حركة الخصم.'});
+          const from=body.from,to=body.to;
+          if(!Number.isInteger(from)||!Number.isInteger(to)||from<0||from>63||to<0||to>63||from===to) return sendJson(res,400,{ok:false,error:'حركة غير صالحة.'});
+          const board=game.board.map(row=>row.split(''));
+          const fr=Math.floor(from/8),fc=from%8,tr=Math.floor(to/8),tc=to%8,piece=board[fr][fc],target=board[tr][tc];
+          const isWhite=piece>='A'&&piece<='Z', own=game.turn==='white';
+          if(piece==='.'||isWhite!==own||(target!=='.'&&((target>='A'&&target<='Z')===own))) return sendJson(res,403,{ok:false,error:'يمكنك تحريك قطعك فقط وفي دورك.'});
+          const dr=tr-fr,dc=tc-fc,kind=piece.toLowerCase(),absR=Math.abs(dr),absC=Math.abs(dc);
+          let valid=false;
+          if(kind==='p'){
+            const dir=own?-1:1,startRow=own?6:1;
+            valid=(dc===0&&dr===dir&&target==='.')||(dc===0&&dr===2*dir&&fr===startRow&&target==='.'&&board[fr+dir][fc]==='.')||(absC===1&&dr===dir&&target!=='.');
+          } else if(kind==='n') valid=(absR===2&&absC===1)||(absR===1&&absC===2);
+          else if(kind==='k') valid=absR<=1&&absC<=1;
+          else if((kind==='b'&&absR===absC)||(kind==='r'&&(dr===0||dc===0))||(kind==='q'&&(absR===absC||dr===0||dc===0))){
+            const sr=Math.sign(dr),sc=Math.sign(dc);let rr=fr+sr,cc=fc+sc;valid=true;
+            while(rr!==tr||cc!==tc){if(board[rr][cc]!=='.'){valid=false;break;}rr+=sr;cc+=sc;}
+          }
+          if(!valid)return sendJson(res,400,{ok:false,error:'حركة القطعة غير صحيحة.'});
+          board[tr][tc]=piece;board[fr][fc]='.';
+          if(kind==='p'&&(tr===0||tr===7))board[tr][tc]=own?'Q':'q';
+          game.board=board.map(row=>row.join(''));game.turn=own?'black':'white';game.revision+=1;
+          if(target.toLowerCase()==='k'){game.status='finished';game.winnerId=body.peerId;}
         } else if (body.action === 'roll') {
           const game = room.gameState;
           if (room.game !== 'ludo' || !game || game.status !== 'playing') return sendJson(res, 409, { ok: false, error: 'ابدأ مباراة لودو أولًا.' });
