@@ -158,7 +158,7 @@ const server = http.createServer(async (req, res) => {
         const body = await readBody(req);
         if (!validPeerId(body.peerId)) return sendJson(res, 400, { ok: false, error: 'معرّف اللاعب غير صالح.' });
         const existing = room.members.get(body.peerId);
-        if (!existing && room.members.size >= MAX_ROOM_MEMBERS) return sendJson(res, 409, { ok: false, error: 'الغرفة وصلت للحد الأقصى من اللاعبين.' });
+        if (!existing && [...room.members.values()].filter(member => member.online).length >= MAX_ROOM_MEMBERS) return sendJson(res, 409, { ok: false, error: 'الغرفة وصلت للحد الأقصى من اللاعبين المتصلين.' });
         const member = existing || { peerId: body.peerId, joinedAt: new Date().toISOString() };
         member.name = safeName(body.name || member.name); member.online = true;
         room.members.set(body.peerId, member); touch(room); persistRooms(); emitPresence(room);
@@ -174,7 +174,7 @@ const server = http.createServer(async (req, res) => {
       const client = { peerId, res }; room.clients.add(client);
       res.write('data: ' + JSON.stringify({ type: 'snapshot', room: roomSnapshot(room) }) + '\n\n');
       const heartbeat = setInterval(() => { try { res.write(': keep-alive\n\n'); } catch {} }, 20_000);
-      req.on('close', () => {
+      res.on('close', () => {
         clearInterval(heartbeat); room.clients.delete(client);
         const member = room.members.get(peerId);
         if (member) { member.online = false; touch(room); persistRooms(); emitPresence(room); }
@@ -226,7 +226,11 @@ const server = http.createServer(async (req, res) => {
       } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message }); }
     }
 
-    if (action === 'state' && req.method === 'GET') return sendJson(res, 200, { ok: true, room: roomSnapshot(room) });
+    if (action === 'state' && req.method === 'GET') {
+      const viewer = url.searchParams.get('peerId') || '';
+      if (!validPeerId(viewer) || !room.members.has(viewer)) return sendJson(res, 403, { ok: false, error: 'انضم للغرفة أولاً.' });
+      return sendJson(res, 200, { ok: true, room: roomSnapshot(room) });
+    }
   }
 
   if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res, 405, { ok: false });
