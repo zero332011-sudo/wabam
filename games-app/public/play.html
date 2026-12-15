@@ -42,6 +42,7 @@ body:not(.authenticated) main>header,body:not(.authenticated) #roomPanel,body:no
 .chat-form{display:flex;gap:7px;margin-top:8px}.chat-form input{flex:1;min-width:0;margin:0}.chat-form button{white-space:nowrap}
 .room-controls{display:flex;flex-direction:column;gap:5px;margin:10px 0;align-items:stretch}.room-controls button{flex:none;min-width:0;width:100%;padding:7px 5px;font-size:11px;line-height:1.25;border-radius:10px}.room-role{display:flex;gap:8px;align-items:center;margin:8px 0}.room-role select{flex:1;margin:0}.in-room{padding-inline-end:82px;padding-bottom:24px}.in-room .room-controls{position:fixed;top:50%;right:7px;left:auto;bottom:auto;transform:translateY(-50%);width:68px;max-height:76vh;overflow-y:auto;z-index:80;background:#192337eF;border:1px solid #52617b;border-radius:13px;padding:5px;box-shadow:0 8px 30px #0009}.in-room #reactionPicker.open{position:fixed;top:50%;right:82px;left:auto;bottom:auto;transform:translateY(-50%);width:min(190px,48vw);z-index:85;background:#192337;border:1px solid #52617b;border-radius:12px;padding:7px;display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.in-room #reactionPicker button{padding:6px 2px;font-size:18px}.reaction-float{position:fixed;z-index:90;bottom:25%;left:50%;transform:translateX(-50%);font-size:56px;pointer-events:none;animation:reaction-pop 1.4s ease-out forwards;text-shadow:0 4px 20px #000}@keyframes reaction-pop{0%{opacity:0;transform:translate(-50%,20px) scale(.6)}20%{opacity:1;transform:translate(-50%,0) scale(1.15)}100%{opacity:0;transform:translate(-50%,-90px) scale(1)}}
 .audio-bin{display:none}
+body.offline-room #onlineGameBoard{pointer-events:none;opacity:.72}body.offline-room #roomStatus{color:#ffd27a}body.offline-room #roomChatForm button{opacity:.5}
 .room-topline{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0}
 .viewer-list{display:none;margin:8px 0;padding:10px;border:1px solid #52617b;border-radius:12px;background:#101a2b}
 .viewer-list.open{display:block}.viewer-list span{display:inline-block;margin:3px;padding:5px 9px;border-radius:20px;background:#263854}
@@ -195,6 +196,7 @@ window.WABAM_GAME = 'all';
     document.body.classList.add('authenticated');
     authPanel.classList.add('hidden');
     document.getElementById('status').textContent=role==='developer'?'تم تسجيل الدخول بحساب المطور — '+clean:'مرحبًا '+clean+' — جاهز للعب.';
+    queueMicrotask(()=>restoreRoomSession());
   }
   document.getElementById('passwordEye').onclick=()=>{const visible=authPassword.type==='password';authPassword.type=visible?'text':'password';document.getElementById('passwordEye').textContent=visible?'⊘':'◉';document.getElementById('passwordEye').setAttribute('aria-label',visible?'إخفاء كلمة السر':'إظهار كلمة السر');};
   document.getElementById('guestMode').onclick=()=>chooseAuthMode('guest');
@@ -283,7 +285,10 @@ window.WABAM_GAME = 'all';
   let activeRoom=null, roomEvents=null, localAudioStream=null, micEnabled=false, soundEnabled=true, roomRole="player", roomToken=null;
   let currentMembers=[];
   const peerConnections=new Map(), peerNames=new Map(), audioElements=new Map();
+  const ROOM_SESSION_KEY='son-room-session-v1';
+  let reconnectingRoom=false;
   const roomApi=async(path,body)=>{
+    if(!navigator.onLine)throw new Error('أنت غير متصل بالإنترنت. احتفظنا بآخر حالة للعبة وسنستعيد الاتصال تلقائيًا.');
     const payload=body&&activeRoom&&path.startsWith('/api/rooms/')?{...body,token:roomToken}:body;
     const response=await fetch(path,{method:payload?'POST':'GET',headers:payload?{'content-type':'application/json'}:{},body:payload?JSON.stringify(payload):undefined});
     const result=await response.json().catch(()=>({ok:false,error:'استجابة غير مفهومة من الخادم.'}));
@@ -408,14 +413,14 @@ window.WABAM_GAME = 'all';
         cell.className='online-chess-square '+(((r+c)%2)?'dark':'light');
         if(piece!=='.')cell.classList.add(piece===piece.toUpperCase()?'white-piece':'black-piece');
         if(selected===r*8+c)cell.classList.add('selected');
-        cell.disabled=!myTurn||state.status!=='playing';
+        cell.disabled=!navigator.onLine||!myTurn||state.status!=='playing';
         wrap.append(cell);
       }));
       board.append(wrap);
       return;
     }
     if(game!=='ludo'){board.append(el('p',{class:'muted'},'هذه اللعبة الجماعية غير مفعلة بعد.'));start.disabled=true;roll.disabled=true;return;}
-    start.disabled=!owner||state?.status==='playing';roll.disabled=!state||state.status!=='playing'||state.players[state.turnIndex]?.peerId!==roomPeerId||state.dice===6;
+    start.disabled=!navigator.onLine||!owner||state?.status==='playing';roll.disabled=!navigator.onLine||!state||state.status!=='playing'||state.players[state.turnIndex]?.peerId!==roomPeerId||state.dice===6;
     if(!state){board.append(el('p',{class:'muted'},'في انتظار بدء لودو. أربعة لاعبين كحد أقصى؛ والباقون يشاهدون.'));return;}
     state.players.forEach((p,i)=>board.append(el('div',{class:'trackrow'},(i===state.turnIndex?'➡️ ':'')+p.color+' — '+p.name+' — '+(p.position<0?'في القاعدة':p.position+'/57')+(p.peerId===roomPeerId?' (أنت)':''))));
     board.append(el('div',{class:'big'},state.status==='finished'?'🏆 الفائز: '+(state.players.find(p=>p.peerId===state.winnerId)?.name||'لاعب'):'🎲 آخر رمية: '+(state.dice??'—')));
@@ -450,9 +455,64 @@ window.WABAM_GAME = 'all';
     try{const result=await roomApi('/api/rooms/'+activeRoom.code+'/match',{peerId:roomPeerId,action:'winner',winnerId});activeRoom.match=result.match;renderTournament();drawRoomMembers(currentMembers);}
     catch(error){roomNotice.textContent=error.message;}
   }
+  function saveRoomSession(){
+    if(!activeRoom)return;
+    const own=(activeRoom.members||[]).find(member=>member.peerId===roomPeerId);
+    try{sessionStorage.setItem(ROOM_SESSION_KEY,JSON.stringify({code:activeRoom.code,name:own?.name||roomNameInput.value.trim(),role:roomRole,snapshot:activeRoom}));}catch(error){console.warn('تعذر حفظ نسخة الغرفة محليًا:',error.message);}
+  }
+  function clearRoomSession(){sessionStorage.removeItem(ROOM_SESSION_KEY);}
+  function openRoomEvents(){
+    if(!activeRoom||!roomToken||!navigator.onLine)return;
+    if(roomEvents)roomEvents.close();
+    roomEvents=new EventSource('/api/rooms/'+activeRoom.code+'/events?peerId='+encodeURIComponent(roomPeerId)+'&token='+encodeURIComponent(roomToken));
+    roomEvents.onmessage=event=>{try{handleRoomEvent(JSON.parse(event.data));}catch(error){console.warn('Room event:',error.message);}};
+    roomEvents.onopen=()=>{if(navigator.onLine)roomStatus.textContent='تم الاتصال — جارٍ تحديث حالة الغرفة...';};
+    roomEvents.onerror=()=>{document.body.classList.add('offline-room');saveRoomSession();roomStatus.textContent=navigator.onLine?'الاتصال بالغرفة انقطع — جارٍ إعادة المحاولة':'غير متصل — آخر حالة محفوظة';document.getElementById('onlineGameBoard').querySelectorAll('button').forEach(control=>control.disabled=true);document.getElementById('startOnlineGame').disabled=true;document.getElementById('rollOnlineGame').disabled=true;};
+  }
+  async function restoreRoomSession(){
+    if(activeRoom)return;
+    try{
+      const saved=JSON.parse(sessionStorage.getItem(ROOM_SESSION_KEY)||'null');
+      if(!saved?.code||!saved?.name)return;
+      if(!navigator.onLine&&saved.snapshot){
+        activeRoom=saved.snapshot;roomRole=saved.role||'player';roomToken=null;
+        document.body.classList.add('in-room','offline-room');roomLobby.classList.add('hidden');roomActive.classList.remove('hidden');
+        roomCodeLabel.textContent=activeRoom.code;roomStatus.textContent='غير متصل — آخر حالة محفوظة للعرض فقط';
+        roomNotice.textContent='أنت غير متصل. يمكنك مشاهدة آخر حالة محفوظة، وسيتم تحديث الغرفة عند رجوع الإنترنت.';
+        document.getElementById('closeRoom').classList.add('hidden');
+        drawRoomMembers(activeRoom.members||[]);roomChat.replaceChildren();(activeRoom.messages||[]).forEach(roomMessage);
+        renderTournament();renderOnlineGame();return;
+      }
+      if(navigator.onLine)await enterRoom(saved.code,saved.name,false,saved.role||'player');
+    }catch(error){console.warn('تعذر استعادة الغرفة:',error.message);}
+  }
+  async function reconnectRoom(){
+    if(!activeRoom||!navigator.onLine||reconnectingRoom)return;
+    reconnectingRoom=true;roomStatus.textContent='جاري استعادة الغرفة...';
+    try{
+      const name=(activeRoom.members||[]).find(member=>member.peerId===roomPeerId)?.name||roomNameInput.value.trim();
+      const result=await roomApi('/api/rooms/'+activeRoom.code+'/join',{peerId:roomPeerId,name,role:roomRole});
+      activeRoom=result.room;roomToken=result.memberToken;saveRoomSession();
+      drawRoomMembers(activeRoom.members||[]);roomChat.replaceChildren();(activeRoom.messages||[]).forEach(roomMessage);
+      renderTournament();renderOnlineGame();openRoomEvents();
+      document.body.classList.remove('offline-room');roomStatus.textContent='تمت استعادة الاتصال بالغرفة';
+      roomNotice.textContent='رجع الاتصال وتم تحديث حالة المباراة من الخادم.';
+    }catch(error){roomStatus.textContent='تعذر استعادة الغرفة';roomNotice.textContent=error.message;}
+    finally{reconnectingRoom=false;}
+  }
+  window.addEventListener('offline',()=>{
+    if(!activeRoom)return;
+    document.body.classList.add('offline-room');roomStatus.textContent='انقطع الإنترنت — الصفحة واللعبة محفوظتان للعرض';
+    saveRoomSession();if(roomEvents){roomEvents.close();roomEvents=null;}
+    if(localAudioStream)localAudioStream.getAudioTracks().forEach(track=>track.enabled=false);
+    micEnabled=false;document.getElementById('micToggle').textContent='🎙️ تشغيل الميكروفون';
+    document.getElementById('onlineGameBoard').querySelectorAll('button').forEach(control=>control.disabled=true);
+    document.getElementById('startOnlineGame').disabled=true;document.getElementById('rollOnlineGame').disabled=true;
+  });
+  window.addEventListener('online',()=>{if(activeRoom)reconnectRoom();});
   async function handleRoomEvent(event){
     if(event.type==='snapshot'){
-      const snapshot=event.room;activeRoom.match=snapshot.match||null;activeRoom.game=snapshot.game||'ludo';activeRoom.gameState=snapshot.gameState||null;renderOnlineGame();
+      const snapshot=event.room;activeRoom.match=snapshot.match||null;activeRoom.game=snapshot.game||'ludo';activeRoom.gameState=snapshot.gameState||null;renderOnlineGame();document.body.classList.remove('offline-room');roomStatus.textContent='الغرفة متصلة';saveRoomSession();
       roomChat.replaceChildren();(snapshot.messages||[]).forEach(roomMessage);drawRoomMembers(snapshot.members||[]);
     }else if(event.type==='presence')drawRoomMembers(event.members||[]);
     else if(event.type==='message')roomMessage(event.message);
@@ -460,6 +520,7 @@ window.WABAM_GAME = 'all';
     else if(event.type==='tournament'){activeRoom.match=event.match;renderTournament();drawRoomMembers(currentMembers);}
     else if(event.type==='signal')await receiveRoomSignal(event);
     else if(event.type==='reaction')showRoomReaction(event);
+    saveRoomSession();
   }
   function showRoomReaction(event){const bubble=el("div",{class:"reaction-float"},event.emoji);document.body.append(bubble);setTimeout(()=>bubble.remove(),1500);roomStatus.textContent=(event.role==="viewer"?"مشاهد ":"لاعب ")+event.name+" تفاعل "+event.emoji;}
   async function enterRoom(code,name,create=false,role="player"){
@@ -469,16 +530,14 @@ window.WABAM_GAME = 'all';
       const result=create
         ?await roomApi('/api/rooms/create',{peerId:roomPeerId,name,game:document.getElementById('roomGameSelect').value})
         :await roomApi('/api/rooms/'+code+'/join',{peerId:roomPeerId,name,role:roomRole});
-      activeRoom=result.room;roomToken=result.memberToken;document.body.classList.add('in-room');roomLobby.classList.add('hidden');roomActive.classList.remove('hidden');
+      activeRoom=result.room;roomToken=result.memberToken;saveRoomSession();document.body.classList.add('in-room');document.body.classList.remove('offline-room');roomLobby.classList.add('hidden');roomActive.classList.remove('hidden');
       roomCodeLabel.textContent=activeRoom.code;roomNotice.textContent=roomRole==='viewer'?'دخلت الغرفة كمشاهد؛ يمكنك متابعة الصوت والتفاعل دون التحكم في اللعب.':'دخلت الغرفة كلاعب؛ الميكروفون والصوت والتفاعلات متاحة لك.';
       viewerList.classList.remove('open');renderTournament();
       document.getElementById('closeRoom').classList.toggle('hidden',activeRoom.ownerId!==roomPeerId);
       drawRoomMembers(activeRoom.members||[]);roomChat.replaceChildren();(activeRoom.messages||[]).forEach(roomMessage);
       if(roomEvents)roomEvents.close();
       renderOnlineGame();
-      roomEvents=new EventSource('/api/rooms/'+activeRoom.code+'/events?peerId='+encodeURIComponent(roomPeerId)+'&token='+encodeURIComponent(roomToken||''));
-      roomEvents.onmessage=event=>{try{handleRoomEvent(JSON.parse(event.data));}catch(error){console.warn('Room event:',error.message);}};
-      roomEvents.onerror=()=>{roomStatus.textContent='إعادة الاتصال بالغرفة...';};
+      openRoomEvents();
       roomStatus.textContent='الغرفة متصلة';
     }catch(error){roomNotice.textContent=error.message;}
   }
@@ -491,7 +550,7 @@ window.WABAM_GAME = 'all';
     for(const audio of audioElements.values())audio.remove();audioElements.clear();remoteAudio.replaceChildren();
     if(localAudioStream){localAudioStream.getTracks().forEach(track=>track.stop());localAudioStream=null;}
     micEnabled=false;document.getElementById('micToggle').textContent='🎙️ تشغيل الميكروفون';document.getElementById('soundToggle').textContent='🔊 الصوت يعمل';soundEnabled=true;roomRole='player';
-    activeRoom=null;roomToken=null;document.body.classList.remove('in-room');roomActive.classList.add('hidden');roomLobby.classList.remove('hidden');
+    activeRoom=null;roomToken=null;clearRoomSession();document.body.classList.remove('in-room','offline-room');roomActive.classList.add('hidden');roomLobby.classList.remove('hidden');
     roomNotice.textContent=close?'تم إغلاق الغرفة.':'غادرت الغرفة. سجل الرسائل يظل محفوظاً لصاحب الغرفة والأعضاء.';
   }
   function checkedName(){const name=roomNameInput.value.trim();if(name.length<2){roomNotice.textContent='اكتب اسمًا من حرفين على الأقل قبل دخول الغرفة.';roomNameInput.focus();return '';}return name;}
@@ -708,5 +767,6 @@ window.WABAM_GAME = 'all';
   if(tg){try{tg.ready();tg.expand();document.getElementById('status').textContent='تم فتح SON Games؛ الغرف تحفظ المحادثة حتى بعد نهاية المباراة.';}catch{}}
 })();
 </script>
+<script>if('serviceWorker' in navigator && location.protocol==='https:'){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(error=>console.warn('Service worker:',error)));}</script>
 </body>
 </html>
