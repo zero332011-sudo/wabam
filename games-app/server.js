@@ -193,6 +193,7 @@ const server = http.createServer(async (req, res) => {
         if (!room.members.has(body.peerId) || !room.members.get(body.peerId).online) return sendJson(res, 403, { ok: false, error: 'انضم للغرفة أولاً.' });
         if (body.action === 'start') {
           if (body.peerId !== room.ownerId) return sendJson(res, 403, { ok: false, error: 'صاحب الغرفة فقط يستطيع بدء البطولة.' });
+          if (room.match?.status === 'playing') return sendJson(res, 409, { ok: false, error: 'هناك مواجهة جارية بالفعل.' });
           const players = [...room.members.values()].filter(member => member.online).map(member => member.peerId);
           if (players.length < 2) return sendJson(res, 400, { ok: false, error: 'تحتاج الغرفة إلى لاعبين على الأقل.' });
           for (let i = players.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [players[i], players[j]] = [players[j], players[i]]; }
