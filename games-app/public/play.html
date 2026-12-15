@@ -40,7 +40,7 @@ body:not(.authenticated) main>header,body:not(.authenticated) #roomPanel,body:no
 .chat-log{height:190px;overflow:auto;background:#101a2b;border:1px solid #34425c;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
 .chat-message{padding:7px 9px;border-radius:10px;background:#263854;max-width:90%;overflow-wrap:anywhere}.chat-message small{display:block;color:#bdc8da;font-size:10px;margin-bottom:3px}
 .chat-form{display:flex;gap:7px;margin-top:8px}.chat-form input{flex:1;min-width:0;margin:0}.chat-form button{white-space:nowrap}
-.room-controls{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}.room-controls button{flex:1;min-width:105px}.room-role{display:flex;gap:8px;align-items:center;margin:8px 0}.room-role select{flex:1;margin:0}.reaction-float{position:fixed;z-index:90;bottom:25%;left:50%;transform:translateX(-50%);font-size:56px;pointer-events:none;animation:reaction-pop 1.4s ease-out forwards;text-shadow:0 4px 20px #000}@keyframes reaction-pop{0%{opacity:0;transform:translate(-50%,20px) scale(.6)}20%{opacity:1;transform:translate(-50%,0) scale(1.15)}100%{opacity:0;transform:translate(-50%,-90px) scale(1)}}
+.room-controls{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}.room-controls button{flex:1;min-width:90px}.room-role{display:flex;gap:8px;align-items:center;margin:8px 0}.room-role select{flex:1;margin:0}.in-room{padding-bottom:100px}.in-room .room-controls{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);width:min(680px,calc(100% - 16px));z-index:80;background:#192337;border:1px solid #52617b;border-radius:14px;padding:8px;box-shadow:0 8px 30px #0009}.in-room #reactionPicker.open{position:fixed;bottom:78px;left:10px;right:10px;z-index:85;background:#192337;border:1px solid #52617b;border-radius:12px;padding:10px}.reaction-float{position:fixed;z-index:90;bottom:25%;left:50%;transform:translateX(-50%);font-size:56px;pointer-events:none;animation:reaction-pop 1.4s ease-out forwards;text-shadow:0 4px 20px #000}@keyframes reaction-pop{0%{opacity:0;transform:translate(-50%,20px) scale(.6)}20%{opacity:1;transform:translate(-50%,0) scale(1.15)}100%{opacity:0;transform:translate(-50%,-90px) scale(1)}}
 .audio-bin{display:none}
 .room-topline{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0}
 .viewer-list{display:none;margin:8px 0;padding:10px;border:1px solid #52617b;border-radius:12px;background:#101a2b}
@@ -426,7 +426,7 @@ window.WABAM_GAME = 'all';
       const result=create
         ?await roomApi('/api/rooms/create',{peerId:roomPeerId,name})
         :await roomApi('/api/rooms/'+code+'/join',{peerId:roomPeerId,name,role:roomRole});
-      activeRoom=result.room;roomToken=result.memberToken;roomLobby.classList.add('hidden');roomActive.classList.remove('hidden');
+      activeRoom=result.room;roomToken=result.memberToken;document.body.classList.add('in-room');roomLobby.classList.add('hidden');roomActive.classList.remove('hidden');
       roomCodeLabel.textContent=activeRoom.code;roomNotice.textContent=roomRole==='viewer'?'دخلت الغرفة كمشاهد؛ يمكنك متابعة الصوت والتفاعل دون التحكم في اللعب.':'دخلت الغرفة كلاعب؛ الميكروفون والصوت والتفاعلات متاحة لك.';
       viewerList.classList.remove('open');renderTournament();
       document.getElementById('closeRoom').classList.toggle('hidden',activeRoom.ownerId!==roomPeerId);
@@ -447,7 +447,7 @@ window.WABAM_GAME = 'all';
     for(const audio of audioElements.values())audio.remove();audioElements.clear();remoteAudio.replaceChildren();
     if(localAudioStream){localAudioStream.getTracks().forEach(track=>track.stop());localAudioStream=null;}
     micEnabled=false;document.getElementById('micToggle').textContent='🎙️ تشغيل الميكروفون';document.getElementById('soundToggle').textContent='🔊 الصوت يعمل';soundEnabled=true;roomRole='player';
-    activeRoom=null;roomToken=null;roomActive.classList.add('hidden');roomLobby.classList.remove('hidden');
+    activeRoom=null;roomToken=null;document.body.classList.remove('in-room');roomActive.classList.add('hidden');roomLobby.classList.remove('hidden');
     roomNotice.textContent=close?'تم إغلاق الغرفة.':'غادرت الغرفة. سجل الرسائل يظل محفوظاً لصاحب الغرفة والأعضاء.';
   }
   function checkedName(){const name=roomNameInput.value.trim();if(name.length<2){roomNotice.textContent='اكتب اسمًا من حرفين على الأقل قبل دخول الغرفة.';roomNameInput.focus();return '';}return name;}
