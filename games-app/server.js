@@ -159,6 +159,42 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', 'http://' + (req.headers.host || 'localhost'));
   if (url.pathname === '/health') return sendJson(res, 200, { ok: true, service: 'wabam-games', rooms: rooms.size });
 
+  if (url.pathname === '/api/anime/library' && req.method === 'POST') {
+    try {
+      const body = await readBody(req, 20_000);
+      const configuredPassword = String(process.env.DEV_LOGIN_PASSWORD || '');
+      const supplied = Buffer.from(typeof body.password === 'string' ? body.password : '', 'utf8');
+      const expected = Buffer.from(configuredPassword, 'utf8');
+      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
+      if (!configuredPassword) return sendJson(res, 503, { ok: false, error: 'حساب المطور غير مُعدّ في إعدادات الاستضافة.' });
+      if (authRateLimited(ip + ':anime-admin')) return sendJson(res, 429, { ok: false, error: 'محاولات كثيرة. انتظر 15 دقيقة.' });
+      if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) return sendJson(res, 401, { ok: false, error: 'رقم المطور غير صحيح.' });
+      const libraryFile = path.resolve(root, '..', 'data', 'shared', 'anime-library.json');
+      let library = {};
+      try { library = JSON.parse(fs.readFileSync(libraryFile, 'utf8')); } catch {}
+      if (!Array.isArray(library.sections)) library.sections = Array.isArray(library.sections) ? library.sections : Object.entries(library.sections || {}).map(([name,value]) => ({ name, ...(value && typeof value === 'object' ? value : {}) }));
+      if (body.action === 'add-section') {
+        const name = String(body.section?.name || '').trim().slice(0, 60);
+        if (name.length < 2) return sendJson(res, 400, { ok: false, error: 'اسم القسم يجب أن يكون حرفين على الأقل.' });
+        library.sections.push({ name, description: String(body.section?.description || '').slice(0, 300), animes: [] });
+      } else if (body.action === 'add-anime') {
+        const index = Number(body.sectionIndex), anime = body.anime || {};
+        const name = String(anime.name || '').trim().slice(0, 100);
+        if (!Number.isInteger(index) || index < 0 || index >= library.sections.length || !name) return sendJson(res, 400, { ok: false, error: 'اختر قسمًا صحيحًا واكتب اسم الأنمي.' });
+        const section = library.sections[index];
+        if (!Array.isArray(section.animes)) section.animes = Array.isArray(section.items) ? section.items : [];
+        const imageUrl = String(anime.imageUrl || '').trim();
+        if (imageUrl && !/^https:\/\//i.test(imageUrl)) return sendJson(res, 400, { ok: false, error: 'رابط الصورة يجب أن يبدأ بـ https://' });
+        section.animes.push({ name, description: String(anime.description || '').slice(0, 500), imageUrl });
+      } else return sendJson(res, 400, { ok: false, error: 'عملية غير معروفة.' });
+      fs.mkdirSync(path.dirname(libraryFile), { recursive: true });
+      const temp = libraryFile + '.tmp';
+      fs.writeFileSync(temp, JSON.stringify(library, null, 2), { mode: 0o600 });
+      fs.renameSync(temp, libraryFile);
+      return sendJson(res, 200, { ok: true, library });
+    } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر حفظ المكتبة.' }); }
+  }
+
   if (url.pathname === '/api/anime/library' && req.method === 'GET') {
     const libraryFile = path.resolve(root, '..', 'data', 'shared', 'anime-library.json');
     try {
