@@ -210,13 +210,8 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/anime/library' && req.method === 'POST') {
     try {
       const body = await readBody(req, 20_000);
-      const configuredPassword = String(process.env.DEV_LOGIN_PASSWORD || '');
-      const supplied = Buffer.from(typeof body.password === 'string' ? body.password : '', 'utf8');
-      const expected = Buffer.from(configuredPassword, 'utf8');
-      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
-      if (!configuredPassword) return sendJson(res, 503, { ok: false, error: 'حساب المطور غير مُعدّ في إعدادات الاستضافة.' });
-      if (authRateLimited(ip + ':anime-admin')) return sendJson(res, 429, { ok: false, error: 'محاولات كثيرة. انتظر 15 دقيقة.' });
-      if (supplied.length !== expected.length || !crypto.timingSafeEqual(supplied, expected)) return sendJson(res, 401, { ok: false, error: 'رقم المطور غير صحيح.' });
+      const current = currentSession(req);
+      if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'يجب تسجيل الدخول بحساب المطور أولًا.' });
       const libraryFile = path.resolve(root, '..', 'data', 'shared', 'anime-library.json');
       let library = {};
       try { library = JSON.parse(fs.readFileSync(libraryFile, 'utf8')); } catch {}
@@ -247,6 +242,7 @@ const server = http.createServer(async (req, res) => {
     const libraryFile = path.resolve(root, '..', 'data', 'shared', 'anime-library.json');
     try {
       const library = JSON.parse(fs.readFileSync(libraryFile, 'utf8'));
+      res.setHeader('cache-control', 'private, max-age=60');
       return sendJson(res, 200, { ok: true, library: library && typeof library === 'object' ? library : {} });
     } catch { return sendJson(res, 200, { ok: true, library: {} }); }
   }
