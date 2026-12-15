@@ -511,9 +511,83 @@ window.WABAM_GAME = 'all';
 
   async function quran(){
     const status=el('p',{class:'muted'},'تحميل قائمة السور والقراء...');area.append(status);
-    const surahSelect=el('select',{}),reciterSelect=el('select',{});area.append(el('label',{},'السورة'),surahSelect,el('label',{},'القارئ'),reciterSelect);
+    const surahSelect=el('select',{}),reciterSelect=el('select',{});
+    area.append(el('label',{},'السورة'),surahSelect,el('label',{},'القارئ'),reciterSelect);
     const player=el('div',{class:'quran-player'});area.append(player);
     const audio=el('audio',{controls:'',preload:'none'});player.append(audio);
+    const prayerNotice=el('p',{class:'muted'},'مواقيت الصلاة اختيارية. فعّلها للسماح للموقع بمعرفة وقت الأذان وإيقاف التلاوة مؤقتًا.');
+    player.append(prayerNotice);
+    let prayerTimer=null,resumeTimer=null,prayerEnabled=false,locationPoint=null,pausedByPrayer=false,wasPlayingBeforePrayer=false;
+    const prayerNames=[['Fajr','الفجر'],['Dhuhr','الظهر'],['Asr','العصر'],['Maghrib','المغرب'],['Isha','العشاء']];
+    function clearPrayerTimers(){
+      if(prayerTimer)clearTimeout(prayerTimer);
+      if(resumeTimer)clearTimeout(resumeTimer);
+      prayerTimer=null;resumeTimer=null;
+    }
+    function localPrayerDate(timeText,dayOffset=0){
+      const match=String(timeText||'').match(/(\\d{1,2}):(\\d{2})/);
+      if(!match)return null;
+      const date=new Date();date.setDate(date.getDate()+dayOffset);
+      date.setHours(Number(match[1]),Number(match[2]),0,0);
+      return date;
+    }
+    function pauseForPrayer(arabicName){
+      if(pausedByPrayer)return;
+      wasPlayingBeforePrayer=!audio.paused;
+      pausedByPrayer=true;
+      if(wasPlayingBeforePrayer)audio.pause();
+      const until=Date.now()+5*60*1000;
+      prayerNotice.textContent='🕌 حان وقت صلاة '+arabicName+'. تم إيقاف التلاوة مؤقتًا؛ تستكمل بعد الصلاة بإذن الله. مدة الإيقاف ٥ دقائق.';
+      prayerNotice.style.color='#f1d58b';
+      resumeTimer=setTimeout(async()=>{
+        pausedByPrayer=false;
+        prayerNotice.textContent='انتهت فترة التوقف. يمكنك متابعة التلاوة.';
+        prayerNotice.style.color='';
+        if(wasPlayingBeforePrayer&&audio.src){
+          try{await audio.play();}catch{prayerNotice.textContent='انتهت فترة التوقف. اضغط تشغيل لمتابعة التلاوة.';}
+        }
+        wasPlayingBeforePrayer=false;
+        if(prayerEnabled)loadPrayerTimes();
+      },Math.max(0,until-Date.now()));
+    }
+    async function loadPrayerTimes(){
+      if(!prayerEnabled||!locationPoint)return;
+      clearPrayerTimers();
+      try{
+        const url='https://api.aladhan.com/v1/timings?latitude='+encodeURIComponent(locationPoint.latitude)+'&longitude='+encodeURIComponent(locationPoint.longitude)+'&method=5';
+        const response=await fetch(url);
+        if(!response.ok)throw new Error('تعذر تحميل مواقيت الصلاة.');
+        const payload=await response.json();
+        const timings=payload?.data?.timings;
+        if(!timings)throw new Error('بيانات مواقيت الصلاة غير مكتملة.');
+        const now=Date.now();
+        const candidates=prayerNames.map(([key,name])=>({name,time:localPrayerDate(timings[key])})).filter(item=>item.time);
+        const active=candidates.find(item=>now>=item.time.getTime()&&now<item.time.getTime()+5*60*1000);
+        if(active){pauseForPrayer(active.name);return;}
+        const next=candidates.filter(item=>item.time.getTime()>now).sort((a,b)=>a.time-b.time)[0];
+        if(next){
+          prayerTimer=setTimeout(()=>pauseForPrayer(next.name),next.time.getTime()-now);
+          prayerNotice.textContent='🕌 تم تفعيل مواقيت الصلاة. التلاوة ستتوقف عند الأذان لمدة ٥ دقائق ثم يمكن استكمالها.';
+        }else{
+          prayerTimer=setTimeout(loadPrayerTimes,60*1000);
+        }
+      }catch(error){
+        prayerNotice.textContent='تعذر تحديث مواقيت الصلاة: '+error.message;
+      }
+    }
+    const prayerButton=button('🕌 تفعيل مواقيت الصلاة',()=>{
+      if(!navigator.geolocation){prayerNotice.textContent='المتصفح لا يدعم تحديد الموقع. لا يمكن تفعيل مواقيت الصلاة تلقائيًا.';return;}
+      prayerNotice.textContent='اسمح للموقع باستخدام موقعك لحساب مواقيت الصلاة.';
+      navigator.geolocation.getCurrentPosition(async position=>{
+        locationPoint={latitude:position.coords.latitude,longitude:position.coords.longitude};
+        prayerEnabled=true;prayerButton.textContent='🕌 مواقيت الصلاة مفعّلة';
+        prayerButton.disabled=true;
+        await loadPrayerTimes();
+      },error=>{
+        prayerNotice.textContent=error.code===1?'لم تسمح بتحديد الموقع. يمكنك تفعيل الإذن من إعدادات المتصفح.':'تعذر تحديد الموقع؛ تحقق من تشغيل خدمة الموقع وحاول مرة أخرى.';
+      },{enableHighAccuracy:false,timeout:15000,maximumAge:30*60*1000});
+    });
+    player.append(prayerButton);
     const play=button('▶️ تشغيل التلاوة',async()=>{
       try{
         const recitations=await fetch('/api/quran/recitations?reciter='+encodeURIComponent(reciterSelect.value)).then(r=>r.json());
@@ -522,7 +596,8 @@ window.WABAM_GAME = 'all';
         const rows=list.data||[];const chosen=rows.find(x=>Number(x.number||x.surah?.number)===Number(surahSelect.value))||rows[Number(surahSelect.value)-1];
         const url=chosen?.audio_url||chosen?.url||chosen?.audio?.url||chosen?.audio;
         if(!url)throw new Error('رابط صوت السورة غير متوفر في بيانات التلاوة.');
-        audio.src=url;await audio.play();status.textContent='تلاوة '+surahSelect.options[surahSelect.selectedIndex].text+' بصوت '+reciterSelect.options[reciterSelect.selectedIndex].text;
+        audio.src=url;await audio.play();
+        status.textContent='تلاوة '+surahSelect.options[surahSelect.selectedIndex].text+' بصوت '+reciterSelect.options[reciterSelect.selectedIndex].text;
       }catch(error){status.textContent=error.message;}
     },true);player.append(play);
     try{
