@@ -589,6 +589,8 @@ async function startBot() {
           console.error('⛔ واتساب رفض الجلسة (401). تم الاحتفاظ بنسختها الاحتياطية. لن تتكرر إعادة تهيئة الجلسة تلقائيًا.');
         } else if (statusCode === 516) {
           console.error('⛔ واتساب رفض إكمال ربط الجهاز (516). تم الاحتفاظ بملفات الجلسة وإيقاف إعادة المحاولة التلقائية.');
+        } else if (statusCode === 429 || statusCode === 403 || isRateLimitError(lastDisconnect?.error)) {
+          console.error('⛔ واتساب أعاد استجابة تقييد/منع مؤقت. تم إيقاف إعادة الاتصال التلقائية حتى لا تتكرر الطلبات؛ راجع حالة الحساب وانتظر تعليمات واتساب الرسمية.');
         } else if (statusCode === DisconnectReason.restartRequired) {
           console.log('🔄 واتساب طلب إعادة تشغيل الاتصال بعد الربط؛ ستتم إعادة المحاولة الآن.');
           scheduleReconnect(1_000, 'واتساب طلب restartRequired');
