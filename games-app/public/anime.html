@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101522"><title>Anime Kingdom | الأنمي</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui;background:#101522;color:#f5f7fb}*{box-sizing:border-box}
+body{margin:0;min-height:100vh;background:radial-gradient(circle at 90% 0,#352b5d,transparent 40%),#101522}
+main{width:min(900px,100%);margin:auto;padding:20px 15px 35px}
+header,.section{background:#192337;border:1px solid #465576;border-radius:20px;padding:18px;margin-bottom:14px}
+h1{margin:0 0 8px}h2{font-size:19px}p{color:#bdc8da;line-height:1.8}
+button{font:inherit;border:1px solid #52617b;border-radius:12px;background:#2a3b56;color:white;padding:10px 14px}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.item{padding:14px;background:#101a2b;border:1px solid #52617b;border-radius:14px}
+@media(max-width:500px){.grid{grid-template-columns:1fr}}
+</style></head>
+<body><main>
+<header><div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h1>🌸 Anime Kingdom — الأنمي</h1><button onclick="location.href='index.html'">🏠 الصفحة الرئيسية</button></div><p>مكتبة الأنمي والأقسام. اختر قسمًا لعرض محتواه عند توفره في مكتبة الموقع.</p></header>
+<section class="section"><h2>📚 أقسام المكتبة</h2><div id="sections" class="grid"><div class="item">جاري تحميل أقسام الأنمي...</div></div></section>
+<p id="status">المكتبة متصلة بملف البيانات المشترك.</p>
+</main>
+<script>
+(async()=>{
+ const target=document.getElementById('sections'),status=document.getElementById('status');
+ try{
+  const response=await fetch('/api/anime/library');const result=await response.json();
+  target.replaceChildren();
+  const data=result.library||{};
+  const sections=Array.isArray(data.sections)?data.sections:Object.entries(data.sections||{}).map(([name,value])=>({name,...(typeof value==='object'?value:{})}));
+  if(!sections.length){target.append(Object.assign(document.createElement('div'),{className:'item',textContent:'مكتبة الأنمي جاهزة للربط، لكن ملف البيانات الحالي لا يحتوي أقسامًا مضافة بعد.'}));}
+  else sections.forEach(section=>{const item=document.createElement('div');item.className='item';const title=document.createElement('h3');title.textContent=section.name||section.title||'قسم أنمي';const desc=document.createElement('p');desc.textContent=section.description||'قسم من مكتبة Anime Kingdom';item.append(title,desc);target.append(item);});
+  status.textContent='تم تحميل بيانات المكتبة.';
+ }catch(error){status.textContent='تعذر قراءة مكتبة الأنمي حاليًا: '+error.message;}
+})();
+</script></body></html>
