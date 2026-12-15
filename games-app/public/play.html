@@ -454,7 +454,7 @@ window.WABAM_GAME = 'all';
   document.getElementById('createRoom').onclick=()=>{const name=checkedName();if(name)enterRoom('',name,true,'player');};
   document.getElementById('joinRoom').onclick=()=>{const name=checkedName();if(name)enterRoom(roomCodeInput.value.trim().toUpperCase(),name,false,document.getElementById('roomRole').value);};
   viewerToggle.onclick=()=>viewerList.classList.toggle('open');
-  startMatchButton.onclick=async()=>{if(!activeRoom)return;try{const result=await roomApi('/api/rooms/'+activeRoom.code+'/match',{peerId:roomPeerId,action:'start'});activeRoom.match=result.match;renderTournament();drawRoomMembers(currentMembers);window.sonQuranAutoStartPending=true;show('quran');if(window.sonStartRandomQuran)window.sonStartRandomQuran();}catch(error){roomNotice.textContent=error.message;}};
+  startMatchButton.onclick=async()=>{if(!activeRoom)return;try{const result=await roomApi('/api/rooms/'+activeRoom.code+'/match',{peerId:roomPeerId,action:'start'});activeRoom.match=result.match;renderTournament();drawRoomMembers(currentMembers);window.sonQuranAutoStartPending=true;if(window.sonStartRandomQuran)window.sonStartRandomQuran();else show('quran');}catch(error){roomNotice.textContent=error.message;}};
   document.getElementById('emojiToggle').onclick=()=>emojiPicker.classList.toggle('open');
   ['😀','😂','😍','🔥','👏','🎉','❤️','👍','😎','🤝','🏆','⚔️'].forEach(emoji=>emojiPicker.append(button(emoji,()=>{roomMessageInput.value+=emoji;roomMessageInput.focus();emojiPicker.classList.remove('open');})));
   const reactionPicker=document.getElementById('reactionPicker');
