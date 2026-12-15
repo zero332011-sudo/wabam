@@ -160,6 +160,8 @@ window.WABAM_GAME = 'all';
   const showGame=show, returnHome=goHome;
   show=(id)=>{showGame(id);homeButton.classList.remove('hidden');};
   goHome=()=>{returnHome();homeButton.classList.add('hidden');};
+  document.getElementById('back').onclick=goHome;
+  homeButton.onclick=goHome;
 
   const roomLobby=document.getElementById('roomLobby');
   const roomActive=document.getElementById('roomActive');
