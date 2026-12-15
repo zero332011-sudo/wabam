@@ -1,0 +1,4 @@
+User-agent: *
+Allow: /
+
+Sitemap: https://son.fadehost.app/sitemap.xml
