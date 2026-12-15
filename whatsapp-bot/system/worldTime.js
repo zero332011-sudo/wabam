@@ -168,14 +168,16 @@ export async function worldTimeCommand(sock, message, text) {
     saveDB(db);
     return false;
   }
-  session.updatedAt = Date.now();
-
   if (command === 'worldtime:cancel' || command === '.الغاء_التوقيت') {
     delete db.timezoneSessions[sessionKey];
     saveDB(db);
     await sock.sendMessage(jid, { text: 'تم إلغاء اختيار التوقيت.' }, { quoted: message });
     return true;
   }
+
+  // Leave unrelated bot commands for commandHandler; the user can resume this picker later.
+  if (command.startsWith('.')) return false;
+  session.updatedAt = Date.now();
 
   let selected = command;
   const numeric = normalizeDigits(command);

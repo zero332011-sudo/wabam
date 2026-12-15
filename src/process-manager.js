@@ -66,16 +66,21 @@ export function configureWhatsApp(config) { activeConfig = config; }
 export function setPairingNotifier(fn) { pairingNotifier = fn; }
 
 function logLine(number, line) {
-  const value = String(line).replace(/\x1b\[[0-9;]*m/g, '').slice(0, 1600);
+  const rawValue = String(line).replace(/\x1b\[[0-9;]*m/g, '').slice(0, 1600);
+  const match = rawValue.match(/رمز ربط واتساب:\s*([A-Z0-9-]+)/i);
+  const value = rawValue.replace(/(رمز ربط واتساب:\s*)[A-Z0-9-]+/i, '$1[محجوب]');
   const list = logs.get(number) || [];
   list.push(value);
   if (list.length > 40) list.shift();
   logs.set(number, list);
   console.log('[WhatsApp ' + number + ']', value);
-  const match = value.match(/رمز ربط واتساب:\s*([A-Z0-9-]+)/i);
   const chatId = pairingChats.get(number);
   if (match && chatId) {
     if (typeof chatId === 'object' && chatId.channel === 'whatsapp') {
+      if (String(chatId.requesterJid || '').endsWith('@g.us')) {
+        console.error('Blocked pairing-code delivery to a WhatsApp group.');
+        return;
+      }
       const source = children.get(chatId.viaNumber);
       if (source?.connected) source.send({ type: 'pairing-code-to-wa', target: chatId.requesterJid, code: match[1], number });
     } else {
@@ -424,12 +429,17 @@ export async function resetAllWhatsAppSessions(config = activeConfig) {
   const numbers = [...new Set([
     ...Object.keys(readStore(config).instances),
     ...children.keys()
-  ])];
+  ])].filter(number => /^\d{7,15}$/.test(number));
   await Promise.all(numbers.map(stopOne));
 
   const whatsappDir = path.resolve(config.dataDir, 'whatsapp');
-  await fs.promises.rm(path.join(whatsappDir, 'instances'), { recursive: true, force: true });
+  for (const number of numbers) {
+    const authDir = path.join(whatsappDir, 'instances', number, 'auth_info_baileys');
+    await fs.promises.rm(authDir, { recursive: true, force: true });
+    await fs.promises.rm(`${authDir}.backup-before-baileys7`, { recursive: true, force: true });
+  }
   await fs.promises.rm(path.join(whatsappDir, 'auth_info_baileys'), { recursive: true, force: true });
+  await fs.promises.rm(path.join(whatsappDir, 'auth_info_baileys.backup-before-baileys7'), { recursive: true, force: true });
   await mkdir(path.join(whatsappDir, 'instances'), { recursive: true });
   writeStore({ primaryNumber: '', authorityNumber: '', instances: {} }, config);
 

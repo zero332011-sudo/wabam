@@ -1,6 +1,7 @@
 import { getDB, saveDB } from '../database/db.js';
 import { isDeveloper } from '../utils/permissions.js';
 import { getTargetJid, jidNumber } from '../utils/helpers.js';
+import { muteRecordKey } from '../system/warnings.js';
 async function canManage(sock,jid,sender) {
  if(isDeveloper(sender)) return true;
  try { const meta=await sock.groupMetadata(jid); return meta.participants.some(p=>(p.id===sender||p.lid===sender||jidNumber(p.id)===jidNumber(sender))&&['admin','superadmin'].includes(p.admin)); } catch{return false;}
@@ -22,7 +23,7 @@ export async function moderationCommand(sock,m,text) {
  if(!['.كتم','.فك','.فك_كتم','.فك كتم','.كتم الجروب','.فك الجروب','.طرد','.تنزيل_مشرف','.منشن'].includes(cmd)) return false;
  if(!jid.endsWith('@g.us')) { await sock.sendMessage(jid,{text:'🛡️ هذا الأمر متاح داخل المجموعات فقط.'}); return true; }
  if(cmd==='.تنزيل_مشرف'&&!isDeveloper(sender)) { await sock.sendMessage(jid,{text:'⛔ تنزيل المشرف مخصص لرقم واتساب الأساسي والمطور فقط.'}); return true; }
- if(!await canManage(sock,jid,sender)) { await sock.sendMessage(jid,{text:'⛔ الأمر للمشرفين أو الرتب الإدارية والمطور فقط.'}); return true; }
+ if(!await canManage(sock,jid,sender)) { await sock.sendMessage(jid,{text:'⛔ الأمر لمشرفي المجموعة أو المطور المعتمد فقط.'}); return true; }
  if(cmd==='.منشن') {
   const args=normalized.split(/\s+/);
   const count=args[1]&&/^\d+$/.test(args[1])?Number(args[1]):1;
@@ -96,9 +97,10 @@ export async function moderationCommand(sock,m,text) {
   console.warn('تعذر توحيد هوية العضو لأمر الكتم:',error?.message||error);
  }
  const db=getDB();
- if(mute) db.muted[memberTarget]={until:0,group:jid,manual:true,by:sender,aliases:memberAliases};
+ if(mute) db.muted[muteRecordKey(jid,memberTarget)]={until:0,group:jid,manual:true,by:sender,aliases:memberAliases};
  else {
   for(const [key,record] of Object.entries(db.muted||{})) {
+   if(record.group!==jid) continue;
    const aliases=[key,...(Array.isArray(record.aliases)?record.aliases:[])];
    if(aliases.some(alias=>memberAliases.some(candidate=>alias===candidate||(jidNumber(alias)&&jidNumber(alias)===jidNumber(candidate))))) delete db.muted[key];
   }

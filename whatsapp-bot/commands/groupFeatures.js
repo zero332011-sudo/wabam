@@ -3,7 +3,8 @@ import path from 'node:path';
 import { getDB, getUser, saveDB } from '../database/db.js';
 import { getTargetJid, jidNumber } from '../utils/helpers.js';
 import { ranks, config } from '../config/settings.js';
-import { isDeveloper, hasRankPermission } from '../utils/permissions.js';
+import { isDeveloper } from '../utils/permissions.js';
+import { communityGroupsAreDistinct, conflictsWithOtherCommunityRole } from '../utils/communityGroups.js';
 
 const DEFAULT_LAWS = [
   '🤝 احترام جميع الأعضاء ومنع السب والإهانة والتنمر.',
@@ -282,6 +283,10 @@ export async function groupFeaturesCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '⚠️ عيّن الجروب الأساسي والاستقبال أولًا باستخدام .تحديد الأساسي و.تحديد الاستقبال.' }, { quoted: m });
       return true;
     }
+    if (!communityGroupsAreDistinct(db)) {
+      await sock.sendMessage(jid, { text: '⛔ الجروب الأساسي والاستقبال متطابقان في الإعدادات. لن أحذف أي أعضاء. عيّن جروبين مختلفين بالأمرين .تحديد الأساسي و.تحديد الاستقبال.' }, { quoted: m });
+      return true;
+    }
     if (jid !== primaryId && jid !== receptionId) {
       await sock.sendMessage(jid, { text: '⚠️ استخدم .تحقق داخل الجروب الأساسي أو جروب الاستقبال المحدد.' }, { quoted: m });
       return true;
@@ -379,11 +384,15 @@ export async function groupFeaturesCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '⛔ تعيين جروبات WABAM مخصص لرقم واتساب الأساسي والمطور فقط.' });
       return true;
     }
+    const role = trimmed.split(/\s+/)[1] === 'الأساسي' ? 'primary' : 'welcome';
+    if (conflictsWithOtherCommunityRole(db, role, jid)) {
+      await sock.sendMessage(jid, { text: '⛔ لا يمكن استخدام المجموعة نفسها كأساسي واستقبال. اختر مجموعة مختلفة.' }, { quoted: m });
+      return true;
+    }
     try {
       const metadata = await sock.groupMetadata(jid);
       const inviteCode = await sock.groupInviteCode(jid);
       db.communityGroups ||= {};
-      const role = trimmed.split(/\s+/)[1] === 'الأساسي' ? 'primary' : 'welcome';
       db.communityGroups[role] = {
         id: jid,
         name: metadata.subject || (role === 'primary' ? 'الجروب الأساسي' : 'جروب الاستقبال'),

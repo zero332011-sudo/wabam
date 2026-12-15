@@ -47,7 +47,12 @@ const waitingForNumber = new Set();
 const publishSelections = new Map();
 const pendingInput = new Map();
 const libraryFile = path.resolve(config.dataDir, 'shared', 'anime-library.json');
-const whatsappDbFile = path.resolve(config.dataDir, 'whatsapp', 'database', 'data.json');
+const whatsappDbFile = () => {
+  const primaryNumber = String(getPrimaryNumber() || '').replace(/\D/g, '');
+  return primaryNumber
+    ? path.resolve(config.dataDir, 'whatsapp', 'instances', primaryNumber, 'database', 'data.json')
+    : null;
+};
 const telegramSettingsFile = path.resolve(config.dataDir, 'shared', 'telegram-settings.json');
 const infoAccessFile = path.resolve(config.dataDir, 'shared', 'info-access.json');
 const installCodesFile = path.resolve(config.dataDir, 'shared', 'install-codes.json');
@@ -135,14 +140,18 @@ function writeLibrary(value) {
 }
 function entries(obj) { return Object.entries(obj || {}); }
 function readWhatsAppDb() {
-  try { return JSON.parse(fs.readFileSync(whatsappDbFile, 'utf8')); }
+  const file = whatsappDbFile();
+  if (!file) return null;
+  try { return JSON.parse(fs.readFileSync(file, 'utf8')); }
   catch { return null; }
 }
 function writeWhatsAppDb(value) {
-  fs.mkdirSync(path.dirname(whatsappDbFile), { recursive: true });
-  const temp = whatsappDbFile + '.tmp';
+  const file = whatsappDbFile();
+  if (!file) throw new Error('اربط رقم واتساب أساسيًا قبل تعديل إعداداته.');
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const temp = file + '.tmp';
   fs.writeFileSync(temp, JSON.stringify(value, null, 2));
-  fs.renameSync(temp, whatsappDbFile);
+  fs.renameSync(temp, file);
 }
 function currentWeekKey(date = new Date()) {
   const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(date);
@@ -765,6 +774,10 @@ async function handleAdminMedia(ctx) {
 
 const pairingResendAt = new Map();
 setPairingNotifier(async (chatId, code, number) => {
+  if (String(chatId) !== String(config.ownerId)) {
+    console.error('Blocked pairing-code delivery outside the configured Telegram owner chat.');
+    return;
+  }
   await bot.api.sendMessage(chatId, frameMessage('🔐 رمز ربط الرقم +' + number + ':\n\n' + code + '\n\nافتح واتساب ← الأجهزة المرتبطة ← ربط جهاز ← الربط باستخدام رقم الهاتف. أدخل الرمز كما هو. لا تشاركه مع أحد.'), {
     reply_markup: new InlineKeyboard().text('🔄 إعادة إرسال رمز الربط', 'wa:pair:resend:' + number)
   });
@@ -772,6 +785,7 @@ setPairingNotifier(async (chatId, code, number) => {
 
 bot.callbackQuery(/^wa:pair:resend:(\d{7,15})$/, async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  if (ctx.chat?.type !== 'private') return ctx.answerCallbackQuery({ text: 'رمز الربط متاح في المحادثة الخاصة فقط.', show_alert: true });
   const number = ctx.match[1];
   const now = Date.now();
   const last = pairingResendAt.get(number) || 0;
@@ -1230,6 +1244,7 @@ bot.callbackQuery(/^wa:primary:set:(\d{7,15})$/, async ctx => {
 });
 bot.callbackQuery('wa:pair', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  if (ctx.chat?.type !== 'private') return ctx.answerCallbackQuery({ text: 'ابدأ ربط واتساب من المحادثة الخاصة مع البوت.', show_alert: true });
   await ctx.answerCallbackQuery();
   waitingForNumber.add(ctx.from.id);
   await ctx.reply('📲 أرسل رقم واتساب بصيغة دولية مع مفتاح الدولة، مثل +48 729 755 267. أرسل /cancel للإلغاء.');
@@ -1338,6 +1353,10 @@ bot.on('message', async ctx => {
   if (!ownerOnly(ctx)) {
     if (pendingInput.has(ctx.from.id) || waitingForNumber.has(ctx.from.id)) return ownerDeny(ctx);
     return;
+  }
+  if (waitingForNumber.has(ctx.from.id) && ctx.chat?.type !== 'private') {
+    waitingForNumber.delete(ctx.from.id);
+    return ctx.reply('⛔ أرسل رقم الربط في المحادثة الخاصة مع البوت فقط.');
   }
   if (pendingInput.has(ctx.from.id)) {
     const state = pendingInput.get(ctx.from.id);

@@ -51,5 +51,6 @@ export function hasRankPermission(jid) {
   return isDeveloper(jid) || Number(getUser(jid).rank) >= 43;
 }
 export function isBotManager(jid) {
-  return hasRankPermission(jid);
+  // XP ranks are progression labels, not trusted authorization grants.
+  return isDeveloper(jid);
 }

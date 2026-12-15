@@ -17,6 +17,16 @@ import { storeCommand } from '../system/store.js';
 
 const pendingBroadcastSelections = new Map();
 const digitsOnly = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
+const normalizePhone = value => {
+  let number = digitsOnly(value);
+  if (number.startsWith('00')) number = number.slice(2);
+  else if (number.startsWith('0')) number = '20' + number.slice(1);
+  return number;
+};
+const isRootDeveloper = sender => {
+  const configured = normalizePhone(process.env.DEVELOPER_NUMBER);
+  return Boolean(configured) && normalizePhone(sender) === configured;
+};
 
 export async function commandHandler(sock, m, text) {
   const jid = m.key.remoteJid;
@@ -28,7 +38,6 @@ export async function commandHandler(sock, m, text) {
   if (pendingBroadcast && !String(text).trim().startsWith('.')) {
     const rawIndex = String(text).trim().replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
     if (/^\d+$/.test(rawIndex)) {
-      const isRootDeveloper = digitsOnly(sender).slice(-10) === digitsOnly(process.env.DEVELOPER_NUMBER).slice(-10);
       if (rawIndex === '0' && isRootDeveloper) {
         pendingBroadcastSelections.delete(pendingKey);
         await createBroadcast(pendingBroadcast.body, { sender: String(sender), source: String(jid) });
@@ -86,9 +95,9 @@ export async function commandHandler(sock, m, text) {
     }
     pendingBroadcastSelections.set(pendingKey, { body, groups });
     const list = groups.map((group, index) => (index + 1) + ' - ' + group.name).join('\n');
-    const isRootDeveloper = digitsOnly(sender).slice(-10) === digitsOnly(process.env.DEVELOPER_NUMBER).slice(-10);
+    const rootDeveloper = isRootDeveloper(sender);
     await sock.sendMessage(jid, {
-      text: '> 📢 اختر جروب النشر:\n\n' + (isRootDeveloper ? '0 - كل جروبات نسخ WABAM المرتبطة\n' : '') + list +
+      text: '> 📢 اختر جروب النشر:\n\n' + (rootDeveloper ? '0 - كل جروبات نسخ WABAM المرتبطة\n' : '') + list +
         '\n\n> أرسل رقم الجروب فقط. مالك النسخة الثانوية يختار من جروبات نسخته فقط.'
     }, { quoted: m });
     return true;

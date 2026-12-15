@@ -288,10 +288,19 @@ window.WABAM_GAME = 'all';
   let currentMembers=[];
   const peerConnections=new Map(), peerNames=new Map(), audioElements=new Map();
   const ROOM_SESSION_KEY='son-room-session-v1';
+  const ROOM_CREDENTIAL_KEY='son-room-credential-v1';
+  let roomTokenRoomCode=null;
+  try{
+    const credential=JSON.parse(sessionStorage.getItem(ROOM_CREDENTIAL_KEY)||'null');
+    if(credential?.peerId===roomPeerId&&typeof credential.token==='string'&&/^[A-HJ-NP-Z2-9]{6}$/.test(credential.code||'')){
+      roomToken=credential.token;roomTokenRoomCode=credential.code;
+    }
+  }catch{}
   let reconnectingRoom=false;
   const roomApi=async(path,body)=>{
     if(!navigator.onLine)throw new Error('أنت غير متصل بالإنترنت. احتفظنا بآخر حالة للعبة وسنستعيد الاتصال تلقائيًا.');
-    const payload=body&&activeRoom&&path.startsWith('/api/rooms/')?{...body,token:roomToken}:body;
+    const pathRoomCode=path.match(/^\/api\/rooms\/([A-HJ-NP-Z2-9]{6})(?:\/|$)/)?.[1];
+    const payload=body&&pathRoomCode&&roomToken&&roomTokenRoomCode===pathRoomCode?{...body,token:roomToken}:body;
     const response=await fetch(path,{method:payload?'POST':'GET',headers:payload?{'content-type':'application/json'}:{},body:payload?JSON.stringify(payload):undefined});
     const result=await response.json().catch(()=>({ok:false,error:'استجابة غير مفهومة من الخادم.'}));
     if(!response.ok||!result.ok)throw new Error(result.error||'تعذر تنفيذ الطلب.');
@@ -493,7 +502,10 @@ window.WABAM_GAME = 'all';
   function saveRoomSession(){
     if(!activeRoom)return;
     const own=(activeRoom.members||[]).find(member=>member.peerId===roomPeerId);
-    try{sessionStorage.setItem(ROOM_SESSION_KEY,JSON.stringify({code:activeRoom.code,name:own?.name||roomNameInput.value.trim(),role:roomRole,snapshot:activeRoom}));}catch(error){console.warn('تعذر حفظ نسخة الغرفة محليًا:',error.message);}
+    try{
+      sessionStorage.setItem(ROOM_SESSION_KEY,JSON.stringify({code:activeRoom.code,name:own?.name||roomNameInput.value.trim(),role:roomRole,snapshot:activeRoom,token:roomToken}));
+      if(roomToken)sessionStorage.setItem(ROOM_CREDENTIAL_KEY,JSON.stringify({code:activeRoom.code,peerId:roomPeerId,token:roomToken}));
+    }catch(error){console.warn('تعذر حفظ نسخة الغرفة محليًا:',error.message);}
   }
   function clearRoomSession(){sessionStorage.removeItem(ROOM_SESSION_KEY);}
   function openRoomEvents(){
@@ -509,6 +521,7 @@ window.WABAM_GAME = 'all';
     try{
       const saved=JSON.parse(sessionStorage.getItem(ROOM_SESSION_KEY)||'null');
       if(!saved?.code||!saved?.name)return;
+      if(saved.token){roomToken=saved.token;roomTokenRoomCode=saved.code;}
       if(!navigator.onLine&&saved.snapshot){
         activeRoom=saved.snapshot;roomRole=saved.role||'player';roomToken=null;
         document.body.classList.add('in-room','offline-room');roomLobby.classList.add('hidden');roomActive.classList.remove('hidden');
@@ -527,7 +540,7 @@ window.WABAM_GAME = 'all';
     try{
       const name=(activeRoom.members||[]).find(member=>member.peerId===roomPeerId)?.name||roomNameInput.value.trim();
       const result=await roomApi('/api/rooms/'+activeRoom.code+'/join',{peerId:roomPeerId,name,role:roomRole});
-      activeRoom=result.room;roomToken=result.memberToken;saveRoomSession();
+      activeRoom=result.room;roomToken=result.memberToken;roomTokenRoomCode=activeRoom.code;saveRoomSession();
       drawRoomMembers(activeRoom.members||[]);roomChat.replaceChildren();(activeRoom.messages||[]).forEach(roomMessage);
       renderTournament();renderOnlineGame();openRoomEvents();
       document.body.classList.remove('offline-room');roomStatus.textContent='تمت استعادة الاتصال بالغرفة';
@@ -565,7 +578,7 @@ window.WABAM_GAME = 'all';
       const result=create
         ?await roomApi('/api/rooms/create',{peerId:roomPeerId,name,game:document.getElementById('roomGameSelect').value})
         :await roomApi('/api/rooms/'+code+'/join',{peerId:roomPeerId,name,role:roomRole});
-      activeRoom=result.room;roomToken=result.memberToken;saveRoomSession();document.body.classList.add('in-room');document.body.classList.remove('offline-room');roomLobby.classList.add('hidden');roomActive.classList.remove('hidden');
+      activeRoom=result.room;roomToken=result.memberToken;roomTokenRoomCode=activeRoom.code;saveRoomSession();document.body.classList.add('in-room');document.body.classList.remove('offline-room');roomLobby.classList.add('hidden');roomActive.classList.remove('hidden');
       roomCodeLabel.textContent=activeRoom.code;roomNotice.textContent=roomRole==='viewer'?'دخلت الغرفة كمشاهد؛ يمكنك متابعة الصوت والتفاعل دون التحكم في اللعب.':'دخلت الغرفة كلاعب؛ الميكروفون والصوت والتفاعلات متاحة لك.';
       viewerList.classList.remove('open');renderTournament();
       document.getElementById('closeRoom').classList.toggle('hidden',activeRoom.ownerId!==roomPeerId);
@@ -585,7 +598,7 @@ window.WABAM_GAME = 'all';
     for(const audio of audioElements.values())audio.remove();audioElements.clear();remoteAudio.replaceChildren();
     if(localAudioStream){localAudioStream.getTracks().forEach(track=>track.stop());localAudioStream=null;}
     micEnabled=false;document.getElementById('micToggle').textContent='🎙️ تشغيل الميكروفون';document.getElementById('soundToggle').textContent='🔊 الصوت يعمل';soundEnabled=true;roomRole='player';
-    activeRoom=null;roomToken=null;clearRoomSession();document.body.classList.remove('in-room','offline-room');roomActive.classList.add('hidden');roomLobby.classList.remove('hidden');
+    activeRoom=null;clearRoomSession();document.body.classList.remove('in-room','offline-room');roomActive.classList.add('hidden');roomLobby.classList.remove('hidden');
     roomNotice.textContent=close?'تم إغلاق الغرفة.':'غادرت الغرفة. سجل الرسائل يظل محفوظاً لصاحب الغرفة والأعضاء.';
   }
   function checkedName(){const name=roomNameInput.value.trim();if(name.length<2){roomNotice.textContent='اكتب اسمًا من حرفين على الأقل قبل دخول الغرفة.';roomNameInput.focus();return '';}return name;}

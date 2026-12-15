@@ -417,6 +417,9 @@ const server = http.createServer(async (req, res) => {
         if (!validPeerId(body.peerId)) return sendJson(res, 400, { ok: false, error: 'معرّف اللاعب غير صالح.' });
         const requestedRole = body.role === 'viewer' ? 'viewer' : 'player';
         const existing = room.members.get(body.peerId);
+        if (existing && !verifyRoomToken(room, body.peerId, body.token)) {
+          return sendJson(res, 403, { ok: false, error: 'لا يمكن استعادة هوية هذا العضو دون رمز جلسته السابق.' });
+        }
         // Once a match starts, every new arrival is a spectator automatically.
         // Existing members keep their current role until the match is over.
         const role = existing
@@ -428,7 +431,7 @@ const server = http.createServer(async (req, res) => {
         if (room.match?.status === 'playing' && existing && (member.role || 'player') !== role) return sendJson(res, 409, { ok: false, error: 'لا يمكن تغيير دورك أثناء المباراة.' });
         member.name = safeName(body.name || member.name); member.role = role; member.online = true;
         room.members.set(body.peerId, member);
-        const memberToken = issueRoomToken(room, body.peerId);
+        const memberToken = existing ? body.token : issueRoomToken(room, body.peerId);
         touch(room); persistRooms(); emitPresence(room);
         return sendJson(res, 200, { ok: true, room: roomSnapshot(room), memberToken });
       } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message }); }
