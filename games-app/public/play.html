@@ -72,9 +72,10 @@ body:not(.authenticated) main>header,body:not(.authenticated) #roomPanel,body:no
     <button class="primary" id="guestMode">👤 دخول ضيف</button>
     <button id="loginMode">🔑 تسجيل الدخول</button>
     <button id="registerMode">✨ إنشاء حساب</button>
+    <button id="developerMode">🛡️ حساب مطور</button>
   </div>
   <form class="auth-form hidden" id="authForm">
-    <label for="authName">الاسم</label>
+    <label id="authNameLabel" for="authName">الاسم</label>
     <input id="authName" maxlength="32" autocomplete="username" placeholder="مثال: Son Goku" required>
     <div id="passwordField" class="hidden">
       <label for="authPassword">كلمة السر</label>
@@ -164,37 +165,46 @@ window.WABAM_GAME = 'all';
   const authChoices=document.getElementById('authChoices');
   const authForm=document.getElementById('authForm');
   const authName=document.getElementById('authName');
+  const authNameLabel=document.getElementById('authNameLabel');
   const authPassword=document.getElementById('authPassword');
   const passwordField=document.getElementById('passwordField');
   const authMessage=document.getElementById('authMessage');
   let authMode='guest';
   function chooseAuthMode(mode){
     authMode=mode;authChoices.classList.add('hidden');authForm.classList.remove('hidden');authMessage.textContent='';
-    passwordField.classList.toggle('hidden',mode==='guest');authPassword.required=mode!=='guest';
-    document.getElementById('authSubmit').textContent=mode==='guest'?'ابدأ اللعب':mode==='register'?'إنشاء الحساب':'تسجيل الدخول';
-    authName.focus();
+    const developerMode=mode==='developer';
+    passwordField.classList.toggle('hidden',mode==='guest');
+    authPassword.required=mode!=='guest';
+    authName.classList.toggle('hidden',developerMode);
+    authNameLabel.classList.toggle('hidden',developerMode);
+    authName.required=!developerMode;
+    document.getElementById('authSubmit').textContent=mode==='guest'?'ابدأ اللعب':mode==='register'?'إنشاء الحساب':developerMode?'دخول المطور':'تسجيل الدخول';
+    (developerMode?authPassword:authName).focus();
   }
-  function enterGames(name){
+  function enterGames(name, role='player'){
     const clean=String(name||'').trim();
     if(clean.length<2){authMessage.textContent='اكتب اسمًا من حرفين على الأقل.';return;}
     roomNameInput.value=clean;
     document.body.classList.add('authenticated');
     authPanel.classList.add('hidden');
-    document.getElementById('status').textContent='مرحبًا '+clean+' — جاهز للعب.';
+    document.getElementById('status').textContent=role==='developer'?'تم تسجيل الدخول بحساب المطور — '+clean:'مرحبًا '+clean+' — جاهز للعب.';
   }
   document.getElementById('guestMode').onclick=()=>chooseAuthMode('guest');
   document.getElementById('loginMode').onclick=()=>chooseAuthMode('login');
   document.getElementById('registerMode').onclick=()=>chooseAuthMode('register');
-  document.getElementById('authBack').onclick=()=>{authForm.classList.add('hidden');authChoices.classList.remove('hidden');authMessage.textContent='';};
+  document.getElementById('developerMode').onclick=()=>chooseAuthMode('developer');
+  document.getElementById('authBack').onclick=()=>{authForm.classList.add('hidden');authChoices.classList.remove('hidden');authMessage.textContent='';authName.classList.remove('hidden');authNameLabel.classList.remove('hidden');authName.required=true;};
   authForm.addEventListener('submit',async event=>{
     event.preventDefault();authMessage.textContent='جاري التحقق...';
     const name=authName.value.trim();
     if(authMode==='guest'){enterGames(name);return;}
     try{
-      const response=await fetch('/api/auth/'+authMode,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,password:authPassword.value})});
+      const endpoint=authMode==='developer'?'/api/auth/developer':'/api/auth/'+authMode;
+      const payload=authMode==='developer'?{password:authPassword.value}:{name,password:authPassword.value};
+      const response=await fetch(endpoint,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(payload)});
       const result=await response.json().catch(()=>({ok:false,error:'استجابة غير مفهومة من الخادم.'}));
       if(!response.ok||!result.ok)throw new Error(result.error||'تعذر تسجيل الدخول.');
-      enterGames(result.user.name);
+      enterGames(result.user.name,result.user.role);
     }catch(error){authMessage.textContent=error.message;}
   });
 

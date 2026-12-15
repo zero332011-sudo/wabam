@@ -218,6 +218,22 @@ const server = http.createServer(async (req, res) => {
   }
 
 
+  if (url.pathname === '/api/auth/developer' && req.method === 'POST') {
+    try {
+      const body = await readBody(req, 4_000);
+      const password = typeof body.password === 'string' ? body.password : '';
+      const configuredPassword = String(process.env.DEV_LOGIN_PASSWORD || '').trim();
+      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
+      if (!configuredPassword) return sendJson(res, 503, { ok: false, error: 'حساب المطور غير مُعدّ. أضف DEV_LOGIN_PASSWORD في إعدادات الاستضافة.' });
+      if (authRateLimited(ip + ':developer')) return sendJson(res, 429, { ok: false, error: 'محاولات كثيرة. انتظر 15 دقيقة ثم حاول مجددًا.' });
+      const supplied = Buffer.from(password, 'utf8');
+      const expected = Buffer.from(configuredPassword, 'utf8');
+      const valid = supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
+      if (!valid) return sendJson(res, 401, { ok: false, error: 'رقم المطور غير صحيح.' });
+      return sendJson(res, 200, { ok: true, user: { name: 'SON Developer', role: 'developer' } });
+    } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر تنفيذ الطلب.' }); }
+  }
+
   if ((url.pathname === '/api/auth/register' || url.pathname === '/api/auth/login') && req.method === 'POST') {
     try {
       const body = await readBody(req, 4_000);
