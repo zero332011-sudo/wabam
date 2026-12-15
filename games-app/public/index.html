@@ -69,4 +69,4 @@ form.onsubmit=async event=>{event.preventDefault();if(mode==='guest'){showSite(n
 $('logout').onclick=async()=>{try{await fetch('/api/auth/logout',{method:'POST',credentials:'same-origin'});}catch{}currentUser=null;$('publishButton').classList.add('hidden');sessionStorage.removeItem('son_guest');content.classList.add('hidden');panel.classList.remove('hidden');form.classList.add('hidden');choices.classList.remove('hidden');password.value='';};
 fetch('/api/auth/me',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(result=>{if(result?.ok&&result.user)showSite(result.user);}).catch(()=>{});
 })();
-</script></body></html>
+</script><script>if('serviceWorker' in navigator && location.protocol==='https:'){window.addEventListener('load',()=>navigator.serviceWorker.register('/sw.js').catch(error=>console.warn('Service worker:',error)));}</script></body></html>
