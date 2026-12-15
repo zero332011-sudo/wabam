@@ -140,16 +140,16 @@ function verifyRoomToken(room, peerId, token) {
   return Boolean(member && /^[a-f0-9]{64}$/.test(String(token || '')) && left.length === right.length && right.length === 32 && crypto.timingSafeEqual(left, right));
 }
 function roomSnapshot(room) {
-  return { code: room.code, ownerId: room.ownerId, createdAt: room.createdAt,
+  return { code: room.code, ownerId: room.ownerId, createdAt: room.createdAt, game: room.game || 'ludo', gameState: room.gameState || null,
     members: [...room.members.values()].map(({ peerId, name, online, joinedAt, role }) => ({ peerId, name, online, joinedAt, role: role || 'player' })),
-    messages: room.messages.slice(-MAX_ROOM_MESSAGES), match: room.match || null };
+    messages: room.messages.slice(-MAX_ROOM_MESSAGES), match: room.match || null, game: room.game || 'ludo', gameState: room.gameState || null };
 }
 function persistRooms() {
   fs.mkdirSync(path.dirname(roomsFile), { recursive: true });
   const data = [...rooms.values()].map(room => ({
     code: room.code, ownerId: room.ownerId, createdAt: room.createdAt, updatedAt: room.updatedAt,
     members: [...room.members.values()].map(({ peerId, name, joinedAt, role, tokenHash }) => ({ peerId, name, joinedAt, role: role || 'player', tokenHash, online: false })),
-    messages: room.messages.slice(-MAX_ROOM_MESSAGES), match: room.match || null
+    messages: room.messages.slice(-MAX_ROOM_MESSAGES), match: room.match || null, game: room.game || 'ludo', gameState: room.gameState || null
   }));
   const temp = roomsFile + '.tmp';
   fs.writeFileSync(temp, JSON.stringify(data));
@@ -162,7 +162,7 @@ function loadRooms() {
     for (const saved of data) {
       if (!/^[A-HJ-NP-Z2-9]{6}$/.test(saved?.code || '')) continue;
       const room = { code: saved.code, ownerId: saved.ownerId || '', createdAt: saved.createdAt || new Date().toISOString(),
-        updatedAt: Number(saved.updatedAt) || Date.now(), members: new Map(), messages: Array.isArray(saved.messages) ? saved.messages.slice(-MAX_ROOM_MESSAGES) : [], match: saved.match || null, clients: new Set() };
+        updatedAt: Number(saved.updatedAt) || Date.now(), members: new Map(), messages: Array.isArray(saved.messages) ? saved.messages.slice(-MAX_ROOM_MESSAGES) : [], match: saved.match || null, game: ['ludo','chess','xo'].includes(saved.game) ? saved.game : 'ludo', gameState: saved.gameState || null, clients: new Set() };
       for (const member of saved.members || []) if (validPeerId(member.peerId)) room.members.set(member.peerId, { ...member, online: false });
       rooms.set(room.code, room);
     }
@@ -267,24 +267,6 @@ const server = http.createServer(async (req, res) => {
       res.end(data);
     });
   }
-  if (url.pathname.startsWith('/api/quran/') && req.method === 'GET') {
-    const route = url.pathname.slice('/api/quran/'.length);
-    const allowed = new Set(['surahs', 'reciters', 'recitations']);
-    let upstream;
-    if (allowed.has(route)) upstream = 'https://api.mp3quran.net/v4/' + route + url.search;
-    else {
-      const match = route.match(/^recitations\/([a-z0-9\-/]+)\/surahs$/i);
-      if (!match) return sendJson(res, 404, { ok: false, error: 'مسار قرآن غير معروف.' });
-      upstream = 'https://api.mp3quran.net/v4/recitations/' + match[1] + '/surahs' + url.search;
-    }
-    try {
-      const response = await fetch(upstream, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(12000) });
-      const data = await response.json();
-      if (!response.ok) return sendJson(res, 502, { ok: false, error: 'تعذر تحميل بيانات التلاوات حاليًا.' });
-      res.writeHead(200, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'public, max-age=3600' });
-      return res.end(JSON.stringify(data));
-    } catch { return sendJson(res, 502, { ok: false, error: 'خدمة القرآن غير متاحة مؤقتًا.' }); }
-  }
   if (url.pathname === '/api/yugioh/cards' && req.method === 'GET') {
     const query = String(url.searchParams.get('q') || '').trim().slice(0, 80);
     if (query.length < 2) return sendJson(res, 400, { ok: false, error: 'اكتب اسم بطاقة من حرفين على الأقل.' });
@@ -365,7 +347,8 @@ const server = http.createServer(async (req, res) => {
       if (!validPeerId(body.peerId)) return sendJson(res, 400, { ok: false, error: 'معرّف اللاعب غير صالح.' });
       cleanupRooms();
       const code = makeRoomCode(), now = new Date().toISOString();
-      const room = { code, ownerId: body.peerId, createdAt: now, updatedAt: Date.now(), members: new Map(), messages: [], clients: new Set() };
+      const selectedGame = ['ludo','chess','xo'].includes(body.game) ? body.game : 'ludo';
+      const room = { code, ownerId: body.peerId, createdAt: now, updatedAt: Date.now(), members: new Map(), messages: [], game: selectedGame, gameState: null, clients: new Set() };
       room.members.set(body.peerId, { peerId: body.peerId, name: safeName(body.name), role: 'player', online: true, joinedAt: now });
       const memberToken = issueRoomToken(room, body.peerId);
       rooms.set(code, room); persistRooms();
@@ -373,7 +356,7 @@ const server = http.createServer(async (req, res) => {
     } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message }); }
   }
 
-  const roomMatch = url.pathname.match(/^\/api\/rooms\/([A-HJ-NP-Z2-9]{6})(?:\/(events|join|messages|signal|leave|close|match|reactions))?$/);
+  const roomMatch = url.pathname.match(/^\/api\/rooms\/([A-HJ-NP-Z2-9]{6})(?:\/(events|join|messages|signal|leave|close|match|reactions|game))?$/);
   if (roomMatch) {
     const code = roomMatch[1], action = roomMatch[2] || 'state', room = findRoom(code);
     if (!room) return sendJson(res, 404, { ok: false, error: 'الغرفة غير موجودة أو انتهت صلاحيتها.' });
@@ -390,7 +373,7 @@ const server = http.createServer(async (req, res) => {
           ? (room.match?.status === 'playing' ? (existing.role || 'player') : requestedRole)
           : (room.match?.status === 'playing' ? 'viewer' : requestedRole);
         const onlinePlayers = [...room.members.values()].filter(member => member.online && (member.role || 'player') === 'player').length;
-        if (!existing && role === 'player' && onlinePlayers >= MAX_ROOM_MEMBERS) return sendJson(res, 409, { ok: false, error: 'الغرفة وصلت للحد الأقصى من اللاعبين.' });
+        if (!existing && role === 'player' && onlinePlayers >= (room.game === 'ludo' ? 4 : MAX_ROOM_MEMBERS)) return sendJson(res, 409, { ok: false, error: room.game === 'ludo' ? 'لودو تسمح بأربعة لاعبين فقط.' : 'الغرفة وصلت للحد الأقصى من اللاعبين.' });
         const member = existing || { peerId: body.peerId, joinedAt: new Date().toISOString() };
         if (room.match?.status === 'playing' && existing && (member.role || 'player') !== role) return sendJson(res, 409, { ok: false, error: 'لا يمكن تغيير دورك أثناء المباراة.' });
         member.name = safeName(body.name || member.name); member.role = role; member.online = true;
@@ -447,6 +430,38 @@ const server = http.createServer(async (req, res) => {
         } else return sendJson(res, 400, { ok: false, error: 'إجراء بطولة غير صالح.' });
         touch(room); persistRooms(); emit(room, { type: 'tournament', match: room.match });
         return sendJson(res, 200, { ok: true, match: room.match });
+      } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message }); }
+    }
+
+    if (action === 'game' && req.method === 'POST') {
+      try {
+        const body = await readBody(req, 4_000), member = room.members.get(body.peerId);
+        if (!member || !member.online || !verifyRoomToken(room, body.peerId, body.token)) return sendJson(res, 403, { ok: false, error: 'جلسة الغرفة غير صالحة.' });
+        if (body.action === 'select') {
+          if (body.peerId !== room.ownerId) return sendJson(res, 403, { ok: false, error: 'صاحب الغرفة فقط يختار اللعبة.' });
+          if (room.gameState?.status === 'playing') return sendJson(res, 409, { ok: false, error: 'لا يمكن تغيير اللعبة أثناء المباراة.' });
+          if (!['ludo','chess','xo'].includes(body.game)) return sendJson(res, 400, { ok: false, error: 'اللعبة غير مدعومة.' });
+          room.game = body.game; room.gameState = null;
+        } else if (body.action === 'start') {
+          if (body.peerId !== room.ownerId) return sendJson(res, 403, { ok: false, error: 'صاحب الغرفة فقط يبدأ اللعبة.' });
+          if (room.game !== 'ludo') return sendJson(res, 400, { ok: false, error: 'المزامنة الجماعية متاحة حاليًا للودو فقط.' });
+          const players = [...room.members.values()].filter(item => item.online && (item.role || 'player') === 'player').slice(0, 4);
+          if (players.length < 2) return sendJson(res, 400, { ok: false, error: 'تحتاج لودو إلى لاعبين على الأقل.' });
+          room.gameState = { status: 'playing', players: players.map((item,index) => ({ peerId: item.peerId, name: item.name, position: -1, color: ['أحمر','أزرق','أصفر','أخضر'][index] })), turnIndex: 0, dice: null, winnerId: null, revision: 1 };
+        } else if (body.action === 'roll') {
+          const game = room.gameState;
+          if (room.game !== 'ludo' || !game || game.status !== 'playing') return sendJson(res, 409, { ok: false, error: 'ابدأ مباراة لودو أولًا.' });
+          const player = game.players[game.turnIndex];
+          if (!player || player.peerId !== body.peerId) return sendJson(res, 403, { ok: false, error: 'ليس دورك الآن.' });
+          const dice = crypto.randomInt(1, 7); game.dice = dice;
+          if (player.position < 0) { if (dice === 6) player.position = 0; }
+          else player.position = Math.min(57, player.position + dice);
+          if (player.position >= 57) { game.status = 'finished'; game.winnerId = player.peerId; }
+          else if (dice !== 6) game.turnIndex = (game.turnIndex + 1) % game.players.length;
+          game.revision += 1;
+        } else return sendJson(res, 400, { ok: false, error: 'إجراء لعبة غير صالح.' });
+        touch(room); persistRooms(); emit(room, { type: 'game', game: room.game, gameState: room.gameState });
+        return sendJson(res, 200, { ok: true, game: room.game, gameState: room.gameState });
       } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message }); }
     }
 

@@ -55,9 +55,6 @@ body:not(.authenticated) main>header,body:not(.authenticated) #roomPanel,body:no
 .ludo-board{display:grid;grid-template-columns:repeat(15,minmax(0,1fr));aspect-ratio:1;width:min(100%,520px);margin:12px auto;border:3px solid #d8c78c;background:#f2f0df;gap:1px}
 .ludo-cell{background:#f8f7ef;display:grid;place-items:center;min-width:0;min-height:0;color:#172033;font-size:clamp(7px,2vw,15px);padding:0;border:0;border-radius:0}
 .ludo-red{background:#f1a5a5}.ludo-blue{background:#9ec8f0}.ludo-green{background:#a9dcae}.ludo-yellow{background:#f2df91}.ludo-center{background:conic-gradient(#e85d5d 0 25%,#4d92d5 0 50%,#63b96d 0 75%,#e6c34e 0)}
-.quran-player{padding:12px;border:1px solid #52617b;border-radius:14px;background:#101a2b;margin:12px 0}
-.quran-player audio{width:100%;margin-top:10px}
-.quran-player.persistent-audio{position:fixed;z-index:75;left:8px;right:auto;top:18%;bottom:auto;width:min(260px,calc(100vw - 100px));margin:0;background:#17243a;box-shadow:0 8px 35px #000b;max-height:64vh;overflow:auto}
 @media(max-width:430px){.card-results{grid-template-columns:1fr}}
 .game-frame{display:block;width:100%;height:min(76vh,760px);border:1px solid #52617b;border-radius:14px;background:#101522}
 @media(max-width:390px){.grid{grid-template-columns:1fr}.room-tools{grid-template-columns:1fr}}
@@ -87,7 +84,7 @@ body:not(.authenticated) main>header,body:not(.authenticated) #roomPanel,body:no
   <div id="authMessage" class="auth-message" role="status" aria-live="polite"></div>
 </section>
 <header>
-<div class="row" style="justify-content:space-between;align-items:center;margin:0 0 8px"><h1>🌀 SON Games</h1><div class="row" style="margin:0"><button id="quranButton">📖 القرآن</button><button id="homeButton" class="hidden">🏠 الصفحة الرئيسية</button></div></div>
+<div class="row" style="justify-content:space-between;align-items:center;margin:0 0 8px"><h1>🌀 SON Games</h1><div class="row" style="margin:0"><button id="homeButton" class="hidden">🏠 الصفحة الرئيسية</button></div></div>
 <p class="muted" id="subtitle">ألعاب خفيفة تعمل بعد تنزيل الملف وفتحه في المتصفح.</p>
 <div id="status">وضع اللعب المحلي — لا يحتاج إلى تسجيل دخول.</div>
 </header>
@@ -96,6 +93,7 @@ body:not(.authenticated) main>header,body:not(.authenticated) #roomPanel,body:no
   <p class="muted">الغرفة تظل مفتوحة بعد انتهاء المباراة؛ الشات والمايك لا يتوقفان إلا عند مغادرة الغرفة.</p>
   <div id="roomLobby">
     <input id="roomName" maxlength="32" placeholder="اسمك داخل الغرفة">
+    <label class="room-role">اللعبة التي ستلعبها الغرفة <select id="roomGameSelect"><option value="ludo">🎲 لودو (حتى 4 لاعبين)</option><option value="chess">♟️ الشطرنج</option><option value="xo">⭕ إكس أو</option></select></label>
     <label class="room-role">طريقة الدخول <select id="roomRole"><option value="player">🎮 دخول كلاعب</option><option value="viewer">👁️ دخول كمشاهد</option></select></label>
     <div class="room-tools">
       <button id="createRoom" class="primary">➕ إنشاء غرفة</button>
@@ -123,6 +121,10 @@ body:not(.authenticated) main>header,body:not(.authenticated) #roomPanel,body:no
     </div>
     <h3>👥 أعضاء الغرفة</h3>
     <div id="roomMembers" class="room-members"></div>
+    <section id="onlineGame" class="tournament">
+      <h3>🎲 اللعبة المشتركة</h3><label class="room-role">اختيار اللعبة <select id="roomGameActive"><option value="ludo">🎲 لودو (حتى 4 لاعبين)</option><option value="chess">♟️ الشطرنج</option><option value="xo">⭕ إكس أو</option></select></label><p id="onlineGameStatus" class="muted">صاحب الغرفة يختار اللعبة ثم يبدأها.</p><div id="onlineGameBoard"></div>
+      <div class="row"><button id="startOnlineGame" class="primary">▶️ بدء اللعبة</button><button id="rollOnlineGame">🎲 رمي النرد</button></div>
+    </section>
     <section class="tournament">
       <h3>🏆 نظام المواجهات</h3>
       <p class="muted">اضغط بدء المباراة لاختيار لاعبين عشوائيًا. بعد كل مواجهة يحدد صاحب الغرفة الفائز ليلعب مع اللاعب التالي.</p>
@@ -242,8 +244,6 @@ window.WABAM_GAME = 'all';
     const b=el('button',{class:primary?'primary':''},label);b.addEventListener('click',fn);return b;
   }
   function show(id){
-    const persistentPlayer=document.querySelector('.quran-player.persistent-audio');
-    if(persistentPlayer&&id==='quran')area.append(persistentPlayer);
     current=id;state={};home.classList.add('hidden');panel.classList.remove('hidden');
     title.textContent=games[id]?.title||'WABAM Games';area.replaceChildren();actions.replaceChildren();
     if(games[id])games[id].start();
@@ -252,8 +252,6 @@ window.WABAM_GAME = 'all';
   document.querySelectorAll('[data-open]').forEach(b=>b.addEventListener('click',()=>show(b.dataset.open)));
   document.getElementById('back').onclick=goHome;
   document.getElementById('homeButton').onclick=goHome;
-  document.getElementById('quranButton').onclick=()=>show('quran');
-  games.quran={title:'📖 القرآن الكريم',start:quran};
   document.getElementById('restart').onclick=()=>show(current);
   const homeButton=document.getElementById('homeButton');
   const showGame=show, returnHome=goHome;
@@ -382,6 +380,21 @@ window.WABAM_GAME = 'all';
       if(description.type==='offer'){await pc.setLocalDescription();await sendRoomSignal(event.from,'description',pc.localDescription);}
     }catch(error){console.warn('Voice description:',error.message);}
   }
+  async function updateRoomGame(action){if(!activeRoom)return;try{const result=await roomApi('/api/rooms/'+activeRoom.code+'/game',{peerId:roomPeerId,action,game:document.getElementById('roomGameActive')?.value});activeRoom.game=result.game;activeRoom.gameState=result.gameState;renderOnlineGame();}catch(error){roomNotice.textContent=error.message;}}
+  function renderOnlineGame(){
+    const status=document.getElementById('onlineGameStatus'),board=document.getElementById('onlineGameBoard'),start=document.getElementById('startOnlineGame'),roll=document.getElementById('rollOnlineGame');if(!status||!board||!activeRoom)return;
+    const owner=activeRoom.ownerId===roomPeerId,game=activeRoom.game||'ludo',state=activeRoom.gameState;const chooser=document.getElementById('roomGameActive');if(chooser){chooser.value=game;chooser.disabled=!owner||state?.status==='playing';}
+    status.textContent='اللعبة المختارة: '+(game==='ludo'?'لودو':game==='chess'?'الشطرنج':'إكس أو');board.replaceChildren();
+    if(game!=='ludo'){board.append(el('p',{class:'muted'},'اختيار هذه اللعبة محفوظ للغرفة، لكن المزامنة الجماعية متاحة حاليًا للودو فقط.'));start.disabled=true;roll.disabled=true;return;}
+    start.disabled=!owner||state?.status==='playing';roll.disabled=!state||state.status!=='playing'||state.players[state.turnIndex]?.peerId!==roomPeerId||state.dice===6;
+    if(!state){board.append(el('p',{class:'muted'},'في انتظار بدء لودو. أربعة لاعبين كحد أقصى؛ والباقون يشاهدون.'));return;}
+    state.players.forEach((p,i)=>board.append(el('div',{class:'trackrow'},(i===state.turnIndex?'➡️ ':'')+p.color+' — '+p.name+' — '+(p.position<0?'في القاعدة':p.position+'/57')+(p.peerId===roomPeerId?' (أنت)':''))));
+    board.append(el('div',{class:'big'},state.status==='finished'?'🏆 الفائز: '+(state.players.find(p=>p.peerId===state.winnerId)?.name||'لاعب'):'🎲 آخر رمية: '+(state.dice??'—')));
+    status.textContent=state.status==='playing'?'الدور: '+state.players[state.turnIndex].name:'انتهت المباراة.';
+  }
+  document.getElementById('startOnlineGame').onclick=()=>updateRoomGame('start');document.getElementById('rollOnlineGame').onclick=()=>updateRoomGame('roll');
+  document.getElementById('roomGameActive').addEventListener('change',()=>{if(activeRoom&&activeRoom.ownerId===roomPeerId)updateRoomGame('select');});
+
   function renderTournament(){
     tournamentState.replaceChildren();
     const match=activeRoom?.match;
@@ -410,10 +423,11 @@ window.WABAM_GAME = 'all';
   }
   async function handleRoomEvent(event){
     if(event.type==='snapshot'){
-      const snapshot=event.room;activeRoom.match=snapshot.match||null;
+      const snapshot=event.room;activeRoom.match=snapshot.match||null;activeRoom.game=snapshot.game||'ludo';activeRoom.gameState=snapshot.gameState||null;renderOnlineGame();
       roomChat.replaceChildren();(snapshot.messages||[]).forEach(roomMessage);drawRoomMembers(snapshot.members||[]);
     }else if(event.type==='presence')drawRoomMembers(event.members||[]);
     else if(event.type==='message')roomMessage(event.message);
+    else if(event.type==='game'){activeRoom.game=event.game;activeRoom.gameState=event.gameState;renderOnlineGame();}
     else if(event.type==='tournament'){activeRoom.match=event.match;renderTournament();drawRoomMembers(currentMembers);}
     else if(event.type==='signal')await receiveRoomSignal(event);
     else if(event.type==='reaction')showRoomReaction(event);
@@ -424,7 +438,7 @@ window.WABAM_GAME = 'all';
       roomNotice.textContent='جاري الاتصال بالغرفة...';
       roomRole=create?"player":role;
       const result=create
-        ?await roomApi('/api/rooms/create',{peerId:roomPeerId,name})
+        ?await roomApi('/api/rooms/create',{peerId:roomPeerId,name,game:document.getElementById('roomGameSelect').value})
         :await roomApi('/api/rooms/'+code+'/join',{peerId:roomPeerId,name,role:roomRole});
       activeRoom=result.room;roomToken=result.memberToken;document.body.classList.add('in-room');roomLobby.classList.add('hidden');roomActive.classList.remove('hidden');
       roomCodeLabel.textContent=activeRoom.code;roomNotice.textContent=roomRole==='viewer'?'دخلت الغرفة كمشاهد؛ يمكنك متابعة الصوت والتفاعل دون التحكم في اللعب.':'دخلت الغرفة كلاعب؛ الميكروفون والصوت والتفاعلات متاحة لك.';
@@ -432,6 +446,7 @@ window.WABAM_GAME = 'all';
       document.getElementById('closeRoom').classList.toggle('hidden',activeRoom.ownerId!==roomPeerId);
       drawRoomMembers(activeRoom.members||[]);roomChat.replaceChildren();(activeRoom.messages||[]).forEach(roomMessage);
       if(roomEvents)roomEvents.close();
+      renderOnlineGame();
       roomEvents=new EventSource('/api/rooms/'+activeRoom.code+'/events?peerId='+encodeURIComponent(roomPeerId)+'&token='+encodeURIComponent(roomToken||''));
       roomEvents.onmessage=event=>{try{handleRoomEvent(JSON.parse(event.data));}catch(error){console.warn('Room event:',error.message);}};
       roomEvents.onerror=()=>{roomStatus.textContent='إعادة الاتصال بالغرفة...';};
@@ -454,7 +469,7 @@ window.WABAM_GAME = 'all';
   document.getElementById('createRoom').onclick=()=>{const name=checkedName();if(name)enterRoom('',name,true,'player');};
   document.getElementById('joinRoom').onclick=()=>{const name=checkedName();if(name)enterRoom(roomCodeInput.value.trim().toUpperCase(),name,false,document.getElementById('roomRole').value);};
   viewerToggle.onclick=()=>viewerList.classList.toggle('open');
-  startMatchButton.onclick=async()=>{if(!activeRoom)return;try{const result=await roomApi('/api/rooms/'+activeRoom.code+'/match',{peerId:roomPeerId,action:'start'});activeRoom.match=result.match;renderTournament();drawRoomMembers(currentMembers);window.sonQuranAutoStartPending=true;if(window.sonStartRandomQuran)window.sonStartRandomQuran();else show('quran');}catch(error){roomNotice.textContent=error.message;}};
+  startMatchButton.onclick=async()=>{if(!activeRoom)return;try{const result=await roomApi('/api/rooms/'+activeRoom.code+'/match',{peerId:roomPeerId,action:'start'});activeRoom.match=result.match;renderTournament();drawRoomMembers(currentMembers);}catch(error){roomNotice.textContent=error.message;}};
   document.getElementById('emojiToggle').onclick=()=>emojiPicker.classList.toggle('open');
   ['😀','😂','😍','🔥','👏','🎉','❤️','👍','😎','🤝','🏆','⚔️'].forEach(emoji=>emojiPicker.append(button(emoji,()=>{roomMessageInput.value+=emoji;roomMessageInput.focus();emojiPicker.classList.remove('open');})));
   const reactionPicker=document.getElementById('reactionPicker');
@@ -598,140 +613,6 @@ window.WABAM_GAME = 'all';
     const rollButton=button('🎲 رمي النرد',()=>{if(!started||state.winner)return;const p=state.players[state.turn],roll=1+Math.floor(Math.random()*6);if(p.pos<0){if(roll===6)p.pos=0;else{status.textContent=p.name+' رمى '+roll+' ويحتاج 6 للخروج. الدور التالي: '+state.players[(state.turn+1)%state.players.length].name;state.turn=(state.turn+1)%state.players.length;paint();return;}}else p.pos=Math.min(57,p.pos+roll);if(p.pos>=57){state.winner=p.name;status.textContent='🏆 '+p.name+' فاز!';rollButton.disabled=true;}else if(roll!==6){state.turn=(state.turn+1)%state.players.length;status.textContent=p.name+' رمى '+roll+'. الدور الآن: '+state.players[state.turn].name;}else status.textContent=p.name+' رمى 6 ويلعب مرة أخرى.';paint();},true);rollButton.disabled=true;actions.append(rollButton);paint();
   }
 
-  async function quran(){
-    const status=el('p',{class:'muted'},'تحميل قائمة السور والقراء...');area.append(status);
-    const surahSelect=el('select',{}),reciterSelect=el('select',{});
-    area.append(el('label',{},'السورة'),surahSelect,el('label',{},'القارئ'),reciterSelect);
-    const player=el('div',{class:'quran-player persistent-audio'});document.body.append(player);
-    const audio=el('audio',{controls:'',preload:'none'});player.append(audio);
-    const prayerNotice=el('p',{class:'muted'},'مواقيت الصلاة اختيارية. فعّلها للسماح للموقع بمعرفة وقت الأذان وإيقاف التلاوة مؤقتًا.');
-    player.append(prayerNotice);
-    let prayerTimer=null,resumeTimer=null,prayerEnabled=false,locationPoint=null,pausedByPrayer=false,wasPlayingBeforePrayer=false;
-    const prayerNames=[['Fajr','الفجر'],['Dhuhr','الظهر'],['Asr','العصر'],['Maghrib','المغرب'],['Isha','العشاء']];
-    function clearPrayerTimers(){
-      if(prayerTimer)clearTimeout(prayerTimer);
-      if(resumeTimer)clearTimeout(resumeTimer);
-      prayerTimer=null;resumeTimer=null;
-    }
-    function localPrayerDate(timeText,dayOffset=0){
-      const match=String(timeText||'').match(/(\d{1,2}):(\d{2})/);
-      if(!match)return null;
-      const date=new Date();date.setDate(date.getDate()+dayOffset);
-      date.setHours(Number(match[1]),Number(match[2]),0,0);
-      return date;
-    }
-    const quranAudioUrl=()=>audio.dataset.quranUrl||audio.src;
-    const adhanAudio=new Audio('https://cdn.aladhan.com/audio/adhans/a1.mp3');
-    adhanAudio.preload='none';
-    adhanAudio.addEventListener('ended',async()=>{
-      if(!pausedByPrayer)return;
-      pausedByPrayer=false;
-      prayerNotice.textContent='انتهى الأذان. استكمال تلاوة القرآن...';
-      prayerNotice.style.color='';
-      if(wasPlayingBeforePrayer&&quranAudioUrl()){
-        try{
-          audio.src=quranAudioUrl();
-          audio.currentTime=Number(audio.dataset.quranTime||0);
-          await audio.play();
-          prayerNotice.textContent='تم استكمال التلاوة بعد الأذان.';
-        }catch{
-          prayerNotice.textContent='انتهى الأذان. اضغط تشغيل لمتابعة التلاوة من موضع التوقف.';
-        }
-      }
-      wasPlayingBeforePrayer=false;
-      if(prayerEnabled)loadPrayerTimes();
-    });
-    adhanAudio.addEventListener('error',async()=>{
-      if(!pausedByPrayer)return;
-      prayerNotice.textContent='تعذر تشغيل ملف الأذان. اضغط تشغيل لمتابعة التلاوة.';
-      pausedByPrayer=false;
-      if(wasPlayingBeforePrayer&&quranAudioUrl()){
-        try{audio.src=quranAudioUrl();audio.currentTime=Number(audio.dataset.quranTime||0);await audio.play();}catch{}
-      }
-      wasPlayingBeforePrayer=false;
-      if(prayerEnabled)loadPrayerTimes();
-    });
-    function pauseForPrayer(arabicName){
-      if(pausedByPrayer)return;
-      wasPlayingBeforePrayer=!audio.paused;
-      if(!wasPlayingBeforePrayer)return;
-      pausedByPrayer=true;
-      audio.dataset.quranUrl=audio.currentSrc||audio.src;
-      audio.dataset.quranTime=String(audio.currentTime||0);
-      audio.pause();
-      prayerNotice.textContent='🕌 حان وقت صلاة '+arabicName+'. توقفت التلاوة ويُشغّل الأذان الآن، ثم تستكمل التلاوة بعد انتهائه.';
-      prayerNotice.style.color='#f1d58b';
-      adhanAudio.currentTime=0;
-      adhanAudio.play().catch(()=>{
-        prayerNotice.textContent='تعذر تشغيل الأذان تلقائيًا. اضغط تشغيل الأذان للمتابعة.';
-        const manualAdhan=button('🔊 تشغيل الأذان',async()=>{
-          try{await adhanAudio.play();manualAdhan.disabled=true;}catch{prayerNotice.textContent='لم نتمكن من تشغيل الأذان. تحقق من اتصال الإنترنت.';}
-        },true);
-        player.append(manualAdhan);
-      });
-    }
-    async function loadPrayerTimes(){
-      if(!prayerEnabled||!locationPoint)return;
-      clearPrayerTimers();
-      try{
-        const url='https://api.aladhan.com/v1/timings?latitude='+encodeURIComponent(locationPoint.latitude)+'&longitude='+encodeURIComponent(locationPoint.longitude)+'&method=5';
-        const response=await fetch(url);
-        if(!response.ok)throw new Error('تعذر تحميل مواقيت الصلاة.');
-        const payload=await response.json();
-        const timings=payload?.data?.timings;
-        if(!timings)throw new Error('بيانات مواقيت الصلاة غير مكتملة.');
-        const now=Date.now();
-        const candidates=prayerNames.map(([key,name])=>({name,time:localPrayerDate(timings[key])})).filter(item=>item.time);
-        const active=candidates.find(item=>now>=item.time.getTime()&&now<item.time.getTime()+5*60*1000);
-        if(active){pauseForPrayer(active.name);return;}
-        const next=candidates.filter(item=>item.time.getTime()>now).sort((a,b)=>a.time-b.time)[0];
-        if(next){
-          prayerTimer=setTimeout(()=>pauseForPrayer(next.name),next.time.getTime()-now);
-          prayerNotice.textContent='🕌 تم تفعيل مواقيت الصلاة. التلاوة ستتوقف عند الأذان، ويعمل ملف الأذان ثم تستكمل من نفس الموضع.';
-        }else{
-          prayerTimer=setTimeout(loadPrayerTimes,60*1000);
-        }
-      }catch(error){
-        prayerNotice.textContent='تعذر تحديث مواقيت الصلاة: '+error.message;
-      }
-    }
-    const prayerButton=button('🕌 تفعيل مواقيت الصلاة',()=>{
-      if(!navigator.geolocation){prayerNotice.textContent='المتصفح لا يدعم تحديد الموقع. لا يمكن تفعيل مواقيت الصلاة تلقائيًا.';return;}
-      prayerNotice.textContent='اسمح للموقع باستخدام موقعك لحساب مواقيت الصلاة.';
-      navigator.geolocation.getCurrentPosition(async position=>{
-        locationPoint={latitude:position.coords.latitude,longitude:position.coords.longitude};
-        prayerEnabled=true;prayerButton.textContent='🕌 مواقيت الصلاة مفعّلة';
-        prayerButton.disabled=true;
-        await loadPrayerTimes();
-      },error=>{
-        prayerNotice.textContent=error.code===1?'لم تسمح بتحديد الموقع. يمكنك تفعيل الإذن من إعدادات المتصفح.':'تعذر تحديد الموقع؛ تحقق من تشغيل خدمة الموقع وحاول مرة أخرى.';
-      },{enableHighAccuracy:false,timeout:15000,maximumAge:30*60*1000});
-    });
-    player.append(prayerButton);
-    const play=button('▶️ تشغيل التلاوة',async()=>{
-      try{
-        const recitations=await fetch('/api/quran/recitations?reciter='+encodeURIComponent(reciterSelect.value)).then(r=>r.json());
-        const rec=(recitations.data||[])[0];if(!rec)throw new Error('لا توجد تلاوة متاحة لهذا القارئ.');
-        const list=await fetch('/api/quran/recitations/'+rec.code+'/surahs').then(r=>r.json());
-        const rows=list.data||[];const chosen=rows.find(x=>Number(x.number||x.surah?.number)===Number(surahSelect.value))||rows[Number(surahSelect.value)-1];
-        const url=chosen?.audio_url||chosen?.url||chosen?.audio?.url||chosen?.audio;
-        if(!url)throw new Error('رابط صوت السورة غير متوفر في بيانات التلاوة.');
-        audio.src=url;audio.dataset.quranUrl=url;audio.dataset.quranTime='0';await audio.play();
-        status.textContent='تلاوة '+surahSelect.options[surahSelect.selectedIndex].text+' بصوت '+reciterSelect.options[reciterSelect.selectedIndex].text;
-      }catch(error){status.textContent=error.message;}
-    },true);player.append(play);
-    try{
-      const [surahs,reciters]=await Promise.all([fetch('/api/quran/surahs').then(r=>r.json()),fetch('/api/quran/reciters').then(r=>r.json())]);
-      (surahs.data||[]).forEach(s=>surahSelect.append(el('option',{value:s.number},s.number+'. '+s.name)));
-      const allReciters=reciters.data||[];
-      const preferred=allReciters.filter(r=>/منشاوي|المنشاوي|طبلاوي|الطبلاوي|عبد الباسط|السديس|الشريم|ماهر المعيقلي|العفاسي|الحصري|محمد صديق/i.test(r.name||''));
-      const ordered=[...preferred,...allReciters.filter(r=>!preferred.includes(r))];
-      ordered.forEach(r=>reciterSelect.append(el('option',{value:r.code},r.name)));
-      status.textContent='اختر سورة وقارئًا ثم اضغط تشغيل. المنشاوي والطبلاوي وغيرهما يظهرون في مقدمة قائمة القراء عند توفرهم.';
-      window.sonStartRandomQuran=()=>{if(!surahSelect.options.length||!reciterSelect.options.length){window.sonQuranAutoStartPending=true;return;}surahSelect.selectedIndex=Math.floor(Math.random()*surahSelect.options.length);reciterSelect.selectedIndex=Math.floor(Math.random()*reciterSelect.options.length);window.sonQuranAutoStartPending=false;play.click();};
-      if(window.sonQuranAutoStartPending)window.sonStartRandomQuran();
-    }catch(error){status.textContent='تعذر تحميل قائمة القرآن: '+error.message;}
-  }
   async function yugioh(){
     const intro=el('p',{class:'muted'},'ابحث في قاعدة بيانات بطاقات Yu-Gi-Oh!، أو ادخل القصة التفاعلية. بيانات البطاقات تُحمّل عند البحث من قاعدة البطاقات العامة.');area.append(intro);
     const query=el('input',{placeholder:'ابحث باسم البطاقة أو جزء منه'});area.append(query);
