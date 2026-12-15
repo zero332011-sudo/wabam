@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover"><meta name="theme-color" content="#101522"><title>SON | القرآن الكريم</title>
+<style>
+:root{color-scheme:dark;font-family:system-ui;background:#101522;color:#f5f7fb}*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 50% 0,#314b3e,transparent 45%),#101522}
+main{width:min(760px,100%);margin:auto;padding:18px 14px 40px}header,.panel{background:#192b2a;border:1px solid #557468;border-radius:20px;padding:18px;margin-bottom:14px}
+h1{font-size:25px;margin:0}h2{font-size:19px;margin:0 0 12px}.muted{color:#c0d4ca;line-height:1.8}
+button,select{font:inherit}button{border:1px solid #668578;border-radius:12px;background:#2d4c40;color:white;padding:11px 14px;cursor:pointer}
+select{width:100%;padding:12px;border:1px solid #668578;border-radius:12px;background:#101f1c;color:white;margin:7px 0 14px}
+label{display:block;margin-top:10px;color:#d5e5dc}.row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.row button{flex:1}
+audio{width:100%;margin-top:16px}.status{min-height:28px;color:#d8e8b8;font-size:14px}
+</style></head>
+<body><main>
+<header><div class="row" style="justify-content:space-between"><h1>📖 القرآن الكريم</h1><button onclick="location.href='index.html'">🏠 الرئيسية</button></div><p class="muted">اختر السورة والقارئ، ثم شغّل التلاوة. هذه صفحة القرآن فقط دون واجهة الألعاب.</p></header>
+<section class="panel">
+<h2>🎧 مشغل التلاوة</h2><label for="surah">السورة</label><select id="surah"><option>جاري تحميل السور...</option></select>
+<label for="reciter">القارئ</label><select id="reciter"><option>جاري تحميل القراء...</option></select>
+<div class="row"><button id="play" disabled>▶️ تشغيل التلاوة</button><button id="pause" disabled>⏸️ إيقاف مؤقت</button></div>
+<audio id="audio" controls preload="none"></audio><p id="status" class="status" role="status">جاري تحميل بيانات القرآن...</p>
+</section></main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id),surah=$('surah'),reciter=$('reciter'),audio=$('audio'),status=$('status'),play=$('play'),pause=$('pause');
+async function load(){try{const [s,r]=await Promise.all([fetch('/api/quran/surahs').then(x=>x.json()),fetch('/api/quran/reciters').then(x=>x.json())]);surah.replaceChildren();(s.data||[]).forEach(item=>surah.append(new Option(item.number+'. '+item.name,item.number)));const all=r.data||[],preferred=all.filter(x=>/منشاوي|المنشاوي|طبلاوي|الطبلاوي|عبد الباسط|السديس|الشريم|ماهر المعيقلي|العفاسي|الحصري|محمد صديق/i.test(x.name||''));reciter.replaceChildren();[...preferred,...all.filter(x=>!preferred.includes(x))].forEach(item=>reciter.append(new Option(item.name,item.code)));if(!surah.options.length||!reciter.options.length)throw Error('لم تصل قائمة السور أو القراء.');play.disabled=false;status.textContent='اختر السورة والقارئ. ستجد المنشاوي والطبلاوي في مقدمة القراء عند توفرهما.';}catch(error){status.textContent='تعذر تحميل بيانات القرآن: '+error.message;}}
+play.onclick=async()=>{try{status.textContent='جاري تجهيز التلاوة...';const rows=await fetch('/api/quran/recitations?reciter='+encodeURIComponent(reciter.value)).then(x=>x.json()),rec=(rows.data||[])[0];if(!rec)throw Error('لا توجد تلاوة متاحة لهذا القارئ.');const list=await fetch('/api/quran/recitations/'+rec.code+'/surahs').then(x=>x.json()),items=list.data||[],chosen=items.find(x=>Number(x.number||x.surah?.number)===Number(surah.value))||items[Number(surah.value)-1],url=chosen?.audio_url||chosen?.url||chosen?.audio?.url||chosen?.audio;if(!url)throw Error('رابط صوت السورة غير متوفر.');audio.src=url;await audio.play();pause.disabled=false;status.textContent='تلاوة سورة '+surah.options[surah.selectedIndex].text+' بصوت '+reciter.options[reciter.selectedIndex].text+'.';}catch(error){status.textContent=error.message;}};
+pause.onclick=()=>audio.pause();audio.addEventListener('play',()=>pause.disabled=false);audio.addEventListener('ended',()=>status.textContent='انتهت التلاوة.');load();
+})();
+</script></body></html>
