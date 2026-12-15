@@ -25,6 +25,13 @@ input,select{width:100%;padding:12px;border:1px solid #52617b;border-radius:12px
 .bar{height:10px;background:#33445e;border-radius:99px;overflow:hidden;margin-top:8px}.fill{height:100%;background:#45c78b;width:0}
 .hidden{display:none!important}.big{font-size:32px;font-weight:800;text-align:center;padding:12px}
 #notice{color:#c7d4e8;line-height:1.7;font-size:13px;margin-top:12px}
+body:not(.authenticated) main>header,body:not(.authenticated) #roomPanel,body:not(.authenticated) #home,body:not(.authenticated) #game{display:none!important}
+#authPanel{max-width:440px;margin:8vh auto 0;text-align:center;border:1px solid #52617b;border-radius:24px;padding:24px;background:linear-gradient(145deg,#26395b,#192337);box-shadow:0 18px 55px #0007}
+#authPanel h1{font-size:30px;margin-bottom:8px}#authPanel .auth-actions{display:grid;gap:10px;margin-top:18px}
+#authPanel .auth-actions button{min-height:48px;font-weight:700}#authPanel .auth-form{text-align:right;margin-top:16px}
+#authPanel .auth-form label{display:block;color:#d9e2f2;font-size:14px;margin-top:8px}
+#authPanel .auth-message{min-height:24px;color:#f4d28c;font-size:13px;line-height:1.6;margin-top:10px}
+#authPanel .auth-back{background:transparent;margin-top:8px}
 @media(max-width:390px){.grid{grid-template-columns:1fr}}
 .room-panel{border-color:#6d5b8f;background:linear-gradient(145deg,#211b35,#192337)}
 .room-tools{display:grid;grid-template-columns:1fr 1fr;gap:8px}.room-tools input{min-width:0}
@@ -57,6 +64,26 @@ input,select{width:100%;padding:12px;border:1px solid #52617b;border-radius:12px
 </head>
 <body>
 <main>
+<section id="authPanel">
+  <h1>🌀 SON Games</h1>
+  <p class="muted">سجّل دخولك أو ادخل كضيف وابدأ اللعب.</p>
+  <div class="auth-actions" id="authChoices">
+    <button class="primary" id="guestMode">👤 دخول ضيف</button>
+    <button id="loginMode">🔑 تسجيل الدخول</button>
+    <button id="registerMode">✨ إنشاء حساب</button>
+  </div>
+  <form class="auth-form hidden" id="authForm">
+    <label for="authName">الاسم</label>
+    <input id="authName" maxlength="32" autocomplete="username" placeholder="مثال: Son Goku" required>
+    <div id="passwordField" class="hidden">
+      <label for="authPassword">كلمة السر</label>
+      <input id="authPassword" type="password" minlength="8" maxlength="128" autocomplete="current-password" placeholder="اكتب كلمة السر">
+    </div>
+    <button class="primary" id="authSubmit" type="submit" style="width:100%;margin-top:8px">دخول</button>
+    <button class="auth-back" id="authBack" type="button" style="width:100%">رجوع</button>
+  </form>
+  <div id="authMessage" class="auth-message" role="status" aria-live="polite"></div>
+</section>
 <header>
 <div class="row" style="justify-content:space-between;align-items:center;margin:0 0 8px"><h1>🌀 SON Games</h1><div class="row" style="margin:0"><button id="quranButton">📖 القرآن</button><button id="homeButton" class="hidden">🏠 الصفحة الرئيسية</button></div></div>
 <p class="muted" id="subtitle">ألعاب خفيفة تعمل بعد تنزيل الملف وفتحه في المتصفح.</p>
@@ -131,6 +158,45 @@ input,select{width:100%;padding:12px;border:1px solid #52617b;border-radius:12px
 <script>
 window.WABAM_GAME = 'all';
 (() => {
+
+  const authPanel=document.getElementById('authPanel');
+  const authChoices=document.getElementById('authChoices');
+  const authForm=document.getElementById('authForm');
+  const authName=document.getElementById('authName');
+  const authPassword=document.getElementById('authPassword');
+  const passwordField=document.getElementById('passwordField');
+  const authMessage=document.getElementById('authMessage');
+  let authMode='guest';
+  function chooseAuthMode(mode){
+    authMode=mode;authChoices.classList.add('hidden');authForm.classList.remove('hidden');authMessage.textContent='';
+    passwordField.classList.toggle('hidden',mode==='guest');authPassword.required=mode!=='guest';
+    document.getElementById('authSubmit').textContent=mode==='guest'?'ابدأ اللعب':mode==='register'?'إنشاء الحساب':'تسجيل الدخول';
+    authName.focus();
+  }
+  function enterGames(name){
+    const clean=String(name||'').trim();
+    if(clean.length<2){authMessage.textContent='اكتب اسمًا من حرفين على الأقل.';return;}
+    roomNameInput.value=clean;
+    document.body.classList.add('authenticated');
+    authPanel.classList.add('hidden');
+    document.getElementById('status').textContent='مرحبًا '+clean+' — جاهز للعب.';
+  }
+  document.getElementById('guestMode').onclick=()=>chooseAuthMode('guest');
+  document.getElementById('loginMode').onclick=()=>chooseAuthMode('login');
+  document.getElementById('registerMode').onclick=()=>chooseAuthMode('register');
+  document.getElementById('authBack').onclick=()=>{authForm.classList.add('hidden');authChoices.classList.remove('hidden');authMessage.textContent='';};
+  authForm.addEventListener('submit',async event=>{
+    event.preventDefault();authMessage.textContent='جاري التحقق...';
+    const name=authName.value.trim();
+    if(authMode==='guest'){enterGames(name);return;}
+    try{
+      const response=await fetch('/api/auth/'+authMode,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({name,password:authPassword.value})});
+      const result=await response.json().catch(()=>({ok:false,error:'استجابة غير مفهومة من الخادم.'}));
+      if(!response.ok||!result.ok)throw new Error(result.error||'تعذر تسجيل الدخول.');
+      enterGames(result.user.name);
+    }catch(error){authMessage.textContent=error.message;}
+  });
+
   const initial = window.WABAM_GAME && window.WABAM_GAME !== 'all'
     ? window.WABAM_GAME : new URLSearchParams(location.search).get('game') || 'all';
   const home=document.getElementById('home'), panel=document.getElementById('game');
