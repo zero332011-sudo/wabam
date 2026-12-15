@@ -196,7 +196,7 @@ window.WABAM_GAME = 'all';
     document.body.classList.add('authenticated');
     authPanel.classList.add('hidden');
     document.getElementById('status').textContent=role==='developer'?'تم تسجيل الدخول بحساب المطور — '+clean:'مرحبًا '+clean+' — جاهز للعب.';
-    if(navigator.onLine) queueMicrotask(()=>restoreRoomSession());
+    queueMicrotask(()=>restoreRoomSession());
   }
   document.getElementById('passwordEye').onclick=()=>{const visible=authPassword.type==='password';authPassword.type=visible?'text':'password';document.getElementById('passwordEye').textContent=visible?'⊘':'◉';document.getElementById('passwordEye').setAttribute('aria-label',visible?'إخفاء كلمة السر':'إظهار كلمة السر');};
   document.getElementById('guestMode').onclick=()=>chooseAuthMode('guest');
@@ -458,7 +458,7 @@ window.WABAM_GAME = 'all';
   function saveRoomSession(){
     if(!activeRoom)return;
     const own=(activeRoom.members||[]).find(member=>member.peerId===roomPeerId);
-    sessionStorage.setItem(ROOM_SESSION_KEY,JSON.stringify({code:activeRoom.code,name:own?.name||roomNameInput.value.trim(),role:roomRole}));
+    sessionStorage.setItem(ROOM_SESSION_KEY,JSON.stringify({code:activeRoom.code,name:own?.name||roomNameInput.value.trim(),role:roomRole,snapshot:activeRoom}));
   }
   function clearRoomSession(){sessionStorage.removeItem(ROOM_SESSION_KEY);}
   function openRoomEvents(){
@@ -469,9 +469,21 @@ window.WABAM_GAME = 'all';
     roomEvents.onerror=()=>{roomStatus.textContent=navigator.onLine?'إعادة الاتصال بالغرفة...':'غير متصل — آخر حالة محفوظة';};
   }
   async function restoreRoomSession(){
-    if(activeRoom||!navigator.onLine)return;
-    try{const saved=JSON.parse(sessionStorage.getItem(ROOM_SESSION_KEY)||'null');if(saved?.code&&saved?.name)await enterRoom(saved.code,saved.name,false,saved.role||'player');}
-    catch(error){console.warn('تعذر استعادة الغرفة:',error.message);}
+    if(activeRoom)return;
+    try{
+      const saved=JSON.parse(sessionStorage.getItem(ROOM_SESSION_KEY)||'null');
+      if(!saved?.code||!saved?.name)return;
+      if(!navigator.onLine&&saved.snapshot){
+        activeRoom=saved.snapshot;roomRole=saved.role||'player';roomToken=null;
+        document.body.classList.add('in-room','offline-room');roomLobby.classList.add('hidden');roomActive.classList.remove('hidden');
+        roomCodeLabel.textContent=activeRoom.code;roomStatus.textContent='غير متصل — آخر حالة محفوظة للعرض فقط';
+        roomNotice.textContent='أنت غير متصل. يمكنك مشاهدة آخر حالة محفوظة، وسيتم تحديث الغرفة عند رجوع الإنترنت.';
+        document.getElementById('closeRoom').classList.add('hidden');
+        drawRoomMembers(activeRoom.members||[]);roomChat.replaceChildren();(activeRoom.messages||[]).forEach(roomMessage);
+        renderTournament();renderOnlineGame();return;
+      }
+      if(navigator.onLine)await enterRoom(saved.code,saved.name,false,saved.role||'player');
+    }catch(error){console.warn('تعذر استعادة الغرفة:',error.message);}
   }
   async function reconnectRoom(){
     if(!activeRoom||!navigator.onLine||reconnectingRoom)return;
@@ -490,6 +502,7 @@ window.WABAM_GAME = 'all';
   window.addEventListener('offline',()=>{
     if(!activeRoom)return;
     document.body.classList.add('offline-room');roomStatus.textContent='انقطع الإنترنت — الصفحة واللعبة محفوظتان للعرض';
+    saveRoomSession();if(roomEvents){roomEvents.close();roomEvents=null;}
     if(localAudioStream)localAudioStream.getAudioTracks().forEach(track=>track.enabled=false);
     document.getElementById('onlineGameBoard').querySelectorAll('button').forEach(control=>control.disabled=true);
     document.getElementById('startOnlineGame').disabled=true;document.getElementById('rollOnlineGame').disabled=true;
@@ -505,6 +518,7 @@ window.WABAM_GAME = 'all';
     else if(event.type==='tournament'){activeRoom.match=event.match;renderTournament();drawRoomMembers(currentMembers);}
     else if(event.type==='signal')await receiveRoomSignal(event);
     else if(event.type==='reaction')showRoomReaction(event);
+    saveRoomSession();
   }
   function showRoomReaction(event){const bubble=el("div",{class:"reaction-float"},event.emoji);document.body.append(bubble);setTimeout(()=>bubble.remove(),1500);roomStatus.textContent=(event.role==="viewer"?"مشاهد ":"لاعب ")+event.name+" تفاعل "+event.emoji;}
   async function enterRoom(code,name,create=false,role="player"){
