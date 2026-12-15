@@ -13,7 +13,10 @@ const maxAuthAgeSeconds = 24 * 60 * 60;
 const dataRoot = path.resolve(process.env.WABAM_DATA_DIR || process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || path.join(root, '..', 'data'));
 const roomsFile = path.join(dataRoot, 'games', 'rooms.json');
 const usersFile = path.join(dataRoot, 'games', 'users.json');
+const sessionsFile = path.join(dataRoot, 'games', 'sessions.json');
 let users = {};
+const sessions = new Map();
+const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const authAttempts = new Map();
 const rooms = new Map();
 const ROOM_TTL_MS = 30 * 24 * 60 * 60 * 1000;
@@ -75,6 +78,41 @@ function persistUsers() {
   fs.writeFileSync(temp, JSON.stringify(users), { mode: 0o600 });
   fs.renameSync(temp, usersFile);
 }
+function tokenHash(token) { return crypto.createHash('sha256').update(token).digest('hex'); }
+function loadSessions() {
+  try { const saved = JSON.parse(fs.readFileSync(sessionsFile, 'utf8')); for (const item of saved || []) if (item?.hash && item.expiresAt > Date.now()) sessions.set(item.hash, item); }
+  catch (error) { if (error.code !== 'ENOENT') console.error('Could not load login sessions:', error.message); }
+}
+function persistSessions() {
+  fs.mkdirSync(path.dirname(sessionsFile), { recursive: true });
+  const now = Date.now();
+  for (const [hash, item] of sessions) if (item.expiresAt <= now) sessions.delete(hash);
+  const temp = sessionsFile + '.tmp';
+  fs.writeFileSync(temp, JSON.stringify([...sessions.values()]), { mode: 0o600 });
+  fs.renameSync(temp, sessionsFile);
+}
+function cookieValue(req, name) {
+  const header = String(req.headers.cookie || '');
+  for (const part of header.split(';')) { const index = part.indexOf('='); if (index < 0) continue; if (part.slice(0,index).trim() === name) return decodeURIComponent(part.slice(index+1).trim()); }
+  return '';
+}
+function currentSession(req) {
+  const token = cookieValue(req, 'son_session'); if (!/^[a-f0-9]{64}$/.test(token)) return null;
+  const hash = tokenHash(token), session = sessions.get(hash);
+  if (!session || session.expiresAt <= Date.now()) { sessions.delete(hash); return null; }
+  return { hash, session };
+}
+function createSession(res, user) {
+  const token = crypto.randomBytes(32).toString('hex'), hash = tokenHash(token);
+  sessions.set(hash, { hash, user, createdAt: Date.now(), expiresAt: Date.now() + SESSION_TTL_MS });
+  persistSessions();
+  res.setHeader('Set-Cookie', 'son_session=' + token + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + Math.floor(SESSION_TTL_MS/1000));
+}
+function clearSession(req, res) {
+  const current = currentSession(req); if (current) sessions.delete(current.hash);
+  persistSessions();
+  res.setHeader('Set-Cookie', 'son_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0');
+}
 function authRateLimited(key) {
   const now = Date.now(), previous = authAttempts.get(key) || [];
   const recent = previous.filter(time => now - time < 15 * 60 * 1000);
@@ -94,7 +132,7 @@ function verifyPassword(password, record) {
 function validPeerId(value) { return typeof value === 'string' && /^[a-zA-Z0-9_-]{8,80}$/.test(value); }
 function roomSnapshot(room) {
   return { code: room.code, ownerId: room.ownerId, createdAt: room.createdAt,
-    members: [...room.members.values()].map(({ peerId, name, online, joinedAt }) => ({ peerId, name, online, joinedAt })),
+    members: [...room.members.values()].map(({ peerId, name, online, joinedAt, role }) => ({ peerId, name, online, joinedAt, role: role || 'player' })),
     messages: room.messages.slice(-MAX_ROOM_MESSAGES), match: room.match || null };
 }
 function persistRooms() {
@@ -152,6 +190,7 @@ function cleanupRooms() {
 }
 loadRooms();
 loadUsers();
+loadSessions();
 
 const mimeTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.mp3': 'audio/mpeg' };
 
@@ -266,7 +305,8 @@ const server = http.createServer(async (req, res) => {
       const expected = Buffer.from(configuredPassword, 'utf8');
       const valid = supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
       if (!valid) return sendJson(res, 401, { ok: false, error: 'رقم المطور غير صحيح.' });
-      return sendJson(res, 200, { ok: true, user: { name: 'SON Developer', role: 'developer' } });
+      const user = { name: 'SON Developer', role: 'developer' }; createSession(res, user);
+      return sendJson(res, 200, { ok: true, user });
     } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر تنفيذ الطلب.' }); }
   }
 
@@ -285,12 +325,24 @@ const server = http.createServer(async (req, res) => {
         if (users[normalized]) return sendJson(res, 409, { ok: false, error: 'الاسم مستخدم بالفعل. اختر اسمًا آخر أو سجّل الدخول.' });
         users[normalized] = { name, ...passwordRecord(password), createdAt: new Date().toISOString() };
         persistUsers();
-        return sendJson(res, 201, { ok: true, user: { name: users[normalized].name } });
+        const user = { name: users[normalized].name, role: 'player' }; createSession(res, user);
+        return sendJson(res, 201, { ok: true, user });
       }
       const account = users[normalized];
       if (!account || !verifyPassword(password, account)) return sendJson(res, 401, { ok: false, error: 'الاسم أو كلمة السر غير صحيحة.' });
-      return sendJson(res, 200, { ok: true, user: { name: account.name } });
+      const user = { name: account.name, role: 'player' }; createSession(res, user);
+      return sendJson(res, 200, { ok: true, user });
     } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر تنفيذ الطلب.' }); }
+  }
+
+  if (url.pathname === '/api/auth/me' && req.method === 'GET') {
+    const current = currentSession(req);
+    if (!current) return sendJson(res, 401, { ok: false, error: 'لا توجد جلسة دخول محفوظة.' });
+    return sendJson(res, 200, { ok: true, user: current.session.user });
+  }
+  if (url.pathname === '/api/auth/logout' && req.method === 'POST') {
+    clearSession(req, res);
+    return sendJson(res, 200, { ok: true });
   }
 
   if (url.pathname === '/api/session' && req.method === 'POST') {
@@ -309,13 +361,13 @@ const server = http.createServer(async (req, res) => {
       cleanupRooms();
       const code = makeRoomCode(), now = new Date().toISOString();
       const room = { code, ownerId: body.peerId, createdAt: now, updatedAt: Date.now(), members: new Map(), messages: [], clients: new Set() };
-      room.members.set(body.peerId, { peerId: body.peerId, name: safeName(body.name), online: true, joinedAt: now });
+      room.members.set(body.peerId, { peerId: body.peerId, name: safeName(body.name), role: 'player', online: true, joinedAt: now });
       rooms.set(code, room); persistRooms();
       return sendJson(res, 201, { ok: true, room: roomSnapshot(room) });
     } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message }); }
   }
 
-  const roomMatch = url.pathname.match(/^\/api\/rooms\/([A-HJ-NP-Z2-9]{6})(?:\/(events|join|messages|signal|leave|close|match))?$/);
+  const roomMatch = url.pathname.match(/^\/api\/rooms\/([A-HJ-NP-Z2-9]{6})(?:\/(events|join|messages|signal|leave|close|match|reactions))?$/);
   if (roomMatch) {
     const code = roomMatch[1], action = roomMatch[2] || 'state', room = findRoom(code);
     if (!room) return sendJson(res, 404, { ok: false, error: 'الغرفة غير موجودة أو انتهت صلاحيتها.' });
@@ -324,10 +376,13 @@ const server = http.createServer(async (req, res) => {
       try {
         const body = await readBody(req);
         if (!validPeerId(body.peerId)) return sendJson(res, 400, { ok: false, error: 'معرّف اللاعب غير صالح.' });
+        const role = body.role === 'viewer' ? 'viewer' : 'player';
         const existing = room.members.get(body.peerId);
-        if (!existing && [...room.members.values()].filter(member => member.online).length >= MAX_ROOM_MEMBERS) return sendJson(res, 409, { ok: false, error: 'الغرفة وصلت للحد الأقصى من اللاعبين المتصلين.' });
+        const onlinePlayers = [...room.members.values()].filter(member => member.online && (member.role || 'player') === 'player').length;
+        if (!existing && role === 'player' && onlinePlayers >= MAX_ROOM_MEMBERS) return sendJson(res, 409, { ok: false, error: 'الغرفة وصلت للحد الأقصى من اللاعبين.' });
         const member = existing || { peerId: body.peerId, joinedAt: new Date().toISOString() };
-        member.name = safeName(body.name || member.name); member.online = true;
+        if (room.match?.status === 'playing' && existing && (member.role || 'player') !== role) return sendJson(res, 409, { ok: false, error: 'لا يمكن تغيير دورك أثناء المباراة.' });
+        member.name = safeName(body.name || member.name); member.role = role; member.online = true;
         room.members.set(body.peerId, member); touch(room); persistRooms(); emitPresence(room);
         return sendJson(res, 200, { ok: true, room: roomSnapshot(room) });
       } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message }); }
@@ -362,7 +417,12 @@ const server = http.createServer(async (req, res) => {
           const players = [...room.members.values()].filter(member => member.online).map(member => member.peerId);
           if (players.length < 2) return sendJson(res, 400, { ok: false, error: 'تحتاج الغرفة إلى لاعبين على الأقل.' });
           for (let i = players.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [players[i], players[j]] = [players[j], players[i]]; }
-          room.match = { status: 'playing', current: players.slice(0, 2), queue: players.slice(2), history: [], round: 1, championId: null };
+          room.match = { status: 'playing', current: players.slice(0, 2), queue: players.slice(2), history: [], round: 1, championId: null, turnId: players[0] };
+        } else if (body.action === 'pass-turn') {
+          const match = room.match;
+          if (!match || match.status !== 'playing' || !match.current?.includes(body.peerId)) return sendJson(res, 409, { ok: false, error: 'لا توجد مباراة نشطة لك.' });
+          if (match.turnId !== body.peerId) return sendJson(res, 403, { ok: false, error: 'ليس دورك الآن.' });
+          match.turnId = match.current.find(id => id !== body.peerId);
         } else if (body.action === 'winner') {
           if (body.peerId !== room.ownerId) return sendJson(res, 403, { ok: false, error: 'صاحب الغرفة فقط يستطيع تسجيل الفائز.' });
           const match = room.match;
@@ -374,6 +434,17 @@ const server = http.createServer(async (req, res) => {
         } else return sendJson(res, 400, { ok: false, error: 'إجراء بطولة غير صالح.' });
         touch(room); persistRooms(); emit(room, { type: 'tournament', match: room.match });
         return sendJson(res, 200, { ok: true, match: room.match });
+      } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message }); }
+    }
+
+    if (action === 'reactions' && req.method === 'POST') {
+      try {
+        const body = await readBody(req, 2_000), member = room.members.get(body.peerId);
+        const allowed = new Set(['😀','😂','😍','🔥','👏','🎉','❤️','👍','😎','🤝','🏆','⚔️','😮','🥳','💯']);
+        if (!member || !member.online) return sendJson(res, 403, { ok: false, error: 'انضم للغرفة أولاً.' });
+        if (!allowed.has(body.emoji)) return sendJson(res, 400, { ok: false, error: 'الإيموجي غير مسموح.' });
+        emit(room, { type: 'reaction', peerId: member.peerId, name: member.name, role: member.role || 'player', emoji: body.emoji });
+        return sendJson(res, 200, { ok: true });
       } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message }); }
     }
 
@@ -396,8 +467,10 @@ const server = http.createServer(async (req, res) => {
     if (action === 'signal' && req.method === 'POST') {
       try {
         const body = await readBody(req, 64_000);
-        if (!room.members.has(body.from) || !room.members.has(body.to) || body.from === body.to) return sendJson(res, 403, { ok: false, error: 'طرف الاتصال غير موجود في الغرفة.' });
+        const sender = room.members.get(body.from);
+        if (!sender || !room.members.has(body.to) || body.from === body.to) return sendJson(res, 403, { ok: false, error: 'طرف الاتصال غير موجود في الغرفة.' });
         if (!['description', 'candidate'].includes(body.kind)) return sendJson(res, 400, { ok: false, error: 'نوع إشارة غير صالح.' });
+        if ((sender.role || 'player') === 'viewer' && body.kind === 'description' && /a=(sendrecv|sendonly)/.test(String(body.payload?.sdp || ''))) return sendJson(res, 403, { ok: false, error: 'المشاهد لا يستطيع إرسال الميكروفون.' });
         emit(room, { type: 'signal', from: body.from, to: body.to, kind: body.kind, payload: body.payload }, body.to);
         return sendJson(res, 202, { ok: true });
       } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message }); }
