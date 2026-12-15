@@ -35,6 +35,7 @@ input,select{width:100%;padding:12px;border:1px solid #52617b;border-radius:12px
 .chat-form{display:flex;gap:7px;margin-top:8px}.chat-form input{flex:1;min-width:0;margin:0}.chat-form button{white-space:nowrap}
 .room-controls{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0}.room-controls button{flex:1}
 .audio-bin{display:none}
+.game-frame{display:block;width:100%;height:min(76vh,760px);border:1px solid #52617b;border-radius:14px;background:#101522}
 @media(max-width:390px){.grid{grid-template-columns:1fr}.room-tools{grid-template-columns:1fr}}
 </style>
 </head>
@@ -113,7 +114,7 @@ window.WABAM_GAME = 'all';
     spy:{title:'🕵️ الجاسوس',start:spy},
     ludo:{title:'🎲 لودو مصغّرة',start:ludo},
     duel:{title:'⚔️ المبارزة',start:duel},
-    chess:{title:'♟️ الشطرنج',start:()=>{location.href='chess.html';}}
+    chess:{title:'♟️ الشطرنج',start:()=>{const frame=el('iframe',{class:'game-frame',src:'chess.html?embedded=1',title:'لعبة الشطرنج'});frame.setAttribute('allow','microphone; autoplay');area.append(frame);}}
   };
   function el(tag,attrs={},text=''){
     const node=document.createElement(tag);
