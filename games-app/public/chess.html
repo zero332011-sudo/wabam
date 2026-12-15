@@ -14,7 +14,7 @@ h1{font-size:22px;margin:0 0 5px}.muted{color:#cbd5e1;font-size:13px;margin:0}
 #status{margin:14px 2px;padding:11px 13px;background:#1e293b;border-radius:12px;font-size:14px;line-height:1.6}
 #board{display:grid;grid-template-columns:repeat(8,1fr);border:3px solid #64748b;border-radius:8px;overflow:hidden;aspect-ratio:1}
 .square{border:0;border-radius:0;aspect-ratio:1;display:grid;place-items:center;padding:0;font-size:clamp(25px,8vw,43px);line-height:1;color:#111827}
-.light{background:#e5e7eb}.dark{background:#64748b}.selected{outline:4px solid #facc15;outline-offset:-4px}.target{box-shadow:inset 0 0 0 4px #22c55e}
+.light{background:#e5e7eb}.dark{background:#64748b}.selected{outline:4px solid #facc15;outline-offset:-4px}.target{box-shadow:inset 0 0 0 4px #22c55e}.square{transition:filter .16s ease,transform .16s ease,box-shadow .16s ease}.square.selected{animation:pick-pulse .75s ease-in-out infinite alternate}.square.last-move{box-shadow:inset 0 0 0 4px #facc15}.square.captured{animation:capture-pop .22s ease-out}@keyframes pick-pulse{to{filter:brightness(1.35)}}@keyframes capture-pop{50%{transform:scale(.86);filter:brightness(1.5)}}
 .controls{display:flex;gap:8px;margin-top:13px;flex-wrap:wrap}
 .controls button{flex:1;min-width:120px;padding:12px;border:1px solid #475569;border-radius:12px;background:#334155;color:white;font-weight:700}
 .controls .primary{background:#166534;border-color:#22c55e}
@@ -27,6 +27,7 @@ h1{font-size:22px;margin:0 0 5px}.muted{color:#cbd5e1;font-size:13px;margin:0}
 <header><div class="controls"><button onclick="window.top.location.href='/'">🏠 الصفحة الرئيسية</button></div><h1>♟️ شطرنج Anime Kingdom</h1><p class="muted">لوحة تفاعلية داخل تيليجرام، ويمكن تنزيل نسخة HTML لفتحها من واتساب.</p></header>
 <div id="status">جاري تحميل اللعبة...</div>
 <div id="board" aria-label="رقعة الشطرنج"></div>
+<label class="muted" style="display:block;margin:12px 0 6px">طريقة اللعب</label><select id="playMode" style="width:100%;padding:10px;border-radius:10px;background:#1e293b;color:white;border:1px solid #475569"><option value="local">لاعبان على نفس الجهاز</option><option value="cpu">العب ضد الكمبيوتر</option></select>
 <div class="controls">
   <button id="reset">إعادة المباراة</button>
   <button id="flip">قلب الرقعة</button>
@@ -42,7 +43,7 @@ const moves=document.querySelector('#moves');
 const sendButton=document.querySelector('#send-whatsapp');
 const tg=window.Telegram?.WebApp;
 const glyph={wk:'♔',wq:'♕',wr:'♖',wb:'♗',wn:'♘',wp:'♙',bk:'♚',bq:'♛',br:'♜',bb:'♝',bn:'♞',bp:'♟'};
-let selected=null,targets=[],flipped=false,sessionLabel='نسخة محمّلة';
+let selected=null,targets=[],flipped=false,sessionLabel='نسخة محمّلة',playMode='local',cpuThinking=false,lastMove=null,audioContext=null;
 
 async function prepareTelegramSession(){
   if(!tg?.initData){sessionLabel='نسخة محمّلة — اللعب محلي على هذا الجهاز';return;}
@@ -65,16 +66,21 @@ function draw(){
     b.className='square '+((files.indexOf(file)+ranks.indexOf(rank))%2?'dark':'light');
     if(sq===selected)b.classList.add('selected');
     if(targets.includes(sq))b.classList.add('target');
+    if(lastMove&&(sq===lastMove.from||sq===lastMove.to))b.classList.add('last-move');
+    if(lastMove?.to===sq)b.style.animation='capture-pop .22s ease-out';
     b.textContent=p?glyph[p.color+p.type]:'';
     b.setAttribute('aria-label',sq);
     b.onclick=()=>tap(sq);
     board.append(b);
   }
-  const result=isCheckmate()?'كش مات!':isDraw()?'انتهت المباراة بالتعادل':(game.turn()==='w'?'دور الأبيض':'دور الأسود')+(isCheck()?' — كش!':'');
+  const result=isCheckmate()?'كش مات!':isDraw()?'انتهت المباراة بالتعادل':cpuThinking?'الكمبيوتر يفكر...':(game.turn()==='w'?'دور الأبيض':'دور الأسود')+(isCheck()?' — كش!':'');
   status.textContent=sessionLabel+'\n'+result;
   moves.textContent='النقلات: '+(game.history().join(' ، ')||'لم تبدأ بعد')+'\nملاحظة: هذه نسخة محلية للاعبين على نفس اللوحة؛ النقلات لا تنتقل تلقائيًا بين حسابين.';
 }
+function playMoveSound(capture=false){try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;audioContext=audioContext||new C();const osc=audioContext.createOscillator(),gain=audioContext.createGain();osc.type='sine';osc.frequency.value=capture?520:740;gain.gain.setValueAtTime(.045,audioContext.currentTime);gain.gain.exponentialRampToValueAtTime(.001,audioContext.currentTime+.09);osc.connect(gain);gain.connect(audioContext.destination);osc.start();osc.stop(audioContext.currentTime+.1);}catch{}}
+function cpuMove(){if(playMode!=='cpu'||game.game_over()||game.turn()!=='b')return;cpuThinking=true;draw();setTimeout(()=>{const moves=game.moves({verbose:true});if(moves.length){const move=moves[Math.floor(Math.random()*moves.length)];const done=game.move(move);lastMove=done?{from:done.from,to:done.to}:null;playMoveSound(Boolean(done?.captured));}cpuThinking=false;selected=null;targets=[];draw();},450);}
 function tap(sq){
+  if(cpuThinking||(playMode==='cpu'&&game.turn()==='b'))return;
   const p=game.get(sq);
   if(!selected){
     if(p&&p.color===game.turn()){selected=sq;targets=game.moves({square:sq,verbose:true}).map(m=>m.to);}
@@ -82,13 +88,15 @@ function tap(sq){
   }
   try{
     const move=game.move({from:selected,to:sq,promotion:'q'});
+    if(move){lastMove={from:move.from,to:move.to};playMoveSound(Boolean(move.captured));}
     if(!move&&p&&p.color===game.turn()){selected=sq;targets=game.moves({square:sq,verbose:true}).map(x=>x.to);}
     else{selected=null;targets=[];}
   }catch{selected=null;targets=[];}
-  draw();
+  draw();if(playMode==='cpu'&&game.turn()==='b'&&!game.game_over())cpuMove();
 }
-document.querySelector('#reset').onclick=()=>{game.reset();selected=null;targets=[];draw();};
-document.querySelector('#flip').onclick=()=>{flipped=!flipped;draw();};
+document.querySelector('#playMode').onchange=e=>{playMode=e.target.value;game.reset();selected=null;targets=[];lastMove=null;cpuThinking=false;flipped=false;draw();};
+document.querySelector('#reset').onclick=()=>{game.reset();selected=null;targets=[];lastMove=null;cpuThinking=false;draw();};
+document.querySelector('#flip').onclick=()=>{if(playMode==='cpu'){status.textContent='في وضع الكمبيوتر أنت الأبيض وتظهر قطعك من الأسفل.';return;}flipped=!flipped;draw();};
 sendButton.onclick=()=>{
   if(!tg?.initData)return;
   tg.sendData(JSON.stringify({action:'send_chess_file'}));
