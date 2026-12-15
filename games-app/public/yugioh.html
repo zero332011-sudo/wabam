@@ -61,11 +61,11 @@ input{width:100%;background:#101a2b;color:white;border:1px solid #52617b;border-
 (()=>{
 const $=id=>document.getElementById(id),deck=[],results=$('results');let duel=null,mode='cpu',selectedHand=-1,selectedMonster=-1,lastMode='cpu',selectedPreset='yugi';
 const presets={
-yugi:{label:'مجموعة يوغي – الجيل الأول',queries:['Dark Magician','Summoned Skull','Celtic Guardian','Gaia The Fierce Knight','Kuriboh','Mystical Elf','Dark Magician Girl','Buster Blader','Black Luster Soldier','Monster Reborn','Polymerization','Mirror Force']},
-kaiba:{label:'مجموعة كايبا',queries:['Blue-Eyes White Dragon','Lord of D.','Kaiser Sea Horse','Vorse Raider','La Jinn','Battle Ox','Saggi the Dark Clown','Enemy Controller','Crush Card Virus','Polymerization']},
-joey:{label:'مجموعة جوي',queries:['Red-Eyes Black Dragon','Flame Swordsman','Time Wizard','Baby Dragon','Gearfried the Iron Knight','Rocket Warrior','Jinzo','Kunai with Chain','Scapegoat','Graceful Dice']},
-bakura:{label:'مجموعة باكورا',queries:['Dark Necrofear','Destiny Board','Spirit Message I','Spirit Message N','Spirit Message A','Spirit Message L','Headless Knight','Earl of Demise','The Gross Ghost of Fled Dreams','Change of Heart']},
-darkbakura:{label:'مجموعة باكورا الشرير',queries:['Dark Necrofear','Dark Ruler Ha Des','Destiny Board','Spirit Message I','Spirit Message N','Spirit Message A','Spirit Message L','Zorc','Dark Spirit of the Silent','Earthbound Spirit']}}
+yugi:{label:'مجموعة يوغي – الجيل الأول',queries:['Dark Magician','Summoned Skull','Gaia The Fierce Knight','Kuriboh','Dark Magician Girl']},
+kaiba:{label:'مجموعة كايبا',queries:['Blue-Eyes White Dragon','Lord of D.','Kaiser Sea Horse','Vorse Raider','Crush Card Virus']},
+joey:{label:'مجموعة جوي',queries:['Red-Eyes Black Dragon','Flame Swordsman','Time Wizard','Gearfried the Iron Knight','Jinzo']},
+bakura:{label:'مجموعة باكورا',queries:['Dark Necrofear','Destiny Board','Spirit Message','Headless Knight','Earl of Demise']},
+darkbakura:{label:'مجموعة باكورا الشرير',queries:['Zorc','Dark Necrofear','Dark Ruler Ha Des','Destiny Board','Spirit Message']}}
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const isMonster=c=>/Monster/i.test(c.type||''),isSpell=c=>/Spell/i.test(c.type||''),isTrap=c=>/Trap/i.test(c.type||'');
 function cardNode(c,click){const n=document.createElement('article');n.className='card';n.innerHTML=(c.image?'<img loading="lazy" src="'+esc(c.image)+'" alt="'+esc(c.name)+'">':'')+'<b>'+esc(c.name)+'</b><small>'+esc(c.type)+'<br>ATK '+(c.atk??'—')+' / DEF '+(c.def??'—')+'</small>';if(click)n.onclick=click;return n;}
