@@ -341,7 +341,7 @@ window.WABAM_GAME = 'all';
     peerConnections.set(remoteId,pc);
     const audioTransceiver=pc.addTransceiver("audio",{direction:roomRole==="viewer"?"recvonly":"sendrecv"});
     pc.__audioSender=audioTransceiver.sender;
-    if(localAudioStream&&roomRole==="player")pc.__audioSender.replaceTrack(localAudioStream.getAudioTracks()[0]||null).catch(()=>{});
+    if(localAudioStream&&roomRole==="player")pc.__audioSender.replaceTrack(localAudioStream.getAudioTracks()[0]||null).then(async()=>{try{const params=pc.__audioSender.getParameters();params.encodings=params.encodings?.length?params.encodings:[{}];params.encodings[0].maxBitrate=18000;await pc.__audioSender.setParameters(params);}catch{}}).catch(()=>{});
     pc.onicecandidate=event=>{if(event.candidate)sendRoomSignal(remoteId,'candidate',event.candidate);};
     pc.ontrack=event=>{
       let audio=audioElements.get(remoteId);
@@ -469,9 +469,9 @@ window.WABAM_GAME = 'all';
     if(roomRole!=='player'){roomNotice.textContent='المشاهدون لا يمكنهم تشغيل الميكروفون.';return;}
     try{
       if(!localAudioStream){
-        localAudioStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true},video:false});
+        localAudioStream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true,channelCount:1},video:false});
         for(const [remoteId,pc] of peerConnections){
-          if(roomRole==="player"&&pc.__audioSender)await pc.__audioSender.replaceTrack(localAudioStream.getAudioTracks()[0]||null);
+          if(roomRole==="player"&&pc.__audioSender){await pc.__audioSender.replaceTrack(localAudioStream.getAudioTracks()[0]||null);try{const params=pc.__audioSender.getParameters();params.encodings=params.encodings?.length?params.encodings:[{}];params.encodings[0].maxBitrate=18000;await pc.__audioSender.setParameters(params);}catch{}}
         }
       }
       micEnabled=!micEnabled;localAudioStream.getAudioTracks().forEach(track=>track.enabled=micEnabled);
@@ -622,7 +622,7 @@ window.WABAM_GAME = 'all';
     }
     const quranAudioUrl=()=>audio.dataset.quranUrl||audio.src;
     const adhanAudio=new Audio('https://cdn.aladhan.com/audio/adhans/a1.mp3');
-    adhanAudio.preload='auto';
+    adhanAudio.preload='none';
     adhanAudio.addEventListener('ended',async()=>{
       if(!pausedByPrayer)return;
       pausedByPrayer=false;
