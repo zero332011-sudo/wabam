@@ -128,6 +128,13 @@ const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', 'http://' + (req.headers.host || 'localhost'));
   if (url.pathname === '/health') return sendJson(res, 200, { ok: true, service: 'wabam-games', rooms: rooms.size });
 
+  if (url.pathname === '/api/anime/library' && req.method === 'GET') {
+    const libraryFile = path.resolve(root, '..', 'data', 'shared', 'anime-library.json');
+    try {
+      const library = JSON.parse(fs.readFileSync(libraryFile, 'utf8'));
+      return sendJson(res, 200, { ok: true, library: library && typeof library === 'object' ? library : {} });
+    } catch { return sendJson(res, 200, { ok: true, library: {} }); }
+  }
   if (url.pathname === '/api/guess-images' && req.method === 'GET') {
     const imageDir = path.resolve(root, '..', 'whatsapp-bot', 'anime', 'images');
     try {
