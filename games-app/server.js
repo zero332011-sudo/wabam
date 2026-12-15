@@ -169,7 +169,7 @@ function emit(room, event, targetPeerId = '') {
   }
 }
 function emitPresence(room) {
-  emit(room, { type: 'presence', members: [...room.members.values()].map(({ peerId, name, online }) => ({ peerId, name, online })) });
+  emit(room, { type: 'presence', members: [...room.members.values()].map(({ peerId, name, online, role }) => ({ peerId, name, online, role: role || 'player' })) });
 }
 function findRoom(code) { return rooms.get(String(code || '').toUpperCase()); }
 function makeRoomCode() {
