@@ -466,7 +466,7 @@ window.WABAM_GAME = 'all';
     if(roomEvents)roomEvents.close();
     roomEvents=new EventSource('/api/rooms/'+activeRoom.code+'/events?peerId='+encodeURIComponent(roomPeerId)+'&token='+encodeURIComponent(roomToken));
     roomEvents.onmessage=event=>{try{handleRoomEvent(JSON.parse(event.data));}catch(error){console.warn('Room event:',error.message);}};
-    roomEvents.onopen=()=>{if(navigator.onLine){document.body.classList.remove('offline-room');roomStatus.textContent='الغرفة متصلة';}};
+    roomEvents.onopen=()=>{if(navigator.onLine)roomStatus.textContent='تم الاتصال — جارٍ تحديث حالة الغرفة...';};
     roomEvents.onerror=()=>{document.body.classList.add('offline-room');saveRoomSession();roomStatus.textContent=navigator.onLine?'الاتصال بالغرفة انقطع — جارٍ إعادة المحاولة':'غير متصل — آخر حالة محفوظة';document.getElementById('onlineGameBoard').querySelectorAll('button').forEach(control=>control.disabled=true);document.getElementById('startOnlineGame').disabled=true;document.getElementById('rollOnlineGame').disabled=true;};
   }
   async function restoreRoomSession(){
@@ -512,7 +512,7 @@ window.WABAM_GAME = 'all';
   window.addEventListener('online',()=>{if(activeRoom)reconnectRoom();});
   async function handleRoomEvent(event){
     if(event.type==='snapshot'){
-      const snapshot=event.room;activeRoom.match=snapshot.match||null;activeRoom.game=snapshot.game||'ludo';activeRoom.gameState=snapshot.gameState||null;renderOnlineGame();saveRoomSession();
+      const snapshot=event.room;activeRoom.match=snapshot.match||null;activeRoom.game=snapshot.game||'ludo';activeRoom.gameState=snapshot.gameState||null;renderOnlineGame();document.body.classList.remove('offline-room');roomStatus.textContent='الغرفة متصلة';saveRoomSession();
       roomChat.replaceChildren();(snapshot.messages||[]).forEach(roomMessage);drawRoomMembers(snapshot.members||[]);
     }else if(event.type==='presence')drawRoomMembers(event.members||[]);
     else if(event.type==='message')roomMessage(event.message);
