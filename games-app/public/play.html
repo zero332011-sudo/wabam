@@ -197,17 +197,17 @@ window.WABAM_GAME = 'all';
     };
     pc.onconnectionstatechange=()=>{roomStatus.textContent=pc.connectionState==='connected'?'🎙️ اتصال الصوت نشط':pc.connectionState==='failed'?'تعذر اتصال الصوت':'الغرفة متصلة';};
     pc.onnegotiationneeded=async()=>{
-      try{state.makingOffer=true;await pc.setLocalDescription();await sendRoomSignal(remoteId,'description',pc.localDescription);}
+      try{state.makingOffer=true;pc.__makingOffer=true;await pc.setLocalDescription();await sendRoomSignal(remoteId,'description',pc.localDescription);}
       catch(error){console.warn('Voice negotiation:',error.message);}
-      finally{state.makingOffer=false;}
+      finally{state.makingOffer=false;pc.__makingOffer=false;}
     };
     return pc;
   }
   async function receiveRoomSignal(event){
     if(event.to!==roomPeerId)return;
-    const pc=ensurePeer(event.from),state={pc,polite:roomPeerId.localeCompare(event.from)>0};
+    const pc=ensurePeer(event.from);
     if(event.kind==='candidate'){
-      try{await pc.addIceCandidate(event.payload);}catch(error){if(!state.ignoreOffer)console.warn('ICE candidate:',error.message);}
+      try{await pc.addIceCandidate(event.payload);}catch(error){if(!pc.__ignoreOffer)console.warn('ICE candidate:',error.message);}
       return;
     }
     const description=event.payload;
