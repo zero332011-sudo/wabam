@@ -277,7 +277,7 @@ window.WABAM_GAME = 'all';
   function renderTournament(){
     tournamentState.replaceChildren();
     const match=activeRoom?.match;
-    if(!match){tournamentState.append(el('p',{class:'muted'},'لم تبدأ أي مباراة بعد.'));return;}
+    if(!match){startMatchButton.disabled=activeRoom.ownerId!==roomPeerId;tournamentState.append(el('p',{class:'muted'},'لم تبدأ أي مباراة بعد.'));return;}
     (match.history||[]).forEach((item,index)=>tournamentState.append(el('div',{class:'tournament-line'},'الجولة '+(index+1)+': '+(peerNames.get(item.winnerId)||'الفائز')+' فاز على '+(peerNames.get(item.loserId)||'المنافس'))));
     if(match.status==='finished')tournamentState.append(el('div',{class:'big'},'🏆 الفائز النهائي: '+(peerNames.get(match.championId)||'الفائز')));
     else if(match.current?.length===2){
