@@ -5,6 +5,7 @@ import os from 'node:os';
 import path from 'node:path';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
+import { extendPairingCooldown, getPairingCooldownRemaining, pairingGuardPath, PAIRING_COOLDOWN_MS } from '../src/utils/pairing-attempt-guard.js';
 
 const tempRoot = fs.mkdtempSync(path.join(os.tmpdir(), 'wabam-safety-'));
 process.env.DB_FILE = path.join(tempRoot, 'test-database.json');
@@ -18,7 +19,7 @@ const { addWarning, isMuted, removeMute } = await import('../whatsapp-bot/system
 const { isBotManager, hasRankPermission } = await import('../whatsapp-bot/utils/permissions.js');
 const { worldTimeCommand } = await import('../whatsapp-bot/system/worldTime.js');
 const { communityGroupsAreDistinct, conflictsWithOtherCommunityRole } = await import('../whatsapp-bot/utils/communityGroups.js');
-const { configureWhatsApp, resetAllWhatsAppSessions } = await import('../src/process-manager.js');
+const { configureWhatsApp, resetAllWhatsAppSessions, resendPairingCode, startWhatsApp } = await import('../src/process-manager.js');
 
 test('the same WhatsApp group cannot be configured as both community groups', () => {
   const db = { communityGroups: { primary: { id: 'primary@g.us' }, welcome: { id: 'primary@g.us' } } };
@@ -171,6 +172,42 @@ test('room ownership cannot be claimed by rejoining with a known peer ID only', 
       if (child.exitCode === null) child.kill('SIGKILL');
     }
   }
+});
+
+test('pairing cooldown persists across restarts and is isolated by WhatsApp number', async () => {
+  const dataRoot = path.join(tempRoot, 'pairing-guard-data');
+  const now = 1_000_000;
+  const firstNumber = pairingGuardPath(dataRoot, '201555123456');
+  const secondNumber = pairingGuardPath(dataRoot, '201555654321');
+
+  assert.equal(await getPairingCooldownRemaining(firstNumber, now), 0);
+  const nextAllowedAt = await extendPairingCooldown(firstNumber, PAIRING_COOLDOWN_MS, now, 'test');
+  assert.equal(nextAllowedAt, now + PAIRING_COOLDOWN_MS);
+  assert.equal(await getPairingCooldownRemaining(firstNumber, now), PAIRING_COOLDOWN_MS);
+  assert.equal(await getPairingCooldownRemaining(firstNumber, now + PAIRING_COOLDOWN_MS), 0);
+  assert.equal(await getPairingCooldownRemaining(secondNumber, now), 0);
+
+  await extendPairingCooldown(firstNumber, 60_000, now + 1_000, 'shorter-retry');
+  assert.equal(await getPairingCooldownRemaining(firstNumber, now + 1_000), PAIRING_COOLDOWN_MS - 1_000);
+  assert.throws(() => pairingGuardPath(dataRoot, '../../../outside'), /Invalid WhatsApp number/);
+});
+
+test('WhatsApp start and resend routes cannot bypass a saved pairing cooldown', async () => {
+  const dataDir = path.join(tempRoot, 'pairing-manager-data');
+  const whatsappDir = path.join(dataDir, 'whatsapp');
+  const number = '201555111222';
+  fs.mkdirSync(whatsappDir, { recursive: true });
+  fs.writeFileSync(path.join(whatsappDir, 'instances.json'), JSON.stringify({
+    primaryNumber: number,
+    instances: { [number]: {} }
+  }));
+  const config = { dataDir };
+  configureWhatsApp(config);
+  await extendPairingCooldown(pairingGuardPath(whatsappDir, number), PAIRING_COOLDOWN_MS, Date.now(), 'manager-test');
+
+  await assert.rejects(() => startWhatsApp(number, null, config), /طلب رمز الربط لهذا الرقم مؤقتًا/);
+  await assert.rejects(() => resendPairingCode(number, config), /طلب رمز الربط لهذا الرقم مؤقتًا/);
+  assert.equal(fs.existsSync(path.join(whatsappDir, 'instances', number)), false);
 });
 
 test.after(() => {

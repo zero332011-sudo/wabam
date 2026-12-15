@@ -3,9 +3,11 @@ import path from 'node:path';
 import fs from 'node:fs';
 import { mkdir } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
+import { getPairingCooldownRemaining, pairingGuardPath } from './utils/pairing-attempt-guard.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const children = new Map();
+const spawnInFlight = new Map();
 const logs = new Map();
 const intentionalStops = new Set();
 const restartTimers = new Map();
@@ -34,6 +36,17 @@ export function normalizeInternationalNumber(value) {
 function storePath(config = activeConfig) {
   if (!config) throw new Error('إعدادات WABAM غير جاهزة.');
   return path.resolve(config.dataDir, 'whatsapp', 'instances.json');
+}
+function pairingStatePath(number, config = activeConfig) {
+  if (!config) throw new Error('إعدادات WABAM غير جاهزة.');
+  return pairingGuardPath(path.resolve(config.dataDir, 'whatsapp'), number);
+}
+async function assertPairingCooldown(number, config = activeConfig) {
+  const remainingMs = await getPairingCooldownRemaining(pairingStatePath(number, config));
+  if (remainingMs > 0) {
+    const minutes = Math.max(1, Math.ceil(remainingMs / 60_000));
+    throw new Error(`تم إيقاف طلب رمز الربط لهذا الرقم مؤقتًا لتجنب تقييد واتساب. انتظر نحو ${minutes} دقيقة قبل المحاولة التالية.`);
+  }
 }
 function readStore(config = activeConfig) {
   const file = storePath(config);
@@ -143,6 +156,19 @@ function scheduleRestart(number, config, reason = 'unexpected exit') {
   restartTimers.set(number, timer);
 }
 async function spawnOne(number, config) {
+  if (isRunning(children.get(number))) return;
+  const pending = spawnInFlight.get(number);
+  if (pending) return pending;
+  const task = spawnOneInternal(number, config);
+  spawnInFlight.set(number, task);
+  try {
+    return await task;
+  } finally {
+    if (spawnInFlight.get(number) === task) spawnInFlight.delete(number);
+  }
+}
+
+async function spawnOneInternal(number, config) {
   const store = readStore(config);
   const instance = store.instances[number];
   if (!instance || isRunning(children.get(number))) return;
@@ -359,6 +385,7 @@ export async function startWhatsApp(number, chatId, config = activeConfig) {
     throw new Error('هذا الرقم مرتبط بالفعل بالبوت. تواصل مع المطور إذا كنت تريد إعادة ربطه.');
   }
   if (store.instances[value] && isRunning(children.get(value))) throw new Error('هذا الرقم مرتبط ويعمل بالفعل.');
+  await assertPairingCooldown(value, config);
   const previousAuthority = store.authorityNumber || '';
   const requestedAuthority = digits(chatId && typeof chatId === 'object' ? chatId.authorityNumber : '');
   const requestedAuthorityJid = String(chatId && typeof chatId === 'object' ? chatId.authorityJid || '' : '');
@@ -461,6 +488,7 @@ export async function resendPairingCode(number, config = activeConfig) {
   const value = digits(number);
   const store = readStore(config);
   if (!store.instances[value]) throw new Error('الرقم غير موجود ضمن الأرقام المرتبطة.');
+  await assertPairingCooldown(value, config);
   const child = children.get(value);
   if (isRunning(child)) await stopOne(value);
   await spawnOne(value, config);

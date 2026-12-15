@@ -12,10 +12,9 @@ import { trackBotMessages } from './system/messageTracker.js';
 import { getText } from './utils/helpers.js';
 import { getDB, getUser, saveDB, reloadDB } from './database/db.js';
 import { startChessFromTelegram, sendChessAppFileFromTelegram } from './games/chess.js';
+import { extendPairingCooldown, getPairingCooldownRemaining, pairingGuardPath, PAIRING_COOLDOWN_MS } from '../src/utils/pairing-attempt-guard.js';
 
 const PAIRING_DELAY_MS = 5_000;
-const PAIRING_RETRY_DELAY_MS = 10_000;
-const MAX_PAIRING_ATTEMPTS = 3;
 const RECONNECT_DELAY_MS = 30_000;
 
 
@@ -26,6 +25,8 @@ let stopOnboardingSweep = null;
 let stopBroadcastReceiver = null;
 let processMessageHandler = null;
 let reconnectTimer = null;
+let restartRequiredReconnects = 0;
+let unregisteredReconnects = 0;
 
 const ONBOARDING_SWEEP_INTERVAL_MS = 15 * 60 * 1000;
 const ONBOARDING_SWEEP_PERIOD_MS = 24 * 60 * 60 * 1000;
@@ -157,6 +158,7 @@ async function startBot() {
     const dataRoot = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || '.';
     const instanceNumber = String(process.env.INSTANCE_NUMBER || phoneNumber).replace(/\D/g, '');
     const authDir = path.join(dataRoot, 'instances', instanceNumber, 'auth_info_baileys');
+    const pairingStateFile = pairingGuardPath(dataRoot, instanceNumber);
     const authBackupDir = `${authDir}.backup-before-baileys7`;
     await fs.mkdir(path.dirname(authDir), { recursive: true });
     try {
@@ -272,20 +274,21 @@ async function startBot() {
 
     let pairingCodeRequested = false;
     let pairingInProgress = false;
-    let pairingAttempts = 0;
     let socketClosed = false;
 
     const requestPairingCode = async () => {
       if (socketClosed || state.creds.registered || pairingCodeRequested || pairingInProgress) return;
-      if (pairingAttempts >= MAX_PAIRING_ATTEMPTS) {
-        console.error('❌ لم ينجح طلب رمز الربط بعد عدة محاولات. أعد تشغيل الخدمة بعد التأكد من الرقم والاتصال.');
-        return;
-      }
       pairingInProgress = true;
-      pairingAttempts++;
       try {
-        console.log(`📲 محاولة طلب رمز الربط ${pairingAttempts}/${MAX_PAIRING_ATTEMPTS}...`);
+        const remainingMs = await getPairingCooldownRemaining(pairingStateFile);
+        if (remainingMs > 0) {
+          pairingCodeRequested = true;
+          console.warn(`⏳ لن يُطلب رمز آخر الآن؛ مهلة حماية الاقتران متبقية نحو ${Math.ceil(remainingMs / 60_000)} دقيقة.`);
+          return;
+        }
+        console.log('📲 طلب رمز ربط واحد؛ لن تتم إعادة المحاولة تلقائيًا.');
         console.log('📞 رقم واتساب: +' + phoneNumber);
+        await extendPairingCooldown(pairingStateFile, PAIRING_COOLDOWN_MS, Date.now(), 'pairing-code-request');
         await new Promise(resolve => setTimeout(resolve, PAIRING_DELAY_MS));
         if (socketClosed || state.creds.registered) return;
         const pairingCode = await sock.requestPairingCode(phoneNumber);
@@ -301,8 +304,9 @@ async function startBot() {
           message: error?.message,
           statusCode: error?.output?.statusCode
         });
-        if (!socketClosed && !state.creds.registered && pairingAttempts < MAX_PAIRING_ATTEMPTS) {
-          setTimeout(() => requestPairingCode().catch(err => console.error('Pairing retry:', err?.message || err)), PAIRING_RETRY_DELAY_MS);
+        if (isRateLimitError(error) || [403, 429].includes(Number(error?.output?.statusCode || error?.statusCode))) {
+          try { await extendPairingCooldown(pairingStateFile, PAIRING_COOLDOWN_MS, Date.now(), 'rate-limited'); }
+          catch (stateError) { console.error('تعذر حفظ مهلة حماية الاقتران:', stateError?.message || stateError); }
         }
       } finally {
         pairingInProgress = false;
@@ -523,6 +527,8 @@ async function startBot() {
 
       if (connection === 'open') {
         starting = false;
+        restartRequiredReconnects = 0;
+        unregisteredReconnects = 0;
         try { await fs.unlink(`${authDir}.relink-attempted`); } catch {}
         console.log('✅ تم الاتصال بواتساب بنجاح');
         if (!prayerStarted) {
@@ -560,11 +566,11 @@ async function startBot() {
           message: lastDisconnect?.error?.message || 'لا توجد تفاصيل إضافية'
         });
         if (statusCode === 405) {
-          console.error('⚠️ خطأ 405: ستتم إعادة المحاولة بعد فحص إصدار WhatsApp Web من Baileys مجددًا، مع الاحتفاظ بملفات الجلسة.');
+          console.error('⚠️ خطأ 405: لن تتكرر محاولات الربط تلقائيًا؛ افحص حالة الحساب وإصدار WhatsApp Web قبل المحاولة اليدوية التالية.');
         }
         if (statusCode === DisconnectReason.loggedOut) {
-          // Preserve the rejected credentials as a backup, then allow one fresh
-          // official pairing attempt. A marker prevents repeated reset loops.
+          // Preserve rejected credentials, prepare a clean auth directory, but
+          // require a deliberate manual retry after the persistent cooldown.
           const relinkMarker = `${authDir}.relink-attempted`;
           let relinkAlreadyAttempted = false;
           try {
@@ -575,11 +581,11 @@ async function startBot() {
           if (!relinkAlreadyAttempted) {
             const backupDir = `${authDir}.rejected-${Date.now()}`;
             try {
+              await extendPairingCooldown(pairingStateFile, PAIRING_COOLDOWN_MS, Date.now(), 'logged-out');
               await fs.writeFile(relinkMarker, new Date().toISOString(), 'utf8');
               await fs.rename(authDir, backupDir);
               await fs.mkdir(authDir, { recursive: true });
-              console.warn('🔐 تم حفظ الجلسة المرفوضة في نسخة احتياطية، وسيتم تجهيز جلسة جديدة لطلب رمز ربط رسمي مرة واحدة.');
-              scheduleReconnect(1_500, 'تهيئة جلسة ربط جديدة بعد تسجيل الخروج');
+              console.warn('🔐 تم حفظ الجلسة المرفوضة وتجهيز مجلد جديد. أُوقفت إعادة الربط التلقائية؛ أعد التشغيل يدويًا بعد انتهاء مهلة الحماية والتحقق من حالة الرقم.');
               return;
             } catch (error) {
               console.error('❌ تعذر تجهيز جلسة ربط جديدة؛ لم يتم حذف النسخة القديمة:', error?.message || error);
@@ -588,12 +594,37 @@ async function startBot() {
 
           console.error('⛔ واتساب رفض الجلسة (401). تم الاحتفاظ بنسختها الاحتياطية. لن تتكرر إعادة تهيئة الجلسة تلقائيًا.');
         } else if (statusCode === 516) {
+          try { await extendPairingCooldown(pairingStateFile, PAIRING_COOLDOWN_MS, Date.now(), 'pairing-rejected'); }
+          catch (error) { console.error('تعذر حفظ مهلة حماية الاقتران:', error?.message || error); }
           console.error('⛔ واتساب رفض إكمال ربط الجهاز (516). تم الاحتفاظ بملفات الجلسة وإيقاف إعادة المحاولة التلقائية.');
         } else if (statusCode === 429 || statusCode === 403 || isRateLimitError(lastDisconnect?.error)) {
+          try { await extendPairingCooldown(pairingStateFile, PAIRING_COOLDOWN_MS, Date.now(), 'rate-limited'); }
+          catch (error) { console.error('تعذر حفظ مهلة حماية الاقتران:', error?.message || error); }
           console.error('⛔ واتساب أعاد استجابة تقييد/منع مؤقت. تم إيقاف إعادة الاتصال التلقائية حتى لا تتكرر الطلبات؛ راجع حالة الحساب وانتظر تعليمات واتساب الرسمية.');
+        } else if (statusCode === 405) {
+          try { await extendPairingCooldown(pairingStateFile, PAIRING_COOLDOWN_MS, Date.now(), 'connection-rejected'); }
+          catch (error) { console.error('تعذر حفظ مهلة حماية الاقتران:', error?.message || error); }
         } else if (statusCode === DisconnectReason.restartRequired) {
-          console.log('🔄 واتساب طلب إعادة تشغيل الاتصال بعد الربط؛ ستتم إعادة المحاولة الآن.');
-          scheduleReconnect(1_000, 'واتساب طلب restartRequired');
+          if (restartRequiredReconnects >= 1) {
+            try { await extendPairingCooldown(pairingStateFile, PAIRING_COOLDOWN_MS, Date.now(), 'repeated-restart-required'); }
+            catch (error) { console.error('تعذر حفظ مهلة حماية الاقتران:', error?.message || error); }
+            console.error('⛔ تكرر طلب إعادة تشغيل اتصال واتساب؛ أُوقفت المحاولات التلقائية لحماية الرقم.');
+          } else {
+            restartRequiredReconnects++;
+            console.log('🔄 واتساب طلب إعادة تشغيل الاتصال؛ ستتم إعادة المحاولة مرة واحدة.');
+            scheduleReconnect(1_000, 'واتساب طلب restartRequired');
+          }
+        } else if (!state.creds.registered) {
+          const remainingMs = await getPairingCooldownRemaining(pairingStateFile).catch(() => PAIRING_COOLDOWN_MS);
+          if (remainingMs > 0 || unregisteredReconnects >= 1) {
+            try { await extendPairingCooldown(pairingStateFile, PAIRING_COOLDOWN_MS, Date.now(), 'unregistered-disconnect'); }
+            catch (error) { console.error('تعذر حفظ مهلة حماية الاقتران:', error?.message || error); }
+            console.error('⛔ أُوقفت إعادة الاتصال التلقائية قبل اكتمال ربط الرقم؛ انتظر مهلة الحماية ثم أعد المحاولة يدويًا مرة واحدة.');
+          } else {
+            unregisteredReconnects++;
+            console.log('🔁 تعذر الاتصال قبل طلب الرمز؛ ستتم إعادة محاولة واحدة بعد مهلة قصيرة.');
+            scheduleReconnect(RECONNECT_DELAY_MS, 'انقطاع اتصال واتساب قبل اكتمال الربط');
+          }
         } else {
           console.log('🔁 ستتم إعادة محاولة الاتصال بعد 30 ثانية...');
           scheduleReconnect(RECONNECT_DELAY_MS, 'انقطاع اتصال واتساب');
