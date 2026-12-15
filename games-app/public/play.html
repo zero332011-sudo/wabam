@@ -531,24 +531,55 @@ window.WABAM_GAME = 'all';
       date.setHours(Number(match[1]),Number(match[2]),0,0);
       return date;
     }
+    const quranAudioUrl=()=>audio.dataset.quranUrl||audio.src;
+    const adhanAudio=new Audio('https://cdn.aladhan.com/audio/adhans/a1.mp3');
+    adhanAudio.preload='auto';
+    adhanAudio.addEventListener('ended',async()=>{
+      if(!pausedByPrayer)return;
+      pausedByPrayer=false;
+      prayerNotice.textContent='انتهى الأذان. استكمال تلاوة القرآن...';
+      prayerNotice.style.color='';
+      if(wasPlayingBeforePrayer&&quranAudioUrl()){
+        try{
+          audio.src=quranAudioUrl();
+          audio.currentTime=Number(audio.dataset.quranTime||0);
+          await audio.play();
+          prayerNotice.textContent='تم استكمال التلاوة بعد الأذان.';
+        }catch{
+          prayerNotice.textContent='انتهى الأذان. اضغط تشغيل لمتابعة التلاوة من موضع التوقف.';
+        }
+      }
+      wasPlayingBeforePrayer=false;
+      if(prayerEnabled)loadPrayerTimes();
+    });
+    adhanAudio.addEventListener('error',async()=>{
+      if(!pausedByPrayer)return;
+      prayerNotice.textContent='تعذر تشغيل ملف الأذان. اضغط تشغيل لمتابعة التلاوة.';
+      pausedByPrayer=false;
+      if(wasPlayingBeforePrayer&&quranAudioUrl()){
+        try{audio.src=quranAudioUrl();audio.currentTime=Number(audio.dataset.quranTime||0);await audio.play();}catch{}
+      }
+      wasPlayingBeforePrayer=false;
+      if(prayerEnabled)loadPrayerTimes();
+    });
     function pauseForPrayer(arabicName){
       if(pausedByPrayer)return;
       wasPlayingBeforePrayer=!audio.paused;
+      if(!wasPlayingBeforePrayer)return;
       pausedByPrayer=true;
-      if(wasPlayingBeforePrayer)audio.pause();
-      const until=Date.now()+5*60*1000;
-      prayerNotice.textContent='🕌 حان وقت صلاة '+arabicName+'. تم إيقاف التلاوة مؤقتًا؛ تستكمل بعد الصلاة بإذن الله. مدة الإيقاف ٥ دقائق.';
+      audio.dataset.quranUrl=audio.currentSrc||audio.src;
+      audio.dataset.quranTime=String(audio.currentTime||0);
+      audio.pause();
+      prayerNotice.textContent='🕌 حان وقت صلاة '+arabicName+'. توقفت التلاوة ويُشغّل الأذان الآن، ثم تستكمل التلاوة بعد انتهائه.';
       prayerNotice.style.color='#f1d58b';
-      resumeTimer=setTimeout(async()=>{
-        pausedByPrayer=false;
-        prayerNotice.textContent='انتهت فترة التوقف. يمكنك متابعة التلاوة.';
-        prayerNotice.style.color='';
-        if(wasPlayingBeforePrayer&&audio.src){
-          try{await audio.play();}catch{prayerNotice.textContent='انتهت فترة التوقف. اضغط تشغيل لمتابعة التلاوة.';}
-        }
-        wasPlayingBeforePrayer=false;
-        if(prayerEnabled)loadPrayerTimes();
-      },Math.max(0,until-Date.now()));
+      adhanAudio.currentTime=0;
+      adhanAudio.play().catch(()=>{
+        prayerNotice.textContent='تعذر تشغيل الأذان تلقائيًا. اضغط تشغيل الأذان للمتابعة.';
+        const manualAdhan=button('🔊 تشغيل الأذان',async()=>{
+          try{await adhanAudio.play();manualAdhan.disabled=true;}catch{prayerNotice.textContent='لم نتمكن من تشغيل الأذان. تحقق من اتصال الإنترنت.';}
+        },true);
+        player.append(manualAdhan);
+      });
     }
     async function loadPrayerTimes(){
       if(!prayerEnabled||!locationPoint)return;
@@ -596,7 +627,7 @@ window.WABAM_GAME = 'all';
         const rows=list.data||[];const chosen=rows.find(x=>Number(x.number||x.surah?.number)===Number(surahSelect.value))||rows[Number(surahSelect.value)-1];
         const url=chosen?.audio_url||chosen?.url||chosen?.audio?.url||chosen?.audio;
         if(!url)throw new Error('رابط صوت السورة غير متوفر في بيانات التلاوة.');
-        audio.src=url;await audio.play();
+        audio.src=url;audio.dataset.quranUrl=url;audio.dataset.quranTime='0';await audio.play();
         status.textContent='تلاوة '+surahSelect.options[surahSelect.selectedIndex].text+' بصوت '+reciterSelect.options[reciterSelect.selectedIndex].text;
       }catch(error){status.textContent=error.message;}
     },true);player.append(play);
