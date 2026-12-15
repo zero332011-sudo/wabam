@@ -186,7 +186,8 @@ window.WABAM_GAME = 'all';
     if(peerConnections.has(remoteId))return peerConnections.get(remoteId);
     const pc=new RTCPeerConnection({iceServers:[{urls:'stun:stun.l.google.com:19302'},{urls:'stun:stun1.l.google.com:19302'}]});
     const polite=roomPeerId.localeCompare(remoteId)>0;
-    const state={pc,polite,makingOffer:false,ignoreOffer:false,isSettingRemoteAnswerPending:false};
+    const state={pc,polite,makingOffer:false,ignoreOffer:false,isSettingRemoteAnswerPending:false,pendingCandidates:[]};
+    pc.__roomState=state;
     peerConnections.set(remoteId,pc);
     if(localAudioStream)for(const track of localAudioStream.getAudioTracks())pc.addTrack(track,localAudioStream);
     pc.onicecandidate=event=>{if(event.candidate)sendRoomSignal(remoteId,'candidate',event.candidate);};
@@ -208,6 +209,7 @@ window.WABAM_GAME = 'all';
     if(event.to!==roomPeerId)return;
     const pc=ensurePeer(event.from);
     if(event.kind==='candidate'){
+      if(!pc.remoteDescription){pc.__roomState.pendingCandidates.push(event.payload);return;}
       try{await pc.addIceCandidate(event.payload);}catch(error){if(!pc.__ignoreOffer)console.warn('ICE candidate:',error.message);}
       return;
     }
@@ -222,6 +224,9 @@ window.WABAM_GAME = 'all';
       pc.__settingRemoteAnswerPending=description.type==='answer';
       await pc.setRemoteDescription(description);
       pc.__settingRemoteAnswerPending=false;
+      const pending=pc.__roomState?.pendingCandidates||[];
+      pc.__roomState.pendingCandidates=[];
+      for(const candidate of pending){try{await pc.addIceCandidate(candidate);}catch(error){if(!pc.__ignoreOffer)console.warn('Queued ICE candidate:',error.message);}}
       if(description.type==='offer'){await pc.setLocalDescription();await sendRoomSignal(event.from,'description',pc.localDescription);}
     }catch(error){console.warn('Voice description:',error.message);}
   }
