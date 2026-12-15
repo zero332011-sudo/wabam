@@ -381,6 +381,7 @@ window.WABAM_GAME = 'all';
     }catch(error){console.warn('Voice description:',error.message);}
   }
   async function updateRoomGame(action){if(!activeRoom)return;try{const result=await roomApi('/api/rooms/'+activeRoom.code+'/game',{peerId:roomPeerId,action,game:document.getElementById('roomGameActive')?.value});activeRoom.game=result.game;activeRoom.gameState=result.gameState;renderOnlineGame();}catch(error){roomNotice.textContent=error.message;}}
+  let onlineChessSelected=null;
   function renderOnlineGame(){
     const status=document.getElementById('onlineGameStatus'),board=document.getElementById('onlineGameBoard'),start=document.getElementById('startOnlineGame'),roll=document.getElementById('rollOnlineGame');if(!status||!board||!activeRoom)return;
     const owner=activeRoom.ownerId===roomPeerId,game=activeRoom.game||'ludo',state=activeRoom.gameState;const chooser=document.getElementById('roomGameActive');if(chooser){chooser.value=game;chooser.disabled=!owner||state?.status==='playing';}
@@ -394,15 +395,15 @@ window.WABAM_GAME = 'all';
       board.append(names);
       const wrap=el('div',{class:'online-chess-board'});
       const glyphs={r:'♜',n:'♞',b:'♝',q:'♛',k:'♚',p:'♟',R:'♖',N:'♘',B:'♗',Q:'♕',K:'♔',P:'♙'};
-      let selected=null;
+      let selected=onlineChessSelected;
       state.board.forEach((row,r)=>[...row].forEach((piece,c)=>{
         const cell=button(piece==='.'?'':glyphs[piece],async()=>{
           if(!myTurn||state.status!=='playing')return;
           const pos=r*8+c;
-          if(selected===null){if(piece!=='.'&&((piece===piece.toUpperCase())===(state.turn==='white')))selected=pos;return renderOnlineGame();}
-          if(selected===pos){selected=null;return renderOnlineGame();}
-          try{const result=await roomApi('/api/rooms/'+activeRoom.code+'/game',{peerId:roomPeerId,action:'move',from:selected,to:pos});activeRoom.gameState=result.gameState;renderOnlineGame();}
-          catch(error){roomNotice.textContent=error.message;selected=null;}
+          if(selected===null){if(piece!=='.'&&((piece===piece.toUpperCase())===(state.turn==='white')))onlineChessSelected=pos;return renderOnlineGame();}
+          if(selected===pos){onlineChessSelected=null;return renderOnlineGame();}
+          try{const result=await roomApi('/api/rooms/'+activeRoom.code+'/game',{peerId:roomPeerId,action:'move',from:selected,to:pos});onlineChessSelected=null;activeRoom.gameState=result.gameState;renderOnlineGame();}
+          catch(error){roomNotice.textContent=error.message;onlineChessSelected=null;renderOnlineGame();}
         });
         cell.className='online-chess-square '+(((r+c)%2)?'dark':'light');
         if(piece!=='.')cell.classList.add(piece===piece.toUpperCase()?'white-piece':'black-piece');
