@@ -380,8 +380,8 @@ export async function groupFeaturesCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '⚠️ استخدم الأمر داخل الجروب المراد تعيينه.' });
       return true;
     }
-    if (!isDeveloper(sender)) {
-      await sock.sendMessage(jid, { text: '⛔ تعيين جروبات WABAM مخصص لرقم واتساب الأساسي والمطور فقط.' });
+    if (!await canManage(sock, jid, sender)) {
+      await sock.sendMessage(jid, { text: '⛔ تعيين جروبات WABAM متاح لمشرفي هذه المجموعة أو مطوري WABAM المعتمدين فقط.' }, { quoted: m });
       return true;
     }
     const role = trimmed.split(/\s+/)[1] === 'الأساسي' ? 'primary' : 'welcome';

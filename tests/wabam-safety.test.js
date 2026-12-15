@@ -18,6 +18,7 @@ const { getDB, saveDB } = await import('../whatsapp-bot/database/db.js');
 const { addWarning, isMuted, removeMute } = await import('../whatsapp-bot/system/warnings.js');
 const { isBotManager, hasRankPermission } = await import('../whatsapp-bot/utils/permissions.js');
 const { worldTimeCommand } = await import('../whatsapp-bot/system/worldTime.js');
+const { groupFeaturesCommand } = await import('../whatsapp-bot/commands/groupFeatures.js');
 const { communityGroupsAreDistinct, conflictsWithOtherCommunityRole } = await import('../whatsapp-bot/utils/communityGroups.js');
 const { configureWhatsApp, resetAllWhatsAppSessions, resendPairingCode, startWhatsApp } = await import('../src/process-manager.js');
 
@@ -216,6 +217,72 @@ test('WhatsApp start and resend routes cannot bypass a saved pairing cooldown', 
   await assert.rejects(() => startWhatsApp(number, null, config), /طلب رمز الربط لهذا الرقم مؤقتًا/);
   await assert.rejects(() => resendPairingCode(number, config), /طلب رمز الربط لهذا الرقم مؤقتًا/);
   assert.equal(fs.existsSync(path.join(whatsappDir, 'instances', number)), false);
+});
+
+test('actual group admins can set distinct primary and reception groups', async () => {
+  const db = getDB();
+  db.communityGroups = {};
+  db.developerJids = [];
+  db.ownerJids = [];
+  db.developers = [];
+  saveDB(db);
+  const admin = '201555111333@s.whatsapp.net';
+  const messages = [];
+  const sock = {
+    groupMetadata: async jid => ({
+      subject: jid === 'primary@g.us' ? 'Primary' : 'Reception',
+      participants: [{ id: admin, admin: 'admin' }]
+    }),
+    groupInviteCode: async jid => 'invite-' + jid,
+    sendMessage: async (...args) => messages.push(args)
+  };
+  const run = (jid, text) => groupFeaturesCommand(sock, {
+    key: { remoteJid: jid, participant: admin }
+  }, text);
+
+  assert.equal(await run('primary@g.us', '.تحديد الأساسي'), true);
+  assert.equal(await run('reception@g.us', '.تحديد الاستقبال'), true);
+  assert.equal(getDB().communityGroups.primary.id, 'primary@g.us');
+  assert.equal(getDB().communityGroups.welcome.id, 'reception@g.us');
+  assert.equal(messages.length, 2);
+});
+
+test('ordinary members and private chats cannot set community groups', async () => {
+  const db = getDB();
+  db.communityGroups = {};
+  db.developerJids = [];
+  db.ownerJids = [];
+  db.developers = [];
+  saveDB(db);
+  const admin = '201555111444@s.whatsapp.net';
+  const member = '201555111555@s.whatsapp.net';
+  const messages = [];
+  let metadataCalls = 0;
+  let inviteCalls = 0;
+  const sock = {
+    groupMetadata: async () => {
+      metadataCalls++;
+      return { participants: [
+        { id: admin, admin: 'admin' },
+        { id: member, admin: null }
+      ] };
+    },
+    groupInviteCode: async () => { inviteCalls++; return 'must-not-be-called'; },
+    sendMessage: async (...args) => messages.push(args)
+  };
+
+  assert.equal(await groupFeaturesCommand(sock, {
+    key: { remoteJid: 'some-group@g.us', participant: member }
+  }, '.تحديد الأساسي'), true);
+  assert.match(messages[0][1].text, /مشرفي هذه المجموعة/);
+
+  assert.equal(await groupFeaturesCommand(sock, {
+    key: { remoteJid: member }
+  }, '.تحديد الاستقبال'), true);
+  assert.match(messages[1][1].text, /استخدم الأمر داخل الجروب/);
+  assert.equal(metadataCalls, 1);
+  assert.equal(inviteCalls, 0);
+  assert.deepEqual(getDB().communityGroups, {});
 });
 
 test.after(() => {
