@@ -139,7 +139,7 @@ function persistRooms() {
   fs.mkdirSync(path.dirname(roomsFile), { recursive: true });
   const data = [...rooms.values()].map(room => ({
     code: room.code, ownerId: room.ownerId, createdAt: room.createdAt, updatedAt: room.updatedAt,
-    members: [...room.members.values()].map(({ peerId, name, joinedAt }) => ({ peerId, name, joinedAt, online: false })),
+    members: [...room.members.values()].map(({ peerId, name, joinedAt, role }) => ({ peerId, name, joinedAt, role: role || 'player', online: false })),
     messages: room.messages.slice(-MAX_ROOM_MESSAGES), match: room.match || null
   }));
   const temp = roomsFile + '.tmp';
@@ -414,8 +414,8 @@ const server = http.createServer(async (req, res) => {
         if (body.action === 'start') {
           if (body.peerId !== room.ownerId) return sendJson(res, 403, { ok: false, error: 'صاحب الغرفة فقط يستطيع بدء البطولة.' });
           if (room.match?.status === 'playing') return sendJson(res, 409, { ok: false, error: 'هناك مواجهة جارية بالفعل.' });
-          const players = [...room.members.values()].filter(member => member.online).map(member => member.peerId);
-          if (players.length < 2) return sendJson(res, 400, { ok: false, error: 'تحتاج الغرفة إلى لاعبين على الأقل.' });
+          const players = [...room.members.values()].filter(member => member.online && (member.role || 'player') === 'player').map(member => member.peerId);
+          if (players.length < 2) return sendJson(res, 400, { ok: false, error: 'تحتاج الغرفة إلى لاعبين اثنين على الأقل؛ المشاهدون لا يدخلون المباراة.' });
           for (let i = players.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [players[i], players[j]] = [players[j], players[i]]; }
           room.match = { status: 'playing', current: players.slice(0, 2), queue: players.slice(2), history: [], round: 1, championId: null, turnId: players[0] };
         } else if (body.action === 'pass-turn') {
