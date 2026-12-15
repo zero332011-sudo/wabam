@@ -388,6 +388,10 @@ window.WABAM_GAME = 'all';
     if(match.status==='finished')tournamentState.append(el('div',{class:'big'},'🏆 الفائز النهائي: '+(peerNames.get(match.championId)||'الفائز')));
     else if(match.current?.length===2){
       tournamentState.append(el('div',{class:'tournament-line'},'المواجهة الحالية: '+match.current.map(id=>peerNames.get(id)||'لاعب').join(' ضد ')));
+      tournamentState.append(el('div',{class:'tournament-line'},'الدور الآن: '+(peerNames.get(match.turnId)||'اللاعب الأول')));
+      if(roomRole==='player'&&match.turnId===roomPeerId){
+        tournamentState.append(button('تمرير الدور للاعب الآخر',async()=>{try{const result=await roomApi('/api/rooms/'+activeRoom.code+'/match',{peerId:roomPeerId,action:'pass-turn'});activeRoom.match=result.match;renderTournament();drawRoomMembers(currentMembers);}catch(error){roomNotice.textContent=error.message;}}));
+      }
       if(activeRoom.ownerId===roomPeerId){
         const row=el('div',{class:'row'});
         match.current.forEach(id=>row.append(button('🏅 فوز '+(peerNames.get(id)||'اللاعب'),()=>submitMatchWinner(id))));
