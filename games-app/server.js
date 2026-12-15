@@ -13,7 +13,7 @@ const maxAuthAgeSeconds = 24 * 60 * 60;
 const dataRoot = path.resolve(process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || path.join(root, '..', 'data'));
 const roomsFile = path.join(dataRoot, 'games', 'rooms.json');
 const rooms = new Map();
-const ROOM_TTL_MS = 24 * 60 * 60 * 1000;
+const ROOM_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_ROOM_MEMBERS = 8;
 const MAX_ROOM_MESSAGES = 200;
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -113,10 +113,12 @@ function makeRoomCode() {
 function touch(room) { room.updatedAt = Date.now(); }
 function cleanupRooms() {
   const now = Date.now();
+  let changed = false;
   for (const [code, room] of rooms) {
     const hasOnline = [...room.members.values()].some(member => member.online);
-    if (!hasOnline && now - room.updatedAt > ROOM_TTL_MS) rooms.delete(code);
+    if (!hasOnline && now - room.updatedAt > ROOM_TTL_MS) { rooms.delete(code); changed = true; }
   }
+  if (changed) persistRooms();
 }
 loadRooms();
 
