@@ -40,7 +40,7 @@ body:not(.authenticated) main>header,body:not(.authenticated) #roomPanel,body:no
 .chat-log{height:190px;overflow:auto;background:#101a2b;border:1px solid #34425c;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px}
 .chat-message{padding:7px 9px;border-radius:10px;background:#263854;max-width:90%;overflow-wrap:anywhere}.chat-message small{display:block;color:#bdc8da;font-size:10px;margin-bottom:3px}
 .chat-form{display:flex;gap:7px;margin-top:8px}.chat-form input{flex:1;min-width:0;margin:0}.chat-form button{white-space:nowrap}
-.room-controls{display:flex;gap:8px;flex-wrap:wrap;margin:10px 0;align-items:center}.room-controls button{flex:1;min-width:90px}.room-role{display:flex;gap:8px;align-items:center;margin:8px 0}.room-role select{flex:1;margin:0}.in-room{padding-bottom:100px}.in-room .room-controls{position:fixed;bottom:8px;left:50%;transform:translateX(-50%);width:min(680px,calc(100% - 16px));z-index:80;background:#192337;border:1px solid #52617b;border-radius:14px;padding:8px;box-shadow:0 8px 30px #0009}.in-room #reactionPicker.open{position:fixed;bottom:78px;left:10px;right:10px;z-index:85;background:#192337;border:1px solid #52617b;border-radius:12px;padding:10px}.reaction-float{position:fixed;z-index:90;bottom:25%;left:50%;transform:translateX(-50%);font-size:56px;pointer-events:none;animation:reaction-pop 1.4s ease-out forwards;text-shadow:0 4px 20px #000}@keyframes reaction-pop{0%{opacity:0;transform:translate(-50%,20px) scale(.6)}20%{opacity:1;transform:translate(-50%,0) scale(1.15)}100%{opacity:0;transform:translate(-50%,-90px) scale(1)}}
+.room-controls{display:flex;flex-direction:column;gap:5px;margin:10px 0;align-items:stretch}.room-controls button{flex:none;min-width:0;width:100%;padding:7px 5px;font-size:11px;line-height:1.25;border-radius:10px}.room-role{display:flex;gap:8px;align-items:center;margin:8px 0}.room-role select{flex:1;margin:0}.in-room{padding-inline-end:82px;padding-bottom:24px}.in-room .room-controls{position:fixed;top:50%;right:7px;left:auto;bottom:auto;transform:translateY(-50%);width:68px;max-height:76vh;overflow-y:auto;z-index:80;background:#192337eF;border:1px solid #52617b;border-radius:13px;padding:5px;box-shadow:0 8px 30px #0009}.in-room #reactionPicker.open{position:fixed;top:50%;right:82px;left:auto;bottom:auto;transform:translateY(-50%);width:min(190px,48vw);z-index:85;background:#192337;border:1px solid #52617b;border-radius:12px;padding:7px;display:grid;grid-template-columns:repeat(3,1fr);gap:5px}.in-room #reactionPicker button{padding:6px 2px;font-size:18px}.reaction-float{position:fixed;z-index:90;bottom:25%;left:50%;transform:translateX(-50%);font-size:56px;pointer-events:none;animation:reaction-pop 1.4s ease-out forwards;text-shadow:0 4px 20px #000}@keyframes reaction-pop{0%{opacity:0;transform:translate(-50%,20px) scale(.6)}20%{opacity:1;transform:translate(-50%,0) scale(1.15)}100%{opacity:0;transform:translate(-50%,-90px) scale(1)}}
 .audio-bin{display:none}
 .room-topline{display:flex;align-items:center;justify-content:space-between;gap:8px;margin:8px 0}
 .viewer-list{display:none;margin:8px 0;padding:10px;border:1px solid #52617b;border-radius:12px;background:#101a2b}
@@ -57,7 +57,7 @@ body:not(.authenticated) main>header,body:not(.authenticated) #roomPanel,body:no
 .ludo-red{background:#f1a5a5}.ludo-blue{background:#9ec8f0}.ludo-green{background:#a9dcae}.ludo-yellow{background:#f2df91}.ludo-center{background:conic-gradient(#e85d5d 0 25%,#4d92d5 0 50%,#63b96d 0 75%,#e6c34e 0)}
 .quran-player{padding:12px;border:1px solid #52617b;border-radius:14px;background:#101a2b;margin:12px 0}
 .quran-player audio{width:100%;margin-top:10px}
-.quran-player.persistent-audio{position:fixed;z-index:50;bottom:8px;left:8px;right:8px;width:min(680px,calc(100% - 16px));margin:0 auto;background:#17243a;box-shadow:0 8px 35px #000b;max-height:40vh;overflow:auto}
+.quran-player.persistent-audio{position:fixed;z-index:75;left:8px;right:auto;top:18%;bottom:auto;width:min(260px,calc(100vw - 100px));margin:0;background:#17243a;box-shadow:0 8px 35px #000b;max-height:64vh;overflow:auto}
 @media(max-width:430px){.card-results{grid-template-columns:1fr}}
 .game-frame{display:block;width:100%;height:min(76vh,760px);border:1px solid #52617b;border-radius:14px;background:#101522}
 @media(max-width:390px){.grid{grid-template-columns:1fr}.room-tools{grid-template-columns:1fr}}
@@ -454,7 +454,7 @@ window.WABAM_GAME = 'all';
   document.getElementById('createRoom').onclick=()=>{const name=checkedName();if(name)enterRoom('',name,true,'player');};
   document.getElementById('joinRoom').onclick=()=>{const name=checkedName();if(name)enterRoom(roomCodeInput.value.trim().toUpperCase(),name,false,document.getElementById('roomRole').value);};
   viewerToggle.onclick=()=>viewerList.classList.toggle('open');
-  startMatchButton.onclick=async()=>{if(!activeRoom)return;try{const result=await roomApi('/api/rooms/'+activeRoom.code+'/match',{peerId:roomPeerId,action:'start'});activeRoom.match=result.match;renderTournament();drawRoomMembers(currentMembers);}catch(error){roomNotice.textContent=error.message;}};
+  startMatchButton.onclick=async()=>{if(!activeRoom)return;try{const result=await roomApi('/api/rooms/'+activeRoom.code+'/match',{peerId:roomPeerId,action:'start'});activeRoom.match=result.match;renderTournament();drawRoomMembers(currentMembers);window.sonQuranAutoStartPending=true;show('quran');if(window.sonStartRandomQuran)window.sonStartRandomQuran();}catch(error){roomNotice.textContent=error.message;}};
   document.getElementById('emojiToggle').onclick=()=>emojiPicker.classList.toggle('open');
   ['😀','😂','😍','🔥','👏','🎉','❤️','👍','😎','🤝','🏆','⚔️'].forEach(emoji=>emojiPicker.append(button(emoji,()=>{roomMessageInput.value+=emoji;roomMessageInput.focus();emojiPicker.classList.remove('open');})));
   const reactionPicker=document.getElementById('reactionPicker');
@@ -728,6 +728,8 @@ window.WABAM_GAME = 'all';
       const ordered=[...preferred,...allReciters.filter(r=>!preferred.includes(r))];
       ordered.forEach(r=>reciterSelect.append(el('option',{value:r.code},r.name)));
       status.textContent='اختر سورة وقارئًا ثم اضغط تشغيل. المنشاوي والطبلاوي وغيرهما يظهرون في مقدمة قائمة القراء عند توفرهم.';
+      window.sonStartRandomQuran=()=>{if(!surahSelect.options.length||!reciterSelect.options.length){window.sonQuranAutoStartPending=true;return;}surahSelect.selectedIndex=Math.floor(Math.random()*surahSelect.options.length);reciterSelect.selectedIndex=Math.floor(Math.random()*reciterSelect.options.length);window.sonQuranAutoStartPending=false;play.click();};
+      if(window.sonQuranAutoStartPending)window.sonStartRandomQuran();
     }catch(error){status.textContent='تعذر تحميل قائمة القرآن: '+error.message;}
   }
   async function yugioh(){
