@@ -46,7 +46,7 @@
   document.querySelectorAll('[data-game]').forEach(button => {
     button.addEventListener('click', () => {
       const game = button.dataset.game;
-      window.location.href = game === 'chess' ? 'chess.html' : 'play.html?game=' + encodeURIComponent(game);
+      window.location.href = 'play.html?game=' + encodeURIComponent(game);
     });
   });
   const tg = window.Telegram?.WebApp;
