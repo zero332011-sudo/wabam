@@ -429,8 +429,8 @@ const server = http.createServer(async (req, res) => {
           if (!match || match.status !== 'playing' || !match.current?.includes(body.winnerId)) return sendJson(res, 409, { ok: false, error: 'لا توجد مواجهة نشطة بهذا اللاعب.' });
           const loserId = match.current.find(id => id !== body.winnerId);
           match.history.push({ winnerId: body.winnerId, loserId, round: match.round });
-          if (match.queue.length) { match.current = [body.winnerId, match.queue.shift()]; match.round += 1; }
-          else { match.current = []; match.status = 'finished'; match.championId = body.winnerId; }
+          if (match.queue.length) { match.current = [body.winnerId, match.queue.shift()]; match.round += 1; match.turnId = match.current[0]; }
+          else { match.current = []; match.status = 'finished'; match.championId = body.winnerId; match.turnId = null; }
         } else return sendJson(res, 400, { ok: false, error: 'إجراء بطولة غير صالح.' });
         touch(room); persistRooms(); emit(room, { type: 'tournament', match: room.match });
         return sendJson(res, 200, { ok: true, match: room.match });
