@@ -518,7 +518,7 @@ window.WABAM_GAME = 'all';
       try{
         const recitations=await fetch('/api/quran/recitations?reciter='+encodeURIComponent(reciterSelect.value)).then(r=>r.json());
         const rec=(recitations.data||[])[0];if(!rec)throw new Error('لا توجد تلاوة متاحة لهذا القارئ.');
-        const list=await fetch('/api/quran/recitations/'+encodeURIComponent(rec.code)+'/surahs').then(r=>r.json());
+        const list=await fetch('/api/quran/recitations/'+rec.code+'/surahs').then(r=>r.json());
         const rows=list.data||[];const chosen=rows.find(x=>Number(x.number||x.surah?.number)===Number(surahSelect.value))||rows[Number(surahSelect.value)-1];
         const url=chosen?.audio_url||chosen?.url||chosen?.audio?.url||chosen?.audio;
         if(!url)throw new Error('رابط صوت السورة غير متوفر في بيانات التلاوة.');
