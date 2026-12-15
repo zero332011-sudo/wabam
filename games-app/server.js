@@ -12,6 +12,9 @@ const botToken = String(process.env.BOT_TOKEN || '').trim();
 const maxAuthAgeSeconds = 24 * 60 * 60;
 const dataRoot = path.resolve(process.env.WABAM_DATA_DIR || process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || path.join(root, '..', 'data'));
 const roomsFile = path.join(dataRoot, 'games', 'rooms.json');
+const usersFile = path.join(dataRoot, 'games', 'users.json');
+let users = {};
+const authAttempts = new Map();
 const rooms = new Map();
 const ROOM_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_ROOM_MEMBERS = 8;
@@ -61,6 +64,33 @@ function readBody(req, limit = 16_000) {
   });
 }
 function safeName(value) { return String(value || 'لاعب').trim().replace(/[\u0000-\u001f<>]/g, '').slice(0, 32) || 'لاعب'; }
+function normalizeAccountName(value) { return safeName(value).toLocaleLowerCase('en-US'); }
+function loadUsers() {
+  try { const saved = JSON.parse(fs.readFileSync(usersFile, 'utf8')); if (saved && typeof saved === 'object' && !Array.isArray(saved)) users = saved; }
+  catch (error) { if (error.code !== 'ENOENT') console.error('Could not load game accounts:', error.message); }
+}
+function persistUsers() {
+  fs.mkdirSync(path.dirname(usersFile), { recursive: true });
+  const temp = usersFile + '.tmp';
+  fs.writeFileSync(temp, JSON.stringify(users), { mode: 0o600 });
+  fs.renameSync(temp, usersFile);
+}
+function authRateLimited(key) {
+  const now = Date.now(), previous = authAttempts.get(key) || [];
+  const recent = previous.filter(time => now - time < 15 * 60 * 1000);
+  if (recent.length >= 10) { authAttempts.set(key, recent); return true; }
+  recent.push(now); authAttempts.set(key, recent); return false;
+}
+function passwordRecord(password, salt = crypto.randomBytes(16).toString('hex')) {
+  return { salt, hash: crypto.scryptSync(password, salt, 64).toString('hex') };
+}
+function verifyPassword(password, record) {
+  try {
+    const actual = crypto.scryptSync(password, record.salt, 64);
+    const expected = Buffer.from(record.hash, 'hex');
+    return actual.length === expected.length && crypto.timingSafeEqual(actual, expected);
+  } catch { return false; }
+}
 function validPeerId(value) { return typeof value === 'string' && /^[a-zA-Z0-9_-]{8,80}$/.test(value); }
 function roomSnapshot(room) {
   return { code: room.code, ownerId: room.ownerId, createdAt: room.createdAt,
@@ -121,6 +151,7 @@ function cleanupRooms() {
   if (changed) persistRooms();
 }
 loadRooms();
+loadUsers();
 
 const mimeTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.mp3': 'audio/mpeg' };
 
@@ -184,6 +215,30 @@ const server = http.createServer(async (req, res) => {
       if (!response.ok || data.error) return sendJson(res, 200, { ok: true, cards: [] });
       return sendJson(res, 200, { ok: true, cards: (data.data || []).slice(0, 24).map(card => ({ id: card.id, name: card.name, type: card.type, desc: card.desc, atk: card.atk, def: card.def, level: card.level, race: card.race, attribute: card.attribute, image: card.card_images?.[0]?.image_url })) });
     } catch { return sendJson(res, 502, { ok: false, error: 'قاعدة بيانات البطاقات غير متاحة مؤقتًا.' }); }
+  }
+
+
+  if ((url.pathname === '/api/auth/register' || url.pathname === '/api/auth/login') && req.method === 'POST') {
+    try {
+      const body = await readBody(req, 4_000);
+      const rawName = String(body.name || '').trim();
+      const name = safeName(rawName);
+      const password = typeof body.password === 'string' ? body.password : '';
+      const normalized = normalizeAccountName(name);
+      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
+      if (name.length < 2 || name.length > 32 || /[\u0000-\u001f<>]/.test(rawName)) return sendJson(res, 400, { ok: false, error: 'الاسم يجب أن يكون من حرفين إلى 32 حرفًا.' });
+      if (password.length < 8 || password.length > 128) return sendJson(res, 400, { ok: false, error: 'كلمة السر يجب أن تكون من 8 إلى 128 حرفًا.' });
+      if (authRateLimited(ip + ':' + normalized)) return sendJson(res, 429, { ok: false, error: 'محاولات كثيرة. انتظر 15 دقيقة ثم حاول مجددًا.' });
+      if (url.pathname.endsWith('/register')) {
+        if (users[normalized]) return sendJson(res, 409, { ok: false, error: 'الاسم مستخدم بالفعل. اختر اسمًا آخر أو سجّل الدخول.' });
+        users[normalized] = { name, ...passwordRecord(password), createdAt: new Date().toISOString() };
+        persistUsers();
+        return sendJson(res, 201, { ok: true, user: { name: users[normalized].name } });
+      }
+      const account = users[normalized];
+      if (!account || !verifyPassword(password, account)) return sendJson(res, 401, { ok: false, error: 'الاسم أو كلمة السر غير صحيحة.' });
+      return sendJson(res, 200, { ok: true, user: { name: account.name } });
+    } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر تنفيذ الطلب.' }); }
   }
 
   if (url.pathname === '/api/session' && req.method === 'POST') {
