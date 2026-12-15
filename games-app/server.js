@@ -372,8 +372,8 @@ const server = http.createServer(async (req, res) => {
         const role = existing
           ? (room.match?.status === 'playing' ? (existing.role || 'player') : requestedRole)
           : (room.match?.status === 'playing' ? 'viewer' : requestedRole);
-        const onlinePlayers = [...room.members.values()].filter(member => member.online && (member.role || 'player') === 'player').length;
-        if (!existing && role === 'player' && onlinePlayers >= (room.game === 'ludo' ? 4 : MAX_ROOM_MEMBERS)) return sendJson(res, 409, { ok: false, error: room.game === 'ludo' ? 'لودو تسمح بأربعة لاعبين فقط.' : 'الغرفة وصلت للحد الأقصى من اللاعبين.' });
+        const playerSeats = [...room.members.values()].filter(member => (member.role || 'player') === 'player').length;
+        if (!existing && role === 'player' && playerSeats >= (room.game === 'ludo' ? 4 : MAX_ROOM_MEMBERS)) return sendJson(res, 409, { ok: false, error: room.game === 'ludo' ? 'لودو تسمح بأربعة لاعبين فقط.' : 'الغرفة وصلت للحد الأقصى من اللاعبين.' });
         const member = existing || { peerId: body.peerId, joinedAt: new Date().toISOString() };
         if (room.match?.status === 'playing' && existing && (member.role || 'player') !== role) return sendJson(res, 409, { ok: false, error: 'لا يمكن تغيير دورك أثناء المباراة.' });
         member.name = safeName(body.name || member.name); member.role = role; member.online = true;

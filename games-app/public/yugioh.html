@@ -26,7 +26,7 @@ input{width:100%;background:#101a2b;color:white;border:1px solid #52617b;border-
 .control-panel{background:#211b35;border:1px solid #8067aa;border-radius:14px;padding:10px;margin-top:10px}
 .control-panel .row button{min-width:100px}.status{min-height:25px;color:#f1d58b;font-size:13px}
 #log{max-height:140px;overflow:auto;background:#101a2b;padding:8px;border-radius:9px;font-size:12px;line-height:1.7}
-@media(max-width:560px){main{padding:8px}.zone{min-height:75px;padding:2px}.zone img{height:47px}.zones{gap:3px}.duel-head{grid-template-columns:1fr auto 1fr}.lp{font-size:19px}}
+@media(max-width:560px){main{padding:6px}header,.panel{padding:9px;border-radius:12px;margin-bottom:8px}h1{font-size:17px}h2{font-size:15px}.muted{font-size:11px;line-height:1.45}.presets{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.presets button{min-height:40px;padding:6px;font-size:11px}.deck-view,.search-results{grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:5px}.card{padding:4px;border-radius:7px}.card img{height:72px}.card b{font-size:9px}.card small{font-size:8px}.duel-head{grid-template-columns:1fr auto 1fr;gap:4px}.lp-box{padding:5px;border-radius:8px;font-size:10px}.lp{font-size:16px}.turn-badge{font-size:9px;padding:5px 6px}.board{gap:5px;margin:6px 0}.side{padding:5px;border-radius:9px}.side-title{font-size:10px}.field-label{font-size:9px;margin:3px 0}.zones{gap:2px}.zone{min-height:60px;padding:2px;font-size:8px;border-radius:5px}.zone img{height:37px}.hand{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}.hand .card img{height:58px}.control-panel{padding:7px}.control-panel .row{gap:4px}.control-panel .row button{min-width:0;padding:6px 4px;font-size:10px}.status,#log{font-size:10px;line-height:1.45}button,input{font-size:12px;padding:7px 8px}main{max-width:100%}}
 </style></head><body><main>
 <header><div class="row"><h1>🌀 SON Yu-Gi-Oh! Duel Arena</h1><button onclick="location.href='play.html'">العودة للألعاب</button></div><p class="muted">جهّز مجموعتك ثم العب على ساحة مبارزة بخمس مناطق وحوش وخمس مناطق سحر/فخ لكل لاعب. التحكم يتبع دور اللاعب الحالي.</p></header>
 <section id="builder" class="panel">
@@ -41,7 +41,7 @@ input{width:100%;background:#101a2b;color:white;border:1px solid #52617b;border-
 </section>
 <section id="duel" class="panel hidden">
 <div class="duel-head">
-<div class="lp-box"><b id="p0Name">يوغي</b><div class="lp" id="p0LP">4000 LP</div><small id="p0Deck">المجموعة: 0</small></div>
+<div class="lp-box"><b id="p0Name">أنت</b><div class="lp" id="p0LP">4000 LP</div><small id="p0Deck">المجموعة: 0</small></div>
 <div id="turnBadge" class="turn-badge">الدور الأول</div>
 <div class="lp-box"><b id="p1Name">الخصم</b><div class="lp" id="p1LP">4000 LP</div><small id="p1Deck">المجموعة: 0</small></div>
 </div>
@@ -83,7 +83,7 @@ $('p0Name').textContent='أنت';$('p1Name').textContent=mode==='cpu'?'الكم�
 function finish(w){if(duel.over)return;duel.over=true;$('duelStatus').textContent=w===0?'🏆 أنت الفائز!':w===1?'🏆 فاز الخصم!':'🤝 تعادل!';log($('duelStatus').textContent);render();}
 function draw(p){if(duel.decks[p].length)duel.hands[p].push(duel.decks[p].pop());else finish(1-p);}
 function renderZones(id,arr,kind,p){const host=$(id);host.replaceChildren();arr.forEach((c,i)=>{const zone=document.createElement('button');zone.className='zone '+(kind==='spell'?'spell ':'')+(selectedMonster===i&&p===duel.turn&&kind==='monster'?'selected':'');zone.disabled=duel.over||p!==duel.turn;zone.innerHTML=c?((c.image?'<img src="'+esc(c.image)+'" alt="">':'')+'<span>'+esc(c.name)+'</span>'):'<span>'+(kind==='monster'?'منطقة وحش':'سحر / فخ')+'</span>';zone.onclick=()=>{if(!c&&kind==='monster'&&selectedHand>=0&&isMonster(duel.hands[p][selectedHand]))summon(i);else if(c&&kind==='monster'){selectedMonster=i;selectedHand=-1;render();}};host.append(zone);});}
-function render(){if(!duel)return;const p=duel.turn,o=1-p;$('p0LP').textContent=duel.lp[0]+' LP';$('p1LP').textContent=duel.lp[1]+' LP';$('p0Deck').textContent='المجموعة: '+duel.decks[0].length;$('p1Deck').textContent='المجموعة: '+duel.decks[1].length;$('myGrave').textContent='المقبرة: '+duel.grave[p].length;$('enemyGrave').textContent='المقبرة: '+duel.grave[o].length;
+function render(){if(!duel)return;const p=duel.turn,o=1-p;$('p0Name').textContent='اللاعب 1';$('p1Name').textContent=mode==='cpu'?'🤖 الكمبيوتر':'اللاعب 2';$('p0LP').textContent=duel.lp[0]+' LP';$('p1LP').textContent=duel.lp[1]+' LP';$('p0Deck').textContent='المجموعة: '+duel.decks[0].length;$('p1Deck').textContent='المجموعة: '+duel.decks[1].length;$('myGrave').textContent='المقبرة: '+duel.grave[p].length;$('enemyGrave').textContent='المقبرة: '+duel.grave[o].length;
 $('turnBadge').textContent=duel.over?'انتهت المبارزة':'الدور: '+(p===0?'أنت':mode==='cpu'?'الكمبيوتر':'اللاعب الثاني');$('phase').textContent=duel.phase==='MAIN'?'المرحلة الرئيسية':'مرحلة المعركة';$('handTitle').textContent=p===0?'يدك':'يد '+(mode==='cpu'?'الكمبيوتر':'اللاعب الثاني');
 renderZones('enemyMonster',duel.monsters[o],'monster',o);renderZones('myMonster',duel.monsters[p],'monster',p);renderZones('enemySpell',duel.spells[o],'spell',o);renderZones('mySpell',duel.spells[p],'spell',p);
 const hand=$('hand');hand.replaceChildren();duel.hands[p].forEach((c,i)=>{const n=cardNode(c,()=>{selectedHand=i;selectedMonster=-1;render();});if(i===selectedHand)n.classList.add('selected');hand.append(n);});
