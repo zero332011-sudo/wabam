@@ -26,7 +26,7 @@ function unwrapUrl(raw) {
 function queryTerms(query) {
   return String(query || '').toLocaleLowerCase('ar')
     .replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي')
-    .split(/[^\\p{L}\\p{N}]+/u).filter(token => token.length > 2);
+    .split(/[^\p{L}\p{N}]+/u).filter(token => token.length > 2);
 }
 function relevanceScore(query, item) {
   const terms = queryTerms(query);
@@ -41,7 +41,8 @@ function rankRelevant(query, items) {
     .sort((a, b) => b.score - a.score)
     .map(row => row.item);
 }
-\nexport function isSearchAllowed(query) { return !restrictedQuery.test(String(query || '')); }
+
+export function isSearchAllowed(query) { return !restrictedQuery.test(String(query || '')); }
 
 function parseResults(html, provider) {
   const results = [];
