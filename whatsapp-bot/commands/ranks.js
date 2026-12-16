@@ -297,7 +297,7 @@ export async function rankCommand(sock, m, text) {
       return true;
     }
     user.rank = number;
-    db.users[target] = user;
+    db.users[userKey] = user;
     saveDB(db);
     await sock.sendMessage(jid, {
       text: '🎉 تم تحديث رتبة @' + target.split('@')[0].split(':')[0] + '!\n' +
