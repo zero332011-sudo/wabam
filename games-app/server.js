@@ -491,7 +491,13 @@ const server = http.createServer(async (req, res) => {
         accent: validColor(body.accent) ? body.accent : '#5bd6a2',
         botBubble: validColor(body.botBubble) ? body.botBubble : '#24344b',
         userBubble: validColor(body.userBubble) ? body.userBubble : '#285c50',
-        buttonRadius: Math.max(6, Math.min(24, Number(body.buttonRadius) || 12))
+        buttonRadius: Math.max(6, Math.min(24, Number(body.buttonRadius) || 12)),
+        commandLabels: body.commandLabels && typeof body.commandLabels === 'object' && !Array.isArray(body.commandLabels)
+          ? Object.fromEntries(Object.entries(body.commandLabels).slice(0, 120).map(([key, value]) => [String(key).slice(0, 60), String(value || '').replace(/[<>\\u0000-\\u001f]/g, '').slice(0, 60)]))
+          : {},
+        responses: body.responses && typeof body.responses === 'object' && !Array.isArray(body.responses)
+          ? Object.fromEntries(Object.entries(body.responses).slice(0, 120).map(([key, value]) => [String(key).slice(0, 60), String(value || '').replace(/[<>\\u0000-\\u001f]/g, '').slice(0, 2000)]))
+          : {}
       };
       fs.mkdirSync(path.dirname(botThemeFile), { recursive: true });
       const temp = botThemeFile + '.tmp';
