@@ -146,7 +146,7 @@ async function searchInternetArchiveVideo(query) {
       if (!license.includes('creativecommons.org') && !license.includes('publicdomain')) continue;
       const videoFiles = (metadata?.files || []).map(file => ({
         name: String(file.name || ''), size: Number(file.size || 0)
-      })).filter(file => /\\.mp4$/i.test(file.name) && file.size > 0 && file.size <= MAX_BYTES.video)
+      })).filter(file => /\.mp4$/i.test(file.name) && file.size > 0 && file.size <= MAX_BYTES.video)
         .sort((a, b) => {
           const compact = name => /(?:256|512)kb|_small|_mobile/i.test(name) ? 0 : 1;
           return compact(a.name) - compact(b.name) || a.size - b.size;
@@ -191,7 +191,7 @@ async function toWhatsAppMp4(buffer) {
     await fs.writeFile(input, buffer);
     await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [
       '-y', '-i', input, '-map', '0:v:0', '-map', '0:a?',
-      '-vf', 'scale=1280:1280:force_original_aspect_ratio=decrease',
+      '-vf', 'scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2',
       '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '30',
       '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart',
       output
@@ -272,7 +272,7 @@ export async function mediaSearchCommand(sock, m, text) {
     for (const item of results.slice(0, 5)) {
       try {
         const buffer = await downloadMedia(item, kind);
-        const attribution = '📎 ' + item.title.slice(0, 180) + (item.creator ? '\n👤 المنشئ: ' + item.creator.slice(0, 120) : '') + (item.license ? '\n⚖️ الترخيص: ' + item.license.toUpperCase() : '') + '\n📚 المصدر: ' + (()=>{try{return new URL(item.pageUrl).hostname.replace(/^www\\./,'')}catch{return 'مكتبة وسائط مفتوحة'}})() + '\n🪪 راجع اسم المصدر لمعرفة شروط الترخيص والإسناد.';
+        const attribution = '📎 ' + item.title.slice(0, 180) + (item.creator ? '\n👤 المنشئ: ' + item.creator.slice(0, 120) : '') + (item.license ? '\n⚖️ الترخيص: ' + item.license.toUpperCase() : '') + '\n📚 المصدر: ' + (()=>{try{return new URL(item.pageUrl).hostname.replace(/^www\./,'')}catch{return 'مكتبة وسائط مفتوحة'}})() + '\n🪪 راجع اسم المصدر لمعرفة شروط الترخيص والإسناد.';
         if (kind === 'image') await sock.sendMessage(jid, { image: buffer, caption: attribution }, { quoted: m });
         else if (kind === 'audio') {
           const audioBuffer = item.mime === 'audio/mpeg' ? buffer : await toWhatsAppMp3(buffer);
