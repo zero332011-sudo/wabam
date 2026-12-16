@@ -15,6 +15,7 @@ const roomsFile = path.join(dataRoot, 'games', 'rooms.json');
 const usersFile = path.join(dataRoot, 'games', 'users.json');
 const sessionsFile = path.join(dataRoot, 'games', 'sessions.json');
 const linksFile = path.join(dataRoot, 'games', 'links.json');
+const botThemeFile = path.join(dataRoot, 'games', 'bot-theme.json');
 let links = [];
 let users = {};
 const sessions = new Map();
@@ -426,6 +427,32 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/auth/logout' && req.method === 'POST') {
     clearSession(req, res);
     return sendJson(res, 200, { ok: true });
+  }
+
+  if (url.pathname === '/api/bot/theme' && req.method === 'GET') {
+    let theme = {};
+    try { theme = JSON.parse(fs.readFileSync(botThemeFile, 'utf8')); } catch {}
+    return sendJson(res, 200, { ok: true, theme });
+  }
+  if (url.pathname === '/api/bot/theme' && req.method === 'POST') {
+    const current = currentSession(req);
+    if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'تعديل شكل البوت متاح لحساب المطور فقط.' });
+    try {
+      const body = await readBody(req, 4_000);
+      const validColor = value => /^#[0-9a-f]{6}$/i.test(String(value || ''));
+      const theme = {
+        botName: String(body.botName || 'SON Bot').trim().replace(/[<>\u0000-\u001f]/g, '').slice(0, 32) || 'SON Bot',
+        accent: validColor(body.accent) ? body.accent : '#5bd6a2',
+        botBubble: validColor(body.botBubble) ? body.botBubble : '#24344b',
+        userBubble: validColor(body.userBubble) ? body.userBubble : '#285c50',
+        buttonRadius: Math.max(6, Math.min(24, Number(body.buttonRadius) || 12))
+      };
+      fs.mkdirSync(path.dirname(botThemeFile), { recursive: true });
+      const temp = botThemeFile + '.tmp';
+      fs.writeFileSync(temp, JSON.stringify(theme, null, 2), { mode: 0o600 });
+      fs.renameSync(temp, botThemeFile);
+      return sendJson(res, 200, { ok: true, theme });
+    } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر حفظ شكل البوت.' }); }
   }
 
   if (url.pathname === '/api/links' && req.method === 'GET') return sendJson(res, 200, { ok: true, links });
