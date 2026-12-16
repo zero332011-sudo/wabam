@@ -6,7 +6,7 @@ import { isDeveloper } from '../utils/permissions.js';
 import { canUseDeveloperTools } from '../utils/groupAdmin.js';
 
 const mediaDir = path.resolve(process.env.MEDIA_DIR || path.join(process.env.DATA_DIR || '.', 'anime', 'media'));
-const sharedDataRoot = process.env.WABAM_DATA_DIR || process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
+const sharedDataRoot = process.env.SON Malek_DATA_DIR || process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
 const libraryFile = path.resolve(process.env.ANIME_LIBRARY_FILE || path.join(sharedDataRoot, 'shared', 'anime-library.json'));
 const selections = new Map();
 const safe = s => String(s || '').replace(/[^\p{L}\p{N}_-]/gu, '_').slice(0, 80);
@@ -125,8 +125,9 @@ export async function animeCommand(sock, m, text) {
     await sock.sendMessage(jid, {
       text: [
         '🌌═══════════════════════',
-        '                       ✨ WABAM ✨',
-        '         🍥 مكتبة الأنمي',\n        '🌐 موقع المكتبة: https://son.fadehost.app/anime.html',
+        '                       ✨ SON Malek ✨',
+        '         🍥 مكتبة الأنمي',
+        '🌐 موقع المكتبة: https://son.fadehost.app/anime.html',
         ' ═══════════════════════',
         '',
         '🍥 ── الأنميات المتاحة ──',
@@ -150,8 +151,8 @@ export async function animeCommand(sock, m, text) {
     if (cmd === '.حلقات') {
       const list = episodes.map(e => typeof e === 'string' ? path.basename(e) : '🎬 الحلقة ' + e.number).join('\n');
       const caption = list
-        ? ['🌌═══════════════════════', '                       ✨ WABAM ✨', '          📺 قائمة الحلقات', ' ═══════════════════════', '', '🍥 ── ' + anime + ' ──', '📁 القسم: ' + section, ...list.split('\n').map(line => '┊ ' + line), '', '🔢 اختر الحلقة بالأمر: .حلقه ' + anime + '|' + section + '|رقم الحلقة', '', ' ═══════════════════════'].join('\n')
-        : '🌌═══════════════════════\n                       ✨ WABAM ✨\n          📺 قائمة الحلقات\n ═══════════════════════\n\nلا توجد حلقات مضافة لهذا القسم.\n\n ═══════════════════════';
+        ? ['🌌═══════════════════════', '                       ✨ SON Malek ✨', '          📺 قائمة الحلقات', ' ═══════════════════════', '', '🍥 ── ' + anime + ' ──', '📁 القسم: ' + section, ...list.split('\n').map(line => '┊ ' + line), '', '🔢 اختر الحلقة بالأمر: .حلقه ' + anime + '|' + section + '|رقم الحلقة', '', ' ═══════════════════════'].join('\n')
+        : '🌌═══════════════════════\n                       ✨ SON Malek ✨\n          📺 قائمة الحلقات\n ═══════════════════════\n\nلا توجد حلقات مضافة لهذا القسم.\n\n ═══════════════════════';
       await sock.sendMessage(jid, { text: caption });
       return true;
     }
@@ -248,7 +249,7 @@ export async function animeMessage(sock, m, text) {
     selections.set(key, { step: 'section', anime: name, sections });
     const caption = [
       '🌌═══════════════════════',
-      '                       ✨ WABAM ✨',
+      '                       ✨ SON Malek ✨',
       `         🍥 ${name}`,
       ' ═══════════════════════',
       '',
@@ -272,7 +273,7 @@ export async function animeMessage(sock, m, text) {
     selections.set(key, { step: 'episode', anime: state.anime, section: selected[0], episodes });
     const caption = [
       '🌌═══════════════════════',
-      '                       ✨ WABAM ✨',
+      '                       ✨ SON Malek ✨',
       `         📺 ${state.anime}`,
       `         📁 ${selected[0]}`,
       ' ═══════════════════════',
