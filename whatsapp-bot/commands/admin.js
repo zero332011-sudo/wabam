@@ -83,7 +83,7 @@ export async function adminCommand(sock,m,text) {
     const user = db.users[pending.target] ||= { jid: pending.target, nickname: 'عضو جديد', bank: 100, wallet: 0, hearts: 3, warnings: 0, xp: 0, xpMessageCount: 0 };
     user.rank = 50;
     saveDB(db);
-    await sock.sendMessage(jid,{text:'👑 تمت إضافة @'+pending.target.split('@')[0].split(':')[0]+' مطورًا برتبة الإمبراطور.\\n🆔 تم حفظ معرف واتساب والرقم المتاحين.',mentions:[pending.target]},{quoted:m});
+    await sock.sendMessage(jid,{text:'👑 تمت إضافة @'+pending.target.split('@')[0].split(':')[0]+' مطورًا برتبة الإمبراطور.\n🆔 تم حفظ معرف واتساب والرقم المتاحين.',mentions:[pending.target]},{quoted:m});
     return true;
   }
 
@@ -109,12 +109,12 @@ export async function adminCommand(sock,m,text) {
   const finalCandidates = [...new Set([phoneJid, target, ...candidates])];
   const finalNumber = jidNumber(phoneJid) || number;
   pendingDeveloperAdds.set(pendingKey,{target:phoneJid,candidates:finalCandidates,number:finalNumber});
-  const prompt = '👑 تأكيد إضافة مطور جديد\\n\\n👤 العضو: @'+phoneJid.split('@')[0].split(':')[0]+'\\n🆔 معرف واتساب: '+phoneJid+'\\n📱 الرقم: '+(finalNumber ? '+'+finalNumber : 'غير متاح')+'\\n\\nهل تؤكد منحه رتبة المطور؟';
+  const prompt = '👑 تأكيد إضافة مطور جديد\n\n👤 العضو: @'+phoneJid.split('@')[0].split(':')[0]+'\n🆔 معرف واتساب: '+phoneJid+'\n📱 الرقم: '+(finalNumber ? '+'+finalNumber : 'غير متاح')+'\n\nهل تؤكد منحه رتبة المطور؟';
   try {
     const { sendButtons } = await import('baileys-buttons');
     await sendButtons(sock,jid,{title:'تأكيد إضافة مطور',text:prompt,footer:'SON Malek',buttons:[{id:'developer:add:confirm',displayText:'✅ تأكيد الإضافة'},{id:'developer:add:cancel',displayText:'❌ إلغاء'}],mentions:[phoneJid],ai:false});
   } catch {
-    await sock.sendMessage(jid,{text:prompt+'\\n\\nاكتب developer:add:confirm للتأكيد أو developer:add:cancel للإلغاء.',mentions:[phoneJid]},{quoted:m});
+    await sock.sendMessage(jid,{text:prompt+'\n\nاكتب developer:add:confirm للتأكيد أو developer:add:cancel للإلغاء.',mentions:[phoneJid]},{quoted:m});
   }
   return true;
 }
