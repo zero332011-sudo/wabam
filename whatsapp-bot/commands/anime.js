@@ -25,18 +25,23 @@ const getTargetLibrary = () => {
   const shared = readSharedLibrary();
   if (Array.isArray(shared.sections)) {
     const normalized = {};
-    for (const section of shared.sections) {
-      const sectionName = String(section?.name || section?.title || 'قسم');
-      for (const anime of section?.animes || section?.items || []) {
-        const name = String(anime?.name || anime?.title || '').trim();
-        if (!name) continue;
-        normalized[name] ||= { sections: {}, imageUrl: String(anime.imageUrl || '') };
-        normalized[name].sections[sectionName] = {
-          episodes: Array.isArray(anime.episodes) ? anime.episodes : [],
-          imageUrl: String(anime.imageUrl || '')
-        };
+    const visit = (nodes, parents = []) => {
+      for (const section of nodes || []) {
+        const sectionName = String(section?.name || section?.title || 'قسم');
+        const fullPath = [...parents, sectionName].join(' / ');
+        for (const anime of section?.animes || section?.items || []) {
+          const name = String(anime?.name || anime?.title || '').trim();
+          if (!name) continue;
+          normalized[name] ||= { sections: {}, imageUrl: String(anime.imageUrl || '') };
+          normalized[name].sections[fullPath] = {
+            episodes: Array.isArray(anime.episodes) ? anime.episodes : [],
+            imageUrl: String(anime.imageUrl || '')
+          };
+        }
+        visit(section?.children || section?.sections || [], [...parents, sectionName]);
       }
-    }
+    };
+    visit(shared.sections);
     if (Object.keys(normalized).length) return normalized;
   }
   return Object.keys(shared).length ? shared : getDB().anime;
