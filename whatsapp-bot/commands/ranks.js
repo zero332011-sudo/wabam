@@ -74,7 +74,7 @@ async function syncReceptionNickname(sock, db, nickname, previousNickname = '') 
 }
 
 export async function rankCommand(sock, m, text) {
-  const jid = m.key.remoteJid, sender = m.key.participant || jid;
+  const jid = m.key.remoteJid, sender = jid.endsWith('@g.us') ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid) : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
   const trimmed = text.trim();
   const cmd = trimmed.split(/\s+/)[0];
 
@@ -95,9 +95,8 @@ export async function rankCommand(sock, m, text) {
       members = Object.keys(db.users || {}).map(id => ({ mentionJid: id, aliases: [id] }));
     }
     const mentions = [];
-    const lines = ['🌀 ═══════════════════════', '        👑 الرتب العليا', '        رقم الإمبراطور: 0', '🌀 ═══════════════════════', ''];
-    // عرض الرتب العليا الست فقط: الإمبراطور ثم الرتب الخمس التي تحته.
-    for (let number = 50; number >= 45; number--) {
+    const lines = ['🌀 ═══════════════════════', '        👑 جميع الرتب', '        رقم الإمبراطور: 0', '🌀 ═══════════════════════', ''];
+    for (let number = 50; number >= 1; number--) {
       const holders = members.filter(member => {
         const entry = Object.entries(db.users || {}).find(([id]) =>
           member.aliases.includes(id) || member.aliases.some(alias =>
