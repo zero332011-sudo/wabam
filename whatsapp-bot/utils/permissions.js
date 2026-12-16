@@ -41,7 +41,7 @@ export function isOwner(jid) {
 }
 function sharedDevelopers() {
   try {
-    const file = path.join(process.env.DATA_DIR || '.', 'shared', 'developers.json');
+    const file = path.join(process.env.SHARED_DATA_DIR || path.resolve(process.env.DATA_DIR || '.', '..', 'shared'), 'developers.json');
     const data = JSON.parse(fs.readFileSync(file, 'utf8'));
     return Array.isArray(data.developers) ? data.developers : [];
   } catch { return []; }
