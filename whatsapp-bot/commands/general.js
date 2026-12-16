@@ -8,6 +8,7 @@ import { getPrayerSchedule } from '../system/prayer.js';
 import { sendProfile } from '../system/profile.js';
 import { consumeInfoAccess } from '../system/infoAccess.js';
 import { getUserTimeZone } from '../system/worldTime.js';
+import { canUseDeveloperTools } from '../utils/groupAdmin.js';
 function formatPrayerTime(value) {
   const [h, m] = String(value).slice(0, 5).split(':').map(Number);
   const suffix = h >= 12 ? 'مساءً' : 'صباحًا';
@@ -128,7 +129,7 @@ export async function generalCommand(sock, m, text) {
     }
     await sock.sendMessage(jid, { text: menuFrame('لوحة المطور', 'أوامر المطور فقط', [
       { icon: '👑', title: 'إدارة المطور', lines: [
-        '👨‍💻 .اضافه مطور @عضو — إضافة مطور',
+        '👨‍💻 .اضافه مطور @عضو — إضافة مطور مع تأكيد (للمطور المعتمد فقط)',\n        '📞 .تغير الرقم الرقم | رسالة — تغيير رقم التواصل ورسالة المطور',\n        '🌐 .رابط الموقع — رابط موقع SON Malek',\n        '🌍 .دول — عدد المستخدمين حسب الدولة',\n        '👥 .جروبات — عرض جروبات رقم البوت الحالي وروابطها',
         '✏️ .اسم البوت الاسم — تغيير اسم هذه النسخة',
         '📇 .معلومات المطور — عرض بيانات المطور',
         '✏️ .تعديل المطور الاسم | السن — تعديل بيانات المطور',
