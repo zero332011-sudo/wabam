@@ -93,7 +93,7 @@ function formatReply(result) {
 async function sendAI(sock, jid, prompt, useSearch, quoted) {
   await sock.sendMessage(jid, { text: useSearch ? '🔎 جاري البحث وتجهيز الإجابة...' : '🤖 جاري التفكير...' }, quoted ? { quoted } : {});
   try {
-    console.log(useSearch ? 'WABAM search request started.' : 'WABAM AI request started.');
+    console.log(useSearch ? 'WABAM search request started.' : 'SON Malek AI request started.');
     const result = await askGemini(prompt, useSearch);
     await sock.sendMessage(jid, { text: formatReply(result) }, quoted ? { quoted } : {});
     return;
@@ -139,30 +139,30 @@ export async function aiCommand(sock, m, text) {
     db.groups[jid] ||= {};
     if (action === 'تشغيل' || action === 'تفعيل') {
       if (!(await canUseDeveloperTools(sock, m, sender))) {
-        await sock.sendMessage(jid, { text: '⛔ تشغيل وضع الذكاء الاصطناعي للمطور فقط؛ لتجنب استهلاك رصيد API دون إذن.' }, { quoted: m });
+        await sock.sendMessage(jid, { text: '⛔ تشغيل وضع الذكاء الاصطناعي للمطور أو مشرف الجروب؛ لتجنب استهلاك رصيد API دون إذن.' }, { quoted: m });
         return true;
       }
-      if (!process.env.GEMINI_API_KEY) {
+      if (!(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY)) {
         await sock.sendMessage(jid, { text: '⚠️ أضف GEMINI_API_KEY في Environment Variables على FadeHost أولًا.' }, { quoted: m });
         return true;
       }
       db.groups[jid].aiEnabled = true;
       saveDB(db);
-      await sock.sendMessage(jid, { text: '✅ تم تشغيل WABAM AI في هذه المجموعة. سيرد على الرسائل العادية، ويمكنك استخدام .ذكاء إيقاف لإيقافه.' }, { quoted: m });
+      await sock.sendMessage(jid, { text: '✅ تم تشغيل SON Malek AI في هذه المجموعة. سيرد على الرسائل العادية، ويمكنك استخدام .ذكاء إيقاف لإيقافه.' }, { quoted: m });
       return true;
     }
     if (action === 'إيقاف' || action === 'ايقاف' || action === 'تعطيل') {
       if (!(await canUseDeveloperTools(sock, m, sender))) {
-        await sock.sendMessage(jid, { text: '⛔ إيقاف وضع الذكاء الاصطناعي للمطور فقط.' }, { quoted: m });
+        await sock.sendMessage(jid, { text: '⛔ إيقاف وضع الذكاء الاصطناعي للمطور أو مشرف الجروب.' }, { quoted: m });
         return true;
       }
       db.groups[jid].aiEnabled = false;
       saveDB(db);
-      await sock.sendMessage(jid, { text: '🛑 تم إيقاف WABAM AI في هذه المجموعة.' }, { quoted: m });
+      await sock.sendMessage(jid, { text: '🛑 تم إيقاف SON Malek AI في هذه المجموعة.' }, { quoted: m });
       return true;
     }
     await sock.sendMessage(jid, {
-      text: '🤖 حالة WABAM AI: ' + (db.groups[jid].aiEnabled ? '🟢 يعمل' : '🔴 متوقف') +
+      text: '🤖 حالة SON Malek AI: ' + (db.groups[jid].aiEnabled ? '🟢 يعمل' : '🔴 متوقف') +
         '\nلتشغيله: .ذكاء تشغيل\nلإيقافه: .ذكاء إيقاف\nللبحث المباشر: .بحث سؤالك'
     }, { quoted: m });
     return true;
