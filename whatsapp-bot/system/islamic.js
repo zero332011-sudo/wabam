@@ -343,7 +343,7 @@ export async function islamicMessage(sock, m, text) {
       return true;
     }
     saveSession(sender, { mode: 'quran-audio-reciter', surah: number });
-    return sendReciterPicker(sock, jid, m);
+    return sendReciterPicker(sock, jid, m, sender);
     return true;
   }
   if (activeQuranSession?.mode === 'quran-audio-reciter') {
