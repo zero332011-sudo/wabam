@@ -3,7 +3,7 @@ import {isDeveloper,isOwner} from '../utils/permissions.js';
 import {getTargetJid, getMentioned, getRepliedJid, jidNumber} from '../utils/helpers.js';
 
 export async function adminCommand(sock,m,text) {
-  const jid=m.key.remoteJid,s=m.key.participant||jid;
+  const jid=m.key.remoteJid,s=jid.endsWith('@g.us')?(m.key.participantPn||m.key.participantAlt||m.key.senderPn||m.key.participant||jid):(m.key.remoteJidAlt||m.key.senderPn||m.key.participantPn||m.key.participantAlt||m.key.participant||jid);
   const parts=text.trim().split(/\s+/);
   if(parts[0]!=='.اضافه'||parts[1]!=='مطور') return false;
   if(!isDeveloper(s)){await sock.sendMessage(jid,{text:'⛔ إضافة المطورين للمطور الأساسي فقط.'});return true;}
