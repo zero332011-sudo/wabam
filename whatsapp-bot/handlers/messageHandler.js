@@ -369,11 +369,11 @@ export async function messageHandler(sock, update) {
             await sock.sendMessage(jid, { text: `🌀 أهلاً بك في WABAM!
 
 > هذا بوت واتساب متعدد الوظائف.
-> يمكنك استخدام الأوامر الأساسية والاطلاع على الباقات ومعلومات البوت.
+> يمكنك استخدام الأوامر الأساسية والاطلاع على معلومات البوت.
 > إذا أردت ربط رقمك بنسخة مستقلة من WABAM، تواصل مع المطور للحصول على كلمة سر التنصيب.
-> 📞 ${process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184'}
+> 📞 ${privateDb.developerContactNumber || process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184'}
 
-نتمنى لك تجربة ممتعة مع WABAM 🍥` });
+${privateDb.developerContactMessage || 'نتمنى لك تجربة ممتعة مع SON Malek 🍥'}` });
             privateDb.welcomedPrivateV2.push(privateSender);
             saveDB(privateDb);
           } catch (error) {
