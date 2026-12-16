@@ -366,7 +366,7 @@ export async function messageHandler(sock, update) {
         privateDb.welcomedPrivateV2 ||= [];
         let sharedDeveloperContact = {};
         try {
-          sharedDeveloperContact = JSON.parse(await fs.readFile(path.join(process.env.DATA_DIR || '.', 'shared', 'developer-contact.json'), 'utf8'));
+          sharedDeveloperContact = JSON.parse(await fs.readFile(path.join(process.env.SHARED_DATA_DIR || path.resolve(process.env.DATA_DIR || '.', '..', 'shared'), 'developer-contact.json'), 'utf8'));
         } catch {}
         const developerContactNumber = sharedDeveloperContact.number || privateDb.developerContactNumber || process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184';
         const developerContactMessage = sharedDeveloperContact.message || privateDb.developerContactMessage || 'نتمنى لك تجربة ممتعة مع SON Malek 🍥';
