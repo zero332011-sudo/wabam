@@ -251,8 +251,8 @@ export async function groupFeaturesCommand(sock, m, text) {
 
   const packageCommand = trimmed.match(/^\.اختار باقه(?:\s+(\d+))?$/);
   if (packageCommand) {
-    if (!isDeveloper(sender)) {
-      await sock.sendMessage(jid, { text: '⛔ أمر دعوات الباقات للمطور فقط.' }, { quoted: m });
+    if (!await canManage(sock, jid, sender)) {
+      await sock.sendMessage(jid, { text: '⛔ أمر دعوات الباقات للمطور أو مشرفي الجروب فقط.' }, { quoted: m });
       return true;
     }
     if (!isGroup(jid)) {
