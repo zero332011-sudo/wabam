@@ -223,7 +223,8 @@ export async function islamicMessage(sock, m, text) {
   if (cmd === '.سوره' || cmd === '.سورة') {
     const surahName = trimmed.slice(cmd.length).trim();
     if (!surahName) {
-      await sock.sendMessage(jid, { text: '🎧 لإرسال التلاوة اكتب اسم السورة بعد الأمر. مثال: .سوره الفاتحة' }, { quoted: m });
+      saveSession(sender, { mode: 'quran-audio-surah' });
+      await sock.sendMessage(jid, { text: '🎧 اكتب اسم السورة التي تريد سماعها.' }, { quoted: m });
       return true;
     }
     const surahNumber = surahs.findIndex(([name]) => normalizeArabicName(name) === normalizeArabicName(surahName)) + 1;
