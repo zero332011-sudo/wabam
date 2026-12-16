@@ -62,7 +62,7 @@ export async function commandHandler(sock, m, text) {
   }
   if (await worldTimeCommand(sock, m, text)) return true;
   if (await storeCommand(sock, m, text)) return true;
-  if (!text.startsWith('.')) {
+  if (!text.startsWith('.') && !['developer:add:confirm','developer:add:cancel'].includes(String(text || '').trim())) {
     if (await competitionCommand(sock, m, text)) return true;
     if (await aiMessage(sock, m, text)) return true;
     if (await groupFeaturesCommand(sock, m, text)) return true;
