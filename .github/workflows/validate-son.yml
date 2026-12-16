@@ -1,0 +1,38 @@
+name: Validate SON source
+on:
+  pull_request:
+  push:
+    branches: [main]
+jobs:
+  syntax:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Check JavaScript modules
+        run: |
+          set -e
+          find whatsapp-bot games-app src -type f -name '*.js' -print0 | xargs -0 -n1 node --check
+      - name: Check inline scripts in public HTML
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import re, subprocess, sys
+          for page in Path('games-app/public').glob('*.html'):
+              html = page.read_text(encoding='utf-8')
+              scripts = re.findall(r'<script(?:\\s[^>]*)?>(.*?)</script>', html, re.I | re.S)
+              for index, script in enumerate(scripts):
+                  if not script.strip():
+                      continue
+                  temp = Path('/tmp') / f'{page.stem}-{index}.mjs'
+                  temp.write_text(script, encoding='utf-8')
+                  result = subprocess.run(['node', '--check', str(temp)], text=True, capture_output=True)
+                  if result.returncode:
+                      print(f'JavaScript syntax error in {page}:{index + 1}')
+                      print(result.stdout)
+                      print(result.stderr)
+                      sys.exit(result.returncode)
+          print('All inline HTML scripts passed syntax checks.')
+          PY
