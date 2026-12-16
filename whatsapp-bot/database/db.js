@@ -136,11 +136,7 @@ export function getUser(jid) {
       const existing = digits && Object.entries(db.users).find(([key]) =>
         /@(?:s\\.whatsapp\\.net|c\\.us)$/i.test(String(key)) && numberOf(key) === digits
       );
-      if (existing) {
-        db.users[jid] = existing[1];
-        saveDB(db);
-        return existing[1];
-      }
+      if (existing) return existing[1];
     }
     const ownerNumber = String(process.env.OWNER_NUMBER || '').replace(/\D/g, '');
     let normalizedOwner = ownerNumber;
