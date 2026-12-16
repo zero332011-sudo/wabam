@@ -282,7 +282,6 @@ export async function islamicMessage(sock, m, text) {
   }
   if (activeQuranSession?.mode === 'quran-audio-reciter') {
     if (trimmed === 'quran:reciter:search') {
-      saveSession(sender, { ...activeQuranSession, mode: 'quran-audio-reciter-search' });
       await sock.sendMessage(jid, { text: '🔎 اكتب اسم الشيخ الذي تريد البحث عنه. مثال: بحث قارئ المنشاوي' }, { quoted: m });
       return true;
     }
