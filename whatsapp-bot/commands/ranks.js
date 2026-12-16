@@ -6,6 +6,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { cacheIncomingMedia } from '../system/media.js';
+import { sendProfile } from '../system/profile.js';
 
 const RECEPTION_LETTERS = ['أ','ب','ت','ث','ج','ح','خ','د','ذ','ر','ز','س','ش','ص','ض','ط','ظ','ع','غ','ف','ق','ك','ل','م','ن','ه','و','ي'];
 
@@ -128,6 +129,11 @@ export async function rankCommand(sock, m, text) {
   }
 
   if (cmd === '.بروفايل') {
+    await sendProfile(sock, m, getTargetJid(m) || sender);
+    return true;
+  }
+
+  if (trimmed.startsWith('.تعديل بروفايل')) {
     const context = m.message?.extendedTextMessage?.contextInfo ||
       m.message?.imageMessage?.contextInfo ||
       m.message?.documentMessage?.contextInfo || {};
@@ -141,7 +147,7 @@ export async function rankCommand(sock, m, text) {
     const cached = mediaKey ? getDB().mediaCache?.[mediaKey] : null;
     if (!cached?.filePath || cached.kind !== 'image') {
       await sock.sendMessage(jid, {
-        text: '🖼️ لتغيير صورة بروفايلك، أرسل الأمر .بروفايل مع صورة، أو رد على صورة بالأمر .بروفايل.',
+        text: '🖼️ لتغيير صورة بروفايلك، أرسل .تعديل بروفايل مع صورة، أو رد على صورة بالأمر نفسه.',
         mentions: [sender]
       }, { quoted: m });
       return true;
@@ -163,7 +169,7 @@ export async function rankCommand(sock, m, text) {
       if (previous && previous !== destination && previous.includes(path.sep + 'profiles' + path.sep)) {
         await fs.unlink(previous).catch(() => {});
       }
-      await sock.sendMessage(jid, { text: '✅ تم تحديث صورة بروفايلك في WABAM بنجاح.' }, { quoted: m });
+      await sock.sendMessage(jid, { text: '✅ تم تحديث صورة بروفايلك بنجاح. استخدم .بروفايل لعرضها.' }, { quoted: m });
     } catch (error) {
       console.error('Profile photo update:', error?.stack || error?.message || error);
       await sock.sendMessage(jid, { text: '❌ تعذر حفظ صورة البروفايل. حاول إرسالها مرة أخرى.' }, { quoted: m });
