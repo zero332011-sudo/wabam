@@ -212,11 +212,71 @@ loadUsers();
 loadSessions();
 loadLinks();
 
-const mimeTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.mp3': 'audio/mpeg' };
+const mimeTypes = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.svg': 'image/svg+xml', '.png': 'image/png', '.webp': 'image/webp', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.mp3': 'audio/mpeg', '.mp4': 'video/mp4', '.webm': 'video/webm', '.m4v': 'video/mp4', '.mov': 'video/quicktime' };
+const uploadMimeTypes = {
+  image: new Map([['image/jpeg','.jpg'],['image/png','.png'],['image/webp','.webp']]),
+  video: new Map([['video/mp4','.mp4'],['video/webm','.webm'],['video/quicktime','.mov'],['video/x-m4v','.m4v']])
+};
+function saveIncomingUpload(req, kind) {
+  return new Promise((resolve, reject) => {
+    const mime = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+    const ext = uploadMimeTypes[kind]?.get(mime);
+    if (!ext) return reject(Object.assign(new Error('نوع الملف غير مدعوم.'), { status: 415 }));
+    const limit = kind === 'image' ? 12 * 1024 * 1024 : 500 * 1024 * 1024;
+    const uploadDir = path.join(dataRoot, 'anime-uploads');
+    fs.mkdirSync(uploadDir, { recursive: true });
+    const filename = crypto.randomUUID() + ext;
+    const destination = path.join(uploadDir, filename);
+    const output = fs.createWriteStream(destination, { flags: 'wx', mode: 0o600 });
+    let size = 0, failed = false;
+    req.on('data', chunk => {
+      size += chunk.length;
+      if (size > limit && !failed) {
+        failed = true; output.destroy(); req.destroy();
+        fs.rm(destination, { force: true }, () => {});
+        reject(Object.assign(new Error(kind === 'image' ? 'حجم الصورة يتجاوز 12 ميجابايت.' : 'حجم الفيديو يتجاوز 500 ميجابايت.'), { status: 413 }));
+      }
+    });
+    output.on('error', error => { if (!failed) { failed = true; fs.rm(destination, {force:true},()=>{}); reject(error); } });
+    output.on('finish', () => {
+      if (failed) return;
+      if (!size) { fs.rm(destination, {force:true},()=>{}); return reject(Object.assign(new Error('الملف فارغ.'), {status:400})); }
+      resolve({ filename, size, mime });
+    });
+    req.on('error', error => { if (!failed) { failed=true; output.destroy(); fs.rm(destination,{force:true},()=>{}); reject(error); } });
+    req.pipe(output);
+  });
+}
 
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url || '/', 'http://' + (req.headers.host || 'localhost'));
   if (url.pathname === '/health') return sendJson(res, 200, { ok: true, service: 'wabam-games', rooms: rooms.size });
+
+  if (url.pathname === '/api/anime/upload' && req.method === 'POST') {
+    const current = currentSession(req);
+    if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'رفع ملفات الأنمي متاح لحساب المطور فقط.' });
+    const kind = url.searchParams.get('kind') === 'image' ? 'image' : url.searchParams.get('kind') === 'video' ? 'video' : '';
+    if (!kind) return sendJson(res, 400, { ok: false, error: 'حدد نوع الملف.' });
+    try {
+      const saved = await saveIncomingUpload(req, kind);
+      return sendJson(res, 201, { ok: true, url: '/uploads/anime/' + saved.filename, size: saved.size, mime: saved.mime });
+    } catch (error) {
+      if (!res.headersSent) return sendJson(res, error.status || 500, { ok: false, error: error.message || 'تعذر حفظ الملف.' });
+      return;
+    }
+  }
+
+  const animeUpload = url.pathname.match(/^\/uploads\/anime\/([a-f0-9-]+\.(?:jpg|png|webp|mp4|webm|mov|m4v))$/i);
+  if (animeUpload && (req.method === 'GET' || req.method === 'HEAD')) {
+    const filename = animeUpload[1];
+    const file = path.join(dataRoot, 'anime-uploads', filename);
+    return fs.stat(file, (error, stat) => {
+      if (error || !stat.isFile()) return sendJson(res, 404, { ok: false, error: 'الملف غير موجود.' });
+      res.writeHead(200, { 'content-type': mimeTypes[path.extname(file).toLowerCase()] || 'application/octet-stream', 'content-length': stat.size, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' });
+      if (req.method === 'HEAD') return res.end();
+      fs.createReadStream(file).pipe(res);
+    });
+  }
 
   if (url.pathname === '/api/anime/library' && req.method === 'POST') {
     try {
@@ -240,6 +300,31 @@ const server = http.createServer(async (req, res) => {
         const imageUrl = String(anime.imageUrl || '').trim();
         if (imageUrl && !/^https:\/\//i.test(imageUrl)) return sendJson(res, 400, { ok: false, error: 'رابط الصورة يجب أن يبدأ بـ https://' });
         section.animes.push({ name, description: String(anime.description || '').slice(0, 500), imageUrl });
+      } else if (body.action === 'add-episode') {
+        const sectionIndex = Number(body.sectionIndex), animeIndex = Number(body.animeIndex);
+        const number = String(body.episode?.number || '').trim().slice(0, 12);
+        if (!Number.isInteger(sectionIndex) || sectionIndex < 0 || sectionIndex >= library.sections.length || !Number.isInteger(animeIndex) || animeIndex < 0 || !number) return sendJson(res, 400, { ok: false, error: 'اختر الأنمي والقسم واكتب رقم الحلقة.' });
+        const anime = library.sections[sectionIndex].animes?.[animeIndex];
+        if (!anime) return sendJson(res, 404, { ok: false, error: 'الأنمي غير موجود في القسم.' });
+        anime.episodes ||= [];
+        const qualities = {};
+        for (const quality of ['240p','360p','480p','720p','1080p']) {
+          const value = String(body.episode?.qualities?.[quality] || '').trim();
+          if (value) {
+            if (value.startsWith('/uploads/anime/')) qualities[quality] = value;
+            else { try { const parsed = new URL(value); if (['https:','http:'].includes(parsed.protocol)) qualities[quality] = parsed.href; } catch {} }
+          }
+        }
+        const episodeUrl = String(body.episode?.url || '').trim();
+        if (episodeUrl && !episodeUrl.startsWith('/uploads/anime/')) {
+          try { const parsed = new URL(episodeUrl); if (!['https:','http:'].includes(parsed.protocol)) throw new Error(); }
+          catch { return sendJson(res, 400, { ok: false, error: 'رابط الحلقة غير صالح.' }); }
+        }
+        if (!episodeUrl && !Object.keys(qualities).length) return sendJson(res, 400, { ok: false, error: 'ارفع ملفًا أو أضف رابط الحلقة أو رابط جودة واحدة على الأقل.' });
+        const episode = { number, url: episodeUrl, qualities, addedAt: new Date().toISOString() };
+        const existing = anime.episodes.findIndex(item => String(item.number) === number);
+        if (existing >= 0) anime.episodes[existing] = episode; else anime.episodes.push(episode);
+        anime.episodes.sort((a,b) => Number(a.number) - Number(b.number));
       } else return sendJson(res, 400, { ok: false, error: 'عملية غير معروفة.' });
       fs.mkdirSync(path.dirname(libraryFile), { recursive: true });
       const temp = libraryFile + '.tmp';
