@@ -166,7 +166,7 @@ export async function searchWebFallback(query) {
       const selected = results.slice(0, 5);
       return {
         text: '🔎 نتائج البحث المباشر:\n\n' + selected.map((item, i) =>
-          (i + 1) + '. ' + item.title + (item.snippet ? '\n' + item.snippet : '') + '\n' + item.url
+          (i + 1) + '. ' + item.title + (item.snippet ? '\n' + item.snippet : '')
         ).join('\n\n'),
         citations: selected.map(item => ({ title: item.title, url: item.url }))
       };
