@@ -308,21 +308,45 @@ const server = http.createServer(async (req, res) => {
         const anime = library.sections[sectionIndex].animes?.[animeIndex];
         if (!anime) return sendJson(res, 404, { ok: false, error: 'الأنمي غير موجود في القسم.' });
         anime.episodes ||= [];
-        const qualities = {};
-        for (const quality of ['240p','360p','480p','720p','1080p']) {
-          const value = String(body.episode?.qualities?.[quality] || '').trim();
-          if (value) {
-            if (value.startsWith('/uploads/anime/')) qualities[quality] = value;
-            else { try { const parsed = new URL(value); if (['https:','http:'].includes(parsed.protocol)) qualities[quality] = parsed.href; } catch {} }
+        const validMediaUrl = value => {
+          const input = String(value || '').trim();
+          if (!input) return '';
+          if (input.startsWith('/uploads/anime/')) return input;
+          try { const parsed = new URL(input); return ['https:','http:'].includes(parsed.protocol) ? parsed.href : ''; } catch { return ''; }
+        };
+        const incomingLanguages = body.episode?.languages;
+        const languages = {};
+        if (incomingLanguages && typeof incomingLanguages === 'object') {
+          for (const key of ['arabic','original']) {
+            const source = incomingLanguages[key] || {};
+            const urlValue = String(source.url || '').trim();
+            const url = validMediaUrl(urlValue);
+            if (urlValue && !url) return sendJson(res, 400, { ok: false, error: 'رابط النسخة ' + (key === 'arabic' ? 'العربية' : 'الأصلية') + ' غير صالح.' });
+            const qualities = {};
+            for (const quality of ['240p','360p','480p','720p','1080p']) {
+              const value = String(source.qualities?.[quality] || '').trim();
+              if (!value) continue;
+              const valid = validMediaUrl(value);
+              if (!valid) return sendJson(res, 400, { ok: false, error: 'رابط جودة ' + quality + ' غير صالح.' });
+              qualities[quality] = valid;
+            }
+            if (url || Object.keys(qualities).length) languages[key] = { url, qualities };
           }
+        } else {
+          const legacyUrl = String(body.episode?.url || '').trim();
+          const legacyUrlValid = validMediaUrl(legacyUrl);
+          if (legacyUrl && !legacyUrlValid) return sendJson(res, 400, { ok: false, error: 'رابط الحلقة غير صالح.' });
+          const legacyQualities = {};
+          for (const quality of ['240p','360p','480p','720p','1080p']) {
+            const value = String(body.episode?.qualities?.[quality] || '').trim();
+            if (!value) continue;
+            const valid = validMediaUrl(value);
+            if (valid) legacyQualities[quality] = valid;
+          }
+          if (legacyUrlValid || Object.keys(legacyQualities).length) languages.original = { url: legacyUrlValid, qualities: legacyQualities };
         }
-        const episodeUrl = String(body.episode?.url || '').trim();
-        if (episodeUrl && !episodeUrl.startsWith('/uploads/anime/')) {
-          try { const parsed = new URL(episodeUrl); if (!['https:','http:'].includes(parsed.protocol)) throw new Error(); }
-          catch { return sendJson(res, 400, { ok: false, error: 'رابط الحلقة غير صالح.' }); }
-        }
-        if (!episodeUrl && !Object.keys(qualities).length) return sendJson(res, 400, { ok: false, error: 'ارفع ملفًا أو أضف رابط الحلقة أو رابط جودة واحدة على الأقل.' });
-        const episode = { number, url: episodeUrl, qualities, addedAt: new Date().toISOString() };
+        if (!Object.keys(languages).length) return sendJson(res, 400, { ok: false, error: 'أضف رابطًا أو ملفًا للنسخة العربية أو الأصلية على الأقل.' });
+        const episode = { number, languages, addedAt: new Date().toISOString() };
         const existing = anime.episodes.findIndex(item => String(item.number) === number);
         if (existing >= 0) anime.episodes[existing] = episode; else anime.episodes.push(episode);
         anime.episodes.sort((a,b) => Number(a.number) - Number(b.number));
