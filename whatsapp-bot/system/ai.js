@@ -27,7 +27,7 @@ function getOutputText(data) {
 }
 
 async function askGemini(prompt, useSearch = false) {
-  const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
+  const apiKey = String(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
   if (!apiKey) throw new Error('GEMINI_API_KEY_MISSING');
 
   const response = await fetch(API_URL, {
@@ -45,7 +45,7 @@ async function askGemini(prompt, useSearch = false) {
           content: [{
             type: 'text',
             text: [
-              'أنت مساعد WABAM داخل مجموعة واتساب. أجب بالعربية الواضحة وباختصار مفيد.',
+              'أنت مساعد SON Malek داخل واتساب. أجب بالعربية الواضحة وباختصار مفيد.',
               'التزم بالمحتوى المناسب للمراهقين والعائلات. لا تقدم تعليمات مؤذية أو خطرة أو محتوى جنسيًا صريحًا.',
               'إذا لم تكن متأكدًا فقل ذلك بوضوح، ولا تخترع معلومات أو مصادر.',
               'عند استخدام البحث، اكتب إجابة مفيدة ومباشرة كنص كامل أولًا، ثم اذكر أسماء المصادر التي اعتمدت عليها. لا تكتفِ بإرسال روابط أو عناوين صفحات دون تلخيص المعلومة.',
@@ -69,11 +69,23 @@ async function askGemini(prompt, useSearch = false) {
   return result;
 }
 
-function stripSearchLinks(value) {\n  return String(value || '').replace(/https?:\\/\\/[^\\s)\\]}>]+/gi, '').replace(/\\bwww\\.[^\\s)\\]}>]+/gi, '').replace(/[ \\t]{2,}/g, ' ').trim();\n}\n\nfunction formatReply(result) {
+function stripSearchLinks(value) {
+  return String(value || '')
+    .replace(/https?:\/\/[^\s)\]}>]+/gi, '')
+    .replace(/\bwww\.[^\s)\]}>]+/gi, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}
+
+function formatReply(result) {
   const sources = result.citations.length
-    ? '\n\n🔎 المصادر:\n' + result.citations.map((item, index) => { let host=''; try { host=new URL(item.url).hostname.replace(/^www\\./,''); } catch {} return (index + 1) + '. ' + item.title + (host ? ' — ' + host : ''); }).join('\n')
+    ? '\n\n🔎 المصادر:\n' + result.citations.map((item, index) => {
+        let host = '';
+        try { host = new URL(item.url).hostname.replace(/^www\./, ''); } catch {}
+        return (index + 1) + '. ' + stripSearchLinks(item.title) + (host ? ' — ' + host : '');
+      }).join('\n')
     : '';
-  return ('🌌 WABAM AI\n\n' + result.text + sources).slice(0, 6500);
+  return ('🌀 SON Malek AI\n\n' + stripSearchLinks(result.text) + sources).slice(0, 6500);
 }
 
 async function sendAI(sock, jid, prompt, useSearch, quoted) {
