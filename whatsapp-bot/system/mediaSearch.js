@@ -221,7 +221,7 @@ async function toWhatsAppMp3(buffer) {
     await fs.rm(directory, { recursive: true, force: true }).catch(() => {});
   }
 }
-\nfunction kindLabel(kind) {
+function kindLabel(kind) {
   return ({ image: 'صورة', audio: 'صوت', video: 'فيديو' })[kind] || 'وسائط';
 }
 export async function mediaSearchCommand(sock, m, text) {
