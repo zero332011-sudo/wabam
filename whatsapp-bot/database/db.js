@@ -127,6 +127,17 @@ function numberOf(jid) {
 export function getUser(jid) {
   const db = getDB();
   if (!db.users[jid]) {
+    // WhatsApp may address the same phone through more than one phone JID
+    // (for example @s.whatsapp.net and legacy @c.us). Reuse the existing
+    // wallet/rank/profile instead of creating a second empty account.
+    const identity = String(jid || '');
+    if (/@(?:s\\.whatsapp\\.net|c\\.us)$/i.test(identity)) {
+      const digits = numberOf(identity);
+      const existing = digits && Object.entries(db.users).find(([key]) =>
+        /@(?:s\\.whatsapp\\.net|c\\.us)$/i.test(String(key)) && numberOf(key) === digits
+      );
+      if (existing) return existing[1];
+    }
     const ownerNumber = String(process.env.OWNER_NUMBER || '').replace(/\D/g, '');
     let normalizedOwner = ownerNumber;
     if (normalizedOwner.startsWith('0020')) normalizedOwner = normalizedOwner.slice(2);

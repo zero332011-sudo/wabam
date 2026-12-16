@@ -1,4 +1,5 @@
 import { getDB, getUser, saveDB } from '../database/db.js';
+import fs from 'node:fs/promises';
 import { ranks } from '../config/settings.js';
 import { isDeveloper } from '../utils/permissions.js';
 import { getLocalClock, getUserTimeZone } from './worldTime.js';
@@ -24,7 +25,13 @@ export async function sendProfile(sock, message, target) {
   const developer = isDeveloper(who) || isDeveloper(phoneJid);
 
   let picture;
+  let uploadedPicture = null;
+  if (profile.profilePhotoPath) {
+    try { uploadedPicture = await fs.readFile(profile.profilePhotoPath); }
+    catch { uploadedPicture = null; }
+  }
   for (const candidate of [...new Set([phoneJid, who])]) {
+    if (uploadedPicture) break;
     try {
       picture = await sock.profilePictureUrl(candidate, 'image');
       if (picture) break;
@@ -57,9 +64,9 @@ export async function sendProfile(sock, message, target) {
     '⚠️ التحذيرات: ' + Number(profile.warnings || 0)
   ].join('\n');
 
-  await sock.sendMessage(jid, picture
-    ? { image: { url: picture }, caption }
-    : { text: caption }, { quoted: message });
+  await sock.sendMessage(jid, uploadedPicture
+    ? { image: uploadedPicture, caption }
+    : picture ? { image: { url: picture }, caption } : { text: caption }, { quoted: message });
 }
 
 export function updateNickname(jid, nickname) {
