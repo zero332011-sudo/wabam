@@ -120,14 +120,20 @@ async function showCountryPicker(sock, jid, regionId) {
   })));
 }
 
-async function showCityPicker(sock, jid, countryId) {
+async function showCityPicker(sock, jid, countryId, page = 0) {
   const country = countryById(countryId);
   if (!country) return showRegionPicker(sock, jid);
-  await showList(sock, jid, '📍 اختر المحافظة أو المدينة', 'الدولة: ' + country.name + '\nاختر أقرب مدينة لمكانك:', country.cities.map((city, index) => ({
-    id: 'worldtime:city:' + country.id + ':' + index, title: city[0], description: country.name
-  })));
+  const pageSize = 8;
+  const pageCount = Math.max(1, Math.ceil(country.cities.length / pageSize));
+  page = Math.max(0, Math.min(pageCount - 1, Number(page) || 0));
+  const start = page * pageSize;
+  const rows = country.cities.slice(start, start + pageSize).map((city, offset) => ({
+    id: 'worldtime:city:' + country.id + ':' + (start + offset), title: city[0], description: country.name
+  }));
+  if (page > 0) rows.push({ id: 'worldtime:city-page:' + country.id + ':' + (page - 1), title: '⬅️ السابق', description: 'الصفحة ' + page + ' من ' + pageCount });
+  if (page + 1 < pageCount) rows.push({ id: 'worldtime:city-page:' + country.id + ':' + (page + 1), title: 'التالي ➡️', description: 'الصفحة ' + (page + 2) + ' من ' + pageCount });
+  await showList(sock, jid, '📍 اختر المحافظة أو المدينة', 'الدولة: ' + country.name + '\nالصفحة: ' + (page + 1) + '/' + pageCount + '\nاختر أقرب مدينة لمكانك:', rows);
 }
-
 export function getUserTimeZone(user = {}) {
   const timezone = validZone(user.timezone) ? user.timezone : 'Africa/Cairo';
   return { timezone, city: user.timezoneCity || 'القاهرة', country: user.timezoneCountry || 'Egypt', countryName: user.timezoneCountryName || 'مصر', prayerCity: user.prayerCity || 'Cairo' };
@@ -172,7 +178,7 @@ export async function worldTimeCommand(sock, message, text) {
     return true;
   }
 
-  if (command === '.توقيت' || command === '.منطقتي') {
+  if (command === '.توقيت' || command === '.منطقتي' || command === '.تغير التوقيت') {
     const db = getDB();
     db.timezoneSessions ||= {};
     db.timezoneSessions[sessionKey] = { step: 'region', updatedAt: Date.now() };
@@ -185,9 +191,9 @@ export async function worldTimeCommand(sock, message, text) {
     const user = getUser(sender);
     const location = getUserTimeZone(user);
     await sock.sendMessage(jid, { text:
-      '🕒 توقيتك المحلي\\n📍 ' + location.city + '، ' + location.countryName +
-      '\\n🌍 ' + location.timezone + '\\n⏰ ' + getLocalClock(location.timezone) +
-      '\\n\\nلتغيير موقعك استخدم .توقيت'
+      '🕒 توقيتك المحلي\n📍 ' + location.city + '، ' + location.countryName +
+      '\n🌍 ' + location.timezone + '\n⏰ ' + getLocalClock(location.timezone) +
+      '\n\nلتغيير موقعك استخدم .توقيت'
     }, { quoted: message });
     return true;
   }
@@ -220,7 +226,7 @@ export async function worldTimeCommand(sock, message, text) {
     else if (session.step === 'country') {
       const choices = countries.filter(country => country.region === session.regionId);
       selected = 'worldtime:country:' + (choices[index]?.id || '');
-    } else if (session.step === 'city') selected = 'worldtime:city:' + session.countryId + ':' + index;
+    } else if (session.step === 'city') selected = 'worldtime:city:' + session.countryId + ':' + ((Number(session.cityPage || 0) * 8) + index);
   }
 
   if (selected.startsWith('worldtime:region:') && session.step === 'region') {
@@ -247,12 +253,24 @@ export async function worldTimeCommand(sock, message, text) {
     return true;
   }
 
+  if (selected.startsWith('worldtime:city-page:') && session.step === 'city') {
+    const [, , , countryId, pageValue] = selected.split(':');
+    if (countryId !== session.countryId) {
+      await showCityPicker(sock, jid, session.countryId, session.cityPage || 0);
+      return true;
+    }
+    session.cityPage = Math.max(0, Number(pageValue) || 0);
+    saveDB(db);
+    await showCityPicker(sock, jid, session.countryId, session.cityPage);
+    return true;
+  }
+
   if (selected.startsWith('worldtime:city:') && session.step === 'city') {
     const [, , countryId, indexValue] = selected.split(':');
     const country = countryById(countryId);
     const city = country?.cities[Number(indexValue)];
     if (!country || countryId !== session.countryId || !city || !validZone(city[1])) {
-      await showCityPicker(sock, jid, session.countryId);
+      await showCityPicker(sock, jid, session.countryId, session.cityPage || 0);
       return true;
     }
     if (session.targetGroup) {
@@ -276,17 +294,17 @@ export async function worldTimeCommand(sock, message, text) {
     saveDB(db);
     await sock.sendMessage(jid, { text:
       '✅ تم حفظ التوقيت المحلي' + (session.targetGroup ? ' للمجموعة' : ' لك') +
-      '\\n📍 الدولة: ' + country.name +
-      '\\n🏙️ المدينة: ' + city[0] +
-      '\\n🌍 المنطقة الزمنية: ' + city[1] +
-      '\\n⏰ الساعة الآن: ' + getLocalClock(city[1]) +
-      (session.targetGroup ? '\\n\\nستُستخدم هذه المنطقة لمواعيد المجموعة وتنبيهات الصلاة.' : '\\n\\nسيُستخدم هذا التوقيت في عرض مواعيدك وتنبيهاتك الشخصية.')
+      '\n📍 الدولة: ' + country.name +
+      '\n🏙️ المدينة: ' + city[0] +
+      '\n🌍 المنطقة الزمنية: ' + city[1] +
+      '\n⏰ الساعة الآن: ' + getLocalClock(city[1]) +
+      (session.targetGroup ? '\n\nستُستخدم هذه المنطقة لمواعيد المجموعة وتنبيهات الصلاة.' : '\n\nسيُستخدم هذا التوقيت في عرض مواعيدك وتنبيهاتك الشخصية.')
     }, { quoted: message });
     return true;
   }
 
   if (session.step === 'region') await showRegionPicker(sock, jid);
   else if (session.step === 'country') await showCountryPicker(sock, jid, session.regionId);
-  else await showCityPicker(sock, jid, session.countryId);
+  else await showCityPicker(sock, jid, session.countryId, session.cityPage || 0);
   return true;
 }
