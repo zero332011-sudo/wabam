@@ -364,6 +364,12 @@ export async function messageHandler(sock, update) {
       if (!jid.endsWith('@g.us') && !jid.endsWith('@broadcast') && (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'))) {
         const privateDb = getDB();
         privateDb.welcomedPrivateV2 ||= [];
+        let sharedDeveloperContact = {};
+        try {
+          sharedDeveloperContact = JSON.parse(await fs.readFile(path.join(process.env.DATA_DIR || '.', 'shared', 'developer-contact.json'), 'utf8'));
+        } catch {}
+        const developerContactNumber = sharedDeveloperContact.number || privateDb.developerContactNumber || process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184';
+        const developerContactMessage = sharedDeveloperContact.message || privateDb.developerContactMessage || 'نتمنى لك تجربة ممتعة مع SON Malek 🍥';
         if (!privateDb.welcomedPrivateV2.includes(privateSender)) {
           try {
             await sock.sendMessage(jid, { text: `🌀 أهلاً بك في WABAM!
@@ -371,9 +377,9 @@ export async function messageHandler(sock, update) {
 > هذا بوت واتساب متعدد الوظائف.
 > يمكنك استخدام الأوامر الأساسية والاطلاع على معلومات البوت.
 > إذا أردت ربط رقمك بنسخة مستقلة من WABAM، تواصل مع المطور للحصول على كلمة سر التنصيب.
-> 📞 ${privateDb.developerContactNumber || process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184'}
+> 📞 ${developerContactNumber}
 
-${privateDb.developerContactMessage || 'نتمنى لك تجربة ممتعة مع SON Malek 🍥'}` });
+${developerContactMessage}` });
             privateDb.welcomedPrivateV2.push(privateSender);
             saveDB(privateDb);
           } catch (error) {
