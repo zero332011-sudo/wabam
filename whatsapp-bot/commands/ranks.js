@@ -283,9 +283,9 @@ export async function rankCommand(sock, m, text) {
       return true;
     }
     const db = getDB();
-    const targetDigits = String(target).split('@')[0].split(':')[0].replace(/\\D/g, '');
+    const targetDigits = String(target).split('@')[0].split(':')[0].replace(/\D/g, '');
     const userKey = db.users[target] ? target : (Object.keys(db.users || {}).find(id =>
-      String(id).split('@')[0].split(':')[0].replace(/\\D/g, '') === targetDigits
+      String(id).split('@')[0].split(':')[0].replace(/\D/g, '') === targetDigits
     ) || target);
     const user = getUser(userKey);
     const oldRank = Math.max(1, Math.min(50, Number(user.rank) || 1));
