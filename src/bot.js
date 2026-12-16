@@ -495,16 +495,36 @@ async function sendEpisode(ctx, animeIndex, sectionIndex, episodeIndex) {
   const episode = data && data.episodes[episodeIndex];
   if (!episode) return ctx.reply('❌ الحلقة غير متاحة.');
   const caption = frameMessage('🍥 ' + anime[0] + ' — ' + section[0] + '\n🎬 الحلقة ' + episode.number);
-  const validUrl = /^https?:\/\//i.test(String(episode.url || '')) ? String(episode.url) : '';
-  if (episode.media?.fileId) {
-    try { return await sendTelegramMedia(ctx, episode.media, caption); }
-    catch (error) {
-      console.error('Stored Telegram episode media failed:', error?.description || error?.message || error);
-      if (!validUrl) throw error;
+  const isUrl = value => /^https?:\/\//i.test(String(value || ''));
+  const languages = episode.languages && typeof episode.languages === 'object'
+    ? episode.languages
+    : { original: { url: episode.url, qualities: episode.qualities || {} } };
+  const keyboard = new InlineKeyboard();
+  let links = 0;
+  for (const [key, label] of [['arabic','🇪🇬 العربية'],['original','🌍 الأصلية']]) {
+    const version = languages[key];
+    if (!version) continue;
+    if (isUrl(version.url)) {
+      keyboard.url(label, String(version.url)).row();
+      links++;
+    }
+    for (const [quality, url] of Object.entries(version.qualities || {})) {
+      if (!isUrl(url)) continue;
+      keyboard.url(label + ' — ' + quality, String(url)).row();
+      links++;
     }
   }
-  if (validUrl) return ctx.reply(caption + '\n\n🔗 رابط الحلقة:\n' + validUrl, { reply_markup: new InlineKeyboard().url('▶️ فتح الحلقة', validUrl) });
-  return ctx.reply('⚠️ الحلقة لا تحتوي على ملف وسائط أو رابط بديل.');
+  const legacyUrl = isUrl(episode.url) ? String(episode.url) : '';
+  if (!links && legacyUrl) {
+    keyboard.url('▶️ فتح الحلقة', legacyUrl);
+    links++;
+  }
+  if (episode.media?.fileId) {
+    try { await sendTelegramMedia(ctx, episode.media, caption); }
+    catch (error) { console.error('Stored Telegram episode media failed:', error?.description || error?.message || error); }
+  }
+  if (links) return ctx.reply(caption + '\n\nاختر النسخة أو الجودة المطلوبة من الأزرار:', { reply_markup: keyboard });
+  if (!episode.media?.fileId) return ctx.reply('⚠️ الحلقة لا تحتوي على ملف وسائط أو رابط بديل.');
 }
 async function requestInput(ctx, type, prompt) {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
