@@ -260,7 +260,10 @@ const server = http.createServer(async (req, res) => {
     if (!kind) return sendJson(res, 400, { ok: false, error: 'حدد نوع الملف.' });
     try {
       const saved = await saveIncomingUpload(req, kind);
-      return sendJson(res, 201, { ok: true, url: '/uploads/anime/' + saved.filename, size: saved.size, mime: saved.mime });
+      const forwardedProtocol = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+      const protocol = forwardedProtocol === 'https' ? 'https:' : (req.socket.encrypted ? 'https:' : 'https:');
+      const publicBase = String(process.env.PUBLIC_BASE_URL || (protocol + '//' + (req.headers.host || 'son.fadehost.app'))).replace(/\\/$/, '');
+      return sendJson(res, 201, { ok: true, url: publicBase + '/uploads/anime/' + saved.filename, size: saved.size, mime: saved.mime });
     } catch (error) {
       if (!res.headersSent) return sendJson(res, error.status || 500, { ok: false, error: error.message || 'تعذر حفظ الملف.' });
       return;
