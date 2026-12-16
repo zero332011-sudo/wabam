@@ -103,6 +103,16 @@ const reciters = [
   { id: 'ar.minshawi', name: 'محمد صديق المنشاوي', aliases: ['المنشاوي', 'محمد صديق المنشاوي'] },
   { id: 'ar.ahmedajamy', name: 'أحمد العجمي', aliases: ['العجمي', 'احمد العجمي'] }
 ];
+async function sendReciterPicker(sock, jid, quoted) {
+  const rows = reciters.map((item,index)=>({id:'quran:reciter:'+item.id,title:item.name.slice(0,24),description:'الشيخ رقم '+(index+1)}));
+  try {
+    const { sendList } = await import('baileys-buttons');
+    await sendList(sock,jid,{title:'🎙️ اختيار القارئ',text:'اختر الشيخ الذي تريد سماع التلاوة بصوته:',footer:'🌀 WABAM',buttonText:'اختيار القارئ',sections:[{title:'القراء',rows}],ai:false});
+  } catch {
+    await sock.sendMessage(jid,{text:'🎙️ اختر صوت الشيخ بإرسال رقمه:\n'+reciters.map((item,index)=>(index+1)+'. '+item.name).join('\n')},{quoted});
+  }
+  return true;
+}
 async function sendSurahAudio(sock, jid, name, quoted, reciter = reciters[0]) {
   const wanted = normalizeArabicName(String(name || '').replace(/^سوره\s*/, '').replace(/^سورة\s*/, ''));
   const number = surahs.findIndex(([surahName]) => normalizeArabicName(surahName) === wanted) + 1;
@@ -160,7 +170,7 @@ export async function islamicMessage(sock, m, text) {
   const trimmed = String(text || '').trim();
   const numericText = normalizeDigits(trimmed === 'كامل' || trimmed === 'كاملة' ? '0' : trimmed);
   const cmd = trimmed.split(/\s+/)[0];
-  const packageRequired = ['.قرآن', '.قران', '.المصحف', '.تفسير', '.حديث', '.احاديث', '.أحاديث', '.دعاء', '.ادعية', '.أدعية'];
+  const packageRequired = ['.تفسير', '.حديث', '.احاديث', '.أحاديث', '.دعاء', '.ادعية', '.أدعية'];
   if (packageRequired.includes(cmd) && !getDB().users?.[sender]?.islamicPackage?.active) {
     await sock.sendMessage(jid, { text: '🔒 هذه الخدمة ضمن باقة طاعة الله المجانية. اكتب .الباقات للاشتراك أولًا.' }, { quoted: m });
     return true;
@@ -211,12 +221,13 @@ export async function islamicMessage(sock, m, text) {
       await sock.sendMessage(jid, { text: '🎧 لإرسال التلاوة اكتب اسم السورة بعد الأمر. مثال: .سوره الفاتحة' }, { quoted: m });
       return true;
     }
-    return sendSurahAudio(sock, jid, surahName, m);
+    saveSession(sender, { mode: 'quran-audio-reciter', surah: surahs.findIndex(([name]) => normalizeArabicName(name) === normalizeArabicName(surahName)) + 1 });
+    return sendReciterPicker(sock, jid, m);
   }
   if (cmd === '.قرآن' || cmd === '.قران' || cmd === '.المصحف') {
     saveSession(sender, { mode: 'quran-mode-select' });
     await sock.sendMessage(jid, {
-      text: '📖 اختر طريقة المصحف:\n\n1 — نسخة رسائل: نص السورة أو الآيات.\n2 — نسخة صوتية: اختر السورة ثم اسم الشيخ.'
+      text: '📖 اختر طريقة المصحف:\n\n1 — 🎧 صوت: اختر السورة ثم الشيخ.\n2 — 📝 نص: اقرأ السورة أو آيات محددة.'
     }, { quoted: m }); return true;
   }
   if (trimmed === '.تفسير قرآن' || trimmed === '.تفسير قران') {
@@ -251,18 +262,15 @@ export async function islamicMessage(sock, m, text) {
       return true;
     }
     saveSession(sender, { mode: 'quran-audio-reciter', surah: number });
-    await sock.sendMessage(jid, {
-      text: '🎙️ اكتب اسم الشيخ الذي تريد التلاوة بصوته.\nالمتاح: ' + reciters.map(item => item.name).join('، ')
-    }, { quoted: m });
+    return sendReciterPicker(sock, jid, m);
     return true;
   }
   if (activeQuranSession?.mode === 'quran-audio-reciter') {
     const wanted = normalizeArabicName(trimmed);
-    const reciter = reciters.find(item => normalizeArabicName(item.name) === wanted ||
-      item.aliases.some(alias => normalizeArabicName(alias) === wanted));
+    const reciter = reciters.find((item,index) => normalizeArabicName(item.name) === wanted || item.id === trimmed || item.id === trimmed.replace('quran:reciter:','') || String(index + 1) === normalizeDigits(trimmed) || item.aliases.some(alias => normalizeArabicName(alias) === wanted));
     if (!reciter) {
       await sock.sendMessage(jid, {
-        text: '⚠️ لم أتعرف على الشيخ. اختر اسمًا من: ' + reciters.map(item => item.name).join('، ')
+        text: '⚠️ اختر رقم الشيخ أو اسمه من القائمة: ' + reciters.map((item,index) => (index+1)+'. '+item.name).join('، ')
       }, { quoted: m });
       return true;
     }
@@ -342,16 +350,16 @@ export async function islamicMessage(sock, m, text) {
     }
     if (session.mode === 'quran-mode-select') {
       if (number === 1) {
-        saveSession(sender, { mode: 'quran-select' });
-        await sock.sendMessage(jid, { text: '📖 فهرس سور القرآن الكريم (114 سورة)\n\n' + surahList() + '\n\nاكتب رقم السورة، وبعدها اختر آية محددة أو مدى آيات أو السورة كاملة.' }, { quoted: m });
-        return true;
-      }
-      if (number === 2) {
         saveSession(sender, { mode: 'quran-audio-surah' });
         await sock.sendMessage(jid, { text: '🎧 اكتب اسم السورة التي تريد سماعها.' }, { quoted: m });
         return true;
       }
-      await sock.sendMessage(jid, { text: '⚠️ اختر 1 لنسخة الرسائل أو 2 للنسخة الصوتية.' }, { quoted: m });
+      if (number === 2) {
+        saveSession(sender, { mode: 'quran-select' });
+        await sock.sendMessage(jid, { text: '📖 فهرس سور القرآن الكريم (114 سورة)\n\n' + surahList() + '\n\nاكتب رقم السورة، وبعدها اختر آية محددة أو مدى آيات أو السورة كاملة.' }, { quoted: m });
+        return true;
+      }
+      await sock.sendMessage(jid, { text: '⚠️ اختر 1 للصوت أو 2 للنص.' }, { quoted: m });
       return true;
     }
     if ((session.mode === 'quran-select' || session.mode === 'tafsir-select') && /^\d+$/.test(numericText)) {
