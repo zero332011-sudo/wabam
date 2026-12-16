@@ -104,7 +104,7 @@ async function searchWikipedia(query) {
         title: stripHtml(row.title),
         url: 'https://' + language + '.wikipedia.org/wiki/' + encodeURIComponent(String(row.title || '').replace(/ /g, '_')),
         snippet: stripHtml(row.snippet || '')
-      }));
+      }))).slice(0, 5);
       return {
         text: '🔎 نتائج موسوعية بديلة:\n\n' + results.map((item, index) =>
           (index + 1) + '. ' + item.title + (item.snippet ? '\n' + item.snippet : '')
