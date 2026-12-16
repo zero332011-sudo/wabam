@@ -80,7 +80,7 @@ async function sendLibraryCover(sock, jid, media, caption) {
 
 
 async function sendEpisode(sock, jid, anime, section, episode) {
-  const caption = '🍥 الأنمي: ' + anime + '\\n📁 القسم: ' + section + '\\n🎬 الحلقة: ' + episode.number;
+  const caption = '🍥 الأنمي: ' + anime + '\n📁 القسم: ' + section + '\n🎬 الحلقة: ' + episode.number;
   if (episode.file && fs.existsSync(episode.file)) {
     const buffer = fs.readFileSync(episode.file);
     await sock.sendMessage(jid, { video: buffer, caption });
@@ -97,7 +97,7 @@ async function sendEpisode(sock, jid, anime, section, episode) {
     }
   }
   if (!links.length) return false;
-  await sock.sendMessage(jid, { text: caption + '\\n\\n' + links.join('\\n') });
+  await sock.sendMessage(jid, { text: caption + '\n\n' + links.join('\n') });
   return true;
 }
 
