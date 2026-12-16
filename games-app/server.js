@@ -233,7 +233,7 @@ function saveIncomingUpload(req, kind) {
     req.on('data', chunk => {
       size += chunk.length;
       if (size > limit && !failed) {
-        failed = true; output.destroy(); req.destroy();
+        failed = true; req.unpipe(output); output.destroy(); req.resume();
         fs.rm(destination, { force: true }, () => {});
         reject(Object.assign(new Error(kind === 'image' ? 'حجم الصورة يتجاوز 12 ميجابايت.' : 'حجم الفيديو يتجاوز 500 ميجابايت.'), { status: 413 }));
       }
