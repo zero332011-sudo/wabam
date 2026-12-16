@@ -52,7 +52,7 @@ export async function ownerTools(sock, m, text) {
     return true;
   }
   if (trimmed === '.رابط الموقع') {
-    await sock.sendMessage(jid, { text: '🌐 موقع SON Malek\\nhttps://son.fadehost.app' }, { quoted: m });
+    await sock.sendMessage(jid, { text: '🌐 موقع SON Malek\nhttps://son.fadehost.app' }, { quoted: m });
     return true;
   }
   if (trimmed === '.تغير الرقم' || trimmed.startsWith('.تغير الرقم ')) {
@@ -62,17 +62,17 @@ export async function ownerTools(sock, m, text) {
     }
     const value = trimmed.slice('.تغير الرقم'.length).trim();
     const [rawNumber, ...messageParts] = value.split('|');
-    const number = String(rawNumber || '').replace(/\\D/g, '');
+    const number = String(rawNumber || '').replace(/\D/g, '');
     if (number.length < 8 || number.length > 15) {
       const db = getDB();
-      await sock.sendMessage(jid, { text: '📞 الرقم الحالي: ' + (db.developerContactNumber || process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || 'غير مضبوط') + '\\nالاستخدام: .تغير الرقم الرقم الدولي | رسالة تظهر بجانبه' }, { quoted: m });
+      await sock.sendMessage(jid, { text: '📞 الرقم الحالي: ' + (db.developerContactNumber || process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || 'غير مضبوط') + '\nالاستخدام: .تغير الرقم الرقم الدولي | رسالة تظهر بجانبه' }, { quoted: m });
       return true;
     }
     const db = getDB();
     db.developerContactNumber = number;
     db.developerContactMessage = messageParts.join('|').trim().slice(0, 160) || 'تواصل مع المطور';
     saveDB(db);
-    await sock.sendMessage(jid, { text: '✅ تم تحديث رقم التواصل ورسالته.\\n📞 +' + number + '\\n📝 ' + db.developerContactMessage }, { quoted: m });
+    await sock.sendMessage(jid, { text: '✅ تم تحديث رقم التواصل ورسالته.\n📞 +' + number + '\n📝 ' + db.developerContactMessage }, { quoted: m });
     return true;
   }
   if (trimmed === '.دول') {
@@ -87,14 +87,14 @@ export async function ownerTools(sock, m, text) {
     for (const [id, user] of Object.entries(db.users || {})) {
       let country = user?.timezoneCountryName || '';
       if (!counts.has(country)) {
-        const phone = String(user?.whatsappNumber || id.split('@')[0]).replace(/\\D/g, '');
+        const phone = String(user?.whatsappNumber || id.split('@')[0]).replace(/\D/g, '');
         const prefix = prefixes.find(([code]) => phone.startsWith(code));
         country = prefix?.[1] || '';
       }
       if (counts.has(country)) counts.set(country, counts.get(country) + 1);
     }
-    const lines = [...counts].map(([name, count]) => '🌍 ' + name + ': ' + count).join('\\n');
-    await sock.sendMessage(jid, { text: '🌐 إحصائيات المستخدمين حسب الدولة\\n\\n' + lines + '\\n\\n👥 الإجمالي: ' + Object.keys(db.users || {}).length }, { quoted: m });
+    const lines = [...counts].map(([name, count]) => '🌍 ' + name + ': ' + count).join('\n');
+    await sock.sendMessage(jid, { text: '🌐 إحصائيات المستخدمين حسب الدولة\n\n' + lines + '\n\n👥 الإجمالي: ' + Object.keys(db.users || {}).length }, { quoted: m });
     return true;
   }
   if (trimmed === '.جروبات') {
@@ -109,9 +109,9 @@ export async function ownerTools(sock, m, text) {
       for (const [id, group] of entries) {
         let link = '';
         try { link = 'https://chat.whatsapp.com/' + await sock.groupInviteCode(id); } catch {}
-        lines.push('📌 ' + String(group.subject || id).slice(0, 90) + (link ? '\\n🔗 ' + link : '\\n🔒 رابط الدعوة غير متاح'));
+        lines.push('📌 ' + String(group.subject || id).slice(0, 90) + (link ? '\n🔗 ' + link : '\n🔒 رابط الدعوة غير متاح'));
       }
-      await sock.sendMessage(jid, { text: '👥 الجروبات المرتبطة برقم البوت الحالي (' + entries.length + ')\\n\\n' + (lines.join('\\n\\n') || 'لا توجد جروبات.') + '\\n\\nملاحظة: القائمة تخص الرقم المتصل حاليًا.' }, { quoted: m });
+      await sock.sendMessage(jid, { text: '👥 الجروبات المرتبطة برقم البوت الحالي (' + entries.length + ')\n\n' + (lines.join('\n\n') || 'لا توجد جروبات.') + '\n\nملاحظة: القائمة تخص الرقم المتصل حاليًا.' }, { quoted: m });
     } catch (error) {
       await sock.sendMessage(jid, { text: '❌ تعذر جلب الجروبات: ' + String(error?.message || error).slice(0, 160) }, { quoted: m });
     }
