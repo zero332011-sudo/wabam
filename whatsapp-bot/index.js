@@ -443,7 +443,7 @@ async function startBot() {
     // New members in the configured reception/primary groups get a profile-style welcome.
     // A member who reaches the primary group is then removed from reception when possible.
     sock.ev.on('group-participants.update', async update => {
-      if (!['add', 'invite', 'remove', 'promote', 'demote'].includes(update.action)) return;
+      if (!['add', 'invite'].includes(update.action)) return;
       await syncGroupDirectory(sock);
       const groupJid = update.id;
       if (!groupJid?.endsWith('@g.us')) return;
