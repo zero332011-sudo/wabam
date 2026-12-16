@@ -77,7 +77,7 @@ export async function commandHandler(sock, m, text) {
       const body = trimmed.slice('.نشر'.length).trim();
       if (jid.endsWith('@g.us') && await canUseDeveloperTools(sock, m, sender)) {
         if (!body) {
-          await sock.sendMessage(jid, { text: '> 📢 اكتب نص الإعلان بعد الأمر.\\n> مثال: .نشر إعلان جديد' }, { quoted: m });
+          await sock.sendMessage(jid, { text: '> 📢 اكتب نص الإعلان بعد الأمر.\n> مثال: .نشر إعلان جديد' }, { quoted: m });
         } else {
           await sock.sendMessage(jid, { text: body }, { quoted: m });
         }
