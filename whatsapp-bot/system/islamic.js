@@ -1,4 +1,12 @@
 import { getDB, saveDB } from '../database/db.js';
+import ffmpegPath from 'ffmpeg-static';
+import fs from 'node:fs/promises';
+import os from 'node:os';
+import path from 'node:path';
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+
+const execFileAsync = promisify(execFile);
 
 const QURAN_API = 'https://api.alquran.cloud/v1';
 const TAFSIR_API = 'https://quranenc.com/api/v1/translation/sura/arabic_muyassar/';
@@ -94,7 +102,7 @@ function packageDetails() {
 }
 const normalizeArabicName = value => String(value || '').normalize('NFKC').toLocaleLowerCase('ar')
   .replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').trim();
-const reciters = [
+let reciters = [
   { id: 'ar.alafasy', name: 'مشاري العفاسي', aliases: ['العفاسي', 'مشاري العفاسي', 'مشاري'] },
   { id: 'ar.abdurrahmaansudais', name: 'عبدالرحمن السديس', aliases: ['السديس', 'عبدالرحمن السديس'] },
   { id: 'ar.mahermuaiqly', name: 'ماهر المعيقلي', aliases: ['الماهر', 'ماهر المعيقلي', 'المعيقلي'] },
@@ -108,16 +116,46 @@ const reciters = [
   { id: 'ar.muhammadayyoub', name: 'محمد أيوب', aliases: ['محمد ايوب', 'أيوب'] },
   { id: 'ar.muhammadjibreel', name: 'محمد جبريل', aliases: ['جبريل', 'محمد جبريل'] }
 ];
-async function sendReciterPicker(sock, jid, quoted) {
+let reciterCatalogLoaded = false;
+async function loadReciterCatalog() {
+  if (reciterCatalogLoaded) return reciters;
+  reciterCatalogLoaded = true;
+  try {
+    const response = await getJson(QURAN_API + '/edition?format=audio&language=ar');
+    const dynamic = (response.data || []).filter(item =>
+      item?.identifier && item?.format === 'audio' && item?.language === 'ar'
+    ).map(item => ({
+      id: String(item.identifier),
+      name: String(item.name || item.englishName || item.identifier).replace(/\s+/g, ' ').trim().slice(0, 60),
+      aliases: [item.englishName, item.englishNameTranslation, item.identifier].filter(Boolean).map(String)
+    }));
+    const merged = new Map();
+    for (const item of [...dynamic, ...reciters]) if (item.id && !merged.has(item.id)) merged.set(item.id, item);
+    if (merged.size) reciters = [...merged.values()];
+  } catch (error) {
+    console.warn('Quran reciter catalog fallback:', error?.message || error);
+  }
+  return reciters;
+}
+async function sendReciterPicker(sock, jid, quoted, sender, page = 0) {
+  await loadReciterCatalog();
+  const pageSize = 7;
+  const pageCount = Math.max(1, Math.ceil(reciters.length / pageSize));
+  page = Math.max(0, Math.min(pageCount - 1, Number(page) || 0));
+  const start = page * pageSize;
+  const visible = reciters.slice(start, start + pageSize);
   const rows = [
-    ...reciters.map((item,index)=>({id:'quran:reciter:'+item.id,title:item.name.slice(0,24),description:'الشيخ رقم '+(index+1)})),
+    ...visible.map((item,index)=>({id:'quran:reciter:'+item.id,title:item.name.slice(0,24),description:'القارئ '+(start+index+1)+' من '+reciters.length})),
+    ...(page > 0 ? [{id:'quran:reciter:previous',title:'⬅️ السابق',description:'الصفحة '+page+' من '+pageCount}] : []),
+    ...(page + 1 < pageCount ? [{id:'quran:reciter:next',title:'التالي ➡️',description:'الصفحة '+(page+2)+' من '+pageCount}] : []),
     {id:'quran:reciter:search',title:'🔎 بحث عن قارئ',description:'ابحث باسم الشيخ'}
   ];
+  if (sender) saveSession(sender, { ...(getSession(sender) || {}), mode: 'quran-audio-reciter', page });
   try {
     const { sendList } = await import('baileys-buttons');
-    await sendList(sock,jid,{title:'🎙️ اختيار القارئ',text:'اختر الشيخ أو استخدم زر البحث للعثور على قارئ بالاسم:',footer:'🌀 WABAM',buttonText:'اختيار القارئ',sections:[{title:'القراء والبحث',rows}],ai:false});
+    await sendList(sock,jid,{title:'🎙️ اختيار القارئ',text:'اختر صوت الشيخ. القائمة مقسمة إلى صفحات وبها بحث بالاسم. عدد القراء المتاحين: '+reciters.length,footer:'🌀 SON Malek',buttonText:'اختيار القارئ',sections:[{title:'القراء — صفحة '+(page+1)+'/'+pageCount,rows}],ai:false});
   } catch {
-    await sock.sendMessage(jid,{text:'🎙️ اختر صوت الشيخ بإرسال رقمه، أو اكتب: بحث قارئ ثم الاسم.\\n'+reciters.map((item,index)=>(index+1)+'. '+item.name).join('\\n')},{quoted});
+    await sock.sendMessage(jid,{text:'🎙️ اختر صوت الشيخ بإرسال رقمه، أو اكتب: بحث قارئ ثم الاسم.\n'+visible.map((item,index)=>(start+index+1)+'. '+item.name).join('\n')},{quoted});
   }
   return true;
 }
@@ -129,16 +167,44 @@ async function sendSurahAudio(sock, jid, name, quoted, reciter = reciters[0]) {
     return true;
   }
   const audioUrl = 'https://cdn.islamic.network/quran/audio-surah/128/' + reciter.id + '/' + number + '.mp3';
-  await sock.sendMessage(jid, { text: '🎧 جاري إرسال سورة ' + surahs[number - 1][0] + ' بصوت الشيخ ' + reciter.name + '.' }, { quoted });
+  await sock.sendMessage(jid, { text: '🎧 جاري تجهيز سورة ' + surahs[number - 1][0] + ' بصوت الشيخ ' + reciter.name + '.' }, { quoted });
+  let directory;
   try {
-    await sock.sendMessage(jid, { audio: { url: audioUrl }, mimetype: 'audio/mpeg', fileName: 'Surah-' + number + '.mp3', ptt: false });
+    const response = await fetch(audioUrl, { signal: AbortSignal.timeout(90_000), headers: { accept: 'audio/mpeg,*/*' } });
+    if (!response.ok) throw new Error('QURAN_AUDIO_HTTP_' + response.status);
+    const audio = Buffer.from(await response.arrayBuffer());
+    if (!audio.length || audio.length > 120 * 1024 * 1024) throw new Error('QURAN_AUDIO_INVALID_SIZE');
+    if (audio.length <= 14 * 1024 * 1024) {
+      await sock.sendMessage(jid, { audio, mimetype: 'audio/mpeg', fileName: 'Surah-' + number + '.mp3', ptt: false }, { quoted });
+      return true;
+    }
+    directory = await fs.mkdtemp(path.join(os.tmpdir(), 'son-quran-'));
+    const input = path.join(directory, 'surah.mp3');
+    const output = path.join(directory, 'part-%02d.mp3');
+    await fs.writeFile(input, audio);
+    await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [
+      '-y', '-i', input, '-vn', '-ac', '1', '-b:a', '64k',
+      '-f', 'segment', '-segment_time', '480', '-reset_timestamps', '1', output
+    ], { timeout: 120_000, maxBuffer: 2 * 1024 * 1024 });
+    const files = (await fs.readdir(directory)).filter(file => /^part-\d+\.mp3$/.test(file)).sort();
+    if (!files.length) throw new Error('QURAN_AUDIO_SPLIT_EMPTY');
+    for (let index = 0; index < files.length; index++) {
+      const part = await fs.readFile(path.join(directory, files[index]));
+      if (part.length > 14 * 1024 * 1024) throw new Error('QURAN_AUDIO_PART_TOO_LARGE');
+      await sock.sendMessage(jid, {
+        audio: part, mimetype: 'audio/mpeg',
+        fileName: 'Surah-' + number + '-part-' + (index + 1) + '.mp3', ptt: false,
+        caption: '📖 سورة ' + surahs[number - 1][0] + ' — الجزء ' + (index + 1) + '/' + files.length
+      }, index === 0 && quoted ? { quoted } : {});
+    }
   } catch (error) {
-    console.warn('Surah audio delivery failed:', error?.message || error);
-    await sock.sendMessage(jid, { text: 'تعذر إرسال الملف الصوتي الآن. رابط التلاوة المباشر:\n' + audioUrl });
+    console.error('Surah audio delivery failed:', error?.stack || error?.message || error);
+    await sock.sendMessage(jid, { text: '❌ تعذر تنزيل التلاوة أو تجهيزها كملف صوتي. جرّب قارئًا آخر أو أعد المحاولة لاحقًا.' }, { quoted });
+  } finally {
+    if (directory) await fs.rm(directory, { recursive: true, force: true }).catch(() => {});
   }
   return true;
 }
-
 async function showSurah(sock, jid, number, tafsir, quoted, fromAyah = 1, toAyah = null) {
   const info = surahs[number - 1];
   if (!tafsir) {
@@ -233,7 +299,7 @@ export async function islamicMessage(sock, m, text) {
     const surahNumber = surahs.findIndex(([name]) => normalizeArabicName(name) === normalizeArabicName(surahName)) + 1;
     if (surahNumber < 1) { await sock.sendMessage(jid, { text: '⚠️ لم أتعرف على اسم السورة. اكتب الاسم الصحيح مثل: الفاتحة.' }, { quoted: m }); return true; }
     saveSession(sender, { mode: 'quran-audio-reciter', surah: surahNumber });
-    return sendReciterPicker(sock, jid, m);
+    return sendReciterPicker(sock, jid, m, sender);
   }
   if (cmd === '.قرآن' || cmd === '.قران' || cmd === '.المصحف') {
     saveSession(sender, { mode: 'quran-mode-select' });
@@ -285,8 +351,8 @@ export async function islamicMessage(sock, m, text) {
       await sock.sendMessage(jid, { text: '🔎 اكتب اسم الشيخ الذي تريد البحث عنه. مثال: بحث قارئ المنشاوي' }, { quoted: m });
       return true;
     }
-    const searchText = trimmed.replace(/^بحث\\s+قارئ\\s*/u, '').trim();
-    if (trimmed.startsWith('بحث قارئ ')) {
+    const searchText = trimmed.replace(/^بحث\s+قارئ\s*/u, '').trim();
+    if (trimmed === 'quran:reciter:next' || trimmed === 'quran:reciter:previous') {\n      const nextPage = Math.max(0, Number(activeQuranSession.page || 0) + (trimmed.endsWith(':next') ? 1 : -1));\n      return sendReciterPicker(sock, jid, m, sender, nextPage);\n    }\n    if (trimmed.startsWith('بحث قارئ ')) {
       const matches = reciters.filter(item => normalizeArabicName(item.name).includes(normalizeArabicName(searchText)) || item.aliases.some(alias => normalizeArabicName(alias).includes(normalizeArabicName(searchText))));
       if (!matches.length) {
         await sock.sendMessage(jid, { text: 'لم أجد قارئًا بهذا الاسم. جرّب اسمًا آخر أو اختر من القائمة.' }, { quoted: m });
