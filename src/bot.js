@@ -402,7 +402,7 @@ async function showSubscriptionGate(ctx, result) {
 }
 const mainKeyboard = (isOwner = false) => {
   const kb = new InlineKeyboard().text('🍥 الأنمي', 'library:home');
-  kb.row().text('🎮 الألعاب', 'games:home');
+  kb.row().text('🎮 الألعاب', 'games:home');\n  kb.row().url('🌐 موقع SON Malek', 'https://son.fadehost.app');
   if (isOwner) kb.row().text('📱 إدارة واتساب', 'admin:whatsapp');
   return kb;
 };
