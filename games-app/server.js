@@ -314,12 +314,11 @@ const server = http.createServer(async (req, res) => {
       } else if (body.action === 'add-section') {
         const name = String(body.section?.name || '').trim().slice(0, 60);
         if (name.length < 2) return sendJson(res, 400, { ok: false, error: 'اسم القسم يجب أن يكون حرفين على الأقل.' });
-        library.sections.push({ name, description: String(body.section?.description || '').slice(0, 300), animes: [] });
+        library.sections.push({ name, description: String(body.section?.description || '').slice(0, 300), animes: [], children: [] });
       } else if (body.action === 'add-anime') {
         const section = targetSection(body), anime = body.anime || {};
         const name = String(anime.name || '').trim().slice(0, 100);
-        if (!Number.isInteger(index) || index < 0 || index >= library.sections.length || !name) return sendJson(res, 400, { ok: false, error: 'اختر قسمًا صحيحًا واكتب اسم الأنمي.' });
-        const section = library.sections[index];
+        if (!section || !name) return sendJson(res, 400, { ok: false, error: 'اختر قسمًا صحيحًا واكتب اسم الأنمي.' });
         if (!Array.isArray(section.animes)) section.animes = Array.isArray(section.items) ? section.items : [];
         const imageUrl = String(anime.imageUrl || '').trim();
         if (imageUrl && !imageUrl.startsWith('/uploads/anime/')) { try { const parsed = new URL(imageUrl); if (!['https:','http:'].includes(parsed.protocol)) throw new Error(); } catch { return sendJson(res, 400, { ok: false, error: 'رابط الصورة غير صالح.' }); } }
@@ -327,8 +326,8 @@ const server = http.createServer(async (req, res) => {
       } else if (body.action === 'add-episode') {
         const section = targetSection(body), animeIndex = Number(body.animeIndex);
         const number = String(body.episode?.number || '').trim().slice(0, 12);
-        if (!Number.isInteger(sectionIndex) || sectionIndex < 0 || sectionIndex >= library.sections.length || !Number.isInteger(animeIndex) || animeIndex < 0 || !number) return sendJson(res, 400, { ok: false, error: 'اختر الأنمي والقسم واكتب رقم الحلقة.' });
-        const anime = library.sections[sectionIndex].animes?.[animeIndex];
+        if (!section || !Number.isInteger(animeIndex) || animeIndex < 0 || !number) return sendJson(res, 400, { ok: false, error: 'اختر الأنمي والقسم واكتب رقم الحلقة.' });
+        const anime = section.animes?.[animeIndex];
         if (!anime) return sendJson(res, 404, { ok: false, error: 'الأنمي غير موجود في القسم.' });
         anime.episodes ||= [];
         const validMediaUrl = value => {
