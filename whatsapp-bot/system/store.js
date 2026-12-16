@@ -12,11 +12,24 @@ const DEFAULT_ITEMS = [
   { id:'tv', name:'تلفزيون ذكي', emoji:'📺', price:45000, imageCode:'1F4FA', description:'شاشة ذكية في منزلك.' },
   { id:'watch', name:'ساعة ذهبية', emoji:'⌚', price:120000, imageCode:'231A', description:'ساعة فاخرة.' },
   { id:'ring', name:'خاتم ألماس', emoji:'💍', price:200000, imageCode:'1F48D', description:'خاتم نادر ضمن مقتنياتك.' },
-  { id:'diamond', name:'ماسة نادرة', emoji:'💎', price:300000, imageCode:'1F48E', description:'ماسة نادرة للعرض.' }
+  { id:'diamond', name:'ماسة نادرة', emoji:'💎', price:300000, imageCode:'1F48E', description:'ماسة نادرة للعرض.' },
+  { id:'helicopter', name:'مروحية خاصة', emoji:'🚁', price:1400000, imageCode:'1F681', description:'مروحية خاصة للتنقل.' },
+  { id:'island', name:'جزيرة خاصة', emoji:'🏝️', price:5000000, imageCode:'1F3DD', description:'جزيرة خاصة باسمك.' },
+  { id:'mansion', name:'قصر على البحر', emoji:'🏖️', price:3200000, imageCode:'1F3D6', description:'قصر فاخر على الشاطئ.' },
+  { id:'farm', name:'مزرعة كبيرة', emoji:'🚜', price:280000, imageCode:'1F69C', description:'مزرعة لإنتاج المحاصيل.' },
+  { id:'factory', name:'مصنع', emoji:'🏭', price:750000, imageCode:'1F3ED', description:'مصنع يضاف إلى ممتلكاتك.' },
+  { id:'stadium', name:'استاد رياضي', emoji:'🏟️', price:1800000, imageCode:'1F3DF', description:'استاد رياضي خاص.' },
+  { id:'gold', name:'سبائك ذهب', emoji:'🪙', price:220000, imageCode:'1FA99', description:'مجموعة سبائك ذهبية.' },
+  { id:'trophy', name:'كأس أسطوري', emoji:'🏆', price:95000, imageCode:'1F3C6', description:'كأس نادر للعرض.' },
+  { id:'throne', name:'عرش ملكي', emoji:'🪑', price:600000, imageCode:'1FA91', description:'عرش ملكي فاخر.' },
+  { id:'submarine', name:'غواصة خاصة', emoji:'🚢', price:2100000, imageCode:'1F6A2', description:'غواصة للرحلات البحرية.' },
+  { id:'satellite', name:'قمر صناعي', emoji:'🛰️', price:4000000, imageCode:'1F6F0', description:'قمر صناعي باسمك.' }
 ];
 
 function catalog(db) {
-  if (!Array.isArray(db.storeItems) || !db.storeItems.length) db.storeItems = DEFAULT_ITEMS.map(item => ({ ...item }));
+  if (!Array.isArray(db.storeItems)) db.storeItems = [];
+  const existing = new Set(db.storeItems.map(item => item?.id).filter(Boolean));
+  for (const item of DEFAULT_ITEMS) if (!existing.has(item.id)) db.storeItems.push({ ...item });
   return db.storeItems;
 }
 export function getOwnedProperties(user = {}) {

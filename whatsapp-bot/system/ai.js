@@ -71,7 +71,7 @@ async function askGemini(prompt, useSearch = false) {
 
 function formatReply(result) {
   const sources = result.citations.length
-    ? '\n\n🔎 المصادر:\n' + result.citations.map((item, index) => (index + 1) + '. ' + item.title + '\n' + item.url).join('\n')
+    ? '\n\n🔎 المصادر:\n' + result.citations.map((item, index) => { let host=''; try { host=new URL(item.url).hostname.replace(/^www\\./,''); } catch {} return (index + 1) + '. ' + item.title + (host ? ' — ' + host : ''); }).join('\n')
     : '';
   return ('🌌 WABAM AI\n\n' + result.text + sources).slice(0, 6500);
 }

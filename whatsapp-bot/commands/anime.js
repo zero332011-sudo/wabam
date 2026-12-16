@@ -5,7 +5,8 @@ import { getDB, saveDB } from '../database/db.js';
 import { isDeveloper } from '../utils/permissions.js';
 
 const mediaDir = path.resolve(process.env.MEDIA_DIR || path.join(process.env.DATA_DIR || '.', 'anime', 'media'));
-const libraryFile = path.resolve(process.env.ANIME_LIBRARY_FILE || path.join(process.env.DATA_DIR || '.', '..', 'shared', 'anime-library.json'));
+const sharedDataRoot = process.env.WABAM_DATA_DIR || process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
+const libraryFile = path.resolve(process.env.ANIME_LIBRARY_FILE || path.join(sharedDataRoot, 'shared', 'anime-library.json'));
 const selections = new Map();
 const safe = s => String(s || '').replace(/[^\p{L}\p{N}_-]/gu, '_').slice(0, 80);
 const parsePair = value => String(value || '').split('|').map(x => x.trim());
@@ -22,6 +23,22 @@ const writeSharedLibrary = data => {
 };
 const getTargetLibrary = () => {
   const shared = readSharedLibrary();
+  if (Array.isArray(shared.sections)) {
+    const normalized = {};
+    for (const section of shared.sections) {
+      const sectionName = String(section?.name || section?.title || 'قسم');
+      for (const anime of section?.animes || section?.items || []) {
+        const name = String(anime?.name || anime?.title || '').trim();
+        if (!name) continue;
+        normalized[name] ||= { sections: {}, imageUrl: String(anime.imageUrl || '') };
+        normalized[name].sections[sectionName] = {
+          episodes: Array.isArray(anime.episodes) ? anime.episodes : [],
+          imageUrl: String(anime.imageUrl || '')
+        };
+      }
+    }
+    if (Object.keys(normalized).length) return normalized;
+  }
   return Object.keys(shared).length ? shared : getDB().anime;
 };
 function getEpisodes(section) {
@@ -48,30 +65,39 @@ async function sendTelegramMediaToWhatsApp(sock, jid, media, caption) {
   return sock.sendMessage(jid, { document: buffer, fileName: media.fileName || 'anime-media', mimetype: media.mimeType || 'application/octet-stream', caption });
 }
 async function sendLibraryCover(sock, jid, media, caption) {
-  if (!media?.fileId) return false;
-  await sendTelegramMediaToWhatsApp(sock, jid, media, caption);
-  return true;
+  if (media?.fileId) {
+    await sendTelegramMediaToWhatsApp(sock, jid, media, caption);
+    return true;
+  }
+  if (media?.url || media?.imageUrl) {
+    const base = String(process.env.GAMES_APP_URL || process.env.PUBLIC_APP_URL || '').trim();
+    const url = new URL(media.url || media.imageUrl, base || 'https://son.fadehost.app');
+    await sock.sendMessage(jid, { image: { url: url.href }, caption });
+    return true;
+  }
+  return false;
 }
 
 
 async function sendEpisode(sock, jid, anime, section, episode) {
-  const message = [
-    '🌌═══════════════════════',
-    '                       ✨ WABAM ✨',
-    '═══════════════════════',
-    '',
-    '✅ ستجد الحلقة التي طلبتها في بوت التليجرام.',
-    '',
-    '🍥 الأنمي: ' + anime,
-    '📁 القسم: ' + section,
-    '🎬 الحلقة: ' + episode.number,
-    '',
-    '📲 رابط بوت التليجرام:',
-    'https://t.me/WABAM_WA_Bot',
-    '',
-    '🌌═══════════════════════'
-  ].join('\n');
-  await sock.sendMessage(jid, { text: message });
+  const caption = '🍥 الأنمي: ' + anime + '\n📁 القسم: ' + section + '\n🎬 الحلقة: ' + episode.number;
+  if (episode.file && fs.existsSync(episode.file)) {
+    const buffer = fs.readFileSync(episode.file);
+    await sock.sendMessage(jid, { video: buffer, caption });
+    return true;
+  }
+  const links = [];
+  if (episode.url) links.push('🔗 رابط الحلقة: ' + episode.url);
+  for (const quality of ['240p','360p','480p','720p','1080p']) {
+    const value = episode.qualities?.[quality];
+    if (value) {
+      let url = value;
+      if (String(value).startsWith('/')) url = new URL(value, process.env.GAMES_APP_URL || 'https://son.fadehost.app').href;
+      links.push('🎞️ ' + quality + ': ' + url);
+    }
+  }
+  if (!links.length) return false;
+  await sock.sendMessage(jid, { text: caption + '\n\n' + links.join('\n') });
   return true;
 }
 
@@ -222,7 +248,7 @@ export async function animeMessage(sock, m, text) {
       '',
       ' ═══════════════════════'
     ].join('\n');
-    const cover = getTargetLibrary()[name]?.image;
+    const cover = getTargetLibrary()[name]?.image || (getTargetLibrary()[name]?.imageUrl ? { imageUrl: getTargetLibrary()[name].imageUrl } : null);
     if (cover?.fileId) await sendLibraryCover(sock, jid, cover, caption);
     else await sock.sendMessage(jid, { text: caption });
     return true;
@@ -248,7 +274,7 @@ export async function animeMessage(sock, m, text) {
       ' ═══════════════════════'
     ].join('\n');
     const sectionData = selected[1];
-    if (!Array.isArray(sectionData) && sectionData?.image?.fileId) await sendLibraryCover(sock, jid, sectionData.image, caption);
+    if (!Array.isArray(sectionData) && (sectionData?.image?.fileId || sectionData?.imageUrl)) await sendLibraryCover(sock, jid, sectionData.image || { imageUrl: sectionData.imageUrl }, caption);
     else await sock.sendMessage(jid, { text: caption });
     return true;
   }

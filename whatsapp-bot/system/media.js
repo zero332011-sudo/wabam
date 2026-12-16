@@ -259,14 +259,25 @@ export async function createVideoSticker(sock, message) {
     const inputPath = path.join(directory, 'source.mp4');
     const outputPath = path.join(directory, 'sticker.webp');
     await fs.writeFile(inputPath, input);
-    await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [
-      '-y', '-i', inputPath, '-t', '6', '-an',
-      '-vf', 'fps=15,scale=512:512:force_original_aspect_ratio=decrease:flags=lanczos,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000',
-      '-vcodec', 'libwebp', '-lossless', '0', '-q:v', '55', '-loop', '0',
-      '-preset', 'default', '-an', outputPath
-    ], { timeout: 60000, maxBuffer: 2 * 1024 * 1024 });
-    const sticker = await fs.readFile(outputPath);
-    if (sticker.length > 500 * 1024) {
+    let sticker = null;
+    const profiles = [
+      { fps: 15, size: 512, quality: 55 },
+      { fps: 12, size: 448, quality: 48 },
+      { fps: 10, size: 384, quality: 42 },
+      { fps: 8, size: 320, quality: 35 }
+    ];
+    for (const profile of profiles) {
+      await fs.rm(outputPath, { force: true }).catch(() => {});
+      await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [
+        '-y', '-i', inputPath, '-t', '6', '-an',
+        '-vf', 'fps=' + profile.fps + ',scale=' + profile.size + ':' + profile.size + ':force_original_aspect_ratio=decrease:flags=lanczos,pad=' + profile.size + ':' + profile.size + ':(ow-iw)/2:(oh-ih)/2:color=0x00000000,format=yuva420p',
+        '-vcodec', 'libwebp', '-lossless', '0', '-q:v', String(profile.quality), '-loop', '0',
+        '-preset', 'default', '-an', outputPath
+      ], { timeout: 60000, maxBuffer: 2 * 1024 * 1024 });
+      sticker = await fs.readFile(outputPath);
+      if (sticker.length <= 500 * 1024) break;
+    }
+    if (!sticker || sticker.length > 500 * 1024) {
       await sock.sendMessage(jid, { text: '⚠️ تعذر ضغط الفيديو إلى حجم ملصق مناسب. جرّب فيديو أقصر.' });
       return true;
     }
