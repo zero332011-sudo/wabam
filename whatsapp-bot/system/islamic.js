@@ -191,11 +191,11 @@ async function sendSurahAudio(sock, jid, name, quoted, reciter = reciters[0]) {
     for (let index = 0; index < files.length; index++) {
       const part = await fs.readFile(path.join(directory, files[index]));
       if (part.length > 14 * 1024 * 1024) throw new Error('QURAN_AUDIO_PART_TOO_LARGE');
+      await sock.sendMessage(jid, { text: '📖 سورة ' + surahs[number - 1][0] + ' — الجزء ' + (index + 1) + '/' + files.length }, index === 0 && quoted ? { quoted } : {});
       await sock.sendMessage(jid, {
         audio: part, mimetype: 'audio/mpeg',
-        fileName: 'Surah-' + number + '-part-' + (index + 1) + '.mp3', ptt: false,
-        caption: '📖 سورة ' + surahs[number - 1][0] + ' — الجزء ' + (index + 1) + '/' + files.length
-      }, index === 0 && quoted ? { quoted } : {});
+        fileName: 'Surah-' + number + '-part-' + (index + 1) + '.mp3', ptt: false
+      });
     }
   } catch (error) {
     console.error('Surah audio delivery failed:', error?.stack || error?.message || error);
@@ -358,7 +358,7 @@ export async function islamicMessage(sock, m, text) {
         await sock.sendMessage(jid, { text: 'لم أجد قارئًا بهذا الاسم. جرّب اسمًا آخر أو اختر من القائمة.' }, { quoted: m });
         return true;
       }
-      await sock.sendMessage(jid, { text: '🎙️ القراء المطابقون:\\n' + matches.map(item => '• ' + item.name).join('\\n') + '\\n\\nأرسل اسم القارئ للاختيار.' }, { quoted: m });
+      await sock.sendMessage(jid, { text: '🎙️ القراء المطابقون:\n' + matches.map(item => '• ' + item.name).join('\n') + '\n\nأرسل اسم القارئ للاختيار.' }, { quoted: m });
       return true;
     }
     const wanted = normalizeArabicName(trimmed);
