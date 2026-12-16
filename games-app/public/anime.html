@@ -123,7 +123,9 @@ document.getElementById('addEpisode').onclick=async()=>{
    const qualities={};
    for(const quality of ['240p','360p','480p','720p','1080p']){
     const file=document.getElementById('episode'+key+quality).files[0];
-    const qualityUrl=document.getElementById('episode'+key+quality+'Url').value.trim();\n    if(file)qualities[quality]=await uploadAnimeFile(file,'video');\n    else if(qualityUrl)qualities[quality]=qualityUrl;
+    const qualityUrl=document.getElementById('episode'+key+quality+'Url').value.trim();
+    if(file)qualities[quality]=await uploadAnimeFile(file,'video');
+    else if(qualityUrl)qualities[quality]=qualityUrl;
    }
    languages[name]={url:document.getElementById('episode'+key+'Url').value.trim(),qualities};
   }
