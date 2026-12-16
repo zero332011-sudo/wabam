@@ -192,8 +192,8 @@ async function toWhatsAppMp4(buffer) {
     await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [
       '-y', '-i', input, '-map', '0:v:0', '-map', '0:a?',
       '-vf', 'scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2',
-      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '30',
-      '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart',
+      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '30', '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac', '-b:a', '80k', '-movflags', '+faststart',
       output
     ], { timeout: 90_000, maxBuffer: 2 * 1024 * 1024 });
     const converted = await fs.readFile(output);
