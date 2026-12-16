@@ -1,5 +1,6 @@
 import { getDB, saveDB } from '../database/db.js';
 import { isDeveloper } from '../utils/permissions.js';
+import { canUseDeveloperTools } from '../utils/groupAdmin.js';
 import { searchWebFallback, isSearchAllowed } from './webSearchFallback.js';
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
@@ -136,7 +137,7 @@ export async function aiCommand(sock, m, text) {
     db.groups ||= {};
     db.groups[jid] ||= {};
     if (action === 'تشغيل' || action === 'تفعيل') {
-      if (!isDeveloper(sender)) {
+      if (!(await canUseDeveloperTools(sock, m, sender))) {
         await sock.sendMessage(jid, { text: '⛔ تشغيل وضع الذكاء الاصطناعي للمطور فقط؛ لتجنب استهلاك رصيد API دون إذن.' }, { quoted: m });
         return true;
       }
@@ -150,7 +151,7 @@ export async function aiCommand(sock, m, text) {
       return true;
     }
     if (action === 'إيقاف' || action === 'ايقاف' || action === 'تعطيل') {
-      if (!isDeveloper(sender)) {
+      if (!(await canUseDeveloperTools(sock, m, sender))) {
         await sock.sendMessage(jid, { text: '⛔ إيقاف وضع الذكاء الاصطناعي للمطور فقط.' }, { quoted: m });
         return true;
       }
