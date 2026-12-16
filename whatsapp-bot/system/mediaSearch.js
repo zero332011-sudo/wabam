@@ -275,7 +275,8 @@ export async function mediaSearchCommand(sock, m, text) {
         const attribution = '📎 ' + item.title.slice(0, 180) + (item.creator ? '\n👤 المنشئ: ' + item.creator.slice(0, 120) : '') + (item.license ? '\n⚖️ الترخيص: ' + item.license.toUpperCase() : '') + '\n📚 المصدر: ' + (()=>{try{return new URL(item.pageUrl).hostname.replace(/^www\\./,'')}catch{return 'مكتبة وسائط مفتوحة'}})() + '\n🪪 راجع اسم المصدر لمعرفة شروط الترخيص والإسناد.';
         if (kind === 'image') await sock.sendMessage(jid, { image: buffer, caption: attribution }, { quoted: m });
         else if (kind === 'audio') {
-          const audioBuffer = item.mime === 'audio/mpeg' ? buffer : await toWhatsAppMp3(buffer);\n          await sock.sendMessage(jid, { audio: audioBuffer, mimetype: 'audio/mpeg', ptt: false }, { quoted: m });
+          const audioBuffer = item.mime === 'audio/mpeg' ? buffer : await toWhatsAppMp3(buffer);
+          await sock.sendMessage(jid, { audio: audioBuffer, mimetype: 'audio/mpeg', ptt: false }, { quoted: m });
           await sock.sendMessage(jid, { text: attribution }, { quoted: m });
         } else {
           const videoBuffer = item.mime === 'video/mp4' ? buffer : await toWhatsAppMp4(buffer);
