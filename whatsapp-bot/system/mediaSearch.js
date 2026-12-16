@@ -253,7 +253,7 @@ export async function mediaSearchCommand(sock, m, text) {
     for (const item of results.slice(0, 5)) {
       try {
         const buffer = await downloadMedia(item, kind);
-        const attribution = '📎 ' + item.title.slice(0, 180) + (item.creator ? '\n👤 المنشئ: ' + item.creator.slice(0, 120) : '') + (item.license ? '\n⚖️ الترخيص: ' + item.license.toUpperCase() : '') + '\n🔗 المصدر: ' + item.pageUrl + '\n🪪 راجع صفحة المصدر لمعرفة شروط الترخيص والإسناد.';
+        const attribution = '📎 ' + item.title.slice(0, 180) + (item.creator ? '\n👤 المنشئ: ' + item.creator.slice(0, 120) : '') + (item.license ? '\n⚖️ الترخيص: ' + item.license.toUpperCase() : '') + '\n📚 المصدر: ' + (()=>{try{return new URL(item.pageUrl).hostname.replace(/^www\\./,'')}catch{return 'مكتبة وسائط مفتوحة'}})() + '\n🪪 راجع اسم المصدر لمعرفة شروط الترخيص والإسناد.';
         if (kind === 'image') await sock.sendMessage(jid, { image: buffer, caption: attribution }, { quoted: m });
         else if (kind === 'audio') {
           await sock.sendMessage(jid, { audio: buffer, mimetype: item.mime || 'audio/mpeg', ptt: false }, { quoted: m });
