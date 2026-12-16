@@ -173,7 +173,7 @@ export async function islamicMessage(sock, m, text) {
     senderCandidates.find(id => dbAtStart.users?.[id]?.islamicPackage?.active) ||
     pendingInvite?.[0] || senderCandidates[0] || jid;
   const trimmed = String(text || '').trim();
-  const numericText = normalizeDigits(trimmed === 'كامل' || trimmed === 'كاملة' ? '0' : trimmed);
+  const numericText = normalizeDigits(trimmed === 'كامل' || trimmed === 'كاملة' ? '0' : trimmed === 'quran:mode:audio' ? '1' : trimmed === 'quran:mode:text' ? '2' : trimmed);
   const cmd = trimmed.split(/\s+/)[0];
   const packageRequired = ['.تفسير', '.حديث', '.احاديث', '.أحاديث', '.دعاء', '.ادعية', '.أدعية'];
   if (packageRequired.includes(cmd) && !getDB().users?.[sender]?.islamicPackage?.active) {
@@ -233,9 +233,13 @@ export async function islamicMessage(sock, m, text) {
   }
   if (cmd === '.قرآن' || cmd === '.قران' || cmd === '.المصحف') {
     saveSession(sender, { mode: 'quran-mode-select' });
-    await sock.sendMessage(jid, {
-      text: '📖 اختر طريقة المصحف:\n\n1 — 🎧 صوت: اختر السورة ثم الشيخ.\n2 — 📝 نص: اقرأ السورة أو آيات محددة.'
-    }, { quoted: m }); return true;
+    try {
+      const { sendButtons } = await import('baileys-buttons');
+      await sendButtons(sock,jid,{title:'القرآن الكريم',text:'اختر طريقة العرض:',footer:'🌀 WABAM',buttons:[{id:'quran:mode:audio',displayText:'🎧 صوت'},{id:'quran:mode:text',displayText:'📝 نص'}],ai:false});
+    } catch {
+      await sock.sendMessage(jid, { text: '📖 اختر طريقة المصحف:\n\n1 — 🎧 صوت: اختر السورة ثم الشيخ.\n2 — 📝 نص: اقرأ السورة أو آيات محددة.' }, { quoted: m });
+    }
+    return true;
   }
   if (trimmed === '.تفسير قرآن' || trimmed === '.تفسير قران') {
     saveSession(sender, { mode: 'tafsir-select' });
