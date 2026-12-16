@@ -139,6 +139,29 @@ function writeLibrary(value) {
   fs.renameSync(temp, libraryFile);
 }
 function entries(obj) { return Object.entries(obj || {}); }
+function getTelegramAnimeEntries() {
+  const library = readLibrary();
+  if (!Array.isArray(library.sections)) return entries(library);
+  const normalized = {};
+  const visit = (nodes, parents = []) => {
+    for (const section of nodes || []) {
+      const sectionName = String(section?.name || section?.title || 'قسم');
+      const fullPath = [...parents, sectionName].join(' / ');
+      for (const anime of section?.animes || section?.items || []) {
+        const name = String(anime?.name || anime?.title || '').trim();
+        if (!name) continue;
+        normalized[name] ||= { sections: {}, image: anime.image?.fileId ? anime.image : (anime.imageUrl ? { url: anime.imageUrl } : null) };
+        normalized[name].sections[fullPath] = {
+          episodes: Array.isArray(anime.episodes) ? anime.episodes : [],
+          image: anime.sectionImage?.fileId ? anime.sectionImage : null
+        };
+      }
+      visit(section?.children || section?.sections || [], [...parents, sectionName]);
+    }
+  };
+  visit(library.sections);
+  return entries(normalized);
+}
 function readWhatsAppDb() {
   const file = whatsappDbFile();
   if (!file) return null;
@@ -441,7 +464,7 @@ async function showLibrary(ctx) {
   await ctx.reply('🍥 مكتبة الأنمي\nاختر الأنمي:', { reply_markup: kb });
 }
 async function showAnime(ctx, animeIndex) {
-  const anime = entries(readLibrary())[animeIndex];
+  const anime = getTelegramAnimeEntries()[animeIndex];
   if (!anime) return ctx.reply('❌ الأنمي غير موجود.');
   const sections = entries(anime[1].sections);
   if (!sections.length) return ctx.reply('📁 لا توجد أقسام مضافة لهذا الأنمي.');
@@ -449,11 +472,11 @@ async function showAnime(ctx, animeIndex) {
   sections.forEach(([name], i) => kb.text('📁 ' + name, 'lib:s:' + animeIndex + ':' + i).row());
   kb.text('↩️ مكتبة الأنمي', 'library:home');
   const caption = frameMessage('🍥 ' + anime[0] + '\nاختر القسم:');
-  if (anime[1].image?.fileId) return ctx.replyWithPhoto(anime[1].image.fileId, { caption, reply_markup: kb });
+  if (anime[1].image?.fileId) return ctx.replyWithPhoto(anime[1].image.fileId, { caption, reply_markup: kb });\n  if (anime[1].image?.url) return ctx.replyWithPhoto(anime[1].image.url, { caption, reply_markup: kb });
   return ctx.reply(caption, { reply_markup: kb });
 }
 async function showSection(ctx, animeIndex, sectionIndex) {
-  const anime = entries(readLibrary())[animeIndex];
+  const anime = getTelegramAnimeEntries()[animeIndex];
   const section = anime && entries(anime[1].sections)[sectionIndex];
   if (!section) return ctx.reply('❌ القسم غير موجود.');
   const data = normalizeSection(section[1]);
@@ -462,11 +485,11 @@ async function showSection(ctx, animeIndex, sectionIndex) {
   data.episodes.forEach((episode, i) => kb.text('▶️ الحلقة ' + episode.number, 'lib:e:' + animeIndex + ':' + sectionIndex + ':' + i).row());
   kb.text('↩️ الأقسام', 'lib:a:' + animeIndex);
   const caption = frameMessage('📺 ' + anime[0] + ' — ' + section[0] + '\nاختر رقم الحلقة:');
-  if (data.image?.fileId) return ctx.replyWithPhoto(data.image.fileId, { caption, reply_markup: kb });
+  if (data.image?.fileId) return ctx.replyWithPhoto(data.image.fileId, { caption, reply_markup: kb });\n  if (data.image?.url) return ctx.replyWithPhoto(data.image.url, { caption, reply_markup: kb });
   return ctx.reply(caption, { reply_markup: kb });
 }
 async function sendEpisode(ctx, animeIndex, sectionIndex, episodeIndex) {
-  const anime = entries(readLibrary())[animeIndex];
+  const anime = getTelegramAnimeEntries()[animeIndex];
   const section = anime && entries(anime[1].sections)[sectionIndex];
   const data = section && normalizeSection(section[1]);
   const episode = data && data.episodes[episodeIndex];
@@ -530,7 +553,7 @@ async function publishEpisodeToChannels(ctx, anime, section, episode) {
 }
 
 function publishAnimePicker(prefix) {
-  const items = entries(readLibrary());
+  const items = getTelegramAnimeEntries();
   const kb = new InlineKeyboard();
   items.forEach(([name], i) => kb.text('🍥 ' + name, prefix + i).row());
   kb.text('↩️ إدارة الأنمي', 'admin:anime');
