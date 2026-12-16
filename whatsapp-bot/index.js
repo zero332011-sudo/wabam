@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import 'dotenv/config';
 import { messageHandler } from './handlers/messageHandler.js';
 import { config, ranks } from './config/settings.js';
+import { isDeveloper } from './utils/permissions.js';
 import { startPrayerSystem } from './system/prayer.js';
 import { startCommunityAwards } from './system/communityAwards.js';
 import { startBroadcastReceiver } from './system/broadcast.js';
@@ -476,8 +477,15 @@ async function startBot() {
           if (!picture) {
             try { picture = await sock.profilePictureUrl(newcomer, 'image'); } catch {}
           }
-          const lines = [
-            '🌀 WABAM',
+          const developerMember = isDeveloper(resolved) || isDeveloper(newcomer);
+          const lines = developerMember ? [
+            '🌀 SON Malek',
+            '👑 أهلًا بالمطور! نورت الجروب.',
+            '👤 العضو: @' + number,
+            '🛡️ الصلاحية: مطور معتمد',
+            '🤝 تم التعرف على حساب المطور تلقائيًا.'
+          ] : [
+            '🌀 SON Malek',
             '🎉 أهلًا وسهلًا بالعضو الجديد!',
             '👤 العضو: @' + number,
             registered ? '🏷️ اللقب: ' + nickname : '🏷️ اللقب: لم يتم التسجيل بعد',
