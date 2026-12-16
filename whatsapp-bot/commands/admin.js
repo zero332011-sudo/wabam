@@ -83,6 +83,19 @@ export async function adminCommand(sock,m,text) {
     const user = db.users[pending.target] ||= { jid: pending.target, nickname: 'عضو جديد', bank: 100, wallet: 0, hearts: 3, warnings: 0, xp: 0, xpMessageCount: 0 };
     user.rank = 50;
     saveDB(db);
+    try {
+      const directory = path.join(process.env.DATA_DIR || '.', 'shared');
+      await fs.mkdir(directory, { recursive: true });
+      const file = path.join(directory, 'developers.json');
+      let shared = { developers: [] };
+      try { shared = JSON.parse(await fs.readFile(file, 'utf8')); } catch {}
+      shared.developers = [...new Set([...(Array.isArray(shared.developers) ? shared.developers : []), ...pending.candidates, ...(pending.number ? [pending.number + '@s.whatsapp.net'] : [])])];
+      const temp = file + '.tmp';
+      await fs.writeFile(temp, JSON.stringify(shared), { mode: 0o600 });
+      await fs.rename(temp, file);
+    } catch (error) {
+      console.warn('Shared developer list update failed:', error?.message || error);
+    }
     await sock.sendMessage(jid,{text:'👑 تمت إضافة @'+pending.target.split('@')[0].split(':')[0]+' مطورًا برتبة الإمبراطور.\n🆔 تم حفظ معرف واتساب والرقم المتاحين.',mentions:[pending.target]},{quoted:m});
     return true;
   }
