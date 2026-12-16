@@ -101,7 +101,12 @@ const reciters = [
   { id: 'ar.saoodshuraym', name: 'سعود الشريم', aliases: ['الشريم', 'سعود الشريم'] },
   { id: 'ar.husary', name: 'محمود خليل الحصري', aliases: ['الحصري', 'محمود خليل الحصري'] },
   { id: 'ar.minshawi', name: 'محمد صديق المنشاوي', aliases: ['المنشاوي', 'محمد صديق المنشاوي'] },
-  { id: 'ar.ahmedajamy', name: 'أحمد العجمي', aliases: ['العجمي', 'احمد العجمي'] }
+  { id: 'ar.ahmedajamy', name: 'أحمد العجمي', aliases: ['العجمي', 'احمد العجمي'] },
+  { id: 'ar.hudhaify', name: 'علي الحذيفي', aliases: ['الحذيفي', 'علي الحذيفي'] },
+  { id: 'ar.abdullahbasfar', name: 'عبدالله بصفر', aliases: ['بصفر', 'عبدالله بصفر'] },
+  { id: 'ar.ibrahimakhbar', name: 'إبراهيم الأخضر', aliases: ['الاخضر', 'إبراهيم الأخضر'] },
+  { id: 'ar.muhammadayyoub', name: 'محمد أيوب', aliases: ['محمد ايوب', 'أيوب'] },
+  { id: 'ar.muhammadjibreel', name: 'محمد جبريل', aliases: ['جبريل', 'محمد جبريل'] }
 ];
 async function sendReciterPicker(sock, jid, quoted) {
   const rows = reciters.map((item,index)=>({id:'quran:reciter:'+item.id,title:item.name.slice(0,24),description:'الشيخ رقم '+(index+1)}));
@@ -221,7 +226,9 @@ export async function islamicMessage(sock, m, text) {
       await sock.sendMessage(jid, { text: '🎧 لإرسال التلاوة اكتب اسم السورة بعد الأمر. مثال: .سوره الفاتحة' }, { quoted: m });
       return true;
     }
-    saveSession(sender, { mode: 'quran-audio-reciter', surah: surahs.findIndex(([name]) => normalizeArabicName(name) === normalizeArabicName(surahName)) + 1 });
+    const surahNumber = surahs.findIndex(([name]) => normalizeArabicName(name) === normalizeArabicName(surahName)) + 1;
+    if (surahNumber < 1) { await sock.sendMessage(jid, { text: '⚠️ لم أتعرف على اسم السورة. اكتب الاسم الصحيح مثل: الفاتحة.' }, { quoted: m }); return true; }
+    saveSession(sender, { mode: 'quran-audio-reciter', surah: surahNumber });
     return sendReciterPicker(sock, jid, m);
   }
   if (cmd === '.قرآن' || cmd === '.قران' || cmd === '.المصحف') {
