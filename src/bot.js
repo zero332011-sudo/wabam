@@ -437,7 +437,7 @@ const animeAdminKeyboard = () => new InlineKeyboard()
   .text('🗑️ حذف أنمي', 'anime:delete').row()
   .text('↩️ القائمة الرئيسية', 'home');
 function animePicker(prefix) {
-  const anime = entries(readLibrary());
+  const anime = getTelegramAnimeEntries();
   const kb = new InlineKeyboard();
   anime.forEach(([name], i) => kb.text('🍥 ' + name, prefix + i).row());
   kb.text('↩️ إدارة الأنمي', 'admin:anime');
@@ -457,11 +457,12 @@ async function showAdmin(ctx) {
   await ctx.reply('🛠️ لوحة الإدارة — اختر القسم المطلوب:', { reply_markup: adminKeyboard() });
 }
 async function showLibrary(ctx) {
-  const anime = entries(readLibrary());
+  const anime = getTelegramAnimeEntries();
   if (!anime.length) return ctx.reply('🍥 مكتبة الأنمي فارغة حاليًا.');
   const kb = new InlineKeyboard();
   anime.forEach(([name], i) => kb.text('🍥 ' + name, 'lib:a:' + i).row());
-  kb.text('↩️ الرئيسية', 'home');
+  kb.text('↩️ الرئيسية', 'home').row();
+  kb.url('🌐 موقع مكتبة الأنمي', 'https://son.fadehost.app/anime.html');
   await ctx.reply('🍥 مكتبة الأنمي\nاختر الأنمي:', { reply_markup: kb });
 }
 async function showAnime(ctx, animeIndex) {
