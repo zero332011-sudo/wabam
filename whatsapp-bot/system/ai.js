@@ -72,6 +72,7 @@ async function askGemini(prompt, useSearch = false) {
 
 function stripSearchLinks(value) {
   return String(value || '')
+    .replace(/\[([^\]]+)\]\(https?:\/\/[^)]+\)/gi, '$1')
     .replace(/https?:\/\/[^\s)\]}>]+/gi, '')
     .replace(/\bwww\.[^\s)\]}>]+/gi, '')
     .replace(/[ \t]{2,}/g, ' ')
