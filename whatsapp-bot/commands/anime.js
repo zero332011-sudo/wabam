@@ -3,6 +3,7 @@ import path from 'node:path';
 import { downloadMediaMessage } from '@whiskeysockets/baileys';
 import { getDB, saveDB } from '../database/db.js';
 import { isDeveloper } from '../utils/permissions.js';
+import { canUseDeveloperTools } from '../utils/groupAdmin.js';
 
 const mediaDir = path.resolve(process.env.MEDIA_DIR || path.join(process.env.DATA_DIR || '.', 'anime', 'media'));
 const sharedDataRoot = process.env.WABAM_DATA_DIR || process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
@@ -164,7 +165,7 @@ export async function animeCommand(sock, m, text) {
     return true;
   }
   if (!['.اضافه', '.حذف'].includes(cmd)) return false;
-  if (!isDeveloper(sender)) {
+  if (!(await canUseDeveloperTools(sock, m, sender))) {
     await sock.sendMessage(jid, { text: '⛔ إدارة مكتبة الأنمي للمطورين فقط.' });
     return true;
   }
