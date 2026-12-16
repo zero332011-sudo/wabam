@@ -352,7 +352,8 @@ export async function islamicMessage(sock, m, text) {
       return true;
     }
     const searchText = trimmed.replace(/^بحث\s+قارئ\s*/u, '').trim();
-    if (trimmed === 'quran:reciter:next' || trimmed === 'quran:reciter:previous') {\n      const nextPage = Math.max(0, Number(activeQuranSession.page || 0) + (trimmed.endsWith(':next') ? 1 : -1));\n      return sendReciterPicker(sock, jid, m, sender, nextPage);\n    }\n    if (trimmed.startsWith('بحث قارئ ')) {
+    if (trimmed === 'quran:reciter:next' || trimmed === 'quran:reciter:previous') {
+      const nextPage = Math.max(0, Number(activeQuranSession.page || 0) + (trimmed.endsWith(':next') ? 1 : -1));\n      return sendReciterPicker(sock, jid, m, sender, nextPage);\n    }\n    if (trimmed.startsWith('بحث قارئ ')) {
       const matches = reciters.filter(item => normalizeArabicName(item.name).includes(normalizeArabicName(searchText)) || item.aliases.some(alias => normalizeArabicName(alias).includes(normalizeArabicName(searchText))));
       if (!matches.length) {
         await sock.sendMessage(jid, { text: 'لم أجد قارئًا بهذا الاسم. جرّب اسمًا آخر أو اختر من القائمة.' }, { quoted: m });
