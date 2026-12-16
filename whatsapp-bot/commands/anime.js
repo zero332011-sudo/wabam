@@ -30,7 +30,7 @@ const getTargetLibrary = () => {
       for (const anime of section?.animes || section?.items || []) {
         const name = String(anime?.name || anime?.title || '').trim();
         if (!name) continue;
-        normalized[name] ||= { sections: {} };
+        normalized[name] ||= { sections: {}, imageUrl: String(anime.imageUrl || '') };
         normalized[name].sections[sectionName] = {
           episodes: Array.isArray(anime.episodes) ? anime.episodes : [],
           imageUrl: String(anime.imageUrl || '')
@@ -274,7 +274,7 @@ export async function animeMessage(sock, m, text) {
       ' ═══════════════════════'
     ].join('\n');
     const sectionData = selected[1];
-    if (!Array.isArray(sectionData) && sectionData?.image?.fileId) await sendLibraryCover(sock, jid, sectionData.image, caption);
+    if (!Array.isArray(sectionData) && (sectionData?.image?.fileId || sectionData?.imageUrl)) await sendLibraryCover(sock, jid, sectionData.image || { imageUrl: sectionData.imageUrl }, caption);
     else await sock.sendMessage(jid, { text: caption });
     return true;
   }
