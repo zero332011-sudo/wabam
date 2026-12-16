@@ -17,7 +17,7 @@ export async function economyCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '💸 اعمل منشن حقيقي للمستلم، ثم اكتب: .تحويل 40 @الشخص' }, { quoted: m });
       return true;
     }
-    let recipientJid = mentioned;
+    const originalRecipientJid = mentioned;\n    let recipientJid = mentioned;
     if (recipientJid.endsWith('@lid')) {
       try { recipientJid = await sock.signalRepository?.lidMapping?.getPNForLID?.(recipientJid) || recipientJid; } catch {}
     }
@@ -32,7 +32,7 @@ export async function economyCommand(sock, m, text) {
       ) || value;
     };
     const senderKey = findCanonical(sender);
-    const targetKey = findCanonical(recipientJid);
+    const targetKey = db.users?.[originalRecipientJid] ? originalRecipientJid : findCanonical(recipientJid);
     const amountText = text.replace(/@\d+/g, ' ');
     const amountMatch = amountText.match(/(?:^|\s)(\d{1,12})(?=\s|$)/) || amountText.match(/-(\d{1,12})/);
     const amount = Number(amountMatch?.[1]);
