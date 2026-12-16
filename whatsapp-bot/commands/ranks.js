@@ -261,7 +261,10 @@ export async function rankCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '⛔ صلاحية الترقية للرتب العليا والمطورين فقط.' });
       return true;
     }
-    const target = getTargetJid(m);
+    let target = getTargetJid(m);
+    if (String(target || '').endsWith('@lid')) {
+      try { target = await sock.signalRepository?.lidMapping?.getPNForLID?.(target) || target; } catch {}
+    }
     const normalizeDigits = value => String(value || '').replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
     const commandPrefix = cmd === '.لقبه' ? '.لقبه' : '.ترقيه';
     const rankToken = trimmed.slice(commandPrefix.length).trim().replace(/^[-–]\s*/, '').split(/\s+/).find(token => /^\d{1,2}$/.test(normalizeDigits(token)));
