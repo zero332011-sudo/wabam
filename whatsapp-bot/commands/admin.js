@@ -53,7 +53,7 @@ export async function adminCommand(sock,m,text) {
         const metadata = await sock.groupMetadata(jid);
         await sock.sendMessage(jid,{text:'📝 الوصف الحالي للجروب:\n\n' + (metadata.desc || metadata.description || 'لا يوجد وصف حالي.') + '\n\nلتغييره اكتب:\n.تعديل الوصف الوصف الجديد'});
       } else {
-        await sock.groupUpdateDescription(jid, nextDescription.slice(0, 2048));
+        await sock.groupUpdateDescription(jid, nextDescription.slice(0, 512));
         await sock.sendMessage(jid,{text:'✅ تم تحديث وصف الجروب.'});
       }
     } catch(error) {
