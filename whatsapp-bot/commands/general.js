@@ -36,11 +36,11 @@ const menuFrame = (title, subtitle, sections, botName = 'SON Malek') => [
     ...(index < sections.length - 1 ? [''] : [])
   ]),
   '',
-  '— WABAM —'
+  '— SON Malek —'
 ].filter(Boolean).join('\n');
 
 const commandHub = botName => menuFrame('القائمة الرئيسية', 'القوائم المتاحة', [
-  { icon: '📋', title: 'قوائم WABAM', lines: ['📋 .رئيسيه — القائمة الرئيسية وأوامر الأعضاء', '🛡️ .اداره — إدارة المجموعة', '🍥 .انمي — قائمة الأنمي والحلقات', '🎮 .الألعاب — قائمة الألعاب', '🌐 .رابط الموقع — فتح موقع SON Malek', '🏦 .بنك — البنك والمحفظة'] }
+  { icon: '📋', title: 'قوائم SON Malek', lines: ['📋 .رئيسيه — القائمة الرئيسية وأوامر الأعضاء', '🛡️ .اداره — إدارة المجموعة', '🍥 .انمي — قائمة الأنمي والحلقات', '🎮 .الألعاب — قائمة الألعاب', '🌐 .رابط الموقع — فتح موقع SON Malek', '🏦 .بنك — البنك والمحفظة'] }
 ], botName);
 
 const mainMenu = (botName, privateChat = false) => menuFrame('القائمة الرئيسية', 'أوامر الأعضاء', [
@@ -50,7 +50,7 @@ const mainMenu = (botName, privateChat = false) => menuFrame('القائمة ا�
   { icon: '💍', title: 'الترفيه والتواصل', lines: ['💍 .زواج — قرعة زواج ترفيهية', '💔 .طلاق — قرعة طلاق ترفيهية'] },
   { icon: '📈', title: 'التفاعل والإنجازات', lines: ['⭐ .نقاطي — نقاط خبرتك ورسائلك', '🏆 .متصدرين — أفضل 10 أعضاء نشاطًا', '🎖️ .انجازاتي — ملخص إنجازاتك', '👑 .رتب — عرض الرتب الخمسين', '⬆️ .ترقيه — ترقية عضو حسب الصلاحية', '🎁 .مكافأة — استلام 20 ج يوميًا'] },
   { icon: '🤖', title: 'الذكاء الاصطناعي والبحث', lines: ['🤖 .ذكاء — عرض حالة الذكاء الاصطناعي', '🟢 .ذكاء تشغيل | 🔴 .ذكاء إيقاف — التحكم للمطور أو مشرف الجروب', '🔎 .بحث سؤالك — إجابة نصية مع المصادر، ويعمل ببحث بديل عند تعطل Gemini'] },
-  { icon: '📜', title: 'قوانين المجموعة', lines: ['📜 .القوانين — عرض القوانين، والتعديل للمطور بصيغة .القوانين قانون 1 | قانون 2'] },
+  { icon: '📜', title: 'قوانين المجموعة', lines: ['📜 .القوانين — عرض القوانين، والتعديل للمطور أو مشرف الجروب بصيغة .القوانين قانون 1 | قانون 2'] },
   ...(privateChat ? [{ icon: '📩', title: 'خدمات الخاص', lines: ['🛠️ .تنصيب — طلب ربط رقم واتساب جديد'] }] : [])
 ], botName);
 
@@ -171,7 +171,7 @@ export async function generalCommand(sock, m, text) {
 
   if (cmd === '.حاله') {
     await sendProfile(sock, m, getTargetJid(m) || (jid.endsWith('@g.us') ? m.key.participant || sender : sender));
-    await sock.sendMessage(jid, { text: '🟢 WABAM يعمل\n⏱️ مدة التشغيل: ' + Math.floor(process.uptime()) + ' ثانية' }, { quoted: m });
+    await sock.sendMessage(jid, { text: '🟢 SON Malek يعمل\n⏱️ مدة التشغيل: ' + Math.floor(process.uptime()) + ' ثانية' }, { quoted: m });
     return true;
   }
   if (await mediaSearchCommand(sock, m, text)) return true;
@@ -296,13 +296,13 @@ export async function generalCommand(sock, m, text) {
       if (savedUser) {
         lines.push(
           '━━━━━━━━━━━━━━',
-          '🌀 بطاقة WABAM',
+          '🌀 بطاقة SON Malek',
           '🏷️ اللقب: ' + (savedUser.nickname || 'عضو'),
           '👑 الرتبة: ' + (developer ? 'المطور 👑' : (ranks[Number(savedUser.rank)] || 'غير محددة')),
           '⭐ نقاط الخبرة: ' + Number(savedUser.xp || 0)
         );
       } else {
-        lines.push('ℹ️ لا توجد بطاقة عضوية محفوظة لهذا الرقم في WABAM.');
+        lines.push('ℹ️ لا توجد بطاقة عضوية محفوظة لهذا الرقم في SON Malek.');
       }
 
       const response = lines.join('\n');
