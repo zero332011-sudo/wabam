@@ -425,7 +425,7 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/api/auth/developer' && req.method === 'POST') {
     try {
-      const body = await readBody(req, 4_000);
+      const body = await readBody(req, 256_000);
       const password = typeof body.password === 'string' ? body.password : '';
       const configuredPassword = String(process.env.DEV_LOGIN_PASSWORD || '').trim();
       const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
