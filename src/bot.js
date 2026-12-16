@@ -402,7 +402,8 @@ async function showSubscriptionGate(ctx, result) {
 }
 const mainKeyboard = (isOwner = false) => {
   const kb = new InlineKeyboard().text('🍥 الأنمي', 'library:home');
-  kb.row().text('🎮 الألعاب', 'games:home');\n  kb.row().url('🌐 موقع SON Malek', 'https://son.fadehost.app');
+  kb.row().text('🎮 الألعاب', 'games:home');
+  kb.row().url('🌐 موقع SON Malek', 'https://son.fadehost.app');
   if (isOwner) kb.row().text('📱 إدارة واتساب', 'admin:whatsapp');
   return kb;
 };
@@ -472,7 +473,8 @@ async function showAnime(ctx, animeIndex) {
   sections.forEach(([name], i) => kb.text('📁 ' + name, 'lib:s:' + animeIndex + ':' + i).row());
   kb.text('↩️ مكتبة الأنمي', 'library:home');
   const caption = frameMessage('🍥 ' + anime[0] + '\nاختر القسم:');
-  if (anime[1].image?.fileId) return ctx.replyWithPhoto(anime[1].image.fileId, { caption, reply_markup: kb });\n  if (anime[1].image?.url) return ctx.replyWithPhoto(anime[1].image.url, { caption, reply_markup: kb });
+  if (anime[1].image?.fileId) return ctx.replyWithPhoto(anime[1].image.fileId, { caption, reply_markup: kb });
+  if (anime[1].image?.url) return ctx.replyWithPhoto(anime[1].image.url, { caption, reply_markup: kb });
   return ctx.reply(caption, { reply_markup: kb });
 }
 async function showSection(ctx, animeIndex, sectionIndex) {
@@ -485,7 +487,8 @@ async function showSection(ctx, animeIndex, sectionIndex) {
   data.episodes.forEach((episode, i) => kb.text('▶️ الحلقة ' + episode.number, 'lib:e:' + animeIndex + ':' + sectionIndex + ':' + i).row());
   kb.text('↩️ الأقسام', 'lib:a:' + animeIndex);
   const caption = frameMessage('📺 ' + anime[0] + ' — ' + section[0] + '\nاختر رقم الحلقة:');
-  if (data.image?.fileId) return ctx.replyWithPhoto(data.image.fileId, { caption, reply_markup: kb });\n  if (data.image?.url) return ctx.replyWithPhoto(data.image.url, { caption, reply_markup: kb });
+  if (data.image?.fileId) return ctx.replyWithPhoto(data.image.fileId, { caption, reply_markup: kb });
+  if (data.image?.url) return ctx.replyWithPhoto(data.image.url, { caption, reply_markup: kb });
   return ctx.reply(caption, { reply_markup: kb });
 }
 async function sendEpisode(ctx, animeIndex, sectionIndex, episodeIndex) {
