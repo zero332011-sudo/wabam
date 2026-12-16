@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101522"><title>SON | محاكاة البوت</title>
+<style>
+:root{font-family:system-ui;color:#f4f7fb;background:#0d1422;--accent:#5bd6a2;--bot:#24344b;--user:#285c50;--radius:12px}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at top,#26385b,#0d1422 55%);color:#f4f7fb}
+main{width:min(900px,100%);margin:auto;padding:14px}.top{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;padding:12px 14px;background:#182438;border:1px solid #394d6b;border-radius:18px}
+h1{font-size:20px;margin:0}.muted{color:#b7c4d8;font-size:13px;line-height:1.7}
+button,input{font:inherit}button{border:1px solid #465b7a;border-radius:var(--radius);background:#263852;color:#fff;padding:9px 12px;cursor:pointer}button.active,.primary{background:var(--accent);color:#062319;border-color:transparent;font-weight:800}
+.tabs,.actions,.commands{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.panel{background:#172337;border:1px solid #394d6b;border-radius:18px;padding:14px;margin-top:12px}
+.chat{height:min(52vh,480px);min-height:300px;overflow:auto;background:#0c1725;border:1px solid #344861;border-radius:16px;padding:12px;display:flex;flex-direction:column;gap:9px}
+.msg{max-width:88%;padding:10px 12px;border-radius:14px;white-space:pre-wrap;line-height:1.65;font-size:14px}.bot{background:var(--bot);align-self:flex-start;border-top-right-radius:4px}.user{background:var(--user);align-self:flex-end;border-top-left-radius:4px}
+.composer{display:flex;gap:8px;margin-top:10px}.composer input{min-width:0;flex:1;background:#0c1725;color:#fff;border:1px solid #465b7a;border-radius:12px;padding:11px}
+.command{font-size:13px}.hidden{display:none!important}.settings{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}.settings label{display:grid;gap:5px;color:#c4d0e2;font-size:13px}.settings input{width:100%;min-height:38px;background:#0c1725;color:white;border:1px solid #465b7a;border-radius:10px;padding:6px}
+@media(max-width:520px){main{padding:9px}.settings{grid-template-columns:1fr}.chat{height:48vh}.msg{max-width:95%}}
+</style></head>
+<body><main>
+<header class="top"><div><h1>🌀 SON — البوت</h1><div class="muted" id="subtitle">محاكاة واجهة واتساب وتليجرام داخل الموقع</div></div><div class="actions"><button onclick="location.href='index.html'">الرئيسية</button><button id="language">English</button></div></header>
+<div class="tabs"><button class="active" id="waTab">واتساب</button><button id="tgTab">تليجرام</button></div>
+<section class="panel">
+<div class="actions" id="waModes"><button class="active" id="privateMode">خاص</button><button id="groupMode">جروب</button></div>
+<div class="chat" id="chat" aria-live="polite"></div>
+<div class="composer"><input id="message" placeholder="اكتب أمرًا مثل .رئيسيه"><button class="primary" id="send">إرسال</button></div>
+<div class="muted">هذه محاكاة تفاعلية لعرض الأوامر والردود داخل الموقع، وليست اتصالًا مباشرًا بحساب واتساب أو تليجرام.</div>
+</section>
+<section class="panel"><h2 style="font-size:17px;margin-top:0">أوامر البوت</h2><div id="commands" class="commands"></div></section>
+<section class="panel hidden" id="developerTools"><h2 style="font-size:17px;margin-top:0">🎨 تعديل شكل البوت — المطور</h2><div class="settings">
+<label>اسم البوت<input id="botName" maxlength="32" value="SON Bot"></label>
+<label>لون الأزرار<input id="accent" type="color" value="#5bd6a2"></label>
+<label>لون رسائل البوت<input id="botBubble" type="color" value="#24344b"></label>
+<label>لون رسائلك<input id="userBubble" type="color" value="#285c50"></label>
+<label>استدارة الأزرار<input id="buttonRadius" type="range" min="6" max="24" value="12"></label>
+</div><button class="primary" id="saveTheme" style="margin-top:12px">حفظ شكل البوت</button><p id="themeStatus" class="muted"></p></section>
+</main>
+<script>
+(()=>{const $=id=>document.getElementById(id);let mode='whatsapp',chatMode='private',english=false,isDeveloper=false;
+const commandSets={
+ whatsapp:['.رئيسيه','.اداره','.انمي','.الألعاب','.قرآن','.سوره الفاتحة','.صوت nature sounds','.فديو space documentary','.بحث كواكب المجموعة الشمسية','.رتب','.متجر','.تحويل 40 @عضو'],
+ telegram:['/start','/help','.رئيسيه','.اداره','.انمي','.الألعاب','.قرآن','.صلاه','.توقيت','.رتب','.متجر','.بحث الذكاء الاصطناعي']
+};
+function addMessage(text,who='bot'){const node=document.createElement('div');node.className='msg '+who;node.textContent=text;$('chat').append(node);$('chat').scrollTop=$('chat').scrollHeight;}
+function responseFor(command){const c=command.trim().split(/\s+/)[0];const replies={
+ '.رئيسيه':'🌀 SON | القائمة الرئيسية\n👤 الملف الشخصي\n📖 القرآن الكريم\n🍥 الأنمي\n🎮 الألعاب\n🔎 البحث',
+ '.اداره':'🛡️ إدارة المجموعة\nكتم • فك كتم • طرد • منشن • رابط • تحقق',
+ '.انمي':'🍥 مكتبة الأنمي\nاختر القسم ثم الأنمي ثم الحلقة.',
+ '.الألعاب':'🎮 الألعاب\n1. إنشاء غرفة\n2. اللعب المحلي',
+ '.قرآن':'📖 اختر: 🎧 صوت أو 📝 نص.',
+ '.سوره':'🎙️ اختر السورة ثم القارئ من القائمة.',
+ '.صوت':'🎧 جارٍ البحث عن ملف صوتي مناسب.',
+ '.فديو':'🎬 جارٍ البحث عن فيديو مناسب.',
+ '.بحث':'🔎 نتائج البحث تظهر كنص واضح بدون روابط مباشرة.',
+ '.رتب':'👑 قائمة الرتب من الإمبراطور حتى الرتبة الأولى.',
+ '.متجر':'🛒 المتجر\n🏰 قصر • ✈️ طائرة • 🏡 فيلا • 💍 خاتم • 💎 ماسة',
+ '.تحويل':'💸 اكتب المبلغ مع منشن حقيقي للمستلم.'
+};if(c==='/start'||c==='/help')return 'مرحبًا بك في SON Bot. اختر أمرًا من أزرار الأوامر.';return replies[c]||'تم استلام الأمر: '+command+'\nهذه استجابة تجريبية في محاكاة SON.';}
+function renderCommands(){const box=$('commands');box.replaceChildren();(commandSets[mode]||[]).forEach(command=>{const b=document.createElement('button');b.className='command';b.textContent=command;b.onclick=()=>sendCommand(command);box.append(b);});}
+function sendCommand(command){addMessage(command,'user');addMessage(responseFor(command),'bot');}
+function setMode(next){mode=next;$('waTab').classList.toggle('active',next==='whatsapp');$('tgTab').classList.toggle('active',next==='telegram');$('waModes').classList.toggle('hidden',next!=='whatsapp');$('subtitle').textContent=next==='whatsapp'?'محاكاة واتساب: اختر الخاص أو الجروب':'محاكاة تليجرام: جميع الأوامر في أزرار';$('message').placeholder=next==='whatsapp'?'اكتب أمر واتساب':'اكتب أمر تليجرام';renderCommands();$('chat').replaceChildren();addMessage(next==='whatsapp'?'أهلًا بك في محاكاة WABAM على واتساب.':'أهلًا بك في محاكاة SON على تليجرام.');}
+$('waTab').onclick=()=>setMode('whatsapp');$('tgTab').onclick=()=>setMode('telegram');
+$('privateMode').onclick=()=>{chatMode='private';$('privateMode').classList.add('active');$('groupMode').classList.remove('active');$('chat').replaceChildren();addMessage('محادثة خاصة مع SON Bot.');};
+$('groupMode').onclick=()=>{chatMode='group';$('groupMode').classList.add('active');$('privateMode').classList.remove('active');$('chat').replaceChildren();addMessage('محاكاة جروب واتساب — SON Group.');};
+$('send').onclick=()=>{const value=$('message').value.trim();if(!value)return;sendCommand(value);$('message').value='';};$('message').addEventListener('keydown',e=>{if(e.key==='Enter')$('send').click();});
+$('language').onclick=()=>{english=!english;document.documentElement.lang=english?'en':'ar';document.documentElement.dir=english?'ltr':'rtl';$('language').textContent=english?'العربية':'English';$('subtitle').textContent=english?'Interactive WhatsApp and Telegram bot preview':'محاكاة واجهة واتساب وتليجرام داخل الموقع';};
+function applyTheme(t){if(!t)return;document.documentElement.style.setProperty('--accent',t.accent||'#5bd6a2');document.documentElement.style.setProperty('--bot',t.botBubble||'#24344b');document.documentElement.style.setProperty('--user',t.userBubble||'#285c50');document.documentElement.style.setProperty('--radius',(t.buttonRadius||12)+'px');$('botName').value=t.botName||'SON Bot';$('accent').value=t.accent||'#5bd6a2';$('botBubble').value=t.botBubble||'#24344b';$('userBubble').value=t.userBubble||'#285c50';$('buttonRadius').value=t.buttonRadius||12;}
+fetch('/api/bot/theme').then(r=>r.json()).then(d=>applyTheme(d.theme)).catch(()=>{});
+fetch('/api/auth/me',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(d=>{isDeveloper=d?.user?.role==='developer';$('developerTools').classList.toggle('hidden',!isDeveloper);}).catch(()=>{});
+$('saveTheme').onclick=async()=>{if(!isDeveloper)return;const theme={botName:$('botName').value,accent:$('accent').value,botBubble:$('botBubble').value,userBubble:$('userBubble').value,buttonRadius:Number($('buttonRadius').value)};$('themeStatus').textContent='جارٍ الحفظ...';try{const r=await fetch('/api/bot/theme',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(theme)}),d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'تعذر الحفظ');applyTheme(d.theme);$('themeStatus').textContent='تم حفظ شكل البوت للموقع.';}catch(e){$('themeStatus').textContent=e.message;}};
+setMode('whatsapp');
+})();
+</script></body></html>
