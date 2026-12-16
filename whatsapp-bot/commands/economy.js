@@ -12,40 +12,54 @@ export async function economyCommand(sock, m, text) {
     return true;
   }
   if (cmd === '.تحويل' || text.trim().startsWith('.تحويل مبلغ-')) {
-    let mentionedTarget = getMentioned(m)[0];
-    if (String(mentionedTarget || '').endsWith('@lid')) {
-      try { mentionedTarget = await sock.signalRepository?.lidMapping?.getPNForLID?.(mentionedTarget) || mentionedTarget; } catch {}
-    }
-    const digits = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
-    const db = getDB();
-    const senderKey = db.users[sender] ? sender :
-      (Object.keys(db.users || {}).find(id => /@(s\.whatsapp\.net|c\.us)$/i.test(id) && digits(id) && digits(id) === digits(sender)) || sender);
-    const target = mentionedTarget ? (db.users[mentionedTarget] ? mentionedTarget : (Object.keys(db.users || {}).find(id => /@(s\.whatsapp\.net|c\.us)$/i.test(id) && digits(id) && digits(id) === digits(mentionedTarget)) || mentionedTarget)) : null;
-    const amountMatch = text.match(/(?:^|\s)(\d{1,12})(?=\s|$)/) || text.match(/-(\d{1,12})/);
-    const amount = Number(amountMatch?.[1]);
-    if (!target || !Number.isSafeInteger(amount) || amount <= 0) {
-      await sock.sendMessage(jid, { text: '💸 الاستخدام: .تحويل مبلغ-@شخص (اكتب المبلغ مع المنشن).' });
+    const mentioned = getMentioned(m)[0];
+    if (!mentioned) {
+      await sock.sendMessage(jid, { text: '💸 اعمل منشن حقيقي للمستلم، ثم اكتب: .تحويل 40 @الشخص' }, { quoted: m });
       return true;
     }
-    if (target === sender || (digits(target) && digits(target) === digits(sender))) {
-      await sock.sendMessage(jid, { text: '⛔ لا يمكنك تحويل الأموال لنفسك.' });
+    let recipientJid = mentioned;
+    if (recipientJid.endsWith('@lid')) {
+      try { recipientJid = await sock.signalRepository?.lidMapping?.getPNForLID?.(recipientJid) || recipientJid; } catch {}
+    }
+    const digits = value => String(value || '').split('@')[0].split(':')[0].replace(/\\D/g, '');
+    const db = getDB();
+    const findCanonical = value => {
+      if (db.users?.[value]) return value;
+      const number = digits(value);
+      if (!number) return value;
+      return Object.keys(db.users || {}).find(id =>
+        /@(s\\.whatsapp\\.net|c\\.us)$/i.test(id) && digits(id) === number
+      ) || value;
+    };
+    const senderKey = findCanonical(sender);
+    const targetKey = findCanonical(recipientJid);
+    const amountText = text.replace(/@\\d+/g, ' ');
+    const amountMatch = amountText.match(/(?:^|\\s)(\\d{1,12})(?=\\s|$)/) || amountText.match(/-(\\d{1,12})/);
+    const amount = Number(amountMatch?.[1]);
+    if (!Number.isSafeInteger(amount) || amount <= 0) {
+      await sock.sendMessage(jid, { text: '⚠️ اكتب مبلغًا صحيحًا. مثال: .تحويل 40 @الشخص' }, { quoted: m });
+      return true;
+    }
+    if (targetKey === senderKey || (digits(targetKey) && digits(targetKey) === digits(senderKey))) {
+      await sock.sendMessage(jid, { text: '⛔ لا يمكنك تحويل الأموال لنفسك.' }, { quoted: m });
       return true;
     }
     db.users[senderKey] ||= user;
-    db.users[target] ||= { jid: target, nickname: 'عضو جديد', rank: 1, bank: 40, wallet: 0, hearts: 3, warnings: 0 };
-    if (!infinite && db.users[senderKey].wallet < amount) {
-      await sock.sendMessage(jid, { text: `❌ رصيد محفظتك غير كافٍ.\n💵 رصيدك: ${db.users[senderKey].wallet} ج\n💸 المطلوب: ${amount} ج` });
+    db.users[targetKey] ||= { jid: targetKey, whatsappNumber: digits(targetKey), nickname: 'عضو جديد', rank: 1, bank: 40, wallet: 0, hearts: 3, warnings: 0 };
+    if (!infinite && Number(db.users[senderKey].wallet || 0) < amount) {
+      await sock.sendMessage(jid, { text: '❌ رصيد محفظتك غير كافٍ.\\n💵 رصيدك: ' + Number(db.users[senderKey].wallet || 0) + ' ج\\n💸 المطلوب: ' + amount + ' ج' }, { quoted: m });
       return true;
     }
-    if (!infinite) db.users[senderKey].wallet -= amount;
-    db.users[target].wallet += amount;
+    if (!infinite) db.users[senderKey].wallet = Number(db.users[senderKey].wallet || 0) - amount;
+    db.users[targetKey].wallet = Number(db.users[targetKey].wallet || 0) + amount;
     db.transfers ||= [];
-    db.transfers.push({ from: sender, to: target, amount, at: Date.now() });
+    db.transfers.push({ from: senderKey, to: targetKey, amount, at: Date.now() });
     saveDB(db);
     await sock.sendMessage(jid, {
-      text: `✅ تمت عملية التحويل بنجاح!\n👤 المستلم: @${target.split('@')[0]}\n💸 المبلغ: ${amount} ج\n💵 محفظتك المتبقية: ${infinite ? '∞' : db.users[senderKey].wallet} ج`,
-      mentions: [target]
-    });
+      text: '✅ تمت عملية التحويل بنجاح!\\n👤 المستلم: @' + String(recipientJid).split('@')[0].split(':')[0] +
+        '\\n💸 المبلغ: ' + amount + ' ج\\n💵 محفظتك المتبقية: ' + (infinite ? '∞' : db.users[senderKey].wallet) + ' ج',
+      mentions: [recipientJid]
+    }, { quoted: m });
     return true;
   }
   return false;
