@@ -202,7 +202,24 @@ async function toWhatsAppMp4(buffer) {
   }
 }
 
-function kindLabel(kind) {
+async function toWhatsAppMp3(buffer) {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'wabam-audio-'));
+  const input = path.join(directory, 'source-audio');
+  const output = path.join(directory, 'converted.mp3');
+  try {
+    await fs.writeFile(input, buffer);
+    await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [
+      '-y', '-i', input, '-vn', '-ac', '1', '-ar', '44100',
+      '-c:a', 'libmp3lame', '-b:a', '96k', output
+    ], { timeout: 60_000, maxBuffer: 2 * 1024 * 1024 });
+    const converted = await fs.readFile(output);
+    if (!converted.length || converted.length > MAX_BYTES.audio) throw new Error('CONVERTED_AUDIO_TOO_LARGE');
+    return converted;
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true }).catch(() => {});
+  }
+}
+\nfunction kindLabel(kind) {
   return ({ image: 'صورة', audio: 'صوت', video: 'فيديو' })[kind] || 'وسائط';
 }
 export async function mediaSearchCommand(sock, m, text) {
@@ -256,7 +273,7 @@ export async function mediaSearchCommand(sock, m, text) {
         const attribution = '📎 ' + item.title.slice(0, 180) + (item.creator ? '\n👤 المنشئ: ' + item.creator.slice(0, 120) : '') + (item.license ? '\n⚖️ الترخيص: ' + item.license.toUpperCase() : '') + '\n📚 المصدر: ' + (()=>{try{return new URL(item.pageUrl).hostname.replace(/^www\\./,'')}catch{return 'مكتبة وسائط مفتوحة'}})() + '\n🪪 راجع اسم المصدر لمعرفة شروط الترخيص والإسناد.';
         if (kind === 'image') await sock.sendMessage(jid, { image: buffer, caption: attribution }, { quoted: m });
         else if (kind === 'audio') {
-          await sock.sendMessage(jid, { audio: buffer, mimetype: item.mime || 'audio/mpeg', ptt: false }, { quoted: m });
+          const audioBuffer = item.mime === 'audio/mpeg' ? buffer : await toWhatsAppMp3(buffer);\n          await sock.sendMessage(jid, { audio: audioBuffer, mimetype: 'audio/mpeg', ptt: false }, { quoted: m });
           await sock.sendMessage(jid, { text: attribution }, { quoted: m });
         } else {
           const videoBuffer = item.mime === 'video/mp4' ? buffer : await toWhatsAppMp4(buffer);
