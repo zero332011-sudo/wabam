@@ -6,7 +6,7 @@ import { isDeveloper } from '../utils/permissions.js';
 import { canUseDeveloperTools } from '../utils/groupAdmin.js';
 
 const mediaDir = path.resolve(process.env.MEDIA_DIR || path.join(process.env.DATA_DIR || '.', 'anime', 'media'));
-const sharedDataRoot = process.env.SON Malek_DATA_DIR || process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
+const sharedDataRoot = process.env.WABAM_DATA_DIR || process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
 const libraryFile = path.resolve(process.env.ANIME_LIBRARY_FILE || path.join(sharedDataRoot, 'shared', 'anime-library.json'));
 const selections = new Map();
 const safe = s => String(s || '').replace(/[^\p{L}\p{N}_-]/gu, '_').slice(0, 80);
