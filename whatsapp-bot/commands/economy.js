@@ -12,12 +12,15 @@ export async function economyCommand(sock, m, text) {
     return true;
   }
   if (cmd === '.تحويل' || text.trim().startsWith('.تحويل مبلغ-')) {
-    const mentionedTarget = getMentioned(m)[0];
+    let mentionedTarget = getMentioned(m)[0];
+    if (String(mentionedTarget || '').endsWith('@lid')) {
+      try { mentionedTarget = await sock.signalRepository?.lidMapping?.getPNForLID?.(mentionedTarget) || mentionedTarget; } catch {}
+    }
     const digits = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
     const db = getDB();
     const senderKey = db.users[sender] ? sender :
       (Object.keys(db.users || {}).find(id => /@(s\.whatsapp\.net|c\.us)$/i.test(id) && digits(id) && digits(id) === digits(sender)) || sender);
-    const target = mentionedTarget ? (Object.keys(db.users || {}).find(id => digits(id) && digits(id) === digits(mentionedTarget)) || mentionedTarget) : null;
+    const target = mentionedTarget ? (db.users[mentionedTarget] ? mentionedTarget : (Object.keys(db.users || {}).find(id => /@(s\\.whatsapp\\.net|c\\.us)$/i.test(id) && digits(id) && digits(id) === digits(mentionedTarget)) || mentionedTarget)) : null;
     const amountMatch = text.match(/(?:^|\s)(\d{1,12})(?=\s|$)/) || text.match(/-(\d{1,12})/);
     const amount = Number(amountMatch?.[1]);
     if (!target || !Number.isSafeInteger(amount) || amount <= 0) {
