@@ -222,6 +222,7 @@ async function spawnOneInternal(number, config) {
       MEDIA_DIR: path.join(dataDir, 'anime', 'media'),
       ANIME_LIBRARY_FILE: path.join(sharedDir, 'anime-library.json'),
       GROUP_DIRECTORY_DIR: path.join(sharedDir, 'group-directory'),
+      SHARED_DATA_DIR: sharedDir,
       INSTALL_CODES_FILE: path.join(sharedDir, 'install-codes.json')
     },
     stdio: ['ignore', 'pipe', 'pipe', 'ipc']
