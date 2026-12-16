@@ -74,6 +74,16 @@ export async function ownerTools(sock, m, text) {
     db.developerContactNumber = number;
     db.developerContactMessage = messageParts.join('|').trim().slice(0, 160) || 'تواصل مع المطور';
     saveDB(db);
+    try {
+      const directory = path.join(process.env.DATA_DIR || '.', 'shared');
+      await fs.mkdir(directory, { recursive: true });
+      const file = path.join(directory, 'developer-contact.json');
+      const temp = file + '.tmp';
+      await fs.writeFile(temp, JSON.stringify({ number, message: db.developerContactMessage, updatedAt: Date.now() }), { mode: 0o600 });
+      await fs.rename(temp, file);
+    } catch (error) {
+      console.warn('Shared developer contact update failed:', error?.message || error);
+    }
     await sock.sendMessage(jid, { text: '✅ تم تحديث رقم التواصل ورسالته.\n📞 +' + number + '\n📝 ' + db.developerContactMessage }, { quoted: m });
     return true;
   }
