@@ -273,8 +273,8 @@ export async function groupFeaturesCommand(sock, m, text) {
   }
 
   if (cmd === '.تحقق' && trimmed === '.تحقق') {
-    if (!isDeveloper(sender)) {
-      await sock.sendMessage(jid, { text: '⛔ أمر التحقق مخصص للمطور.' }, { quoted: m });
+    if (!await canManage(sock, jid, sender)) {
+      await sock.sendMessage(jid, { text: '⛔ أمر التحقق متاح لمشرفي المجموعة أو المطور.' }, { quoted: m });
       return true;
     }
     const primaryId = db.communityGroups?.primary?.id;
@@ -412,8 +412,8 @@ export async function groupFeaturesCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '📜 استخدم أمر تعديل القوانين داخل المجموعة المطلوبة.' }, { quoted: m });
       return true;
     }
-    if (!isDeveloper(sender)) {
-      await sock.sendMessage(jid, { text: '⛔ تعديل قوانين WABAM متاح للمطور فقط.' }, { quoted: m });
+    if (!await canManage(sock, jid, sender)) {
+      await sock.sendMessage(jid, { text: '⛔ تعديل القوانين متاح لمشرفي المجموعة أو المطور.' }, { quoted: m });
       return true;
     }
     const body = trimmed.slice('.تعديل القوانين'.length).trim();
@@ -447,8 +447,8 @@ export async function groupFeaturesCommand(sock, m, text) {
     }
     const rest = trimmed.slice(cmd.length).trim();
     if (rest.startsWith('تعديل')) {
-      if (!isDeveloper(sender)) {
-        await sock.sendMessage(jid, { text: '⛔ تعديل قوانين WABAM متاح للمطور فقط.' }, { quoted: m });
+      if (!await canManage(sock, jid, sender)) {
+        await sock.sendMessage(jid, { text: '⛔ تعديل القوانين متاح لمشرفي المجموعة أو المطور.' }, { quoted: m });
         return true;
       }
       const body = rest.slice('تعديل'.length).trim();
@@ -464,8 +464,8 @@ export async function groupFeaturesCommand(sock, m, text) {
       return true;
     }
     if (rest === 'افتراضي') {
-      if (!isDeveloper(sender)) {
-        await sock.sendMessage(jid, { text: '⛔ إعادة القوانين الافتراضية للمطور فقط.' });
+      if (!await canManage(sock, jid, sender)) {
+        await sock.sendMessage(jid, { text: '⛔ إعادة القوانين متاحة لمشرفي المجموعة أو المطور.' });
         return true;
       }
       db.groups[jid] ||= {};
@@ -545,8 +545,8 @@ export async function groupFeaturesCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '🔗 أمر الرابط يعمل داخل المجموعة فقط.' });
       return true;
     }
-    if (!isDeveloper(sender)) {
-      await sock.sendMessage(jid, { text: '⛔ جلب رابط المجموعة مخصص لرقم واتساب الأساسي والمطور فقط.' });
+    if (!await canManage(sock, jid, sender)) {
+      await sock.sendMessage(jid, { text: '⛔ جلب رابط المجموعة متاح لمشرفي المجموعة أو المطور.' });
       return true;
     }
     try {
