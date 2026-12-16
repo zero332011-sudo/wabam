@@ -120,7 +120,7 @@ async function searchOpenverse(query, kind) {
 
 async function searchInternetArchiveVideo(query) {
   const searchParams = new URLSearchParams({
-    q: '(' + query.replace(/[\\\\"]/g, ' ') + ') AND mediatype:movies',
+    q: '(' + query.replace(/"/g, ' ') + ') AND mediatype:movies',
     'fl[]': 'identifier,title,licenseurl',
     output: 'json',
     rows: '20'
