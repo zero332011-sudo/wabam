@@ -7,7 +7,7 @@ async function isGroupAdmin(sock, jid, sender) {
   if (!jid.endsWith('@g.us')) return false;
   try {
     const metadata = await sock.groupMetadata(jid);
-    const digits = value => String(value || '').split('@')[0].split(':')[0].replace(/\\D/g, '');
+    const digits = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
     const senderDigits = digits(sender);
     const member = (metadata.participants || []).find(item =>
       [item.id, item.phoneNumber, item.lid].filter(Boolean).some(id =>
@@ -21,7 +21,7 @@ async function isGroupAdmin(sock, jid, sender) {
 export async function adminCommand(sock,m,text) {
   const jid=m.key.remoteJid,s=jid.endsWith('@g.us')?(m.key.participantPn||m.key.participantAlt||m.key.senderPn||m.key.participant||jid):(m.key.remoteJidAlt||m.key.senderPn||m.key.participantPn||m.key.participantAlt||m.key.participant||jid);
   const trimmed = String(text || '').trim();
-  const parts=trimmed.split(/\\s+/);
+  const parts=trimmed.split(/\s+/);
   const command=parts[0];
 
   if (command === '.مشرف' || trimmed.startsWith('.الغاء مشرف')) {
@@ -51,7 +51,7 @@ export async function adminCommand(sock,m,text) {
     try {
       if (!nextDescription) {
         const metadata = await sock.groupMetadata(jid);
-        await sock.sendMessage(jid,{text:'📝 الوصف الحالي للجروب:\\n\\n' + (metadata.desc || metadata.description || 'لا يوجد وصف حالي.') + '\\n\\nلتغييره اكتب:\\n.تعديل الوصف الوصف الجديد'});
+        await sock.sendMessage(jid,{text:'📝 الوصف الحالي للجروب:\n\n' + (metadata.desc || metadata.description || 'لا يوجد وصف حالي.') + '\n\nلتغييره اكتب:\n.تعديل الوصف الوصف الجديد'});
       } else {
         await sock.groupUpdateDescription(jid, nextDescription.slice(0, 2048));
         await sock.sendMessage(jid,{text:'✅ تم تحديث وصف الجروب.'});
