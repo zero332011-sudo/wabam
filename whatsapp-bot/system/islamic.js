@@ -109,12 +109,15 @@ const reciters = [
   { id: 'ar.muhammadjibreel', name: 'محمد جبريل', aliases: ['جبريل', 'محمد جبريل'] }
 ];
 async function sendReciterPicker(sock, jid, quoted) {
-  const rows = reciters.map((item,index)=>({id:'quran:reciter:'+item.id,title:item.name.slice(0,24),description:'الشيخ رقم '+(index+1)}));
+  const rows = [
+    ...reciters.map((item,index)=>({id:'quran:reciter:'+item.id,title:item.name.slice(0,24),description:'الشيخ رقم '+(index+1)})),
+    {id:'quran:reciter:search',title:'🔎 بحث عن قارئ',description:'ابحث باسم الشيخ'}
+  ];
   try {
     const { sendList } = await import('baileys-buttons');
-    await sendList(sock,jid,{title:'🎙️ اختيار القارئ',text:'اختر الشيخ الذي تريد سماع التلاوة بصوته:',footer:'🌀 WABAM',buttonText:'اختيار القارئ',sections:[{title:'القراء',rows}],ai:false});
+    await sendList(sock,jid,{title:'🎙️ اختيار القارئ',text:'اختر الشيخ أو استخدم زر البحث للعثور على قارئ بالاسم:',footer:'🌀 WABAM',buttonText:'اختيار القارئ',sections:[{title:'القراء والبحث',rows}],ai:false});
   } catch {
-    await sock.sendMessage(jid,{text:'🎙️ اختر صوت الشيخ بإرسال رقمه:\n'+reciters.map((item,index)=>(index+1)+'. '+item.name).join('\n')},{quoted});
+    await sock.sendMessage(jid,{text:'🎙️ اختر صوت الشيخ بإرسال رقمه، أو اكتب: بحث قارئ ثم الاسم.\\n'+reciters.map((item,index)=>(index+1)+'. '+item.name).join('\\n')},{quoted});
   }
   return true;
 }
@@ -278,6 +281,21 @@ export async function islamicMessage(sock, m, text) {
     return true;
   }
   if (activeQuranSession?.mode === 'quran-audio-reciter') {
+    if (trimmed === 'quran:reciter:search') {
+      saveSession(sender, { ...activeQuranSession, mode: 'quran-audio-reciter-search' });
+      await sock.sendMessage(jid, { text: '🔎 اكتب اسم الشيخ الذي تريد البحث عنه. مثال: بحث قارئ المنشاوي' }, { quoted: m });
+      return true;
+    }
+    const searchText = trimmed.replace(/^بحث\\s+قارئ\\s*/u, '').trim();
+    if (trimmed.startsWith('بحث قارئ ')) {
+      const matches = reciters.filter(item => normalizeArabicName(item.name).includes(normalizeArabicName(searchText)) || item.aliases.some(alias => normalizeArabicName(alias).includes(normalizeArabicName(searchText))));
+      if (!matches.length) {
+        await sock.sendMessage(jid, { text: 'لم أجد قارئًا بهذا الاسم. جرّب اسمًا آخر أو اختر من القائمة.' }, { quoted: m });
+        return true;
+      }
+      await sock.sendMessage(jid, { text: '🎙️ القراء المطابقون:\\n' + matches.map(item => '• ' + item.name).join('\\n') + '\\n\\nأرسل اسم القارئ للاختيار.' }, { quoted: m });
+      return true;
+    }
     const wanted = normalizeArabicName(trimmed);
     const reciter = reciters.find((item,index) => normalizeArabicName(item.name) === wanted || item.id === trimmed || item.id === trimmed.replace('quran:reciter:','') || String(index + 1) === normalizeDigits(trimmed) || item.aliases.some(alias => normalizeArabicName(alias) === wanted));
     if (!reciter) {
