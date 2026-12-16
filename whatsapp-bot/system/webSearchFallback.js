@@ -88,7 +88,7 @@ async function searchWikipedia(query) {
       }));
       return {
         text: '🔎 نتائج موسوعية بديلة:\n\n' + results.map((item, index) =>
-          (index + 1) + '. ' + item.title + (item.snippet ? '\n' + item.snippet : '') + '\n' + item.url
+          (index + 1) + '. ' + item.title + (item.snippet ? '\n' + item.snippet : '')
         ).join('\n\n'),
         citations: results.map(({ title, url }) => ({ title, url }))
       };
@@ -118,7 +118,7 @@ async function searchDuckDuckGoInstant(query) {
   if (!results.length) return null;
   return {
     text: '🔎 نتائج بحث بديلة:\n\n' + results.map((item, index) =>
-      (index + 1) + '. ' + item.title + '\n' + item.snippet + '\n' + item.url
+      (index + 1) + '. ' + item.title + '\n' + item.snippet
     ).join('\n\n'),
     citations: results.map(({ title, url }) => ({ title, url }))
   };
