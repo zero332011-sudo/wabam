@@ -497,6 +497,9 @@ const server = http.createServer(async (req, res) => {
           : {},
         responses: body.responses && typeof body.responses === 'object' && !Array.isArray(body.responses)
           ? Object.fromEntries(Object.entries(body.responses).slice(0, 120).map(([key, value]) => [String(key).slice(0, 60), String(value || '').replace(/[<>\\u0000-\\u001f]/g, '').slice(0, 2000)]))
+          : {},
+        commandOrder: body.commandOrder && typeof body.commandOrder === 'object' && !Array.isArray(body.commandOrder)
+          ? Object.fromEntries(Object.entries(body.commandOrder).slice(0, 2).map(([mode, list]) => [mode, Array.isArray(list) ? list.slice(0, 120).map(value => String(value).slice(0, 60)) : []]))
           : {}
       };
       fs.mkdirSync(path.dirname(botThemeFile), { recursive: true });
