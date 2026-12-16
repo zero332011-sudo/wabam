@@ -12,7 +12,7 @@ export async function ownerTools(sock, m, text) {
   );
   const rename = Boolean(renameCommand);
   if (rename) {
-    if (!isDeveloper(sender)) {
+    if (!(await canUseDeveloperTools(sock, m, sender))) {
       await sock.sendMessage(jid, { text: '⛔ تغيير اسم البوت للمطور الأساسي فقط.' });
       return true;
     }
@@ -36,7 +36,7 @@ export async function ownerTools(sock, m, text) {
     return true;
   }
   if (trimmed === '.تعديل المطور' || trimmed.startsWith('.تعديل المطور ')) {
-    if (!isDeveloper(sender)) {
+    if (!(await canUseDeveloperTools(sock, m, sender))) {
       await sock.sendMessage(jid, { text: '⛔ تعديل معلومات المطور للمطور المعتمد فقط.' });
       return true;
     }
