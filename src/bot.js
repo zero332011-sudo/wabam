@@ -546,9 +546,24 @@ async function sendEpisodeToDestination(chatId, episode, caption) {
     if (media.type === 'voice') return bot.api.sendVoice(chatId, media.fileId, opts);
     return bot.api.sendDocument(chatId, media.fileId, opts);
   }
-  if (episode.url && /^https?:\/\//i.test(episode.url)) {
-    return bot.api.sendMessage(chatId, caption + '\n\n▶️ مشاهدة الحلقة:\n' + episode.url);
+  const isUrl = value => /^https?:\/\//i.test(String(value || ''));
+  const languages = episode.languages && typeof episode.languages === 'object'
+    ? episode.languages
+    : { original: { url: episode.url, qualities: episode.qualities || {} } };
+  const keyboard = new InlineKeyboard();
+  let links = 0;
+  for (const [key, label] of [['arabic','🇪🇬 العربية'],['original','🌍 الأصلية']]) {
+    const version = languages[key];
+    if (!version) continue;
+    if (isUrl(version.url)) { keyboard.url(label, String(version.url)).row(); links++; }
+    for (const [quality, url] of Object.entries(version.qualities || {})) {
+      if (!isUrl(url)) continue;
+      keyboard.url(label + ' — ' + quality, String(url)).row();
+      links++;
+    }
   }
+  if (!links && isUrl(episode.url)) { keyboard.url('▶️ فتح الحلقة', String(episode.url)); links++; }
+  if (links) return bot.api.sendMessage(chatId, caption + '\nاختر النسخة أو الجودة:', { reply_markup: keyboard });
   throw new Error('الحلقة ليس لها ملف أو رابط');
 }
 async function publishEpisodesToChannels(ctx, anime, section, episodes) {
