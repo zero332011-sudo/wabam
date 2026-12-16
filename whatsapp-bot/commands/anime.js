@@ -125,7 +125,7 @@ export async function animeCommand(sock, m, text) {
       text: [
         '🌌═══════════════════════',
         '                       ✨ WABAM ✨',
-        '         🍥 مكتبة الأنمي',
+        '         🍥 مكتبة الأنمي',\n        '🌐 موقع المكتبة: https://son.fadehost.app/anime.html',
         ' ═══════════════════════',
         '',
         '🍥 ── الأنميات المتاحة ──',
