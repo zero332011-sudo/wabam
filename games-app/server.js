@@ -465,6 +465,12 @@ const server = http.createServer(async (req, res) => {
     } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر تنفيذ الطلب.' }); }
   }
 
+  if (url.pathname === '/api/auth/guest' && req.method === 'POST') {
+    const user = { name: 'ضيف', role: 'guest' };
+    createSession(res, user);
+    return sendJson(res, 200, { ok: true, user });
+  }
+
   if (url.pathname === '/api/auth/me' && req.method === 'GET') {
     const current = currentSession(req);
     if (!current) return sendJson(res, 401, { ok: false, error: 'لا توجد جلسة دخول محفوظة.' });
