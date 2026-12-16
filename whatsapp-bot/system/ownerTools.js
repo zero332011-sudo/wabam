@@ -75,7 +75,7 @@ export async function ownerTools(sock, m, text) {
     db.developerContactMessage = messageParts.join('|').trim().slice(0, 160) || 'تواصل مع المطور';
     saveDB(db);
     try {
-      const directory = path.join(process.env.DATA_DIR || '.', 'shared');
+      const directory = path.join(process.env.SHARED_DATA_DIR || path.resolve(process.env.DATA_DIR || '.', '..', 'shared'));
       await fs.mkdir(directory, { recursive: true });
       const file = path.join(directory, 'developer-contact.json');
       const temp = file + '.tmp';
