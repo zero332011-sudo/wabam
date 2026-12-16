@@ -20,7 +20,7 @@ export async function economyCommand(sock, m, text) {
     const db = getDB();
     const senderKey = db.users[sender] ? sender :
       (Object.keys(db.users || {}).find(id => /@(s\.whatsapp\.net|c\.us)$/i.test(id) && digits(id) && digits(id) === digits(sender)) || sender);
-    const target = mentionedTarget ? (db.users[mentionedTarget] ? mentionedTarget : (Object.keys(db.users || {}).find(id => /@(s\\.whatsapp\\.net|c\\.us)$/i.test(id) && digits(id) && digits(id) === digits(mentionedTarget)) || mentionedTarget)) : null;
+    const target = mentionedTarget ? (db.users[mentionedTarget] ? mentionedTarget : (Object.keys(db.users || {}).find(id => /@(s\.whatsapp\.net|c\.us)$/i.test(id) && digits(id) && digits(id) === digits(mentionedTarget)) || mentionedTarget)) : null;
     const amountMatch = text.match(/(?:^|\s)(\d{1,12})(?=\s|$)/) || text.match(/-(\d{1,12})/);
     const amount = Number(amountMatch?.[1]);
     if (!target || !Number.isSafeInteger(amount) || amount <= 0) {
