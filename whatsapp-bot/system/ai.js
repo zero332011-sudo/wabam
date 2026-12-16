@@ -69,7 +69,7 @@ async function askGemini(prompt, useSearch = false) {
   return result;
 }
 
-function formatReply(result) {
+function stripSearchLinks(value) {\n  return String(value || '').replace(/https?:\\/\\/[^\\s)\\]}>]+/gi, '').replace(/\\bwww\\.[^\\s)\\]}>]+/gi, '').replace(/[ \\t]{2,}/g, ' ').trim();\n}\n\nfunction formatReply(result) {
   const sources = result.citations.length
     ? '\n\n🔎 المصادر:\n' + result.citations.map((item, index) => { let host=''; try { host=new URL(item.url).hostname.replace(/^www\\./,''); } catch {} return (index + 1) + '. ' + item.title + (host ? ' — ' + host : ''); }).join('\n')
     : '';
