@@ -1,4 +1,6 @@
 import { getDB, saveDB } from '../database/db.js';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 import { isOwner, isBotManager, isDeveloper } from '../utils/permissions.js';
 import { canUseDeveloperTools } from '../utils/groupAdmin.js';
 
@@ -80,21 +82,40 @@ export async function ownerTools(sock, m, text) {
       await sock.sendMessage(jid, { text: '⛔ عرض إحصائيات الدول متاح للمطور أو لمشرفي الجروب.' }, { quoted: m });
       return true;
     }
-    const db = getDB();
     const countryNames = ['مصر','السعودية','الإمارات','الكويت','قطر','البحرين','عُمان','اليمن','العراق','الأردن','فلسطين','لبنان','سوريا','ليبيا','تونس','الجزائر','المغرب','موريتانيا','السودان','الصومال','جيبوتي','جزر القمر'];
     const counts = new Map(countryNames.map(name => [name, 0]));
     const prefixes = [['20','مصر'],['966','السعودية'],['971','الإمارات'],['965','الكويت'],['974','قطر'],['973','البحرين'],['968','عُمان'],['967','اليمن'],['964','العراق'],['962','الأردن'],['970','فلسطين'],['961','لبنان'],['963','سوريا'],['218','ليبيا'],['216','تونس'],['213','الجزائر'],['212','المغرب'],['222','موريتانيا'],['249','السودان'],['252','الصومال'],['253','جيبوتي'],['269','جزر القمر']];
-    for (const [id, user] of Object.entries(db.users || {})) {
+    const accounts = new Map();
+    const instanceRoot = path.join(process.env.DATA_DIR || '.', 'instances');
+    try {
+      for (const instance of await fs.readdir(instanceRoot, { withFileTypes: true })) {
+        if (!instance.isDirectory()) continue;
+        const file = path.join(instanceRoot, instance.name, 'database', 'data.json');
+        try {
+          const snapshot = JSON.parse(await fs.readFile(file, 'utf8'));
+          for (const [id, user] of Object.entries(snapshot.users || {})) {
+            const phone = String(user?.whatsappNumber || id.split('@')[0]).replace(/\D/g, '');
+            const key = phone || (instance.name + ':' + id);
+            if (!accounts.has(key)) accounts.set(key, user || {});
+          }
+        } catch {}
+      }
+    } catch {}
+    if (!accounts.size) {
+      const db = getDB();
+      for (const [id, user] of Object.entries(db.users || {})) accounts.set(String(user?.whatsappNumber || id).replace(/\D/g, '') || id, user || {});
+    }
+    for (const [phone, user] of accounts) {
       let country = user?.timezoneCountryName || '';
       if (!counts.has(country)) {
-        const phone = String(user?.whatsappNumber || id.split('@')[0]).replace(/\D/g, '');
-        const prefix = prefixes.find(([code]) => phone.startsWith(code));
+        const number = String(user?.whatsappNumber || phone).replace(/\D/g, '');
+        const prefix = prefixes.find(([code]) => number.startsWith(code));
         country = prefix?.[1] || '';
       }
       if (counts.has(country)) counts.set(country, counts.get(country) + 1);
     }
     const lines = [...counts].map(([name, count]) => '🌍 ' + name + ': ' + count).join('\n');
-    await sock.sendMessage(jid, { text: '🌐 إحصائيات المستخدمين حسب الدولة\n\n' + lines + '\n\n👥 الإجمالي: ' + Object.keys(db.users || {}).length }, { quoted: m });
+    await sock.sendMessage(jid, { text: '🌐 إحصائيات المستخدمين في كل أرقام البوت\n\n' + lines + '\n\n👥 إجمالي الحسابات المميزة: ' + accounts.size }, { quoted: m });
     return true;
   }
   if (trimmed === '.جروبات') {
@@ -103,20 +124,47 @@ export async function ownerTools(sock, m, text) {
       return true;
     }
     try {
-      const groups = await sock.groupFetchAllParticipating();
-      const entries = Object.entries(groups || {}).filter(([id]) => id.endsWith('@g.us'));
-      const lines = [];
-      for (const [id, group] of entries) {
-        let link = '';
-        try { link = 'https://chat.whatsapp.com/' + await sock.groupInviteCode(id); } catch {}
-        lines.push('📌 ' + String(group.subject || id).slice(0, 90) + (link ? '\n🔗 ' + link : '\n🔒 رابط الدعوة غير متاح'));
+      const directory = String(process.env.GROUP_DIRECTORY_DIR || '').trim();
+      const groupsById = new Map();
+      if (directory) {
+        try {
+          for (const fileName of await fs.readdir(directory)) {
+            if (!fileName.endsWith('.json')) continue;
+            try {
+              const snapshot = JSON.parse(await fs.readFile(path.join(directory, fileName), 'utf8'));
+              for (const group of snapshot.groups || []) {
+                if (!group?.id) continue;
+                const existing = groupsById.get(group.id) || { ...group, numbers: [] };
+                if (snapshot.number && !existing.numbers.includes(snapshot.number)) existing.numbers.push(snapshot.number);
+                if (!existing.inviteUrl && group.inviteUrl) existing.inviteUrl = group.inviteUrl;
+                groupsById.set(group.id, existing);
+              }
+            } catch {}
+          }
+        } catch {}
       }
-      await sock.sendMessage(jid, { text: '👥 الجروبات المرتبطة برقم البوت الحالي (' + entries.length + ')\n\n' + (lines.join('\n\n') || 'لا توجد جروبات.') + '\n\nملاحظة: القائمة تخص الرقم المتصل حاليًا.' }, { quoted: m });
+      if (!groupsById.size) {
+        const groups = await sock.groupFetchAllParticipating();
+        for (const [id, group] of Object.entries(groups || {})) {
+          if (!id.endsWith('@g.us')) continue;
+          let inviteUrl = '';
+          try { inviteUrl = 'https://chat.whatsapp.com/' + await sock.groupInviteCode(id); } catch {}
+          groupsById.set(id, { id, name: group.subject || id, inviteUrl, numbers: [String(process.env.INSTANCE_NUMBER || '')] });
+        }
+      }
+      const entries = [...groupsById.values()].sort((a,b) => String(a.name).localeCompare(String(b.name), 'ar'));
+      const lines = entries.map(group =>
+        '📌 ' + String(group.name || group.id).slice(0, 90) +
+        '\n📱 الأرقام: ' + (group.numbers?.filter(Boolean).map(number => '+' + number).join('، ') || 'غير محدد') +
+        (group.inviteUrl ? '\n🔗 ' + group.inviteUrl : '\n🔒 رابط الدعوة غير متاح')
+      );
+      await sock.sendMessage(jid, { text: '👥 جميع الجروبات المحفوظة من أرقام البوت (' + entries.length + ')\n\n' + (lines.join('\n\n') || 'لا توجد جروبات محفوظة.') }, { quoted: m });
     } catch (error) {
       await sock.sendMessage(jid, { text: '❌ تعذر جلب الجروبات: ' + String(error?.message || error).slice(0, 160) }, { quoted: m });
     }
     return true;
   }
+
   const commands = ['.اضافه ايموجي', '.حذف ايموجي', '.اضافه كلمه', '.حذف كلمه'];
   const cmd = commands.find(x => trimmed.startsWith(x));
   if (!cmd) return false;
