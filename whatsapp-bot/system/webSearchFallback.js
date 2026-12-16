@@ -1,4 +1,4 @@
-const restrictedQuery = /(?:\b(?:gun|firearm|ammo|ammunition|explosive|grenade|bomb|knife|switchblade|taser|pepper spray|poison|toxin|pesticide|cocaine|heroin|meth|fentanyl|marijuana|cannabis|weed|thc|vape|cigarette|alcohol|beer|vodka|casino|betting|sportsbook|slot machine)\b|سلاح|اسلحه|مسدس|بندقيه|بندقية|ذخيره|ذخيرة|متفجر|قنبله|قنبلة|سكين|مطواه|مطواة|صاعق|فلفل|سموم|مبيد|مخدر|كوكايين|هيروين|حشيش|ماريجوانا|فيب|سجائر|خمور|كحول|مراهنات|قمار)/i;
+const restrictedQuery = /(?:\b(?:gun|firearm|ammo|ammunition|explosive|grenade|bomb|knife|switchblade|taser|pepper spray|poison|toxin|pesticide|cocaine|heroin|meth|fentanyl|marijuana|cannabis|weed|thc|vape|cigarette|alcohol|beer|vodka|casino|betting|sportsbook|slot machine|porn|pornography|xxx|nude|nudity|self[- ]?harm|suicide|steroid|anabolic|diet pills|laxative|dnp)\b|سلاح|اسلحه|مسدس|بندقيه|بندقية|ذخيره|ذخيرة|متفجر|قنبله|قنبلة|سكين|مطواه|مطواة|صاعق|فلفل|سموم|مبيد|مخدر|كوكايين|هيروين|حشيش|ماريجوانا|فيب|سجائر|خمور|كحول|مراهنات|قمار|اباحي|إباحي|عري|محتوى جنسي|إيذاء النفس|انتحار|ستيرويد|منشطات|حبوب تنحيف|ملينات)/i;
 
 function decode(value = '') {
   return String(value)
@@ -23,6 +23,25 @@ function unwrapUrl(raw) {
     return url.href;
   } catch { return ''; }
 }
+function queryTerms(query) {
+  return String(query || '').toLocaleLowerCase('ar')
+    .replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي')
+    .split(/[^\p{L}\p{N}]+/u).filter(token => token.length > 2);
+}
+function relevanceScore(query, item) {
+  const terms = queryTerms(query);
+  if (!terms.length) return 0;
+  const haystack = (String(item.title || '') + ' ' + String(item.snippet || ''))
+    .toLocaleLowerCase('ar').replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي');
+  return terms.reduce((score, term) => score + (haystack.includes(term) ? 1 : 0), 0);
+}
+function rankRelevant(query, items) {
+  return items.map(item => ({ item, score: relevanceScore(query, item) }))
+    .filter(row => row.score > 0)
+    .sort((a, b) => b.score - a.score)
+    .map(row => row.item);
+}
+
 export function isSearchAllowed(query) { return !restrictedQuery.test(String(query || '')); }
 
 function parseResults(html, provider) {
@@ -81,11 +100,11 @@ async function searchWikipedia(query) {
     const data = await response.json();
     const rows = data?.query?.search || [];
     if (rows.length) {
-      const results = rows.slice(0, 5).map(row => ({
+      const results = rankRelevant(query, rows.map(row => ({
         title: stripHtml(row.title),
         url: 'https://' + language + '.wikipedia.org/wiki/' + encodeURIComponent(String(row.title || '').replace(/ /g, '_')),
         snippet: stripHtml(row.snippet || '')
-      }));
+      }))).slice(0, 5);
       return {
         text: '🔎 نتائج موسوعية بديلة:\n\n' + results.map((item, index) =>
           (index + 1) + '. ' + item.title + (item.snippet ? '\n' + item.snippet : '')
@@ -114,7 +133,7 @@ async function searchDuckDuckGoInstant(query) {
     }
   };
   collect(data?.RelatedTopics);
-  const results = [...new Map(rows.map(item => [item.url, item])).values()].slice(0, 5);
+  const results = rankRelevant(query, [...new Map(rows.map(item => [item.url, item])).values()]).slice(0, 5);
   if (!results.length) return null;
   return {
     text: '🔎 نتائج بحث بديلة:\n\n' + results.map((item, index) =>
@@ -161,7 +180,7 @@ export async function searchWebFallback(query) {
       if (/captcha|unusual traffic|verify you are human|robot check/i.test(html.slice(0, 12000))) {
         throw new Error(provider.name.toUpperCase() + '_BLOCKED');
       }
-      const results = parseResults(html, provider.name.startsWith('duckduckgo') ? 'duckduckgo' : provider.name);
+      const results = rankRelevant(cleanedQuery, parseResults(html, provider.name.startsWith('duckduckgo') ? 'duckduckgo' : provider.name));
       if (!results.length) throw new Error(provider.name.toUpperCase() + '_NO_RESULTS');
       const selected = results.slice(0, 5);
       return {

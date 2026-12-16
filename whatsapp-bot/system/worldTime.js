@@ -32,6 +32,39 @@ const countries = [
   { id:'KM', region:'east-africa', name:'جزر القمر', country:'Comoros', cities:[['موروني','Indian/Comoro','Moroni']] }
 ];
 
+const administrativeDivisions = {
+  EG: ['القاهرة','الجيزة','الإسكندرية','الدقهلية','البحر الأحمر','البحيرة','الفيوم','الغربية','الإسماعيلية','المنوفية','المنيا','القليوبية','الوادي الجديد','السويس','أسوان','أسيوط','بني سويف','بورسعيد','دمياط','الشرقية','جنوب سيناء','كفر الشيخ','مطروح','الأقصر','قنا','شمال سيناء','سوهاج'],
+  LY: ['طرابلس','بنغازي','مصراتة','الجبل الأخضر','الجبل الغربي','المرقب','المرج','الواحات','النقاط الخمس','الزاوية','الكفرة','سرت','سبها','وادي الحياة','وادي الشاطئ','غات','الجفرة','درنة','طبرق','نالوت','أوباري','بني وليد'],
+  TN: ['تونس','أريانة','بن عروس','منوبة','نابل','زغوان','بنزرت','باجة','جندوبة','الكاف','سليانة','سوسة','المنستير','المهدية','صفاقس','القيروان','القصرين','سيدي بوزيد','قابس','مدنين','تطاوين','قفصة','توزر','قبلي'],
+  DZ: ['أدرار','الشلف','الأغواط','أم البواقي','باتنة','بجاية','بسكرة','بشار','البليدة','البويرة','تمنراست','تبسة','تلمسان','تيارت','تيزي وزو','الجزائر','الجلفة','جيجل','سطيف','سعيدة','سكيكدة','سيدي بلعباس','عنابة','قالمة','قسنطينة','المدية','مستغانم','المسيلة','معسكر','ورقلة','وهران','البيض','إليزي','برج بوعريريج','بومرداس','الطارف','تندوف','تيسمسيلت','الوادي','خنشلة','سوق أهراس','تيبازة','ميلة','عين الدفلى','النعامة','عين تموشنت','غرداية','غليزان','تيميمون','برج باجي مختار','أولاد جلال','بني عباس','عين صالح','عين قزام','تقرت','جانت','المغير','المنيعة'],
+  MA: ['طنجة تطوان الحسيمة','الشرق','فاس مكناس','الرباط سلا القنيطرة','بني ملال خنيفرة','الدار البيضاء سطات','مراكش آسفي','درعة تافيلالت','سوس ماسة','كلميم واد نون','العيون الساقية الحمراء','الداخلة وادي الذهب'],
+  MR: ['الحوض الشرقي','الحوض الغربي','لعصابة','كوركول','لبراكنة','ترارزة','آدرار','داخلت نواذيبو','تكانت','كيديماغا','تيرس زمور','إينشيري','نواكشوط الشمالية','نواكشوط الغربية','نواكشوط الجنوبية'],
+  JO: ['عمّان','إربد','الزرقاء','البلقاء','المفرق','جرش','عجلون','مادبا','الكرك','الطفيلة','معان','العقبة'],
+  LB: ['بيروت','جبل لبنان','الشمال','عكار','البقاع','بعلبك الهرمل','الجنوب','النبطية'],
+  PS: ['القدس','جنين','طوباس','طولكرم','نابلس','قلقيلية','سلفيت','رام الله والبيرة','أريحا والأغوار','بيت لحم','الخليل','شمال غزة','غزة','دير البلح','خان يونس','رفح'],
+  SY: ['دمشق','ريف دمشق','القنيطرة','درعا','السويداء','حمص','حماة','اللاذقية','طرطوس','إدلب','حلب','الرقة','دير الزور','الحسكة'],
+  IQ: ['بغداد','البصرة','نينوى','أربيل','السليمانية','دهوك','كركوك','ديالى','الأنبار','بابل','كربلاء','النجف','القادسية','المثنى','ذي قار','ميسان','واسط','صلاح الدين','حلبجة'],
+  SA: ['الرياض','مكة المكرمة','المدينة المنورة','القصيم','المنطقة الشرقية','عسير','تبوك','حائل','الحدود الشمالية','جازان','نجران','الباحة','الجوف'],
+  AE: ['أبوظبي','دبي','الشارقة','عجمان','أم القيوين','رأس الخيمة','الفجيرة'],
+  QA: ['الدوحة','الريان','الوكرة','أم صلال','الخور والذخيرة','الشمال','الظعاين','الشحانية'],
+  KW: ['العاصمة','حولي','الفروانية','الأحمدي','الجهراء','مبارك الكبير'],
+  BH: ['العاصمة','المحرق','الشمالية','الجنوبية'],
+  OM: ['مسقط','ظفار','مسندم','البريمي','الداخلية','شمال الباطنة','جنوب الباطنة','شمال الشرقية','جنوب الشرقية','الظاهرة','الوسطى'],
+  YE: ['صنعاء','عدن','تعز','الحديدة','إب','ذمار','حضرموت','شبوة','أبين','لحج','الضالع','المهرة','مأرب','الجوف','صعدة','حجة','عمران','المحويت','ريمة','سقطرى','البيضاء','أمانة العاصمة'],
+  SD: ['الخرطوم','الجزيرة','القضارف','كسلا','البحر الأحمر','نهر النيل','الشمالية','النيل الأبيض','النيل الأزرق','سنار','شمال كردفان','جنوب كردفان','غرب كردفان','شمال دارفور','جنوب دارفور','شرق دارفور','وسط دارفور','غرب دارفور'],
+  SO: ['أودل','أوغادين','باري','باي','بنادر','جلجدود','جدو','هيران','جوبا السفلى','جوبا الوسطى','جوبا العليا','مدج','نوغال','سناج','شبيلي الوسطى','شبيلي السفلى','سول','توجذير'],
+  DJ: ['مدينة جيبوتي','علي صبيح','أرتا','دخل','أوبوك','تاجورة'],
+  KM: ['القمر الكبرى','أنجوان','موهيلي']
+};
+for (const country of countries) {
+  const names = administrativeDivisions[country.id] || [];
+  const timezone = country.cities[0]?.[1] || 'Africa/Cairo';
+  const prayerCity = country.cities[0]?.[2] || country.country;
+  const existing = new Set(country.cities.map(city => city[0]));
+  for (const name of names) if (!existing.has(name)) country.cities.push([name, timezone, prayerCity]);
+}
+
+
 const regionById = id => regions.find(item => item.id === id);
 const countryById = id => countries.find(item => item.id === id);
 const normalizeDigits = value => String(value || '').replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
@@ -87,14 +120,20 @@ async function showCountryPicker(sock, jid, regionId) {
   })));
 }
 
-async function showCityPicker(sock, jid, countryId) {
+async function showCityPicker(sock, jid, countryId, page = 0) {
   const country = countryById(countryId);
   if (!country) return showRegionPicker(sock, jid);
-  await showList(sock, jid, '📍 اختر المحافظة أو المدينة', 'الدولة: ' + country.name + '\nاختر أقرب مدينة لمكانك:', country.cities.map((city, index) => ({
-    id: 'worldtime:city:' + country.id + ':' + index, title: city[0], description: country.name
-  })));
+  const pageSize = 8;
+  const pageCount = Math.max(1, Math.ceil(country.cities.length / pageSize));
+  page = Math.max(0, Math.min(pageCount - 1, Number(page) || 0));
+  const start = page * pageSize;
+  const rows = country.cities.slice(start, start + pageSize).map((city, offset) => ({
+    id: 'worldtime:city:' + country.id + ':' + (start + offset), title: city[0], description: country.name
+  }));
+  if (page > 0) rows.push({ id: 'worldtime:city-page:' + country.id + ':' + (page - 1), title: '⬅️ السابق', description: 'الصفحة ' + page + ' من ' + pageCount });
+  if (page + 1 < pageCount) rows.push({ id: 'worldtime:city-page:' + country.id + ':' + (page + 1), title: 'التالي ➡️', description: 'الصفحة ' + (page + 2) + ' من ' + pageCount });
+  await showList(sock, jid, '📍 اختر المحافظة أو المدينة', 'الدولة: ' + country.name + '\nالصفحة: ' + (page + 1) + '/' + pageCount + '\nاختر أقرب مدينة لمكانك:', rows);
 }
-
 export function getUserTimeZone(user = {}) {
   const timezone = validZone(user.timezone) ? user.timezone : 'Africa/Cairo';
   return { timezone, city: user.timezoneCity || 'القاهرة', country: user.timezoneCountry || 'Egypt', countryName: user.timezoneCountryName || 'مصر', prayerCity: user.prayerCity || 'Cairo' };
@@ -139,7 +178,7 @@ export async function worldTimeCommand(sock, message, text) {
     return true;
   }
 
-  if (command === '.توقيت' || command === '.منطقتي') {
+  if (command === '.توقيت' || command === '.منطقتي' || command === '.تغير التوقيت') {
     const db = getDB();
     db.timezoneSessions ||= {};
     db.timezoneSessions[sessionKey] = { step: 'region', updatedAt: Date.now() };
@@ -152,9 +191,9 @@ export async function worldTimeCommand(sock, message, text) {
     const user = getUser(sender);
     const location = getUserTimeZone(user);
     await sock.sendMessage(jid, { text:
-      '🕒 توقيتك المحلي\\n📍 ' + location.city + '، ' + location.countryName +
-      '\\n🌍 ' + location.timezone + '\\n⏰ ' + getLocalClock(location.timezone) +
-      '\\n\\nلتغيير موقعك استخدم .توقيت'
+      '🕒 توقيتك المحلي\n📍 ' + location.city + '، ' + location.countryName +
+      '\n🌍 ' + location.timezone + '\n⏰ ' + getLocalClock(location.timezone) +
+      '\n\nلتغيير موقعك استخدم .توقيت'
     }, { quoted: message });
     return true;
   }
@@ -187,7 +226,7 @@ export async function worldTimeCommand(sock, message, text) {
     else if (session.step === 'country') {
       const choices = countries.filter(country => country.region === session.regionId);
       selected = 'worldtime:country:' + (choices[index]?.id || '');
-    } else if (session.step === 'city') selected = 'worldtime:city:' + session.countryId + ':' + index;
+    } else if (session.step === 'city') selected = 'worldtime:city:' + session.countryId + ':' + ((Number(session.cityPage || 0) * 8) + index);
   }
 
   if (selected.startsWith('worldtime:region:') && session.step === 'region') {
@@ -214,12 +253,24 @@ export async function worldTimeCommand(sock, message, text) {
     return true;
   }
 
+  if (selected.startsWith('worldtime:city-page:') && session.step === 'city') {
+    const [, , countryId, pageValue] = selected.split(':');
+    if (countryId !== session.countryId) {
+      await showCityPicker(sock, jid, session.countryId, session.cityPage || 0);
+      return true;
+    }
+    session.cityPage = Math.max(0, Number(pageValue) || 0);
+    saveDB(db);
+    await showCityPicker(sock, jid, session.countryId, session.cityPage);
+    return true;
+  }
+
   if (selected.startsWith('worldtime:city:') && session.step === 'city') {
     const [, , countryId, indexValue] = selected.split(':');
     const country = countryById(countryId);
     const city = country?.cities[Number(indexValue)];
     if (!country || countryId !== session.countryId || !city || !validZone(city[1])) {
-      await showCityPicker(sock, jid, session.countryId);
+      await showCityPicker(sock, jid, session.countryId, session.cityPage || 0);
       return true;
     }
     if (session.targetGroup) {
@@ -243,17 +294,17 @@ export async function worldTimeCommand(sock, message, text) {
     saveDB(db);
     await sock.sendMessage(jid, { text:
       '✅ تم حفظ التوقيت المحلي' + (session.targetGroup ? ' للمجموعة' : ' لك') +
-      '\\n📍 الدولة: ' + country.name +
-      '\\n🏙️ المدينة: ' + city[0] +
-      '\\n🌍 المنطقة الزمنية: ' + city[1] +
-      '\\n⏰ الساعة الآن: ' + getLocalClock(city[1]) +
-      (session.targetGroup ? '\\n\\nستُستخدم هذه المنطقة لمواعيد المجموعة وتنبيهات الصلاة.' : '\\n\\nسيُستخدم هذا التوقيت في عرض مواعيدك وتنبيهاتك الشخصية.')
+      '\n📍 الدولة: ' + country.name +
+      '\n🏙️ المدينة: ' + city[0] +
+      '\n🌍 المنطقة الزمنية: ' + city[1] +
+      '\n⏰ الساعة الآن: ' + getLocalClock(city[1]) +
+      (session.targetGroup ? '\n\nستُستخدم هذه المنطقة لمواعيد المجموعة وتنبيهات الصلاة.' : '\n\nسيُستخدم هذا التوقيت في عرض مواعيدك وتنبيهاتك الشخصية.')
     }, { quoted: message });
     return true;
   }
 
   if (session.step === 'region') await showRegionPicker(sock, jid);
   else if (session.step === 'country') await showCountryPicker(sock, jid, session.regionId);
-  else await showCityPicker(sock, jid, session.countryId);
+  else await showCityPicker(sock, jid, session.countryId, session.cityPage || 0);
   return true;
 }

@@ -23,7 +23,15 @@ const DEFAULT_ITEMS = [
   { id:'trophy', name:'كأس أسطوري', emoji:'🏆', price:95000, imageCode:'1F3C6', description:'كأس نادر للعرض.' },
   { id:'throne', name:'عرش ملكي', emoji:'🪑', price:600000, imageCode:'1FA91', description:'عرش ملكي فاخر.' },
   { id:'submarine', name:'غواصة خاصة', emoji:'🚢', price:2100000, imageCode:'1F6A2', description:'غواصة للرحلات البحرية.' },
-  { id:'satellite', name:'قمر صناعي', emoji:'🛰️', price:4000000, imageCode:'1F6F0', description:'قمر صناعي باسمك.' }
+  { id:'satellite', name:'قمر صناعي', emoji:'🛰️', price:4000000, imageCode:'1F6F0', description:'قمر صناعي باسمك.' },
+  { id:'observatory', name:'مرصد فلكي', emoji:'🔭', price:1250000, imageCode:'1F52D', description:'مرصد خاص لمراقبة النجوم والكواكب.' },
+  { id:'museum', name:'متحف خاص', emoji:'🏛️', price:1650000, imageCode:'1F3DB', description:'متحف لعرض مقتنياتك النادرة.' },
+  { id:'aquarium', name:'حوض مائي ضخم', emoji:'🐠', price:520000, imageCode:'1F420', description:'حوض مائي فاخر.' },
+  { id:'library', name:'مكتبة ملكية', emoji:'📚', price:310000, imageCode:'1F4DA', description:'مكتبة واسعة للكتب والمخطوطات.' },
+  { id:'solar-farm', name:'محطة طاقة شمسية', emoji:'☀️', price:2100000, imageCode:'2600', description:'محطة طاقة متجددة ضمن ممتلكاتك.' },
+  { id:'space-station', name:'محطة فضائية', emoji:'🛸', price:8500000, imageCode:'1F6F8', description:'محطة فضائية خيالية ضمن مجموعتك.' },
+  { id:'cruise-ship', name:'سفينة سياحية', emoji:'🛳️', price:3600000, imageCode:'1F6F3', description:'سفينة سياحية فاخرة.' },
+  { id:'orchard', name:'بستان فواكه', emoji:'🍊', price:175000, imageCode:'1F34A', description:'بستان منتج يضاف إلى ممتلكاتك.' }
 ];
 
 function catalog(db) {

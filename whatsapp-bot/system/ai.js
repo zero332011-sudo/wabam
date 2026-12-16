@@ -1,5 +1,6 @@
 import { getDB, saveDB } from '../database/db.js';
 import { isDeveloper } from '../utils/permissions.js';
+import { canUseDeveloperTools } from '../utils/groupAdmin.js';
 import { searchWebFallback, isSearchAllowed } from './webSearchFallback.js';
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
@@ -27,7 +28,7 @@ function getOutputText(data) {
 }
 
 async function askGemini(prompt, useSearch = false) {
-  const apiKey = String(process.env.GEMINI_API_KEY || '').trim();
+  const apiKey = String(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || '').trim();
   if (!apiKey) throw new Error('GEMINI_API_KEY_MISSING');
 
   const response = await fetch(API_URL, {
@@ -45,8 +46,8 @@ async function askGemini(prompt, useSearch = false) {
           content: [{
             type: 'text',
             text: [
-              'أنت مساعد WABAM داخل مجموعة واتساب. أجب بالعربية الواضحة وباختصار مفيد.',
-              'التزم بالمحتوى المناسب للمراهقين والعائلات. لا تقدم تعليمات مؤذية أو خطرة أو محتوى جنسيًا صريحًا.',
+              'أنت مساعد SON Malek داخل واتساب. أجب بالعربية الواضحة وباختصار مفيد.',
+              'التزم بالمحتوى المناسب للمراهقين والعائلات. لا تقدم تعليمات مؤذية أو خطرة أو محتوى جنسيًا صريحًا، ولا تساعد في العثور على خدمات أو مواد خطرة أو غير مناسبة.',
               'إذا لم تكن متأكدًا فقل ذلك بوضوح، ولا تخترع معلومات أو مصادر.',
               'عند استخدام البحث، اكتب إجابة مفيدة ومباشرة كنص كامل أولًا، ثم اذكر أسماء المصادر التي اعتمدت عليها. لا تكتفِ بإرسال روابط أو عناوين صفحات دون تلخيص المعلومة.',
               prompt
@@ -69,17 +70,30 @@ async function askGemini(prompt, useSearch = false) {
   return result;
 }
 
+function stripSearchLinks(value) {
+  return String(value || '')
+    .replace(/\[([^\]]+)\]\(https?:\/\/[^)]+\)/gi, '$1')
+    .replace(/https?:\/\/[^\s)\]}>]+/gi, '')
+    .replace(/\bwww\.[^\s)\]}>]+/gi, '')
+    .replace(/[ \t]{2,}/g, ' ')
+    .trim();
+}
+
 function formatReply(result) {
   const sources = result.citations.length
-    ? '\n\n🔎 المصادر:\n' + result.citations.map((item, index) => { let host=''; try { host=new URL(item.url).hostname.replace(/^www\\./,''); } catch {} return (index + 1) + '. ' + item.title + (host ? ' — ' + host : ''); }).join('\n')
+    ? '\n\n🔎 المصادر:\n' + result.citations.map((item, index) => {
+        let host = '';
+        try { host = new URL(item.url).hostname.replace(/^www\./, ''); } catch {}
+        return (index + 1) + '. ' + stripSearchLinks(item.title) + (host ? ' — ' + host : '');
+      }).join('\n')
     : '';
-  return ('🌌 WABAM AI\n\n' + result.text + sources).slice(0, 6500);
+  return ('🌀 SON Malek AI\n\n' + stripSearchLinks(result.text) + sources).slice(0, 6500);
 }
 
 async function sendAI(sock, jid, prompt, useSearch, quoted) {
   await sock.sendMessage(jid, { text: useSearch ? '🔎 جاري البحث وتجهيز الإجابة...' : '🤖 جاري التفكير...' }, quoted ? { quoted } : {});
   try {
-    console.log(useSearch ? 'WABAM search request started.' : 'WABAM AI request started.');
+    console.log(useSearch ? 'WABAM search request started.' : 'SON Malek AI request started.');
     const result = await askGemini(prompt, useSearch);
     await sock.sendMessage(jid, { text: formatReply(result) }, quoted ? { quoted } : {});
     return;
@@ -124,31 +138,31 @@ export async function aiCommand(sock, m, text) {
     db.groups ||= {};
     db.groups[jid] ||= {};
     if (action === 'تشغيل' || action === 'تفعيل') {
-      if (!isDeveloper(sender)) {
-        await sock.sendMessage(jid, { text: '⛔ تشغيل وضع الذكاء الاصطناعي للمطور فقط؛ لتجنب استهلاك رصيد API دون إذن.' }, { quoted: m });
+      if (!(await canUseDeveloperTools(sock, m, sender))) {
+        await sock.sendMessage(jid, { text: '⛔ تشغيل وضع الذكاء الاصطناعي للمطور أو مشرف الجروب؛ لتجنب استهلاك رصيد API دون إذن.' }, { quoted: m });
         return true;
       }
-      if (!process.env.GEMINI_API_KEY) {
+      if (!(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY)) {
         await sock.sendMessage(jid, { text: '⚠️ أضف GEMINI_API_KEY في Environment Variables على FadeHost أولًا.' }, { quoted: m });
         return true;
       }
       db.groups[jid].aiEnabled = true;
       saveDB(db);
-      await sock.sendMessage(jid, { text: '✅ تم تشغيل WABAM AI في هذه المجموعة. سيرد على الرسائل العادية، ويمكنك استخدام .ذكاء إيقاف لإيقافه.' }, { quoted: m });
+      await sock.sendMessage(jid, { text: '✅ تم تشغيل SON Malek AI في هذه المجموعة. سيرد على الرسائل العادية، ويمكنك استخدام .ذكاء إيقاف لإيقافه.' }, { quoted: m });
       return true;
     }
     if (action === 'إيقاف' || action === 'ايقاف' || action === 'تعطيل') {
-      if (!isDeveloper(sender)) {
-        await sock.sendMessage(jid, { text: '⛔ إيقاف وضع الذكاء الاصطناعي للمطور فقط.' }, { quoted: m });
+      if (!(await canUseDeveloperTools(sock, m, sender))) {
+        await sock.sendMessage(jid, { text: '⛔ إيقاف وضع الذكاء الاصطناعي للمطور أو مشرف الجروب.' }, { quoted: m });
         return true;
       }
       db.groups[jid].aiEnabled = false;
       saveDB(db);
-      await sock.sendMessage(jid, { text: '🛑 تم إيقاف WABAM AI في هذه المجموعة.' }, { quoted: m });
+      await sock.sendMessage(jid, { text: '🛑 تم إيقاف SON Malek AI في هذه المجموعة.' }, { quoted: m });
       return true;
     }
     await sock.sendMessage(jid, {
-      text: '🤖 حالة WABAM AI: ' + (db.groups[jid].aiEnabled ? '🟢 يعمل' : '🔴 متوقف') +
+      text: '🤖 حالة SON Malek AI: ' + (db.groups[jid].aiEnabled ? '🟢 يعمل' : '🔴 متوقف') +
         '\nلتشغيله: .ذكاء تشغيل\nلإيقافه: .ذكاء إيقاف\nللبحث المباشر: .بحث سؤالك'
     }, { quoted: m });
     return true;

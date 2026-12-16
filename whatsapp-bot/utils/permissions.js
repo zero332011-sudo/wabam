@@ -1,6 +1,8 @@
 import { config } from '../config/settings.js';
 import { getDB, saveDB, getUser } from '../database/db.js';
 import { jidNumber } from './helpers.js';
+import fs from 'node:fs';
+import path from 'node:path';
 
 function normalizeEgyptianJidNumber(value) {
   let number = jidNumber(value);
@@ -37,15 +39,26 @@ export function isOwner(jid) {
   const db = getDB();
   return (!!config.owner && normalizeEgyptianJidNumber(jid) === config.owner) || (!!config.ownerJid && String(jid || '') === config.ownerJid) || (db.ownerJids || []).includes(jid);
 }
+function sharedDevelopers() {
+  try {
+    const file = path.join(process.env.SHARED_DATA_DIR || path.resolve(process.env.DATA_DIR || '.', '..', 'shared'), 'developers.json');
+    const data = JSON.parse(fs.readFileSync(file, 'utf8'));
+    return Array.isArray(data.developers) ? data.developers : [];
+  } catch { return []; }
+}
 export function isDeveloper(jid) {
   const db = getDB();
   const identity = String(jid || '');
+  const localDevelopers = Array.isArray(db.developers) ? db.developers : [];
+  const shared = sharedDevelopers();
+  const identities = [...localDevelopers, ...shared];
+  const number = normalizeEgyptianJidNumber(identity);
   return isOwner(identity) ||
     (!!config.developerId && jidNumber(identity) === config.developerId) ||
-    (!!config.developerNumber && normalizeEgyptianJidNumber(identity) === config.developerNumber) ||
+    (!!config.developerNumber && number === config.developerNumber) ||
     (db.developerJids || []).includes(identity) ||
     (db.ownerJids || []).includes(identity) ||
-    db.developers.some(x => normalizeEgyptianJidNumber(x) === normalizeEgyptianJidNumber(identity) || x === identity);
+    identities.some(value => normalizeEgyptianJidNumber(value) === number || String(value) === identity);
 }
 export function hasRankPermission(jid) {
   return isDeveloper(jid) || Number(getUser(jid).rank) >= 43;

@@ -235,7 +235,7 @@ export async function groupFeaturesCommand(sock, m, text) {
   }
 
   if (cmd === '.الباقه') {
-    if (!isDeveloper(sender)) {
+    if (!await canManage(sock, jid, sender)) {
       await sock.sendMessage(jid, { text: '⛔ دعوة الأشخاص إلى الباقة للمطور فقط.' }, { quoted: m });
       return true;
     }
@@ -251,8 +251,8 @@ export async function groupFeaturesCommand(sock, m, text) {
 
   const packageCommand = trimmed.match(/^\.اختار باقه(?:\s+(\d+))?$/);
   if (packageCommand) {
-    if (!isDeveloper(sender)) {
-      await sock.sendMessage(jid, { text: '⛔ أمر دعوات الباقات للمطور فقط.' }, { quoted: m });
+    if (!await canManage(sock, jid, sender)) {
+      await sock.sendMessage(jid, { text: '⛔ أمر دعوات الباقات للمطور أو مشرفي الجروب فقط.' }, { quoted: m });
       return true;
     }
     if (!isGroup(jid)) {

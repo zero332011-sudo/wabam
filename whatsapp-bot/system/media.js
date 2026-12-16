@@ -235,8 +235,8 @@ export async function createVideoSticker(sock, message) {
       reuploadRequest: sock.updateMediaMessage
     });
     const input = Buffer.isBuffer(downloaded) ? downloaded : Buffer.from(downloaded);
-    if (!input.length || input.length > 25 * 1024 * 1024) {
-      await sock.sendMessage(jid, { text: '⚠️ حجم الوسائط كبير جدًا. الحد الأقصى 25 ميجابايت.' });
+    if (!input.length || input.length > 80 * 1024 * 1024) {
+      await sock.sendMessage(jid, { text: '⚠️ حجم الوسائط كبير جدًا. الحد الأقصى 80 ميجابايت. سيُقص الفيديو إلى أول 6 ثوانٍ قبل ضغطه.' });
       return true;
     }
     if (found.kind === 'image') {
@@ -273,7 +273,7 @@ export async function createVideoSticker(sock, message) {
         '-vf', 'fps=' + profile.fps + ',scale=' + profile.size + ':' + profile.size + ':force_original_aspect_ratio=decrease:flags=lanczos,pad=' + profile.size + ':' + profile.size + ':(ow-iw)/2:(oh-ih)/2:color=0x00000000,format=yuva420p',
         '-vcodec', 'libwebp', '-lossless', '0', '-q:v', String(profile.quality), '-loop', '0',
         '-preset', 'default', '-an', outputPath
-      ], { timeout: 60000, maxBuffer: 2 * 1024 * 1024 });
+      ], { timeout: 120000, maxBuffer: 4 * 1024 * 1024 });
       sticker = await fs.readFile(outputPath);
       if (sticker.length <= 500 * 1024) break;
     }

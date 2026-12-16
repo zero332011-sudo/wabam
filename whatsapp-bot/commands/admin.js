@@ -2,6 +2,8 @@ import {getDB,saveDB} from '../database/db.js';
 import {isDeveloper,isOwner} from '../utils/permissions.js';
 import {getTargetJid, getMentioned, getRepliedJid, jidNumber} from '../utils/helpers.js';
 
+const pendingDeveloperAdds = new Map();
+
 async function isGroupAdmin(sock, jid, sender) {
   if (isDeveloper(sender)) return true;
   if (!jid.endsWith('@g.us')) return false;
@@ -63,20 +65,69 @@ export async function adminCommand(sock,m,text) {
     return true;
   }
 
+  const pendingKey = String(s) + ':' + String(jid);
+  if (trimmed === 'developer:add:confirm' || trimmed === 'developer:add:cancel') {
+    const pending = pendingDeveloperAdds.get(pendingKey);
+    if (!pending) {
+      await sock.sendMessage(jid,{text:'⌛ لا توجد إضافة مطور معلّقة. ابدأ الأمر من جديد.'},{quoted:m});
+      return true;
+    }
+    pendingDeveloperAdds.delete(pendingKey);
+    if (trimmed === 'developer:add:cancel') {
+      await sock.sendMessage(jid,{text:'تم إلغاء إضافة المطور.'},{quoted:m});
+      return true;
+    }
+    const db=getDB();db.developers ||= [];
+    for (const identity of pending.candidates) if (!db.developers.includes(identity)) db.developers.push(identity);
+    if (pending.number && !db.developers.some(x => jidNumber(x) === pending.number)) db.developers.push(pending.number + '@s.whatsapp.net');
+    const user = db.users[pending.target] ||= { jid: pending.target, nickname: 'عضو جديد', bank: 100, wallet: 0, hearts: 3, warnings: 0, xp: 0, xpMessageCount: 0 };
+    user.rank = 50;
+    saveDB(db);
+    try {
+      const directory = path.join(process.env.SHARED_DATA_DIR || path.resolve(process.env.DATA_DIR || '.', '..', 'shared'));
+      await fs.mkdir(directory, { recursive: true });
+      const file = path.join(directory, 'developers.json');
+      let shared = { developers: [] };
+      try { shared = JSON.parse(await fs.readFile(file, 'utf8')); } catch {}
+      shared.developers = [...new Set([...(Array.isArray(shared.developers) ? shared.developers : []), ...pending.candidates, ...(pending.number ? [pending.number + '@s.whatsapp.net'] : [])])];
+      const temp = file + '.tmp';
+      await fs.writeFile(temp, JSON.stringify(shared), { mode: 0o600 });
+      await fs.rename(temp, file);
+    } catch (error) {
+      console.warn('Shared developer list update failed:', error?.message || error);
+    }
+    await sock.sendMessage(jid,{text:'👑 تمت إضافة @'+pending.target.split('@')[0].split(':')[0]+' مطورًا برتبة الإمبراطور.\n🆔 تم حفظ معرف واتساب والرقم المتاحين.',mentions:[pending.target]},{quoted:m});
+    return true;
+  }
+
   if(command!=='.اضافه'||parts[1]!=='مطور') return false;
   if(!isDeveloper(s)){await sock.sendMessage(jid,{text:'⛔ إضافة المطورين للمطور الأساسي فقط.'});return true;}
-  const target=getTargetJid(m);
-  if(!target){await sock.sendMessage(jid,{text:'اعمل منشن للشخص أو رد على رسالته.'});return true;}
+  let target=getTargetJid(m);
+  if(!target){await sock.sendMessage(jid,{text:'اعمل منشن حقيقي للشخص أو رد على رسالته.'});return true;}
   if(isOwner(target)){await sock.sendMessage(jid,{text:'⛔ المطور الأساسي لا يمكن إضافته أو تعديل هويته من الأمر.'});return true;}
+  if (String(target).endsWith('@lid')) {
+    try { target = await sock.signalRepository?.lidMapping?.getPNForLID?.(target) || target; } catch {}
+  }
   const context = m.message?.extendedTextMessage?.contextInfo || m.message?.imageMessage?.contextInfo || m.message?.videoMessage?.contextInfo || {};
-  const candidates = [...new Set([target, ...getMentioned(m), getRepliedJid(m), context.participantPn, context.participantAlt].filter(x => typeof x === 'string' && x.includes('@')) )];
+  const candidates = [...new Set([target, ...getMentioned(m), getRepliedJid(m), context.participantPn, context.participantAlt].filter(x => typeof x === 'string' && x.includes('@')))];
   const number = candidates.map(jidNumber).find(n => n && n.length >= 8 && !n.startsWith('69033026138303'));
-  const db=getDB();db.developers ||= [];
-  for (const identity of candidates) if (!db.developers.includes(identity)) db.developers.push(identity);
-  if (number && !db.developers.some(x => jidNumber(x) === number)) db.developers.push(number + '@s.whatsapp.net');
-  const user = db.users[target] ||= { jid: target, nickname: 'عضو جديد', bank: 100, wallet: 0, hearts: 3, warnings: 0, xp: 0, xpMessageCount: 0 };
-  user.rank = 50;
-  saveDB(db);
-  await sock.sendMessage(jid,{text:`👑 تمت إضافة @${target.split('@')[0]} مطورًا برتبة الإمبراطور.\n🆔 تم حفظ المعرف والرقم المتاحين.`,mentions:[target]});
+  let phoneJid = target;
+  if (number && typeof sock.onWhatsApp === 'function') {
+    try {
+      const matches = await sock.onWhatsApp(number);
+      const account = Array.isArray(matches) ? matches.find(item => item?.exists && item?.jid) : null;
+      if (account?.jid) phoneJid = account.jid;
+    } catch {}
+  }
+  const finalCandidates = [...new Set([phoneJid, target, ...candidates])];
+  const finalNumber = jidNumber(phoneJid) || number;
+  pendingDeveloperAdds.set(pendingKey,{target:phoneJid,candidates:finalCandidates,number:finalNumber});
+  const prompt = '👑 تأكيد إضافة مطور جديد\n\n👤 العضو: @'+phoneJid.split('@')[0].split(':')[0]+'\n🆔 معرف واتساب: '+phoneJid+'\n📱 الرقم: '+(finalNumber ? '+'+finalNumber : 'غير متاح')+'\n\nهل تؤكد منحه رتبة المطور؟';
+  try {
+    const { sendButtons } = await import('baileys-buttons');
+    await sendButtons(sock,jid,{title:'تأكيد إضافة مطور',text:prompt,footer:'SON Malek',buttons:[{id:'developer:add:confirm',displayText:'✅ تأكيد الإضافة'},{id:'developer:add:cancel',displayText:'❌ إلغاء'}],mentions:[phoneJid],ai:false});
+  } catch {
+    await sock.sendMessage(jid,{text:prompt+'\n\nاكتب developer:add:confirm للتأكيد أو developer:add:cancel للإلغاء.',mentions:[phoneJid]},{quoted:m});
+  }
   return true;
 }

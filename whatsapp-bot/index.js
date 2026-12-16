@@ -5,6 +5,7 @@ import fs from 'node:fs/promises';
 import 'dotenv/config';
 import { messageHandler } from './handlers/messageHandler.js';
 import { config, ranks } from './config/settings.js';
+import { isDeveloper } from './utils/permissions.js';
 import { startPrayerSystem } from './system/prayer.js';
 import { startCommunityAwards } from './system/communityAwards.js';
 import { startBroadcastReceiver } from './system/broadcast.js';
@@ -30,6 +31,34 @@ let unregisteredReconnects = 0;
 
 const ONBOARDING_SWEEP_INTERVAL_MS = 15 * 60 * 1000;
 const ONBOARDING_SWEEP_PERIOD_MS = 24 * 60 * 60 * 1000;
+
+async function syncGroupDirectory(sock) {
+  const directory = String(process.env.GROUP_DIRECTORY_DIR || '').trim();
+  if (!directory) return;
+  try {
+    const groups = await sock.groupFetchAllParticipating();
+    const records = [];
+    for (const [id, metadata] of Object.entries(groups || {})) {
+      if (!id.endsWith('@g.us')) continue;
+      let invite = '';
+      try { invite = await sock.groupInviteCode(id); } catch {}
+      records.push({
+        id, name: String(metadata.subject || id).slice(0, 100),
+        inviteUrl: invite ? 'https://chat.whatsapp.com/' + invite : '',
+        updatedAt: Date.now()
+      });
+    }
+    await fs.mkdir(directory, { recursive: true });
+    const number = String(process.env.INSTANCE_NUMBER || sock.user?.id || 'current').replace(/[^0-9]/g, '') || 'current';
+    const file = path.join(directory, number + '.json');
+    const temp = file + '.tmp';
+    await fs.writeFile(temp, JSON.stringify({ number, groups: records, updatedAt: Date.now() }), { mode: 0o600 });
+    await fs.rename(temp, file);
+    console.log('SON group directory synced:', number, records.length);
+  } catch (error) {
+    console.warn('Could not sync linked WhatsApp group directory:', error?.message || error);
+  }
+}
 
 async function startOnboardingSweep(sock) {
   let running = false;
@@ -415,6 +444,7 @@ async function startBot() {
     // A member who reaches the primary group is then removed from reception when possible.
     sock.ev.on('group-participants.update', async update => {
       if (!['add', 'invite'].includes(update.action)) return;
+      await syncGroupDirectory(sock);
       const groupJid = update.id;
       if (!groupJid?.endsWith('@g.us')) return;
       try {
@@ -476,8 +506,15 @@ async function startBot() {
           if (!picture) {
             try { picture = await sock.profilePictureUrl(newcomer, 'image'); } catch {}
           }
-          const lines = [
-            '🌀 WABAM',
+          const developerMember = isDeveloper(resolved) || isDeveloper(newcomer);
+          const lines = developerMember ? [
+            '🌀 SON Malek',
+            '👑 أهلًا بالمطور! نورت الجروب.',
+            '👤 العضو: @' + number,
+            '🛡️ الصلاحية: مطور معتمد',
+            '🤝 تم التعرف على حساب المطور تلقائيًا.'
+          ] : [
+            '🌀 SON Malek',
             '🎉 أهلًا وسهلًا بالعضو الجديد!',
             '👤 العضو: @' + number,
             registered ? '🏷️ اللقب: ' + nickname : '🏷️ اللقب: لم يتم التسجيل بعد',
@@ -531,6 +568,7 @@ async function startBot() {
         unregisteredReconnects = 0;
         try { await fs.unlink(`${authDir}.relink-attempted`); } catch {}
         console.log('✅ تم الاتصال بواتساب بنجاح');
+        await syncGroupDirectory(sock);
         if (!prayerStarted) {
           prayerStarted = true;
           startPrayerSystem(sock);

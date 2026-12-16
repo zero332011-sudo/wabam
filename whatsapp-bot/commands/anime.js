@@ -3,6 +3,7 @@ import path from 'node:path';
 import { downloadMediaMessage } from '@whiskeysockets/baileys';
 import { getDB, saveDB } from '../database/db.js';
 import { isDeveloper } from '../utils/permissions.js';
+import { canUseDeveloperTools } from '../utils/groupAdmin.js';
 
 const mediaDir = path.resolve(process.env.MEDIA_DIR || path.join(process.env.DATA_DIR || '.', 'anime', 'media'));
 const sharedDataRoot = process.env.WABAM_DATA_DIR || process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
@@ -25,18 +26,23 @@ const getTargetLibrary = () => {
   const shared = readSharedLibrary();
   if (Array.isArray(shared.sections)) {
     const normalized = {};
-    for (const section of shared.sections) {
-      const sectionName = String(section?.name || section?.title || 'قسم');
-      for (const anime of section?.animes || section?.items || []) {
-        const name = String(anime?.name || anime?.title || '').trim();
-        if (!name) continue;
-        normalized[name] ||= { sections: {}, imageUrl: String(anime.imageUrl || '') };
-        normalized[name].sections[sectionName] = {
-          episodes: Array.isArray(anime.episodes) ? anime.episodes : [],
-          imageUrl: String(anime.imageUrl || '')
-        };
+    const visit = (nodes, parents = []) => {
+      for (const section of nodes || []) {
+        const sectionName = String(section?.name || section?.title || 'قسم');
+        const fullPath = [...parents, sectionName].join(' / ');
+        for (const anime of section?.animes || section?.items || []) {
+          const name = String(anime?.name || anime?.title || '').trim();
+          if (!name) continue;
+          normalized[name] ||= { sections: {}, imageUrl: String(anime.imageUrl || '') };
+          normalized[name].sections[fullPath] = {
+            episodes: Array.isArray(anime.episodes) ? anime.episodes : [],
+            imageUrl: String(anime.imageUrl || '')
+          };
+        }
+        visit(section?.children || section?.sections || [], [...parents, sectionName]);
       }
-    }
+    };
+    visit(shared.sections);
     if (Object.keys(normalized).length) return normalized;
   }
   return Object.keys(shared).length ? shared : getDB().anime;
@@ -119,8 +125,9 @@ export async function animeCommand(sock, m, text) {
     await sock.sendMessage(jid, {
       text: [
         '🌌═══════════════════════',
-        '                       ✨ WABAM ✨',
+        '                       ✨ SON Malek ✨',
         '         🍥 مكتبة الأنمي',
+        '🌐 موقع المكتبة: https://son.fadehost.app/anime.html',
         ' ═══════════════════════',
         '',
         '🍥 ── الأنميات المتاحة ──',
@@ -144,8 +151,8 @@ export async function animeCommand(sock, m, text) {
     if (cmd === '.حلقات') {
       const list = episodes.map(e => typeof e === 'string' ? path.basename(e) : '🎬 الحلقة ' + e.number).join('\n');
       const caption = list
-        ? ['🌌═══════════════════════', '                       ✨ WABAM ✨', '          📺 قائمة الحلقات', ' ═══════════════════════', '', '🍥 ── ' + anime + ' ──', '📁 القسم: ' + section, ...list.split('\n').map(line => '┊ ' + line), '', '🔢 اختر الحلقة بالأمر: .حلقه ' + anime + '|' + section + '|رقم الحلقة', '', ' ═══════════════════════'].join('\n')
-        : '🌌═══════════════════════\n                       ✨ WABAM ✨\n          📺 قائمة الحلقات\n ═══════════════════════\n\nلا توجد حلقات مضافة لهذا القسم.\n\n ═══════════════════════';
+        ? ['🌌═══════════════════════', '                       ✨ SON Malek ✨', '          📺 قائمة الحلقات', ' ═══════════════════════', '', '🍥 ── ' + anime + ' ──', '📁 القسم: ' + section, ...list.split('\n').map(line => '┊ ' + line), '', '🔢 اختر الحلقة بالأمر: .حلقه ' + anime + '|' + section + '|رقم الحلقة', '', ' ═══════════════════════'].join('\n')
+        : '🌌═══════════════════════\n                       ✨ SON Malek ✨\n          📺 قائمة الحلقات\n ═══════════════════════\n\nلا توجد حلقات مضافة لهذا القسم.\n\n ═══════════════════════';
       await sock.sendMessage(jid, { text: caption });
       return true;
     }
@@ -159,7 +166,7 @@ export async function animeCommand(sock, m, text) {
     return true;
   }
   if (!['.اضافه', '.حذف'].includes(cmd)) return false;
-  if (!isDeveloper(sender)) {
+  if (!(await canUseDeveloperTools(sock, m, sender))) {
     await sock.sendMessage(jid, { text: '⛔ إدارة مكتبة الأنمي للمطورين فقط.' });
     return true;
   }
@@ -242,7 +249,7 @@ export async function animeMessage(sock, m, text) {
     selections.set(key, { step: 'section', anime: name, sections });
     const caption = [
       '🌌═══════════════════════',
-      '                       ✨ WABAM ✨',
+      '                       ✨ SON Malek ✨',
       `         🍥 ${name}`,
       ' ═══════════════════════',
       '',
@@ -266,7 +273,7 @@ export async function animeMessage(sock, m, text) {
     selections.set(key, { step: 'episode', anime: state.anime, section: selected[0], episodes });
     const caption = [
       '🌌═══════════════════════',
-      '                       ✨ WABAM ✨',
+      '                       ✨ SON Malek ✨',
       `         📺 ${state.anime}`,
       `         📁 ${selected[0]}`,
       ' ═══════════════════════',

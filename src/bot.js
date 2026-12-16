@@ -139,6 +139,29 @@ function writeLibrary(value) {
   fs.renameSync(temp, libraryFile);
 }
 function entries(obj) { return Object.entries(obj || {}); }
+function getTelegramAnimeEntries() {
+  const library = readLibrary();
+  if (!Array.isArray(library.sections)) return entries(library);
+  const normalized = {};
+  const visit = (nodes, parents = []) => {
+    for (const section of nodes || []) {
+      const sectionName = String(section?.name || section?.title || 'قسم');
+      const fullPath = [...parents, sectionName].join(' / ');
+      for (const anime of section?.animes || section?.items || []) {
+        const name = String(anime?.name || anime?.title || '').trim();
+        if (!name) continue;
+        normalized[name] ||= { sections: {}, image: anime.image?.fileId ? anime.image : (anime.imageUrl ? { url: anime.imageUrl } : null) };
+        normalized[name].sections[fullPath] = {
+          episodes: Array.isArray(anime.episodes) ? anime.episodes : [],
+          image: anime.sectionImage?.fileId ? anime.sectionImage : null
+        };
+      }
+      visit(section?.children || section?.sections || [], [...parents, sectionName]);
+    }
+  };
+  visit(library.sections);
+  return entries(normalized);
+}
 function readWhatsAppDb() {
   const file = whatsappDbFile();
   if (!file) return null;
@@ -380,6 +403,7 @@ async function showSubscriptionGate(ctx, result) {
 const mainKeyboard = (isOwner = false) => {
   const kb = new InlineKeyboard().text('🍥 الأنمي', 'library:home');
   kb.row().text('🎮 الألعاب', 'games:home');
+  kb.row().url('🌐 موقع SON Malek', 'https://son.fadehost.app');
   if (isOwner) kb.row().text('📱 إدارة واتساب', 'admin:whatsapp');
   return kb;
 };
@@ -413,7 +437,7 @@ const animeAdminKeyboard = () => new InlineKeyboard()
   .text('🗑️ حذف أنمي', 'anime:delete').row()
   .text('↩️ القائمة الرئيسية', 'home');
 function animePicker(prefix) {
-  const anime = entries(readLibrary());
+  const anime = getTelegramAnimeEntries();
   const kb = new InlineKeyboard();
   anime.forEach(([name], i) => kb.text('🍥 ' + name, prefix + i).row());
   kb.text('↩️ إدارة الأنمي', 'admin:anime');
@@ -433,15 +457,16 @@ async function showAdmin(ctx) {
   await ctx.reply('🛠️ لوحة الإدارة — اختر القسم المطلوب:', { reply_markup: adminKeyboard() });
 }
 async function showLibrary(ctx) {
-  const anime = entries(readLibrary());
+  const anime = getTelegramAnimeEntries();
   if (!anime.length) return ctx.reply('🍥 مكتبة الأنمي فارغة حاليًا.');
   const kb = new InlineKeyboard();
   anime.forEach(([name], i) => kb.text('🍥 ' + name, 'lib:a:' + i).row());
-  kb.text('↩️ الرئيسية', 'home');
+  kb.text('↩️ الرئيسية', 'home').row();
+  kb.url('🌐 موقع مكتبة الأنمي', 'https://son.fadehost.app/anime.html');
   await ctx.reply('🍥 مكتبة الأنمي\nاختر الأنمي:', { reply_markup: kb });
 }
 async function showAnime(ctx, animeIndex) {
-  const anime = entries(readLibrary())[animeIndex];
+  const anime = getTelegramAnimeEntries()[animeIndex];
   if (!anime) return ctx.reply('❌ الأنمي غير موجود.');
   const sections = entries(anime[1].sections);
   if (!sections.length) return ctx.reply('📁 لا توجد أقسام مضافة لهذا الأنمي.');
@@ -450,10 +475,11 @@ async function showAnime(ctx, animeIndex) {
   kb.text('↩️ مكتبة الأنمي', 'library:home');
   const caption = frameMessage('🍥 ' + anime[0] + '\nاختر القسم:');
   if (anime[1].image?.fileId) return ctx.replyWithPhoto(anime[1].image.fileId, { caption, reply_markup: kb });
+  if (anime[1].image?.url) return ctx.replyWithPhoto(anime[1].image.url, { caption, reply_markup: kb });
   return ctx.reply(caption, { reply_markup: kb });
 }
 async function showSection(ctx, animeIndex, sectionIndex) {
-  const anime = entries(readLibrary())[animeIndex];
+  const anime = getTelegramAnimeEntries()[animeIndex];
   const section = anime && entries(anime[1].sections)[sectionIndex];
   if (!section) return ctx.reply('❌ القسم غير موجود.');
   const data = normalizeSection(section[1]);
@@ -463,25 +489,46 @@ async function showSection(ctx, animeIndex, sectionIndex) {
   kb.text('↩️ الأقسام', 'lib:a:' + animeIndex);
   const caption = frameMessage('📺 ' + anime[0] + ' — ' + section[0] + '\nاختر رقم الحلقة:');
   if (data.image?.fileId) return ctx.replyWithPhoto(data.image.fileId, { caption, reply_markup: kb });
+  if (data.image?.url) return ctx.replyWithPhoto(data.image.url, { caption, reply_markup: kb });
   return ctx.reply(caption, { reply_markup: kb });
 }
 async function sendEpisode(ctx, animeIndex, sectionIndex, episodeIndex) {
-  const anime = entries(readLibrary())[animeIndex];
+  const anime = getTelegramAnimeEntries()[animeIndex];
   const section = anime && entries(anime[1].sections)[sectionIndex];
   const data = section && normalizeSection(section[1]);
   const episode = data && data.episodes[episodeIndex];
   if (!episode) return ctx.reply('❌ الحلقة غير متاحة.');
   const caption = frameMessage('🍥 ' + anime[0] + ' — ' + section[0] + '\n🎬 الحلقة ' + episode.number);
-  const validUrl = /^https?:\/\//i.test(String(episode.url || '')) ? String(episode.url) : '';
-  if (episode.media?.fileId) {
-    try { return await sendTelegramMedia(ctx, episode.media, caption); }
-    catch (error) {
-      console.error('Stored Telegram episode media failed:', error?.description || error?.message || error);
-      if (!validUrl) throw error;
+  const isUrl = value => /^https?:\/\//i.test(String(value || ''));
+  const languages = episode.languages && typeof episode.languages === 'object'
+    ? episode.languages
+    : { original: { url: episode.url, qualities: episode.qualities || {} } };
+  const keyboard = new InlineKeyboard();
+  let links = 0;
+  for (const [key, label] of [['arabic','🇪🇬 العربية'],['original','🌍 الأصلية']]) {
+    const version = languages[key];
+    if (!version) continue;
+    if (isUrl(version.url)) {
+      keyboard.url(label, String(version.url)).row();
+      links++;
+    }
+    for (const [quality, url] of Object.entries(version.qualities || {})) {
+      if (!isUrl(url)) continue;
+      keyboard.url(label + ' — ' + quality, String(url)).row();
+      links++;
     }
   }
-  if (validUrl) return ctx.reply(caption + '\n\n🔗 رابط الحلقة:\n' + validUrl, { reply_markup: new InlineKeyboard().url('▶️ فتح الحلقة', validUrl) });
-  return ctx.reply('⚠️ الحلقة لا تحتوي على ملف وسائط أو رابط بديل.');
+  const legacyUrl = isUrl(episode.url) ? String(episode.url) : '';
+  if (!links && legacyUrl) {
+    keyboard.url('▶️ فتح الحلقة', legacyUrl);
+    links++;
+  }
+  if (episode.media?.fileId) {
+    try { await sendTelegramMedia(ctx, episode.media, caption); }
+    catch (error) { console.error('Stored Telegram episode media failed:', error?.description || error?.message || error); }
+  }
+  if (links) return ctx.reply(caption + '\n\nاختر النسخة أو الجودة المطلوبة من الأزرار:', { reply_markup: keyboard });
+  if (!episode.media?.fileId) return ctx.reply('⚠️ الحلقة لا تحتوي على ملف وسائط أو رابط بديل.');
 }
 async function requestInput(ctx, type, prompt) {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
@@ -499,9 +546,24 @@ async function sendEpisodeToDestination(chatId, episode, caption) {
     if (media.type === 'voice') return bot.api.sendVoice(chatId, media.fileId, opts);
     return bot.api.sendDocument(chatId, media.fileId, opts);
   }
-  if (episode.url && /^https?:\/\//i.test(episode.url)) {
-    return bot.api.sendMessage(chatId, caption + '\n\n▶️ مشاهدة الحلقة:\n' + episode.url);
+  const isUrl = value => /^https?:\/\//i.test(String(value || ''));
+  const languages = episode.languages && typeof episode.languages === 'object'
+    ? episode.languages
+    : { original: { url: episode.url, qualities: episode.qualities || {} } };
+  const keyboard = new InlineKeyboard();
+  let links = 0;
+  for (const [key, label] of [['arabic','🇪🇬 العربية'],['original','🌍 الأصلية']]) {
+    const version = languages[key];
+    if (!version) continue;
+    if (isUrl(version.url)) { keyboard.url(label, String(version.url)).row(); links++; }
+    for (const [quality, url] of Object.entries(version.qualities || {})) {
+      if (!isUrl(url)) continue;
+      keyboard.url(label + ' — ' + quality, String(url)).row();
+      links++;
+    }
   }
+  if (!links && isUrl(episode.url)) { keyboard.url('▶️ فتح الحلقة', String(episode.url)); links++; }
+  if (links) return bot.api.sendMessage(chatId, caption + '\nاختر النسخة أو الجودة:', { reply_markup: keyboard });
   throw new Error('الحلقة ليس لها ملف أو رابط');
 }
 async function publishEpisodesToChannels(ctx, anime, section, episodes) {
@@ -530,7 +592,7 @@ async function publishEpisodeToChannels(ctx, anime, section, episode) {
 }
 
 function publishAnimePicker(prefix) {
-  const items = entries(readLibrary());
+  const items = getTelegramAnimeEntries();
   const kb = new InlineKeyboard();
   items.forEach(([name], i) => kb.text('🍥 ' + name, prefix + i).row());
   kb.text('↩️ إدارة الأنمي', 'admin:anime');

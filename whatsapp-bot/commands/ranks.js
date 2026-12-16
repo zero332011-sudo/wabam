@@ -7,6 +7,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { cacheIncomingMedia } from '../system/media.js';
 import { sendProfile } from '../system/profile.js';
+import { canUseDeveloperTools } from '../utils/groupAdmin.js';
 
 const RECEPTION_LETTERS = ['أ','ب','ت','ث','ج','ح','خ','د','ذ','ر','ز','س','ش','ص','ض','ط','ظ','ع','غ','ف','ق','ك','ل','م','ن','ه','و','ي'];
 
@@ -257,7 +258,7 @@ export async function rankCommand(sock, m, text) {
   }
 
   if (cmd === '.لقبه' || cmd === '.ترقيه' || trimmed.startsWith('.ترقيه-')) {
-    if (!hasRankPermission(sender)) {
+    if (!(hasRankPermission(sender) || await canUseDeveloperTools(sock, m, sender))) {
       await sock.sendMessage(jid, { text: '⛔ صلاحية الترقية للرتب العليا والمطورين فقط.' });
       return true;
     }
@@ -282,7 +283,11 @@ export async function rankCommand(sock, m, text) {
       return true;
     }
     const db = getDB();
-    const user = getUser(target);
+    const targetDigits = String(target).split('@')[0].split(':')[0].replace(/\D/g, '');
+    const userKey = db.users[target] ? target : (Object.keys(db.users || {}).find(id =>
+      String(id).split('@')[0].split(':')[0].replace(/\D/g, '') === targetDigits
+    ) || target);
+    const user = getUser(userKey);
     const oldRank = Math.max(1, Math.min(50, Number(user.rank) || 1));
     if (oldRank >= number) {
       await sock.sendMessage(jid, {
@@ -292,7 +297,7 @@ export async function rankCommand(sock, m, text) {
       return true;
     }
     user.rank = number;
-    db.users[target] = user;
+    db.users[userKey] = user;
     saveDB(db);
     await sock.sendMessage(jid, {
       text: '🎉 تم تحديث رتبة @' + target.split('@')[0].split(':')[0] + '!\n' +

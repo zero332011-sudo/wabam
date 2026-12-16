@@ -10,6 +10,7 @@ import { ownerTools } from '../system/ownerTools.js';
 import { marriageCommand } from '../system/marriage.js';
 import { createBroadcast } from '../system/broadcast.js';
 import { isDeveloper } from '../utils/permissions.js';
+import { canUseDeveloperTools } from '../utils/groupAdmin.js';
 import { aiCommand, aiMessage } from '../system/ai.js';
 import { competitionCommand } from '../system/competition.js';
 import { worldTimeCommand } from '../system/worldTime.js';
@@ -61,7 +62,7 @@ export async function commandHandler(sock, m, text) {
   }
   if (await worldTimeCommand(sock, m, text)) return true;
   if (await storeCommand(sock, m, text)) return true;
-  if (!text.startsWith('.')) {
+  if (!text.startsWith('.') && !['developer:add:confirm','developer:add:cancel'].includes(String(text || '').trim())) {
     if (await competitionCommand(sock, m, text)) return true;
     if (await aiMessage(sock, m, text)) return true;
     if (await groupFeaturesCommand(sock, m, text)) return true;
@@ -73,7 +74,16 @@ export async function commandHandler(sock, m, text) {
 
   if (cmd === '.نشر') {
     if (!isDeveloper(sender)) {
-      await sock.sendMessage(jid, { text: '> ⛔ أمر النشر متاح لمالك هذه النسخة والمطور المعتمد فقط.' }, { quoted: m });
+      const body = trimmed.slice('.نشر'.length).trim();
+      if (jid.endsWith('@g.us') && await canUseDeveloperTools(sock, m, sender)) {
+        if (!body) {
+          await sock.sendMessage(jid, { text: '> 📢 اكتب نص الإعلان بعد الأمر.\n> مثال: .نشر إعلان جديد' }, { quoted: m });
+        } else {
+          await sock.sendMessage(jid, { text: body }, { quoted: m });
+        }
+        return true;
+      }
+      await sock.sendMessage(jid, { text: '> ⛔ النشر الموسع للمطور المعتمد فقط. مشرف الجروب يمكنه النشر داخل جروبه فقط.' }, { quoted: m });
       return true;
     }
     const body = trimmed.slice('.نشر'.length).trim();

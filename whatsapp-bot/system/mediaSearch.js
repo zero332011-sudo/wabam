@@ -10,7 +10,7 @@ const API = 'https://commons.wikimedia.org/w/api.php';
 const MAX_BYTES = { image: 8 * 1024 * 1024, audio: 12 * 1024 * 1024, video: 18 * 1024 * 1024 };
 const cooldowns = new Map();
 const COOLDOWN_MS = 10_000;
-const restrictedQuery = /(?:\b(?:gun|firearm|ammo|ammunition|explosive|grenade|bomb|knife|switchblade|taser|pepper spray|poison|toxin|pesticide|cocaine|heroin|meth|fentanyl|porn|pornography|xxx|nude|nudity|marijuana|cannabis|weed|thc|vape|cigarette|alcohol|beer|vodka|casino|betting|sportsbook|slot machine)\b|سلاح|اسلحه|مسدس|بندقيه|بندقية|ذخيره|ذخيرة|متفجر|قنبله|قنبلة|سكين|مطواه|مطواة|صاعق|فلفل|سموم|مبيد|مخدر|اباحي|إباحي|عري|محتوى جنسي|كوكايين|هيروين|حشيش|ماريجوانا|فيب|سجائر|خمور|كحول|مراهنات|قمار)/i;
+const restrictedQuery = /(?:\b(?:gun|firearm|ammo|ammunition|explosive|grenade|bomb|knife|switchblade|taser|pepper spray|poison|toxin|pesticide|cocaine|heroin|meth|fentanyl|porn|pornography|xxx|nude|nudity|self[- ]?harm|suicide|steroid|anabolic|diet pills|laxative|dnp|marijuana|cannabis|weed|thc|vape|cigarette|alcohol|beer|vodka|casino|betting|sportsbook|slot machine)\b|سلاح|اسلحه|مسدس|بندقيه|بندقية|ذخيره|ذخيرة|متفجر|قنبله|قنبلة|سكين|مطواه|مطواة|صاعق|فلفل|سموم|مبيد|مخدر|اباحي|إباحي|عري|محتوى جنسي|إيذاء النفس|انتحار|ستيرويد|منشطات|حبوب تنحيف|ملينات|كوكايين|هيروين|حشيش|ماريجوانا|فيب|سجائر|خمور|كحول|مراهنات|قمار)/i;
 
 function safeFileKind(mime, requested) {
   const value = String(mime || '').toLowerCase();
@@ -120,44 +120,46 @@ async function searchOpenverse(query, kind) {
 
 async function searchInternetArchiveVideo(query) {
   const searchParams = new URLSearchParams({
-    q: '(' + query.replace(/[\\"]/g, ' ') + ') AND mediatype:movies AND licenseurl:http*creativecommons.org*',
+    q: '(' + query.replace(/"/g, ' ') + ') AND mediatype:movies',
     'fl[]': 'identifier,title,licenseurl',
     output: 'json',
-    rows: '12'
+    rows: '20'
   });
   const response = await fetch('https://archive.org/advancedsearch.php?' + searchParams, {
-    headers: { 'User-Agent': 'WABAM/2.0 (openly licensed video search)' },
+    headers: { 'User-Agent': 'SON-Malek/2.0 (openly licensed video search)' },
     signal: AbortSignal.timeout(15_000)
   });
   if (!response.ok) throw new Error('INTERNET_ARCHIVE_HTTP_' + response.status);
   const data = await response.json();
   const docs = data?.response?.docs || [];
   const results = [];
-  for (const doc of docs.slice(0, 8)) {
-    if (!doc.identifier || !String(doc.licenseurl || '').toLowerCase().includes('creativecommons.org')) continue;
+  for (const doc of docs.slice(0, 12)) {
+    if (!doc.identifier) continue;
     try {
       const metadataResponse = await fetch('https://archive.org/metadata/' + encodeURIComponent(doc.identifier), {
-        headers: { 'User-Agent': 'WABAM/2.0 (openly licensed video search)' },
+        headers: { 'User-Agent': 'SON-Malek/2.0 (openly licensed video search)' },
         signal: AbortSignal.timeout(12_000)
       });
       if (!metadataResponse.ok) continue;
       const metadata = await metadataResponse.json();
       const license = String(metadata?.metadata?.licenseurl || doc.licenseurl || '').toLowerCase();
-      if (!license.includes('creativecommons.org')) continue;
-      for (const file of metadata?.files || []) {
-        const name = String(file.name || '');
-        const size = Number(file.size || 0);
-        if (!/\.mp4$/i.test(name) || !size || size > MAX_BYTES.video) continue;
-        results.push({
-          title: String(doc.title || name),
-          url: 'https://archive.org/download/' + encodeURIComponent(doc.identifier) + '/' + name.split('/').map(encodeURIComponent).join('/'),
-          mime: 'video/mp4',
-          size,
-          pageUrl: 'https://archive.org/details/' + encodeURIComponent(doc.identifier),
-          license: 'creative commons'
+      if (!license.includes('creativecommons.org') && !license.includes('publicdomain')) continue;
+      const videoFiles = (metadata?.files || []).map(file => ({
+        name: String(file.name || ''), size: Number(file.size || 0)
+      })).filter(file => /\.mp4$/i.test(file.name) && file.size > 0 && file.size <= MAX_BYTES.video)
+        .sort((a, b) => {
+          const compact = name => /(?:256|512)kb|_small|_mobile/i.test(name) ? 0 : 1;
+          return compact(a.name) - compact(b.name) || a.size - b.size;
         });
-        break;
-      }
+      const file = videoFiles[0];
+      if (!file) continue;
+      results.push({
+        title: String(doc.title || file.name),
+        url: 'https://archive.org/download/' + encodeURIComponent(doc.identifier) + '/' + file.name.split('/').map(encodeURIComponent).join('/'),
+        mime: 'video/mp4', size: file.size,
+        pageUrl: 'https://archive.org/details/' + encodeURIComponent(doc.identifier),
+        license: license.includes('publicdomain') ? 'public domain' : 'creative commons'
+      });
     } catch (error) {
       console.warn('Internet Archive item skipped:', doc.identifier, error?.message || error);
     }
@@ -189,9 +191,9 @@ async function toWhatsAppMp4(buffer) {
     await fs.writeFile(input, buffer);
     await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [
       '-y', '-i', input, '-map', '0:v:0', '-map', '0:a?',
-      '-vf', 'scale=1280:1280:force_original_aspect_ratio=decrease',
-      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '30',
-      '-c:a', 'aac', '-b:a', '96k', '-movflags', '+faststart',
+      '-vf', 'scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2',
+      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '30', '-pix_fmt', 'yuv420p',
+      '-c:a', 'aac', '-b:a', '80k', '-movflags', '+faststart',
       output
     ], { timeout: 90_000, maxBuffer: 2 * 1024 * 1024 });
     const converted = await fs.readFile(output);
@@ -202,6 +204,23 @@ async function toWhatsAppMp4(buffer) {
   }
 }
 
+async function toWhatsAppMp3(buffer) {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'wabam-audio-'));
+  const input = path.join(directory, 'source-audio');
+  const output = path.join(directory, 'converted.mp3');
+  try {
+    await fs.writeFile(input, buffer);
+    await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [
+      '-y', '-i', input, '-vn', '-ac', '1', '-ar', '44100',
+      '-c:a', 'libmp3lame', '-b:a', '96k', output
+    ], { timeout: 60_000, maxBuffer: 2 * 1024 * 1024 });
+    const converted = await fs.readFile(output);
+    if (!converted.length || converted.length > MAX_BYTES.audio) throw new Error('CONVERTED_AUDIO_TOO_LARGE');
+    return converted;
+  } finally {
+    await fs.rm(directory, { recursive: true, force: true }).catch(() => {});
+  }
+}
 function kindLabel(kind) {
   return ({ image: 'صورة', audio: 'صوت', video: 'فيديو' })[kind] || 'وسائط';
 }
@@ -253,10 +272,11 @@ export async function mediaSearchCommand(sock, m, text) {
     for (const item of results.slice(0, 5)) {
       try {
         const buffer = await downloadMedia(item, kind);
-        const attribution = '📎 ' + item.title.slice(0, 180) + (item.creator ? '\n👤 المنشئ: ' + item.creator.slice(0, 120) : '') + (item.license ? '\n⚖️ الترخيص: ' + item.license.toUpperCase() : '') + '\n📚 المصدر: ' + (()=>{try{return new URL(item.pageUrl).hostname.replace(/^www\\./,'')}catch{return 'مكتبة وسائط مفتوحة'}})() + '\n🪪 راجع اسم المصدر لمعرفة شروط الترخيص والإسناد.';
+        const attribution = '📎 ' + item.title.slice(0, 180) + (item.creator ? '\n👤 المنشئ: ' + item.creator.slice(0, 120) : '') + (item.license ? '\n⚖️ الترخيص: ' + item.license.toUpperCase() : '') + '\n📚 المصدر: ' + (()=>{try{return new URL(item.pageUrl).hostname.replace(/^www\./,'')}catch{return 'مكتبة وسائط مفتوحة'}})() + '\n🪪 راجع اسم المصدر لمعرفة شروط الترخيص والإسناد.';
         if (kind === 'image') await sock.sendMessage(jid, { image: buffer, caption: attribution }, { quoted: m });
         else if (kind === 'audio') {
-          await sock.sendMessage(jid, { audio: buffer, mimetype: item.mime || 'audio/mpeg', ptt: false }, { quoted: m });
+          const audioBuffer = item.mime === 'audio/mpeg' ? buffer : await toWhatsAppMp3(buffer);
+          await sock.sendMessage(jid, { audio: audioBuffer, mimetype: 'audio/mpeg', ptt: false }, { quoted: m });
           await sock.sendMessage(jid, { text: attribution }, { quoted: m });
         } else {
           const videoBuffer = item.mime === 'video/mp4' ? buffer : await toWhatsAppMp4(buffer);

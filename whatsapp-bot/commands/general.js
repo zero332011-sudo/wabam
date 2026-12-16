@@ -8,6 +8,7 @@ import { getPrayerSchedule } from '../system/prayer.js';
 import { sendProfile } from '../system/profile.js';
 import { consumeInfoAccess } from '../system/infoAccess.js';
 import { getUserTimeZone } from '../system/worldTime.js';
+import { canUseDeveloperTools } from '../utils/groupAdmin.js';
 function formatPrayerTime(value) {
   const [h, m] = String(value).slice(0, 5).split(':').map(Number);
   const suffix = h >= 12 ? 'مساءً' : 'صباحًا';
@@ -23,9 +24,9 @@ function cairoDateKey(date = new Date()) {
   return `${p.year}-${p.month}-${p.day}`;
 }
 
-const primaryLine = () => process.env.PRIMARY_BOT_NUMBER ? `\\n\\n⭐ الرقم الأساسي لـ WABAM: +${process.env.PRIMARY_BOT_NUMBER}\\n🔗 https://wa.me/${process.env.PRIMARY_BOT_NUMBER}` : '';
+const primaryLine = () => process.env.PRIMARY_BOT_NUMBER ? `\\n\\n⭐ الرقم الأساسي لـ SON Malek: +${process.env.PRIMARY_BOT_NUMBER}\\n🔗 https://wa.me/${process.env.PRIMARY_BOT_NUMBER}` : '';
 
-const menuFrame = (title, subtitle, sections, botName = 'WABAM') => [
+const menuFrame = (title, subtitle, sections, botName = 'SON Malek') => [
   `🌀 ${botName} | ${title}`,
   subtitle ? `└ ${subtitle}` : '',
   '',
@@ -35,27 +36,27 @@ const menuFrame = (title, subtitle, sections, botName = 'WABAM') => [
     ...(index < sections.length - 1 ? [''] : [])
   ]),
   '',
-  '— WABAM —'
+  '— SON Malek —'
 ].filter(Boolean).join('\n');
 
 const commandHub = botName => menuFrame('القائمة الرئيسية', 'القوائم المتاحة', [
-  { icon: '📋', title: 'قوائم WABAM', lines: ['📋 .رئيسيه — القائمة الرئيسية وأوامر الأعضاء', '🛡️ .اداره — إدارة المجموعة', '🍥 .انمي — قائمة الأنمي والحلقات', '🎮 .الألعاب — قائمة الألعاب', '🏦 .بنك — البنك والمحفظة'] }
+  { icon: '📋', title: 'قوائم SON Malek', lines: ['📋 .رئيسيه — القائمة الرئيسية وأوامر الأعضاء', '🛡️ .اداره — إدارة المجموعة', '🍥 .انمي — قائمة الأنمي والحلقات', '🎮 .الألعاب — قائمة الألعاب', '🌐 .رابط الموقع — فتح موقع SON Malek', '🏦 .بنك — البنك والمحفظة'] }
 ], botName);
 
 const mainMenu = (botName, privateChat = false) => menuFrame('القائمة الرئيسية', 'أوامر الأعضاء', [
   { icon: '👤', title: 'ملفك الشخصي', lines: ['🏷️ .لقب — عرض لقبك أو لقب عضو بالرد/المنشن', '✏️ .لقبي اللقب — تسجيل لقبك في نفس الرسالة (أول مرة مجانًا، ثم 50 ج)', '👤 .بروفايل — عرض ملفك الشخصي أو ملف عضو بالرد/المنشن', '🖼️ .تعديل بروفايل — تغيير صورتك الشخصية', '🌍 .توقيت — اختيار توقيتك المحلي', '🌍 .توقيت_الجروب — ضبط توقيت المجموعة للمشرفين', '🕒 .وقتي — عرض ساعتك المحلية', '🛒 .متجر — متجر الممتلكات | .ممتلكاتي — مقتنياتك', '👤 .معلومات — بياناتك أو بيانات عضو بالرد/المنشن، أو ابحث عن رقم في الخاص'] },
   { icon: '📖', title: 'القرآن الكريم', lines: ['📖 .قرآن — اختيار التلاوة الصوتية أو النص القرآني'] },
-  { icon: '🍥', title: 'الأنمي', lines: ['🍥 .انمي — مكتبة الأنمي والحلقات', '🍥 .سؤال | ✍️ .اجابة — سؤال الأنمي'] },
+  { icon: '🍥', title: 'الأنمي', lines: ['🍥 .انمي — مكتبة الأنمي والحلقات', '🌐 https://son.fadehost.app/anime.html', '🍥 .سؤال | ✍️ .اجابة — سؤال الأنمي'] },
   { icon: '💍', title: 'الترفيه والتواصل', lines: ['💍 .زواج — قرعة زواج ترفيهية', '💔 .طلاق — قرعة طلاق ترفيهية'] },
   { icon: '📈', title: 'التفاعل والإنجازات', lines: ['⭐ .نقاطي — نقاط خبرتك ورسائلك', '🏆 .متصدرين — أفضل 10 أعضاء نشاطًا', '🎖️ .انجازاتي — ملخص إنجازاتك', '👑 .رتب — عرض الرتب الخمسين', '⬆️ .ترقيه — ترقية عضو حسب الصلاحية', '🎁 .مكافأة — استلام 20 ج يوميًا'] },
-  { icon: '🤖', title: 'الذكاء الاصطناعي والبحث', lines: ['🤖 .ذكاء — عرض حالة الذكاء الاصطناعي', '🟢 .ذكاء تشغيل | 🔴 .ذكاء إيقاف — التحكم للمطور', '🔎 .بحث سؤالك — إجابة نصية مع المصادر، ويعمل ببحث بديل عند تعطل Gemini'] },
-  { icon: '📜', title: 'قوانين المجموعة', lines: ['📜 .القوانين — عرض القوانين، والتعديل للمطور بصيغة .القوانين قانون 1 | قانون 2'] },
+  { icon: '🤖', title: 'الذكاء الاصطناعي والبحث', lines: ['🤖 .ذكاء — عرض حالة الذكاء الاصطناعي', '🟢 .ذكاء تشغيل | 🔴 .ذكاء إيقاف — التحكم للمطور أو مشرف الجروب', '🔎 .بحث سؤالك — إجابة نصية مع المصادر، ويعمل ببحث بديل عند تعطل Gemini'] },
+  { icon: '📜', title: 'قوانين المجموعة', lines: ['📜 .القوانين — عرض القوانين، والتعديل للمطور أو مشرف الجروب بصيغة .القوانين قانون 1 | قانون 2'] },
   ...(privateChat ? [{ icon: '📩', title: 'خدمات الخاص', lines: ['🛠️ .تنصيب — طلب ربط رقم واتساب جديد'] }] : [])
 ], botName);
 
 const gamesMenu = botName => menuFrame('الألعاب', 'ألعاب تفاعلية داخل محادثة واتساب', [
   { icon: '🎮', title: 'ألعاب المجموعة', lines: ['❎ .اكس اوه @الخصم — إكس أو', '♟️ .شطرنج @الخصم — شطرنج تفاعلي', '🎲 .لودو @لاعب — لودو حتى 4 لاعبين', '🕵️ .بكاسا — لعبة الجاسوس والتصويت', '🃏 .يوغي @الخصم — مبارزة بطاقات', '🧩 .خمن @لاعب — تحدي تخمين الأنمي'] },
-  { icon: '🎛️', title: 'اختصارات التحكم', lines: ['📋 .الألعاب — فتح لوحة الألعاب التفاعلية', '🛑 .انهاء — إنهاء اللعبة التي بدأتها', '🚪 .انسحب — الانسحاب من اللعبة إذا كانت تدعم ذلك'] },
+  { icon: '🎛️', title: 'اختصارات التحكم', lines: ['📋 .الألعاب — فتح لوحة الألعاب التفاعلية', '🌐 https://son.fadehost.app/games.html', '🛑 .انهاء — إنهاء اللعبة التي بدأتها', '🚪 .انسحب — الانسحاب من اللعبة إذا كانت تدعم ذلك'] },
   { icon: 'ℹ️', title: 'طريقة اللعب', lines: ['الألعاب التفاعلية تعمل من رسائل وأزرار واتساب، ولا تحتاج إلى تنزيل ملف أو فتح رابط.', 'الألعاب التي تحتاج خصمًا تبدأ بذكره في الأمر.'] }
 ], botName);
 
@@ -122,17 +123,21 @@ export async function generalCommand(sock, m, text) {
   }
 
   if (trimmed === '.المطور') {
-    if (!isDeveloper(sender)) {
-      await sock.sendMessage(jid, { text: '⛔ هذه القائمة للمطورين فقط.' });
+    if (!(await canUseDeveloperTools(sock, m, sender))) {
+      await sock.sendMessage(jid, { text: '⛔ هذه القائمة للمطور أو لمشرفي الجروب فقط.' });
       return true;
     }
     await sock.sendMessage(jid, { text: menuFrame('لوحة المطور', 'أوامر المطور فقط', [
       { icon: '👑', title: 'إدارة المطور', lines: [
-        '👨‍💻 .اضافه مطور @عضو — إضافة مطور',
+        '👨‍💻 .اضافه مطور @عضو — إضافة مطور مع تأكيد (للمطور المعتمد فقط)',
+        '📞 .تغير الرقم الرقم | رسالة — تغيير رقم التواصل ورسالة المطور',
+        '🌐 .رابط الموقع — رابط موقع SON Malek',
+        '🌍 .دول — عدد المستخدمين حسب الدولة',
+        '👥 .جروبات — عرض جروبات رقم البوت الحالي وروابطها',
         '✏️ .اسم البوت الاسم — تغيير اسم هذه النسخة',
         '📇 .معلومات المطور — عرض بيانات المطور',
         '✏️ .تعديل المطور الاسم | السن — تعديل بيانات المطور',
-        '📢 .نشر النص — اختيار جروب للنشر أو نشر عام للمطور الأصلي'
+        '📢 .نشر النص — نشر داخل الجروب للمشرف، أو النشر الموسع للمطور',
       ] },
       { icon: '📜', title: 'القوانين والمحتوى', lines: [
         '🚫 .اضافه كلمه كلمة | .حذف كلمه كلمة',
@@ -166,13 +171,13 @@ export async function generalCommand(sock, m, text) {
 
   if (cmd === '.حاله') {
     await sendProfile(sock, m, getTargetJid(m) || (jid.endsWith('@g.us') ? m.key.participant || sender : sender));
-    await sock.sendMessage(jid, { text: '🟢 WABAM يعمل\n⏱️ مدة التشغيل: ' + Math.floor(process.uptime()) + ' ثانية' }, { quoted: m });
+    await sock.sendMessage(jid, { text: '🟢 SON Malek يعمل\n⏱️ مدة التشغيل: ' + Math.floor(process.uptime()) + ' ثانية' }, { quoted: m });
     return true;
   }
   if (await mediaSearchCommand(sock, m, text)) return true;
 
   if (cmd === '.عرض') {
-    if (!isDeveloper(sender)) {
+    if (!(await canUseDeveloperTools(sock, m, sender))) {
       await sock.sendMessage(jid, { text: '⛔ أمر عرض الوسائط للمطورين فقط.' });
       return true;
     }
@@ -291,13 +296,13 @@ export async function generalCommand(sock, m, text) {
       if (savedUser) {
         lines.push(
           '━━━━━━━━━━━━━━',
-          '🌀 بطاقة WABAM',
+          '🌀 بطاقة SON Malek',
           '🏷️ اللقب: ' + (savedUser.nickname || 'عضو'),
           '👑 الرتبة: ' + (developer ? 'المطور 👑' : (ranks[Number(savedUser.rank)] || 'غير محددة')),
           '⭐ نقاط الخبرة: ' + Number(savedUser.xp || 0)
         );
       } else {
-        lines.push('ℹ️ لا توجد بطاقة عضوية محفوظة لهذا الرقم في WABAM.');
+        lines.push('ℹ️ لا توجد بطاقة عضوية محفوظة لهذا الرقم في SON Malek.');
       }
 
       const response = lines.join('\n');
@@ -310,7 +315,7 @@ export async function generalCommand(sock, m, text) {
     return true;
   }
   if ((cmd === '.تفعيل' || cmd === '.ايقاف') && trimmed.includes('الصلاة')) {
-    if (!isDeveloper(sender)) {
+    if (!(await canUseDeveloperTools(sock, m, sender))) {
       await sock.sendMessage(jid, { text: '⛔ للمطورين فقط.' });
       return true;
     }

@@ -260,7 +260,10 @@ const server = http.createServer(async (req, res) => {
     if (!kind) return sendJson(res, 400, { ok: false, error: 'حدد نوع الملف.' });
     try {
       const saved = await saveIncomingUpload(req, kind);
-      return sendJson(res, 201, { ok: true, url: '/uploads/anime/' + saved.filename, size: saved.size, mime: saved.mime });
+      const forwardedProtocol = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
+      const protocol = forwardedProtocol ? (forwardedProtocol + ':') : (req.socket.encrypted ? 'https:' : 'http:');
+      const publicBase = String(process.env.PUBLIC_BASE_URL || (protocol + '//' + (req.headers.host || 'son.fadehost.app')));
+      return sendJson(res, 201, { ok: true, url: publicBase + '/uploads/anime/' + saved.filename, size: saved.size, mime: saved.mime });
     } catch (error) {
       if (!res.headersSent) return sendJson(res, error.status || 500, { ok: false, error: error.message || 'تعذر حفظ الملف.' });
       return;
@@ -284,28 +287,50 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req, 20_000);
       const current = currentSession(req);
       if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'يجب تسجيل الدخول بحساب المطور أولًا.' });
-      const libraryFile = path.resolve(root, '..', 'data', 'shared', 'anime-library.json');
+      const libraryFile = path.join(dataRoot, 'shared', 'anime-library.json');
       let library = {};
       try { library = JSON.parse(fs.readFileSync(libraryFile, 'utf8')); } catch {}
       if (!Array.isArray(library.sections)) library.sections = Array.isArray(library.sections) ? library.sections : Object.entries(library.sections || {}).map(([name,value]) => ({ name, ...(value && typeof value === 'object' ? value : {}) }));
-      if (body.action === 'add-section') {
+      const sectionByPath = value => {
+        const indexes = Array.isArray(value) ? value : String(value || '').split('/').filter(Boolean).map(Number);
+        let list = library.sections;
+        let current = null;
+        for (const index of indexes) {
+          if (!Number.isInteger(index) || index < 0 || index >= list.length) return null;
+          current = list[index];
+          if (!Array.isArray(current.children)) current.children = Array.isArray(current.sections) ? current.sections : [];
+          list = current.children;
+        }
+        return current;
+      };
+      const targetSection = body => {
+        if (body.sectionPath !== undefined) return sectionByPath(body.sectionPath);
+        const index = Number(body.sectionIndex);
+        return Number.isInteger(index) && index >= 0 && index < library.sections.length ? library.sections[index] : null;
+      };
+      if (body.action === 'add-subsection') {
+        const parent = sectionByPath(body.parentPath);
+        const name = String(body.section?.name || '').trim().slice(0, 60);
+        if (!parent || name.length < 2) return sendJson(res, 400, { ok: false, error: 'اختر قسمًا أبًا صحيحًا واكتب اسم القسم الفرعي.' });
+        parent.children ||= [];
+        parent.children.push({ name, description: String(body.section?.description || '').slice(0, 300), animes: [], children: [] });
+      } else if (body.action === 'add-section') {
         const name = String(body.section?.name || '').trim().slice(0, 60);
         if (name.length < 2) return sendJson(res, 400, { ok: false, error: 'اسم القسم يجب أن يكون حرفين على الأقل.' });
-        library.sections.push({ name, description: String(body.section?.description || '').slice(0, 300), animes: [] });
+        library.sections.push({ name, description: String(body.section?.description || '').slice(0, 300), animes: [], children: [] });
       } else if (body.action === 'add-anime') {
-        const index = Number(body.sectionIndex), anime = body.anime || {};
+        const section = targetSection(body), anime = body.anime || {};
         const name = String(anime.name || '').trim().slice(0, 100);
-        if (!Number.isInteger(index) || index < 0 || index >= library.sections.length || !name) return sendJson(res, 400, { ok: false, error: 'اختر قسمًا صحيحًا واكتب اسم الأنمي.' });
-        const section = library.sections[index];
+        if (!section || !name) return sendJson(res, 400, { ok: false, error: 'اختر قسمًا صحيحًا واكتب اسم الأنمي.' });
         if (!Array.isArray(section.animes)) section.animes = Array.isArray(section.items) ? section.items : [];
         const imageUrl = String(anime.imageUrl || '').trim();
         if (imageUrl && !imageUrl.startsWith('/uploads/anime/')) { try { const parsed = new URL(imageUrl); if (!['https:','http:'].includes(parsed.protocol)) throw new Error(); } catch { return sendJson(res, 400, { ok: false, error: 'رابط الصورة غير صالح.' }); } }
         section.animes.push({ name, description: String(anime.description || '').slice(0, 500), imageUrl });
       } else if (body.action === 'add-episode') {
-        const sectionIndex = Number(body.sectionIndex), animeIndex = Number(body.animeIndex);
+        const section = targetSection(body), animeIndex = Number(body.animeIndex);
         const number = String(body.episode?.number || '').trim().slice(0, 12);
-        if (!Number.isInteger(sectionIndex) || sectionIndex < 0 || sectionIndex >= library.sections.length || !Number.isInteger(animeIndex) || animeIndex < 0 || !number) return sendJson(res, 400, { ok: false, error: 'اختر الأنمي والقسم واكتب رقم الحلقة.' });
-        const anime = library.sections[sectionIndex].animes?.[animeIndex];
+        if (!section || !Number.isInteger(animeIndex) || animeIndex < 0 || !number) return sendJson(res, 400, { ok: false, error: 'اختر الأنمي والقسم واكتب رقم الحلقة.' });
+        const anime = section.animes?.[animeIndex];
         if (!anime) return sendJson(res, 404, { ok: false, error: 'الأنمي غير موجود في القسم.' });
         anime.episodes ||= [];
         const validMediaUrl = value => {
@@ -360,7 +385,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (url.pathname === '/api/anime/library' && req.method === 'GET') {
-    const libraryFile = path.resolve(root, '..', 'data', 'shared', 'anime-library.json');
+    const libraryFile = path.join(dataRoot, 'shared', 'anime-library.json');
     try {
       const library = JSON.parse(fs.readFileSync(libraryFile, 'utf8'));
       res.setHeader('cache-control', 'private, max-age=60');
@@ -403,7 +428,7 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/api/auth/developer' && req.method === 'POST') {
     try {
-      const body = await readBody(req, 4_000);
+      const body = await readBody(req, 256_000);
       const password = typeof body.password === 'string' ? body.password : '';
       const configuredPassword = String(process.env.DEV_LOGIN_PASSWORD || '').trim();
       const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
@@ -443,6 +468,12 @@ const server = http.createServer(async (req, res) => {
     } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر تنفيذ الطلب.' }); }
   }
 
+  if (url.pathname === '/api/auth/guest' && req.method === 'POST') {
+    const user = { name: 'ضيف', role: 'guest' };
+    createSession(res, user);
+    return sendJson(res, 200, { ok: true, user });
+  }
+
   if (url.pathname === '/api/auth/me' && req.method === 'GET') {
     const current = currentSession(req);
     if (!current) return sendJson(res, 401, { ok: false, error: 'لا توجد جلسة دخول محفوظة.' });
@@ -469,7 +500,16 @@ const server = http.createServer(async (req, res) => {
         accent: validColor(body.accent) ? body.accent : '#5bd6a2',
         botBubble: validColor(body.botBubble) ? body.botBubble : '#24344b',
         userBubble: validColor(body.userBubble) ? body.userBubble : '#285c50',
-        buttonRadius: Math.max(6, Math.min(24, Number(body.buttonRadius) || 12))
+        buttonRadius: Math.max(6, Math.min(24, Number(body.buttonRadius) || 12)),
+        commandLabels: body.commandLabels && typeof body.commandLabels === 'object' && !Array.isArray(body.commandLabels)
+          ? Object.fromEntries(Object.entries(body.commandLabels).slice(0, 120).map(([key, value]) => [String(key).slice(0, 60), String(value || '').replace(/[<>\\u0000-\\u001f]/g, '').slice(0, 60)]))
+          : {},
+        responses: body.responses && typeof body.responses === 'object' && !Array.isArray(body.responses)
+          ? Object.fromEntries(Object.entries(body.responses).slice(0, 120).map(([key, value]) => [String(key).slice(0, 60), String(value || '').replace(/[<>\\u0000-\\u001f]/g, '').slice(0, 2000)]))
+          : {},
+        commandOrder: body.commandOrder && typeof body.commandOrder === 'object' && !Array.isArray(body.commandOrder)
+          ? Object.fromEntries(Object.entries(body.commandOrder).slice(0, 2).map(([mode, list]) => [mode, Array.isArray(list) ? list.slice(0, 120).map(value => String(value).slice(0, 60)) : []]))
+          : {}
       };
       fs.mkdirSync(path.dirname(botThemeFile), { recursive: true });
       const temp = botThemeFile + '.tmp';

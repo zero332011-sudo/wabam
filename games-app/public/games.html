@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#101522"><title>SON Malek | الألعاب</title>
+<style>
+:root{font-family:system-ui,-apple-system,"Segoe UI",sans-serif;color-scheme:dark;background:#0b1020;color:#f5f7ff;--panel:#141f35;--line:#344564;--accent:#70e1b0}
+*{box-sizing:border-box}body{margin:0;min-height:100vh;background:radial-gradient(circle at 80% 0,#293d65,transparent 45%),#0b1020}
+main{width:min(760px,100%);margin:auto;padding:16px 14px 36px}
+header,.choice{background:var(--panel);border:1px solid var(--line);border-radius:20px;padding:18px;margin-bottom:14px}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+h1{font-size:23px;margin:0}p{color:#b8c5db;line-height:1.7;margin:8px 0}
+button{font:inherit;color:white;background:#263a58;border:1px solid #53688c;border-radius:13px;padding:11px 14px;cursor:pointer}
+button.primary{background:#17633f;border-color:#35a36d}
+.grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.choice{min-height:160px;text-align:right;display:flex;flex-direction:column;justify-content:center;gap:10px}
+.choice .emoji{font-size:32px}.choice b{font-size:18px}.choice small{color:#b8c5db;line-height:1.6}
+.hidden{display:none!important}
+#connectionOptions{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:16px;background:#111b2e}
+@media(max-width:480px){.grid{grid-template-columns:1fr}.choice{min-height:125px}}
+</style></head>
+<body><main>
+<header><div><h1>🎮 SON Malek — الألعاب</h1><p>اختار طريقة اللعب وابدأ.</p></div><button onclick="location.href='index.html'">🏠 الرئيسية</button></header>
+<div class="grid">
+<button class="choice" id="createRoom"><span class="emoji">🌐</span><b>إنشاء غرفة</b><small>أنشئ غرفة عبر الإنترنت وادعُ أصحابك برمز الغرفة.</small></button>
+<button class="choice" id="localPlay"><span class="emoji">📱</span><b>اللعب المحلي</b><small>العب على نفس الجهاز دون اتصال بالإنترنت.</small></button>
+</div>
+<section id="connectionOptions" class="hidden">
+<h2>🌐 طريقة اتصال الغرفة</h2>
+<div class="grid">
+<button class="choice primary" onclick="location.href='play.html#roomPanel'"><span class="emoji">📶</span><b>واي فاي / إنترنت</b><small>الغرفة المتصلة بخادم SON.</small></button>
+<button class="choice" id="hotspotInfo"><span class="emoji">📡</span><b>نقطة اتصال</b><small>اللعب عبر شبكة محلية دون إنترنت يحتاج خادمًا محليًا على أحد الأجهزة، وهذه الميزة غير متاحة حاليًا.</small></button>
+</div><p id="hotspotMessage" role="status"></p>
+</section>
+<script>
+document.getElementById('createRoom').onclick=()=>document.getElementById('connectionOptions').classList.toggle('hidden');
+document.getElementById('localPlay').onclick=()=>location.href='play.html#home';
+document.getElementById('hotspotInfo').onclick=()=>{document.getElementById('hotspotMessage').textContent='📡 نقطة الاتصال المحلية غير مفعّلة بعد؛ لن نعرضها كأنها تعمل دون خادم محلي.';};
+</script></main></body></html>
