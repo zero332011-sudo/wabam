@@ -298,7 +298,7 @@ const server = http.createServer(async (req, res) => {
         const section = library.sections[index];
         if (!Array.isArray(section.animes)) section.animes = Array.isArray(section.items) ? section.items : [];
         const imageUrl = String(anime.imageUrl || '').trim();
-        if (imageUrl && !/^https:\/\//i.test(imageUrl)) return sendJson(res, 400, { ok: false, error: 'رابط الصورة يجب أن يبدأ بـ https://' });
+        if (imageUrl && !imageUrl.startsWith('/uploads/anime/')) { try { const parsed = new URL(imageUrl); if (!['https:','http:'].includes(parsed.protocol)) throw new Error(); } catch { return sendJson(res, 400, { ok: false, error: 'رابط الصورة غير صالح.' }); } }
         section.animes.push({ name, description: String(anime.description || '').slice(0, 500), imageUrl });
       } else if (body.action === 'add-episode') {
         const sectionIndex = Number(body.sectionIndex), animeIndex = Number(body.animeIndex);
