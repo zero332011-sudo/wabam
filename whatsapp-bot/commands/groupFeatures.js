@@ -235,7 +235,7 @@ export async function groupFeaturesCommand(sock, m, text) {
   }
 
   if (cmd === '.الباقه') {
-    if (!isDeveloper(sender)) {
+    if (!await canManage(sock, jid, sender)) {
       await sock.sendMessage(jid, { text: '⛔ دعوة الأشخاص إلى الباقة للمطور فقط.' }, { quoted: m });
       return true;
     }
