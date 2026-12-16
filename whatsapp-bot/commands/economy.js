@@ -17,7 +17,8 @@ export async function economyCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '💸 اعمل منشن حقيقي للمستلم، ثم اكتب: .تحويل 40 @الشخص' }, { quoted: m });
       return true;
     }
-    const originalRecipientJid = mentioned;\n    let recipientJid = mentioned;
+    const originalRecipientJid = mentioned;
+    let recipientJid = mentioned;
     if (recipientJid.endsWith('@lid')) {
       try { recipientJid = await sock.signalRepository?.lidMapping?.getPNForLID?.(recipientJid) || recipientJid; } catch {}
     }
