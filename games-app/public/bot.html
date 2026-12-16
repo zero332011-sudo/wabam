@@ -27,46 +27,82 @@ button,input{font:inherit}button{border:1px solid #465b7a;border-radius:var(--ra
 </section>
 <section class="panel"><h2 style="font-size:17px;margin-top:0">أوامر البوت</h2><div id="commands" class="commands"></div></section>
 <section class="panel hidden" id="developerTools"><h2 style="font-size:17px;margin-top:0">🎨 تعديل شكل البوت — المطور</h2><div class="settings">
-<label>اسم البوت<input id="botName" maxlength="32" value="SON Bot"></label>
+<label>اسم البوت<input id="botName" maxlength="32" value="SON Malek"></label>
 <label>لون الأزرار<input id="accent" type="color" value="#5bd6a2"></label>
 <label>لون رسائل البوت<input id="botBubble" type="color" value="#24344b"></label>
 <label>لون رسائلك<input id="userBubble" type="color" value="#285c50"></label>
 <label>استدارة الأزرار<input id="buttonRadius" type="range" min="6" max="24" value="12"></label>
-</div><button class="primary" id="saveTheme" style="margin-top:12px">حفظ شكل البوت</button><p id="themeStatus" class="muted"></p></section>
+</div><hr><h3>✏️ تعديل أزرار المحاكاة والردود</h3><label class="muted">اختر أمرًا<select id="commandEditSelect"></select></label><label class="muted">اسم الزر<input id="commandEditLabel" maxlength="60" placeholder="اسم الزر الظاهر"></label><label class="muted">نص الرد<textarea id="commandEditResponse" rows="5" maxlength="2000" style="width:100%;background:#0c1725;color:white;border:1px solid #465b7a;border-radius:10px;padding:9px"></textarea></label><div class="actions"><button id="moveUp">⬆️ تحريك لأعلى</button><button id="moveDown">⬇️ تحريك لأسفل</button><button class="primary" id="saveCommandEdit">حفظ التعديل</button></div><p id="commandEditStatus" class="muted"></p><button class="primary" id="saveTheme" style="margin-top:12px">حفظ شكل وترتيب البوت</button><p id="themeStatus" class="muted"></p></section>
 </main>
 <script>
-(()=>{const $=id=>document.getElementById(id);let mode='whatsapp',chatMode='private',english=false,isDeveloper=false;
+(()=> {
+const $=id=>document.getElementById(id);
+let mode='whatsapp',chatMode='private',english=false,isDeveloper=false;
+let commandLabels={},responses={},commandOrder={whatsapp:[],telegram:[]};
 const commandSets={
- whatsapp:['.رئيسيه','.اداره','.انمي','.الألعاب','.قرآن','.سوره الفاتحة','.صوت nature sounds','.فديو space documentary','.بحث كواكب المجموعة الشمسية','.رتب','.متجر','.تحويل 40 @عضو'],
- telegram:['/start','/help','.رئيسيه','.اداره','.انمي','.الألعاب','.قرآن','.صلاه','.توقيت','.رتب','.متجر','.بحث الذكاء الاصطناعي']
+ whatsapp:['.رئيسيه','.اداره','.المطور','.انمي','.الألعاب','.قرآن','.سوره الفاتحة','.تفسير قرآن','.صوت nature sounds','.فديو nature documentary','.بحث الفضاء','.ذكاء ما هو الذكاء الاصطناعي','.رتب','.بروفايل','.تعديل بروفايل','.تحويل 40 @عضو','.مشرف @عضو','.الغاء مشرف @عضو','.تعديل الوصف','.توقيت','.تغير التوقيت','.وقتي','.دول','.جروبات','.تغير الرقم','.رابط الموقع','.متجر','.ممتلكاتي','.نقاطي','.متصدرين','.ملصق','.عرض','.نشر إعلان','.اضافه مطور @عضو'],
+ telegram:['/start','/help','.رئيسيه','.اداره','.المطور','.انمي','.الألعاب','.قرآن','.سوره الفاتحة','.صلاه','.توقيت','.تغير التوقيت','.وقتي','.رتب','.بروفايل','.بحث الفضاء','.ذكاء اشرح الذكاء الاصطناعي','.متجر','.ممتلكاتي','.نقاطي','.رابط الموقع','.دول','.جروبات']
 };
-function addMessage(text,who='bot'){const node=document.createElement('div');node.className='msg '+who;node.textContent=text;$('chat').append(node);$('chat').scrollTop=$('chat').scrollHeight;}
-function responseFor(command){const c=command.trim().split(/\s+/)[0];const replies={
- '.رئيسيه':'🌀 SON | القائمة الرئيسية\n👤 الملف الشخصي\n📖 القرآن الكريم\n🍥 الأنمي\n🎮 الألعاب\n🔎 البحث',
- '.اداره':'🛡️ إدارة المجموعة\nكتم • فك كتم • طرد • منشن • رابط • تحقق',
- '.انمي':'🍥 مكتبة الأنمي\nاختر القسم ثم الأنمي ثم الحلقة.',
- '.الألعاب':'🎮 الألعاب\n1. إنشاء غرفة\n2. اللعب المحلي',
- '.قرآن':'📖 اختر: 🎧 صوت أو 📝 نص.',
- '.سوره':'🎙️ اختر السورة ثم القارئ من القائمة.',
- '.صوت':'🎧 جارٍ البحث عن ملف صوتي مناسب.',
- '.فديو':'🎬 جارٍ البحث عن فيديو مناسب.',
- '.بحث':'🔎 نتائج البحث تظهر كنص واضح بدون روابط مباشرة.',
- '.رتب':'👑 قائمة الرتب من الإمبراطور حتى الرتبة الأولى.',
- '.متجر':'🛒 المتجر\n🏰 قصر • ✈️ طائرة • 🏡 فيلا • 💍 خاتم • 💎 ماسة',
- '.تحويل':'💸 اكتب المبلغ مع منشن حقيقي للمستلم.'
-};if(c==='/start'||c==='/help')return 'مرحبًا بك في SON Bot. اختر أمرًا من أزرار الأوامر.';return replies[c]||'تم استلام الأمر: '+command+'\nهذه استجابة تجريبية في محاكاة SON.';}
-function renderCommands(){const box=$('commands');box.replaceChildren();(commandSets[mode]||[]).forEach(command=>{const b=document.createElement('button');b.className='command';b.textContent=command;b.onclick=()=>sendCommand(command);box.append(b);});}
+const defaults={
+ '.رئيسيه':'🌀 SON Malek — القائمة الرئيسية\n👤 الملف الشخصي\n📖 القرآن الكريم: صوت أو نص\n🍥 الأنمي\n🎮 الألعاب\n🔎 البحث',
+ '.اداره':'🛡️ أدوات المجموعة\n.مشرف • .الغاء مشرف • .تعديل الوصف • كتم • فك كتم • طرد • رابط • تحقق',
+ '.المطور':'👑 لوحة المطور\n.اضافه مطور • .تغير الرقم • .دول • .جروبات • .رابط الموقع • .نشر',
+ '.انمي':'🍥 مكتبة الأنمي\nاختر القسم ثم الأنمي ثم الحلقة.\n🌐 https://son.fadehost.app/anime.html',
+ '.الألعاب':'🎮 الألعاب\n1. إنشاء غرفة\n2. اللعب المحلي\n🌐 https://son.fadehost.app/games.html',
+ '.قرآن':'📖 اختر زر الصوت لسماع سورة بصوت قارئ، أو زر النص لقراءة الآيات.',
+ '.سوره':'🎧 اكتب اسم السورة بعد الأمر، ثم اختر الشيخ من قائمة القراء.',
+ '.تفسير':'📚 اختر السورة ثم رقم الآية أو المدى.',
+ '.صوت':'🎧 يبحث عن ملف صوتي ويرسله داخل المحادثة عند توفر نتيجة مناسبة.',
+ '.فديو':'🎬 يبحث عن فيديو مناسب ويرسله داخل المحادثة عند توفر نتيجة مناسبة.',
+ '.بحث':'🔎 يعرض خلاصة نصية ونتائج مرتبة دون وضع روابط في الرد.',
+ '.ذكاء':'🤖 يعرض إجابة المساعد الذكي إذا كان مفتاح Gemini مضبوطًا في الاستضافة.',
+ '.رتب':'👑 يعرض قائمة الرتب الخمسين والأعضاء المسجلين بكل رتبة.',
+ '.بروفايل':'👤 يعرض اللقب والصورة والمنشن والرتبة.',
+ '.تعديل بروفايل':'🖼️ لتعديل الصورة الشخصية أرسل صورة مع الأمر أو رد على صورة.',
+ '.تحويل':'💸 استخدم منشن حقيقيًا: .تحويل 40 @الشخص.',
+ '.مشرف':'🛡️ يرقّي العضو المحدد إلى مشرف إذا كان البوت يملك الصلاحية.',
+ '.الغاء':'⬇️ يعيد المشرف إلى عضو عادي.',
+ '.تعديل':'📝 يعرض وصف المجموعة الحالي أو يحدّثه.',
+ '.توقيت':'🌍 اختر الدولة ثم المحافظة أو المدينة لضبط التوقيت.',
+ '.تغير التوقيت':'🕒 يفتح قائمة اختيار المنطقة الزمنية.',
+ '.وقتي':'⏰ يعرض الساعة المحلية المحفوظة لحسابك.',
+ '.دول':'🌐 يعرض عدد المستخدمين المحفوظة بيانات دولهم.',
+ '.جروبات':'👥 يعرض الجروبات المرتبطة برقم البوت الحالي.',
+ '.تغير الرقم':'📞 .تغير الرقم الرقم الدولي | رسالة التواصل.',
+ '.رابط الموقع':'🌐 https://son.fadehost.app',
+ '.متجر':'🛒 يعرض المشتريات والممتلكات المتاحة.',
+ '.ممتلكاتي':'🏡 يعرض الممتلكات التي اشتريتها.',
+ '.نقاطي':'⭐ يعرض نقاط الخبرة والتفاعل.',
+ '.متصدرين':'🏆 يعرض قائمة المتصدرين.',
+ '.ملصق':'🎞️ رد على صورة أو فيديو قصير لصنع ملصق متحرك.',
+ '.عرض':'🖼️ يعرض الوسائط المحفوظة حسب الصلاحيات.',
+ '.نشر':'📢 ينشر داخل جروبك للمشرف، والنشر الموسع للمطور المعتمد.',
+ '.اضافه':'👑 يتطلب تأكيدًا قبل حفظ المطور الجديد.',
+ '/start':'مرحبًا بك في SON Malek. اختر أمرًا من الأزرار.',
+ '/help':'هذه محاكاة لعرض شكل القوائم والردود وليست اتصالًا مباشرًا بحساب واتساب أو تليجرام.'
+};
+function addMessage(text,who='bot'){const node=document.createElement('div');node.className='msg '+who;node.textContent=String(text||'');$('chat').append(node);$('chat').scrollTop=$('chat').scrollHeight;}
+function orderedCommands(){const saved=commandOrder[mode]||[];return [...saved.filter(item=>commandSets[mode].includes(item)),...commandSets[mode].filter(item=>!saved.includes(item))];}
+function responseFor(command){const raw=String(command||'').trim();const c=raw.split(/\s+/)[0];return responses[c]||defaults[c]||'تم استلام الأمر: '+raw+'\nهذه استجابة معاينة داخل الموقع؛ التنفيذ الفعلي يتم داخل البوت المتصل.';}
+function renderCommands(){const box=$('commands');box.replaceChildren();orderedCommands().forEach(command=>{const b=document.createElement('button');b.className='command';b.textContent=commandLabels[command]||command;b.onclick=()=>sendCommand(command);box.append(b);});}
 function sendCommand(command){addMessage(command,'user');addMessage(responseFor(command),'bot');}
-function setMode(next){mode=next;$('waTab').classList.toggle('active',next==='whatsapp');$('tgTab').classList.toggle('active',next==='telegram');$('waModes').classList.toggle('hidden',next!=='whatsapp');$('subtitle').textContent=next==='whatsapp'?'محاكاة واتساب: اختر الخاص أو الجروب':'محاكاة تليجرام: جميع الأوامر في أزرار';$('message').placeholder=next==='whatsapp'?'اكتب أمر واتساب':'اكتب أمر تليجرام';renderCommands();$('chat').replaceChildren();addMessage(next==='whatsapp'?'أهلًا بك في محاكاة WABAM على واتساب.':'أهلًا بك في محاكاة SON على تليجرام.');}
+function setMode(next){mode=next;$('waTab').classList.toggle('active',next==='whatsapp');$('tgTab').classList.toggle('active',next==='telegram');$('waModes').classList.toggle('hidden',next!=='whatsapp');$('subtitle').textContent=next==='whatsapp'?'محاكاة واتساب: اختر الخاص أو الجروب':'محاكاة تليجرام: جميع الأوامر في أزرار';$('message').placeholder=next==='whatsapp'?'اكتب أمر واتساب':'اكتب أمر تليجرام';renderCommands();populateEditor();$('chat').replaceChildren();addMessage(next==='whatsapp'?'أهلًا بك في محاكاة SON Malek على واتساب.':'أهلًا بك في محاكاة SON Malek على تليجرام.');}
+function populateEditor(){const select=$('commandEditSelect');if(!select)return;const commands=[...new Set([...commandSets.whatsapp,...commandSets.telegram])];const selected=select.value;select.replaceChildren();commands.forEach(command=>{const option=document.createElement('option');option.value=command;option.textContent=command;select.append(option);});if(commands.includes(selected))select.value=selected;loadEditorValues();}
+function loadEditorValues(){const command=$('commandEditSelect')?.value;if(!command)return;$('commandEditLabel').value=commandLabels[command]||command;$('commandEditResponse').value=responses[command]||defaults[command]||'';}
+function moveSelected(direction){const command=$('commandEditSelect').value;const list=orderedCommands();const index=list.indexOf(command);const next=index+direction;if(index<0||next<0||next>=list.length)return;[list[index],list[next]]=[list[next],list[index]];commandOrder[mode]=list;renderCommands();$('commandEditSelect').value=command;loadEditorValues();$('commandEditStatus').textContent='تم تغيير الترتيب محليًا؛ اضغط حفظ شكل وترتيب البوت لتثبيته.';}
+function applyTheme(t){if(!t)return;document.documentElement.style.setProperty('--accent',t.accent||'#5bd6a2');document.documentElement.style.setProperty('--bot',t.botBubble||'#24344b');document.documentElement.style.setProperty('--user',t.userBubble||'#285c50');document.documentElement.style.setProperty('--radius',(t.buttonRadius||12)+'px');$('botName').value=t.botName||'SON Malek';$('accent').value=t.accent||'#5bd6a2';$('botBubble').value=t.botBubble||'#24344b';$('userBubble').value=t.userBubble||'#285c50';$('buttonRadius').value=t.buttonRadius||12;commandLabels=t.commandLabels||{};responses=t.responses||{};commandOrder=t.commandOrder||{whatsapp:[],telegram:[]};renderCommands();populateEditor();}
+async function saveAll(){if(!isDeveloper)return;const theme={botName:$('botName').value,accent:$('accent').value,botBubble:$('botBubble').value,userBubble:$('userBubble').value,buttonRadius:Number($('buttonRadius').value),commandLabels,responses,commandOrder};$('themeStatus').textContent='جارٍ الحفظ...';try{const r=await fetch('/api/bot/theme',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(theme)}),d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'تعذر الحفظ');applyTheme(d.theme);$('themeStatus').textContent='تم حفظ شكل البوت وترتيب وأسماء أزرار المحاكاة وردودها.';}catch(e){$('themeStatus').textContent=e.message;}}
 $('waTab').onclick=()=>setMode('whatsapp');$('tgTab').onclick=()=>setMode('telegram');
-$('privateMode').onclick=()=>{chatMode='private';$('privateMode').classList.add('active');$('groupMode').classList.remove('active');$('chat').replaceChildren();addMessage('محادثة خاصة مع SON Bot.');};
-$('groupMode').onclick=()=>{chatMode='group';$('groupMode').classList.add('active');$('privateMode').classList.remove('active');$('chat').replaceChildren();addMessage('محاكاة جروب واتساب — SON Group.');};
+$('privateMode').onclick=()=>{chatMode='private';$('privateMode').classList.add('active');$('groupMode').classList.remove('active');$('chat').replaceChildren();addMessage('محادثة خاصة مع SON Malek.');};
+$('groupMode').onclick=()=>{chatMode='group';$('groupMode').classList.add('active');$('privateMode').classList.remove('active');$('chat').replaceChildren();addMessage('محاكاة جروب واتساب — SON Malek Group.');};
 $('send').onclick=()=>{const value=$('message').value.trim();if(!value)return;sendCommand(value);$('message').value='';};$('message').addEventListener('keydown',e=>{if(e.key==='Enter')$('send').click();});
-$('language').onclick=()=>{english=!english;document.documentElement.lang=english?'en':'ar';document.documentElement.dir=english?'ltr':'rtl';$('language').textContent=english?'العربية':'English';$('subtitle').textContent=english?'Interactive WhatsApp and Telegram bot preview':'محاكاة واجهة واتساب وتليجرام داخل الموقع';};
-function applyTheme(t){if(!t)return;document.documentElement.style.setProperty('--accent',t.accent||'#5bd6a2');document.documentElement.style.setProperty('--bot',t.botBubble||'#24344b');document.documentElement.style.setProperty('--user',t.userBubble||'#285c50');document.documentElement.style.setProperty('--radius',(t.buttonRadius||12)+'px');$('botName').value=t.botName||'SON Bot';$('accent').value=t.accent||'#5bd6a2';$('botBubble').value=t.botBubble||'#24344b';$('userBubble').value=t.userBubble||'#285c50';$('buttonRadius').value=t.buttonRadius||12;}
-fetch('/api/bot/theme').then(r=>r.json()).then(d=>applyTheme(d.theme)).catch(()=>{});
+$('language').onclick=()=>{english=!english;document.documentElement.lang=english?'en':'ar';document.documentElement.dir=english?'ltr':'rtl';$('language').textContent=english?'العربية':'English';$('subtitle').textContent=english?'Interactive WhatsApp and Telegram preview':'محاكاة واجهة واتساب وتليجرام داخل الموقع';};
+$('commandEditSelect').onchange=loadEditorValues;
+$('saveCommandEdit').onclick=()=>{const command=$('commandEditSelect').value;if(!command)return;commandLabels[command]=$('commandEditLabel').value.trim().slice(0,60)||command;responses[command]=$('commandEditResponse').value.slice(0,2000);renderCommands();$('commandEditStatus').textContent='تم تعديل نص الزر والرد في المعاينة. اضغط حفظ شكل وترتيب البوت لتثبيت التعديل.';};
+$('moveUp').onclick=()=>moveSelected(-1);$('moveDown').onclick=()=>moveSelected(1);
+$('saveTheme').onclick=saveAll;
+fetch('/api/bot/theme').then(r=>r.json()).then(d=>applyTheme(d.theme)).catch(()=>{renderCommands();populateEditor();});
 fetch('/api/auth/me',{credentials:'same-origin'}).then(r=>r.ok?r.json():null).then(d=>{isDeveloper=d?.user?.role==='developer';$('developerTools').classList.toggle('hidden',!isDeveloper);}).catch(()=>{});
-$('saveTheme').onclick=async()=>{if(!isDeveloper)return;const theme={botName:$('botName').value,accent:$('accent').value,botBubble:$('botBubble').value,userBubble:$('userBubble').value,buttonRadius:Number($('buttonRadius').value)};$('themeStatus').textContent='جارٍ الحفظ...';try{const r=await fetch('/api/bot/theme',{method:'POST',credentials:'same-origin',headers:{'content-type':'application/json'},body:JSON.stringify(theme)}),d=await r.json();if(!r.ok||!d.ok)throw Error(d.error||'تعذر الحفظ');applyTheme(d.theme);$('themeStatus').textContent='تم حفظ شكل البوت للموقع.';}catch(e){$('themeStatus').textContent=e.message;}};
 setMode('whatsapp');
 })();
 </script></body></html>
