@@ -81,23 +81,28 @@ async function sendLibraryCover(sock, jid, media, caption) {
 
 async function sendEpisode(sock, jid, anime, section, episode) {
   const caption = '🍥 الأنمي: ' + anime + '\n📁 القسم: ' + section + '\n🎬 الحلقة: ' + episode.number;
-  if (episode.file && fs.existsSync(episode.file)) {
-    const buffer = fs.readFileSync(episode.file);
-    await sock.sendMessage(jid, { video: buffer, caption });
-    return true;
-  }
-  const links = [];
-  if (episode.url) links.push('🔗 رابط الحلقة: ' + episode.url);
-  for (const quality of ['240p','360p','480p','720p','1080p']) {
-    const value = episode.qualities?.[quality];
-    if (value) {
-      let url = value;
-      if (String(value).startsWith('/')) url = new URL(value, process.env.GAMES_APP_URL || 'https://son.fadehost.app').href;
-      links.push('🎞️ ' + quality + ': ' + url);
+  const languages = episode.languages || { original: { url: episode.url, qualities: episode.qualities || {} } };
+  const lines = [caption];
+  const base = process.env.GAMES_APP_URL || 'https://son.fadehost.app';
+  for (const [key, label] of [['arabic', '🇪🇬 النسخة العربية'], ['original', '🌍 النسخة الأصلية']]) {
+    const version = languages[key];
+    if (!version) continue;
+    const links = [];
+    if (version.url) {
+      const url = String(version.url).startsWith('/') ? new URL(version.url, base).href : version.url;
+      links.push('رابط الحلقة: ' + url);
     }
+    for (const quality of ['240p','360p','480p','720p','1080p']) {
+      const value = version.qualities?.[quality];
+      if (value) {
+        const url = String(value).startsWith('/') ? new URL(value, base).href : value;
+        links.push(quality + ': ' + url);
+      }
+    }
+    if (links.length) lines.push('', label, ...links);
   }
-  if (!links.length) return false;
-  await sock.sendMessage(jid, { text: caption + '\n\n' + links.join('\n') });
+  if (lines.length === 1) return false;
+  await sock.sendMessage(jid, { text: lines.join('\n') });
   return true;
 }
 
