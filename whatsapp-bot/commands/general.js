@@ -123,7 +123,7 @@ export async function generalCommand(sock, m, text) {
   }
 
   if (trimmed === '.المطور') {
-    if (!isDeveloper(sender)) {
+    if (!(await canUseDeveloperTools(sock, m, sender))) {
       await sock.sendMessage(jid, { text: '⛔ هذه القائمة للمطورين فقط.' });
       return true;
     }
@@ -173,7 +173,7 @@ export async function generalCommand(sock, m, text) {
   if (await mediaSearchCommand(sock, m, text)) return true;
 
   if (cmd === '.عرض') {
-    if (!isDeveloper(sender)) {
+    if (!(await canUseDeveloperTools(sock, m, sender))) {
       await sock.sendMessage(jid, { text: '⛔ أمر عرض الوسائط للمطورين فقط.' });
       return true;
     }
@@ -311,7 +311,7 @@ export async function generalCommand(sock, m, text) {
     return true;
   }
   if ((cmd === '.تفعيل' || cmd === '.ايقاف') && trimmed.includes('الصلاة')) {
-    if (!isDeveloper(sender)) {
+    if (!(await canUseDeveloperTools(sock, m, sender))) {
       await sock.sendMessage(jid, { text: '⛔ للمطورين فقط.' });
       return true;
     }
