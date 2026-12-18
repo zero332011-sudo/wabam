@@ -18,7 +18,9 @@ const roomsFile = path.join(dataRoot, 'games', 'rooms.json');
 const usersFile = path.join(dataRoot, 'games', 'users.json');
 const sessionsFile = path.join(dataRoot, 'games', 'sessions.json');
 const linksFile = path.join(dataRoot, 'games', 'links.json');
-const botThemeFile = path.join(dataRoot, 'games', 'bot-theme.json');
+const botThemeFile = path.join(dataRoot, 'shared', 'bot-theme.json');
+const legacyBotThemeFile = path.join(dataRoot, 'games', 'bot-theme.json');
+const developerContactFile = path.join(dataRoot, 'shared', 'developer-contact.json');
 let links = [];
 let users = {};
 const sessions = new Map();
@@ -66,6 +68,42 @@ function sendJson(res, status, value) {
   if (res.headersSent) return res.end();
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
   res.end(JSON.stringify(value));
+}
+function readBotTheme() {
+  try {
+    const shared = JSON.parse(fs.readFileSync(botThemeFile, 'utf8'));
+    if (shared && typeof shared === 'object' && !Array.isArray(shared)) return shared;
+  } catch {}
+  try {
+    const legacy = JSON.parse(fs.readFileSync(legacyBotThemeFile, 'utf8'));
+    if (legacy && typeof legacy === 'object' && !Array.isArray(legacy)) {
+      fs.mkdirSync(path.dirname(botThemeFile), { recursive: true });
+      const temp = botThemeFile + '.tmp';
+      fs.writeFileSync(temp, JSON.stringify(legacy, null, 2), { mode: 0o600 });
+      fs.renameSync(temp, botThemeFile);
+      return legacy;
+    }
+  } catch {}
+  return {};
+}
+function normalizePublicContactNumber(value) {
+  let number = String(value || '').replace(/[٠-٩۰-۹]/g, digit => {
+    const arabic = '٠١٢٣٤٥٦٧٨٩'.indexOf(digit);
+    return String(arabic >= 0 ? arabic : '۰۱۲۳۴۵۶۷۸۹'.indexOf(digit));
+  }).replace(/[^\d]/g, '');
+  if (number.startsWith('00')) number = number.slice(2);
+  else if (number.startsWith('0') && number.length >= 10 && number.length <= 11) number = '20' + number.slice(1);
+  return /^\d{8,15}$/.test(number) ? number : '';
+}
+function readPublicDeveloperContact() {
+  let saved = {};
+  try {
+    const value = JSON.parse(fs.readFileSync(developerContactFile, 'utf8'));
+    if (value && typeof value === 'object' && !Array.isArray(value)) saved = value;
+  } catch {}
+  const number = normalizePublicContactNumber(saved.number) ||
+    normalizePublicContactNumber(process.env.CONTACT_NUMBER) || normalizePublicContactNumber(process.env.DEVELOPER_NUMBER);
+  return { number, available: Boolean(number), displayNumber: number ? '+' + number : '' };
 }
 function normalizeAnimeNodes(value) {
   const nodes = Array.isArray(value) ? value : value && typeof value === 'object'
@@ -688,6 +726,9 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/bot/simulator' && req.method === 'GET') {
     return sendJson(res, 200, { ok: true, groups: commandPreviewGroups, hiddenOtherPreview });
   }
+  if (url.pathname === '/api/bot/contact' && req.method === 'GET') {
+    return sendJson(res, 200, { ok: true, ...readPublicDeveloperContact() });
+  }
   if (url.pathname === '/api/developer/command-previews' && req.method === 'GET') {
     const current = currentSession(req);
     if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'معاينة الأوامر متاحة لحساب المطور فقط.' });
@@ -695,8 +736,7 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (url.pathname === '/api/bot/theme' && req.method === 'GET') {
-    let theme = {};
-    try { theme = JSON.parse(fs.readFileSync(botThemeFile, 'utf8')); } catch {}
+    const theme = readBotTheme();
     return sendJson(res, 200, { ok: true, theme });
   }
   if (url.pathname === '/api/bot/theme' && req.method === 'POST') {
@@ -711,6 +751,9 @@ const server = http.createServer(async (req, res) => {
         botBubble: validColor(body.botBubble) ? body.botBubble : '#24344b',
         userBubble: validColor(body.userBubble) ? body.userBubble : '#285c50',
         buttonRadius: Math.max(6, Math.min(24, Number(body.buttonRadius) || 12)),
+        messageHeader: String(body.messageHeader || '').replace(/[<>\u0000-\u001f]/g, '').slice(0, 180),
+        messageFooter: String(body.messageFooter || '').replace(/[<>\u0000-\u001f]/g, '').slice(0, 180),
+        applyLiveFormatting: body.applyLiveFormatting !== false,
         commandLabels: body.commandLabels && typeof body.commandLabels === 'object' && !Array.isArray(body.commandLabels)
           ? Object.fromEntries(Object.entries(body.commandLabels).slice(0, 120).map(([key, value]) => [String(key).slice(0, 60), String(value || '').replace(/[<>\\u0000-\\u001f]/g, '').slice(0, 60)]))
           : {},

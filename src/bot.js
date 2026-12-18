@@ -7,25 +7,14 @@ import { config } from './config.js';
 import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppInstances, setPrimaryWhatsApp, setPairingNotifier, resendPairingCode, startWhatsApp, normalizeInternationalNumber, sendTelegramChessFile, stopWhatsApp, restartWhatsApp, unlinkWhatsApp, resetAllWhatsAppSessions } from './process-manager.js';
 import { commandPreviewGroups, hiddenOtherPreview } from '../games-app/command-previews.js';
 import { getTelegramAnimeEntries as mapTelegramAnimeEntries } from './anime-library.js';
+import { formatTelegramMessage, readBotMessageTheme } from './bot-message-theme.js';
 
 const bot = new Bot(config.token);
 let fadeHostDeployInProgress = false;
 let fadeHostDeployPromptAt = 0;
 
-// Track the single Telegram panel message used for menu navigation and admin input.
-// Keep every Telegram text reply visually consistent without changing its content or actions.
 function frameMessage(value) {
-  const content = String(value ?? '').trim();
-  if (!content || content.startsWith('╭━━━━━━━━━━━━━━━━━━━━━━╮')) return content;
-  return [
-    '╭━━━━━━━━━━━━━━━━━━━━━━╮',
-    '        🌀 W A B A M',
-    '╰━━━━━━━━━━━━━━━━━━━━━━╯',
-    '',
-    content,
-    '',
-    '━━━━━━━━━━━━━━━━━━━━━━━━'
-  ].join('\n');
+  return formatTelegramMessage(value, readBotMessageTheme(config.dataDir));
 }
 
 bot.hears(/^\/?\.?ايموجي(?:@\w+)?$/u, async ctx => {

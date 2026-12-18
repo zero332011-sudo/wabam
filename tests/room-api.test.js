@@ -6,6 +6,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import net from 'node:net';
 import { spawn } from 'node:child_process';
+import { formatTelegramMessage, formatWhatsAppCommandContent, readBotMessageTheme, runWithCommandReplyFormatting } from '../src/bot-message-theme.js';
 
 async function unusedPort() {
   const listener = net.createServer();
@@ -46,6 +47,10 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
   const legacyPlayer = 'legacy-player-0002';
   fs.mkdirSync(path.join(dataDir, 'games'), { recursive: true });
   fs.mkdirSync(path.join(dataDir, 'shared'), { recursive: true });
+  const legacyTheme = { botName: 'اسم قديم', messageHeader: 'ترويسة قديمة', messageFooter: 'تذييل قديم', responses: { '.test': 'رد معاينة' } };
+  const legacyThemeText = JSON.stringify(legacyTheme, null, 2);
+  fs.writeFileSync(path.join(dataDir, 'games', 'bot-theme.json'), legacyThemeText);
+  fs.writeFileSync(path.join(dataDir, 'shared', 'developer-contact.json'), JSON.stringify({ number: '01055512345', message: 'اتصل لربط بوت' }));
   fs.writeFileSync(path.join(dataDir, 'shared', 'anime-library.json'), JSON.stringify({ sections: [{ name: 'المكتبة القديمة', animes: [{ name: 'أنمي محفوظ', episodes: [{ number: '1', url: 'https://media.example/old.mp4' }], sections: { 'موسم قديم': [{ number: '2', url: 'https://media.example/season.mp4' }] } }] }] }));
   fs.writeFileSync(path.join(dataDir, 'games', 'rooms.json'), JSON.stringify([{
     code: 'AB234C', ownerId: legacyOwner, createdAt: new Date().toISOString(), updatedAt: Date.now(), game: 'ludo',
@@ -61,7 +66,7 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
   const port = await unusedPort();
   const child = spawn(process.execPath, [path.resolve('games-app/server.js')], {
     cwd: path.resolve('.'),
-    env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', WABAM_DATA_DIR: dataDir, DEV_LOGIN_PASSWORD: 'room-api-test-developer-password' },
+    env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', WABAM_DATA_DIR: dataDir, CONTACT_NUMBER: '', DEVELOPER_NUMBER: '', DEV_LOGIN_PASSWORD: 'room-api-test-developer-password' },
     stdio: ['ignore', 'pipe', 'pipe']
   });
   let output = '';
@@ -85,6 +90,8 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
     assert.match(simulatorHtml, /id="botAdmin"/);
     assert.match(simulatorHtml, /id="senderRole"/);
     assert.match(simulatorHtml, /api\/bot\/simulator/);
+    assert.match(simulatorHtml, /id="messageHeader"/);
+    assert.match(simulatorHtml, /api\/bot\/contact/);
     const animePage = await fetch(baseUrl + '/anime.html');
     assert.equal(animePage.status, 200);
     const animeHtml = await animePage.text();
@@ -139,6 +146,21 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
     const simulatorCatalog = await simulatorCatalogResponse.json();
     assert.equal(simulatorCatalog.groups.reduce((count, group) => count + group.commands.length, 0), 97);
     assert.equal([...simulatorCatalog.hiddenOtherPreview.label].length, 1);
+    const publicContactResponse = await fetch(baseUrl + '/api/bot/contact');
+    assert.equal(publicContactResponse.status, 200);
+    assert.deepEqual(await publicContactResponse.json(), { ok: true, number: '201055512345', available: true, displayNumber: '+201055512345' });
+    fs.writeFileSync(path.join(dataDir, 'shared', 'developer-contact.json'), JSON.stringify({ number: 'not-a-real-number' }));
+    const absentContactResponse = await fetch(baseUrl + '/api/bot/contact');
+    assert.equal(absentContactResponse.status, 200);
+    assert.deepEqual(await absentContactResponse.json(), { ok: true, number: '', available: false, displayNumber: '' }, 'the API never invents a contact when none is configured');
+    const migratedThemeResponse = await fetch(baseUrl + '/api/bot/theme');
+    assert.equal(migratedThemeResponse.status, 200);
+    assert.deepEqual((await migratedThemeResponse.json()).theme, legacyTheme, 'legacy theme remains loadable after moving theme storage to shared data');
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dataDir, 'shared', 'bot-theme.json'), 'utf8')), legacyTheme, 'legacy settings are copied into shared data');
+    assert.equal(fs.readFileSync(path.join(dataDir, 'games', 'bot-theme.json'), 'utf8'), legacyThemeText, 'legacy theme file is preserved during migration');
+    assert.deepEqual(readBotMessageTheme(path.join(dataDir, 'shared')), legacyTheme, 'bot workers can read the migrated shared theme');
+    const unauthorizedThemeWrite = await jsonRequest('/api/bot/theme', { botName: 'غير مصرح' });
+    assert.equal(unauthorizedThemeWrite.status, 403, 'anonymous users cannot save live bot formatting');
     const oldLibraryResponse = await fetch(baseUrl + '/api/anime/library');
     const oldLibrary = (await oldLibraryResponse.json()).library;
     assert.equal(oldLibrary.sections[0].animes[0].name, 'أنمي محفوظ', 'legacy anime remains visible after normalization');
@@ -149,6 +171,34 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
     assert.equal(developerLogin.status, 200);
     const cookie = (developerLogin.headers.get('set-cookie') || '').split(';')[0];
     assert.ok(cookie, 'developer authentication issues a session cookie');
+    const savedTheme = { botName: 'SON Live', messageHeader: 'أهلًا بكم', messageFooter: '— SON Live —', applyLiveFormatting: true, commandLabels: { '.test': 'تجربة' }, responses: { '.test': 'معاينة فقط' }, commandOrder: {} };
+    const themeSaveResponse = await fetch(baseUrl + '/api/bot/theme', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(savedTheme) });
+    assert.equal(themeSaveResponse.status, 200);
+    const savedThemeResult = (await themeSaveResponse.json()).theme;
+    assert.equal(savedThemeResult.messageHeader, 'أهلًا بكم');
+    assert.equal(savedThemeResult.messageFooter, '— SON Live —');
+    assert.equal(savedThemeResult.applyLiveFormatting, true);
+    assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dataDir, 'shared', 'bot-theme.json'), 'utf8')), savedThemeResult, 'developer settings are saved into the shared file read by both bots');
+    const rawWhatsAppMessage = { text: 'نتيجة الأمر' };
+    const unrelatedWhatsAppMessage = formatWhatsAppCommandContent(rawWhatsAppMessage, savedThemeResult);
+    assert.deepEqual(unrelatedWhatsAppMessage, rawWhatsAppMessage, 'non-command WhatsApp messages are not reformatted');
+    const commandWhatsAppMessage = await runWithCommandReplyFormatting(async () => {
+      await Promise.resolve();
+      return formatWhatsAppCommandContent(rawWhatsAppMessage, readBotMessageTheme(path.join(dataDir, 'shared')));
+    });
+    assert.equal(commandWhatsAppMessage.text, 'أهلًا بكم\n\nنتيجة الأمر\n\n— SON Live —', 'WhatsApp command replies use the saved formatting');
+    assert.equal(rawWhatsAppMessage.text, 'نتيجة الأمر', 'formatting does not mutate the source response');
+    const telegramMessage = formatTelegramMessage('نتيجة أمر تليجرام', savedThemeResult);
+    assert.match(telegramMessage, /أهلًا بكم/);
+    assert.match(telegramMessage, /نتيجة أمر تليجرام/);
+    assert.match(telegramMessage, /— SON Live —/);
+    assert.match(formatTelegramMessage('نص', {}), /🌀 W A B A M/, 'Telegram keeps its original default framing');
+    const disabledTheme = { ...savedThemeResult, applyLiveFormatting: false };
+    const unformattedWhatsApp = await runWithCommandReplyFormatting(() => formatWhatsAppCommandContent(rawWhatsAppMessage, disabledTheme));
+    assert.deepEqual(unformattedWhatsApp, rawWhatsAppMessage, 'the developer can disable custom live formatting');
+    const defaultTelegram = formatTelegramMessage('نص', disabledTheme);
+    assert.match(defaultTelegram, /🌀 W A B A M/);
+    assert.doesNotMatch(defaultTelegram, /أهلًا بكم|SON Live/);
     for (let i = 0; i < 9; i++) {
       const failed = await fetch(baseUrl + '/api/auth/developer', {
         method: 'POST', headers: { 'content-type': 'application/json', 'x-forwarded-for': '198.51.100.' + (i + 1) },

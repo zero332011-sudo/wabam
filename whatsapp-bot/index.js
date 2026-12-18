@@ -1,4 +1,5 @@
 import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion, fetchLatestWaWebVersion, makeCacheableSignalKeyStore, useMultiFileAuthState } from 'baileys';
+import { formatWhatsAppCommandContent, isCommandReplyFormattingActive, readBotMessageTheme } from '../src/bot-message-theme.js';
 import pino from 'pino';
 import path from 'node:path';
 import fs from 'node:fs/promises';
@@ -270,7 +271,11 @@ async function startBot() {
     };
 
     sock.sendMessage = (jid, content, options) => {
-      const outgoingContent = prepareOutgoingContent(content);
+      const sharedDataDir = process.env.SHARED_DATA_DIR || path.resolve(process.env.DATA_DIR || '.', '..', 'shared');
+      const formattedContent = isCommandReplyFormattingActive()
+        ? formatWhatsAppCommandContent(content, readBotMessageTheme(sharedDataDir))
+        : content;
+      const outgoingContent = prepareOutgoingContent(formattedContent);
       const task = sendQueue.then(async () => {
         if (Date.now() < sendPausedUntil) {
           throw new Error('إرسال واتساب متوقف مؤقتًا بعد استجابة تحديد المعدل؛ لن تتم إعادة المحاولة تلقائيًا خلال فترة التهدئة.');
