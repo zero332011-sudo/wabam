@@ -55,6 +55,9 @@ function imageUrl(item) {
   return 'https://cdn.jsdelivr.net/gh/hfg-gmuend/openmoji@master/color/618x618/' + item.imageCode + '.png';
 }
 function currency(value) { return Number(value || 0).toLocaleString('en-US') + ' ج'; }
+function normalizeStoreNumber(value) {
+  return String(value || '').replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+}
 
 async function sendButtons(sock, jid, item) {
   try {
@@ -89,22 +92,26 @@ export async function storeCommand(sock, message, text) {
     ? (message.key.participantPn || message.key.participantAlt || message.key.participant || message.key.senderPn || jid)
     : (message.key.remoteJidAlt || message.key.senderPn || message.key.participantPn || message.key.participantAlt || message.key.participant || jid);
   const command = String(text || '').trim();
+  const db = getDB();
+  const user = getUser(sender);
+  const numberChoice = command.match(/^\.?([٠-٩\d]{1,3})$/);
+  const storeSelectionUntil = Number(user.storeSelectionUntil || 0);
   const recognized = command === '.متجر' || command === '.المتجر' ||
     command === '.ممتلكاتي' || command === '.املاكي' || command === '.أملاكي' ||
     command.startsWith('.شراء') || command.startsWith('.متجر_اضافة') ||
     command.startsWith('store:yes:') || command === 'store:no' ||
-    command === '.تأكيد_شراء' || command === '.الغاء_شراء';
+    command === '.تأكيد_شراء' || command === '.الغاء_شراء' || Boolean(numberChoice && storeSelectionUntil);
   if (!recognized) return false;
-  const db = getDB();
-  const user = getUser(sender);
   const items = catalog(db);
 
   if (command === '.متجر' || command === '.المتجر') {
-    const lines = ['🛒 متجر WABAM', 'اختر رقم السلعة لعرضها وشرائها:', ''];
+    const lines = ['🛒 متجر WABAM', 'أرسل رقم السلعة لعرض التفاصيل وتأكيد الشراء، أو استخدم .شراء رقم السلعة:', ''];
     for (const [index, item] of items.entries()) {
       lines.push((index + 1) + '. ' + item.emoji + ' ' + item.name + ' — ' + currency(item.price));
     }
     lines.push('', '💵 رصيد المحفظة: ' + currency(user.wallet), '🏦 رصيد البنك: ' + (isDeveloper(sender) ? '∞' : currency(user.bank)), '', 'للشراء: .شراء رقم السلعة');
+    user.storeSelectionUntil = Date.now() + 10 * 60 * 1000;
+    db.users[sender] = user;
     await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted: message });
     saveDB(db);
     return true;
@@ -174,6 +181,7 @@ export async function storeCommand(sock, message, text) {
 
   if (command === 'store:no' || command === '.الغاء_شراء') {
     delete user.pendingStorePurchase;
+    delete user.storeSelectionUntil;
     saveDB(db);
     await sock.sendMessage(jid, { text: 'تم إلغاء عملية الشراء.' }, { quoted: message });
     return true;
@@ -185,6 +193,31 @@ export async function storeCommand(sock, message, text) {
     const item = items.find(entry => entry.id === token) || items[index];
     if (!item) {
       await sock.sendMessage(jid, { text: '⚠️ اختر رقمًا صحيحًا من قائمة .متجر.' }, { quoted: message });
+      return true;
+    }
+    user.pendingStorePurchase = { id: item.id, createdAt: Date.now() };
+    delete user.storeSelectionUntil;
+    db.users[sender] = user;
+    saveDB(db);
+    await showItem(sock, jid, item, message);
+    await sendButtons(sock, jid, item);
+    return true;
+  }
+
+  if (numberChoice && storeSelectionUntil) {
+    delete user.storeSelectionUntil;
+    if (Date.now() > storeSelectionUntil) {
+      saveDB(db);
+      await sock.sendMessage(jid, { text: '⌛ انتهت صلاحية اختيار المتجر. افتح .متجر من جديد ثم أرسل رقم السلعة.' }, { quoted: message });
+      return true;
+    }
+    const index = Number(normalizeStoreNumber(numberChoice[1])) - 1;
+    const item = items[index];
+    if (!item) {
+      user.storeSelectionUntil = Date.now() + 10 * 60 * 1000;
+      db.users[sender] = user;
+      saveDB(db);
+      await sock.sendMessage(jid, { text: '⚠️ رقم غير موجود. اختر رقمًا من 1 إلى ' + items.length + '.' }, { quoted: message });
       return true;
     }
     user.pendingStorePurchase = { id: item.id, createdAt: Date.now() };

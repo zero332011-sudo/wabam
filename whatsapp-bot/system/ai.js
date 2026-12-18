@@ -95,17 +95,17 @@ async function sendAI(sock, jid, prompt, useSearch, quoted) {
   try {
     console.log(useSearch ? 'WABAM search request started.' : 'SON Malek AI request started.');
     const result = await askGemini(prompt, useSearch);
-    await sock.sendMessage(jid, { text: formatReply(result) }, quoted ? { quoted } : {});
+    await sock.sendMessage(jid, { text: formatReply(result, useSearch) }, quoted ? { quoted } : {});
     return;
   } catch (error) {
-    console.error(useSearch ? 'WABAM Gemini search failed:' : 'WABAM Gemini:', error?.stack || error?.message || error);
+    console.error(useSearch ? 'WABAM Gemini search failed:' : 'WABAM Gemini:', error?.name || 'request failed');
     if (useSearch) {
       try {
         const fallbackResult = await searchWebFallback(prompt);
-        await sock.sendMessage(jid, { text: formatReply(fallbackResult) }, quoted ? { quoted } : {});
+        await sock.sendMessage(jid, { text: formatFallbackSearchReply(fallbackResult) }, quoted ? { quoted } : {});
         return;
       } catch (fallbackError) {
-        console.error('WABAM web search fallback:', fallbackError?.stack || fallbackError?.message || fallbackError);
+        console.error('WABAM web search fallback:', fallbackError?.name || 'provider failure');
         const reason = String(fallbackError?.message || fallbackError || 'unknown');
         const userMessage = reason.startsWith('SEARCH_PROVIDERS_FAILED')
           ? '⚠️ محركات البحث غير متاحة حاليًا، ولم أتمكن من الوصول إلى نتائج موثوقة. جرّب صياغة أبسط أو أعد المحاولة لاحقًا.'

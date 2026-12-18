@@ -1,6 +1,7 @@
 node_modules/
 .env
 data/
+database/data.json
 logs/
 *.log
 whatsapp-bot/node_modules/

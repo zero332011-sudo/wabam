@@ -19,6 +19,7 @@ import { isBotManager, isDeveloper } from '../utils/permissions.js';
 import { redeemInfoCode } from '../system/infoAccess.js';
 import { islamicMessage } from '../system/islamic.js';
 import { consumeInstallCode } from '../system/installAccess.js';
+import { recordGroupMessageProgress } from '../system/rankProgression.js';
 import { ranks } from '../config/settings.js';
 
 const installSessions = new Map();
@@ -394,13 +395,8 @@ ${developerContactMessage}` });
       if (jid.endsWith('@g.us') && !m.key.fromMe) {
         const sender = m.key.participant || jid;
         const xpUser = getUser(sender);
-        const previousRank = Number(xpUser.rank || 1);
-        xpUser.xpMessageCount = Number(xpUser.xpMessageCount || 0) + 1;
-        xpUser.xp = Math.floor(xpUser.xpMessageCount / 10);
-        // Automatic progression covers ordinary ranks only; the top ranks remain manually assigned.
-        if (!isDeveloper(sender) && previousRank < 45) {
-          xpUser.rank = Math.max(previousRank, Math.min(44, 1 + Math.floor(Number(xpUser.xp || 0))));
-        }
+        const progression = recordGroupMessageProgress(xpUser, { allowAutomaticRank: !isDeveloper(sender) });
+        const previousRank = progression.previousRank;
         db.users[sender] = xpUser;
         const stats = db.messageStats[jid] ||= { total: 0, members: {}, daily: {}, weekly: {} };
         stats.daily ||= {}; stats.weekly ||= {};
@@ -414,7 +410,7 @@ ${developerContactMessage}` });
         for (const key of Object.keys(stats.daily)) if (key < periods.day) delete stats.daily[key];
         const oldWeeks = Object.keys(stats.weekly).sort();
         while (oldWeeks.length > 3) delete stats.weekly[oldWeeks.shift()];
-        if (!db.groups[jid]) db.groups[jid] = { prayerEnabled: true };
+        if (!db.groups[jid]) db.groups[jid] = { prayerEnabled: false };
         saveDB(db);
         if (!isDeveloper(sender) && Number(xpUser.rank || 1) > previousRank) {
           await sock.sendMessage(jid, {

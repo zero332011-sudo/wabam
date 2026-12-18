@@ -98,13 +98,13 @@ function packageMenu() {
   return ['🌀 WABAM | الباقات', 'اختر رقم الباقة لعرض اسمها وتفاصيلها:', '', '1️⃣ — 🌿 طاعة الله'].join('\n');
 }
 function packageDetails() {
-  return ['🌿 باقة طاعة الله', '🆓 مجانية', '', '1. 🕌 تذكيرات الصلاة — اختيارية، مع مواقيت سوهاج.', '2. 🌅 أدعية تلقائية عند الاستيقاظ والنوم.', '3. 🕌 دعاء مناسب مع تذكير وقت الصلاة.', '4. 📖 القرآن الكريم — سورة كاملة أو آية/مدى آيات تختاره.', '5. 📚 التفسير الميسر — سورة كاملة أو آية/مدى آيات تختاره.', '6. 🤲 قائمة أدعية موثقة ودعاء عشوائي.', '7. 📜 أحاديث نبوية مع مصادرها.', '', 'اكتب 1 للاشتراك، أو 0 للإلغاء.'].join('\n');
+  return ['🌿 باقة طاعة الله', '🆓 مجانية', '', '1. 🕌 تذكيرات الصلاة — اختيارية، مع اختيار الدولة والمدينة.', '2. 🌅 أدعية تلقائية عند الاستيقاظ والنوم.', '3. 🕌 دعاء مناسب مع تذكير وقت الصلاة.', '4. 📖 القرآن الكريم — سورة كاملة أو آية/مدى آيات تختاره.', '5. 📚 التفسير الميسر — سورة كاملة أو آية/مدى آيات تختاره.', '6. 🤲 قائمة أدعية موثقة ودعاء عشوائي.', '7. 📜 أحاديث نبوية مع مصادرها.', '', 'اكتب 1 للاشتراك، أو 0 للإلغاء.'].join('\n');
 }
 const normalizeArabicName = value => String(value || '').normalize('NFKC').toLocaleLowerCase('ar')
   .replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').trim();
 let reciters = [
   { id: 'ar.alafasy', name: 'مشاري العفاسي', aliases: ['العفاسي', 'مشاري العفاسي', 'مشاري'] },
-  { id: 'ar.abdurrahmaansudais', name: 'عبدالرحمن السديس', aliases: ['السديس', 'عبدالرحمن السديس'] },
+  { id: 'ar.abdurrahmaansudais', name: 'عبدالرحمن السديس', aliases: ['السديس', 'عبدالرحمن السديس', 'عبد الرحمن السديس'] },
   { id: 'ar.mahermuaiqly', name: 'ماهر المعيقلي', aliases: ['الماهر', 'ماهر المعيقلي', 'المعيقلي'] },
   { id: 'ar.saoodshuraym', name: 'سعود الشريم', aliases: ['الشريم', 'سعود الشريم'] },
   { id: 'ar.husary', name: 'محمود خليل الحصري', aliases: ['الحصري', 'محمود خليل الحصري'] },
@@ -272,16 +272,10 @@ export async function islamicMessage(sock, m, text) {
   }
 
   if (trimmed === '.الباقات' || trimmed === '.الباقات المتوفرة') {
-    if (jid.endsWith('@g.us')) {
-      const active = Boolean(getDB().users?.[sender]?.islamicPackage?.active);
-      const details = packageDetails().replace('اكتب 1 للاشتراك، أو 0 للإلغاء.', 'للاشتراك المجاني: افتح المحادثة الخاصة مع البوت واكتب .الباقات ثم أكمل الاختيار هناك.');
-      await sock.sendMessage(jid, {
-        text: (active ? '✅ أنت مشترك بالفعل في باقة طاعة الله.\n\n' : '') + details
-      }, { quoted: m });
-      return true;
-    }
+    // The free package flow is per-user and can be completed in either a DM or group.
     saveSession(sender, { mode: 'package-select' });
-    await sock.sendMessage(jid, { text: packageMenu() }, { quoted: m }); return true;
+    const active = Boolean(getDB().users?.[sender]?.islamicPackage?.active);
+    await sock.sendMessage(jid, { text: (active ? '✅ أنت مشترك بالفعل في باقة طاعة الله.\n\n' : '') + packageMenu() }, { quoted: m }); return true;
   }
   if (trimmed === '.الانظمة الي في الباقة' || trimmed === '.الأنظمة الي في الباقة' || trimmed === '.الانظمة في الباقة') {
     const user = getDB().users?.[sender];

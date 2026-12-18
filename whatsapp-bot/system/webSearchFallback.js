@@ -12,6 +12,16 @@ function stripHtml(value = '') {
     .replace(/<style[\s\S]*?<\/style>/gi, ' ')
     .replace(/<[^>]+>/g, ' ')).replace(/\s+/g, ' ').trim();
 }
+
+// Search answers are plain text in WhatsApp: never render URLs, including links embedded in snippets.
+export function stripSearchUrls(value = '') {
+  return String(value)
+    .replace(/\[([^\]]+)\]\(\s*https?:\/\/[^)]+\)/gi, '$1')
+    .replace(/(?:https?:\/\/|www\.)[^\s<>"'`]+/gi, '')
+    .replace(/\b[a-z0-9][a-z0-9.-]*\.(?:com|org|net|edu|gov|io|co|uk|wikipedia)\b(?:\/[^\s<>"'`]*)?/gi, '')
+    .replace(/[ \t]{2,}/g, ' ').replace(/\s+([,.;:!?،؛])/g, '$1').replace(/\s{2,}/g, ' ').trim();
+}
+function cleanText(value = '') { return stripSearchUrls(stripHtml(value)); }
 function unwrapUrl(raw) {
   try {
     const url = new URL(decode(raw), 'https://www.google.com');
@@ -44,14 +54,34 @@ function rankRelevant(query, items) {
 
 export function isSearchAllowed(query) { return !restrictedQuery.test(String(query || '')); }
 
+function sourceName(item) {
+  const title = cleanText(item?.title || '');
+  if (title) return title;
+  try { return new URL(item?.url).hostname.replace(/^www\./, ''); } catch { return 'مصدر بحث'; }
+}
+
+export function formatFallbackSearchReply(result) {
+  const snippets = (Array.isArray(result?.snippets) ? result.snippets : [])
+    .map(item => ({ title: cleanText(item?.title || ''), snippet: cleanText(item?.snippet || '') }))
+    .filter(item => item.snippet)
+    .slice(0, 5);
+  const citations = (Array.isArray(result?.citations) ? result.citations : []).slice(0, 5);
+  const answer = snippets.length
+    ? snippets.map((item, index) => (index ? '• ' : '') + item.snippet).join('\n\n')
+    : 'لم تتوفر مقتطفات كافية لصياغة إجابة مستقلة؛ أسماء المصادر المتاحة مذكورة أدناه.';
+  const sourceTitles = [...new Set(citations.map(sourceName).filter(Boolean))];
+  const sources = sourceTitles.length ? '\n\n🔎 المصادر: ' + sourceTitles.join('، ') : '';
+  return cleanText('🔎 إجابة البحث — ملخص للمقتطفات المتاحة، وليست تحققًا مستقلًا من كامل الصفحات:\n\n' + answer + sources).slice(0, 6500);
+}
+
 function parseResults(html, provider) {
   const results = [];
   const add = (href, title, snippet = '') => {
     const url = unwrapUrl(href);
-    const cleanTitle = stripHtml(title);
+    const cleanTitle = cleanText(title);
     if (!/^https?:\/\//i.test(url) || !cleanTitle || results.some(item => item.url === url)) return;
     if (/^(?:google|bing|duckduckgo)\.com$/i.test(new URL(url).hostname)) return;
-    results.push({ title: cleanTitle, url, snippet: stripHtml(snippet) });
+    results.push({ title: cleanTitle, url, snippet: cleanText(snippet) });
   };
 
   if (provider === 'bing') {
@@ -96,7 +126,7 @@ async function searchWikipedia(query) {
       headers: { 'User-Agent': 'WABAM/2.0 (educational search fallback)' },
       signal: AbortSignal.timeout(12_000)
     });
-    if (!response.ok) throw new Error('WIKIPEDIA_' + language.toUpperCase() + '_HTTP_' + response.status);
+    if (!response.ok) throw new Error('WIKIPEDIA_HTTP_ERROR');
     const data = await response.json();
     const rows = data?.query?.search || [];
     if (rows.length) {
@@ -109,6 +139,7 @@ async function searchWikipedia(query) {
         text: '🔎 نتائج موسوعية بديلة:\n\n' + results.map((item, index) =>
           (index + 1) + '. ' + item.title + (item.snippet ? '\n' + item.snippet : '')
         ).join('\n\n'),
+        snippets: results.map(({ title, snippet }) => ({ title, snippet })),
         citations: results.map(({ title, url }) => ({ title, url }))
       };
     }
@@ -122,7 +153,7 @@ async function searchDuckDuckGoInstant(query) {
     headers: { 'User-Agent': 'WABAM/2.0 (educational search fallback)' },
     signal: AbortSignal.timeout(12_000)
   });
-  if (!response.ok) throw new Error('DUCKDUCKGO_API_HTTP_' + response.status);
+  if (!response.ok) throw new Error('DUCKDUCKGO_API_ERROR');
   const data = await response.json();
   const rows = [];
   if (data?.AbstractText && data?.AbstractURL) rows.push({ title: data.Heading || 'ملخص', url: data.AbstractURL, snippet: data.AbstractText });
@@ -139,6 +170,7 @@ async function searchDuckDuckGoInstant(query) {
     text: '🔎 نتائج بحث بديلة:\n\n' + results.map((item, index) =>
       (index + 1) + '. ' + item.title + '\n' + item.snippet
     ).join('\n\n'),
+    snippets: results.map(({ title, snippet }) => ({ title, snippet })),
     citations: results.map(({ title, url }) => ({ title, url }))
   };
 }
@@ -146,14 +178,12 @@ async function searchDuckDuckGoInstant(query) {
 export async function searchWebFallback(query) {
   if (restrictedQuery.test(String(query || ''))) throw new Error('SEARCH_NOT_AVAILABLE_FOR_THIS_QUERY');
   const cleanedQuery = String(query || '').trim();
-  const apiErrors = [];
   for (const provider of [searchWikipedia, searchDuckDuckGoInstant]) {
     try {
       const result = await provider(cleanedQuery);
       if (result?.citations?.length) return result;
     } catch (error) {
-      apiErrors.push(String(error?.message || error));
-      console.warn('WABAM API search fallback failed:', error?.message || error);
+      console.warn('WABAM API search fallback failed:', error?.name || 'provider error');
     }
   }
   const q = encodeURIComponent(cleanedQuery);
@@ -163,7 +193,6 @@ export async function searchWebFallback(query) {
     { name: 'duckduckgo', url: 'https://html.duckduckgo.com/html/?q=' + q },
     { name: 'duckduckgo-lite', url: 'https://lite.duckduckgo.com/lite/?q=' + q }
   ];
-  const errors = [...apiErrors];
   for (const provider of providers) {
     try {
       const response = await fetch(provider.url, {
@@ -175,7 +204,7 @@ export async function searchWebFallback(query) {
         redirect: 'follow',
         signal: AbortSignal.timeout(15_000)
       });
-      if (!response.ok) throw new Error(provider.name.toUpperCase() + '_HTTP_' + response.status);
+      if (!response.ok) throw new Error('PROVIDER_HTTP_ERROR');
       const html = await response.text();
       if (/captcha|unusual traffic|verify you are human|robot check/i.test(html.slice(0, 12000))) {
         throw new Error(provider.name.toUpperCase() + '_BLOCKED');
@@ -187,12 +216,12 @@ export async function searchWebFallback(query) {
         text: '🔎 نتائج البحث المباشر:\n\n' + selected.map((item, i) =>
           (i + 1) + '. ' + item.title + (item.snippet ? '\n' + item.snippet : '')
         ).join('\n\n'),
+        snippets: selected.map(({ title, snippet }) => ({ title, snippet })),
         citations: selected.map(item => ({ title: item.title, url: item.url }))
       };
     } catch (error) {
-      errors.push(String(error?.message || error));
-      console.warn('WABAM search provider failed:', provider.name, error?.message || error);
+      console.warn('WABAM search provider failed:', provider.name, error?.name || 'provider error');
     }
   }
-  throw new Error('SEARCH_PROVIDERS_FAILED: ' + errors.join(' | ').slice(0, 700));
+  throw new Error('SEARCH_PROVIDERS_FAILED');
 }

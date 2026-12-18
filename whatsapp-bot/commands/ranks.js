@@ -9,6 +9,135 @@ import { cacheIncomingMedia } from '../system/media.js';
 import { sendProfile } from '../system/profile.js';
 import { canUseDeveloperTools } from '../utils/groupAdmin.js';
 
+const MAX_RANK_MESSAGE_LENGTH = 3500;
+const MAX_RANK_MESSAGE_MENTIONS = 80;
+const MAX_RANK_TAGS_PER_LINE = 16;
+const PROFILE_IMAGE_EXTENSIONS = new Set(['.jpg', '.jpeg', '.png', '.webp']);
+
+function paginateRankRows(rows) {
+  const pages = [];
+  let page = { rows: [], mentions: [] };
+  const flush = () => {
+    if (!page.rows.length) return;
+    pages.push(page);
+    page = { rows: [], mentions: [] };
+  };
+  for (const row of rows) {
+    const title = '🌀 ═══════════════════════\n👑 قائمة الرتب\n';
+    const currentLength = title.length + page.rows.join('\n').length + (page.rows.length ? 1 : 0);
+    if (page.rows.length && (currentLength + row.text.length + 1 > MAX_RANK_MESSAGE_LENGTH ||
+        page.mentions.length + row.mentions.length > MAX_RANK_MESSAGE_MENTIONS)) flush();
+    page.rows.push(row.text);
+    page.mentions.push(...row.mentions);
+  }
+  flush();
+  return pages.map(item => ({
+    text: '🌀 ═══════════════════════\n👑 قائمة الرتب\n' + item.rows.join('\n') + '\n🌀 ═══════════════════════',
+    mentions: [...new Set(item.mentions)]
+  }));
+}
+
+function isInsideDirectory(directory, file) {
+  const relative = path.relative(directory, file);
+  return relative === '' || (!relative.startsWith('..' + path.sep) && relative !== '..' && !path.isAbsolute(relative));
+}
+
+function profileDirectory() {
+  return path.resolve(process.env.PROFILE_DIR || path.join(process.env.DATA_DIR || '.', 'profiles'));
+}
+
+function mediaCacheDirectories() {
+  return [
+    process.env.MEDIA_CACHE_DIR ? path.resolve(process.env.MEDIA_CACHE_DIR) : null,
+    path.resolve(process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || '.', 'media-cache')
+  ].filter(Boolean);
+}
+
+async function readCachedProfileImage(filePath) {
+  if (typeof filePath !== 'string' || !PROFILE_IMAGE_EXTENSIONS.has(path.extname(filePath).toLowerCase())) return null;
+  let realFile;
+  try { realFile = await fs.realpath(filePath); } catch { return null; }
+  let allowed = false;
+  for (const directory of mediaCacheDirectories()) {
+    try {
+      const realDirectory = await fs.realpath(directory);
+      if (isInsideDirectory(realDirectory, realFile)) { allowed = true; break; }
+    } catch {}
+  }
+  if (!allowed) return null;
+  try {
+    const stat = await fs.stat(realFile);
+    if (!stat.isFile() || stat.size <= 0 || stat.size > 10 * 1024 * 1024) return null;
+    return await fs.readFile(realFile);
+  } catch { return null; }
+}
+
+async function readProfileImage(sender, user) {
+  const saved = user?.profilePhotoPath;
+  if (typeof saved !== 'string' || !PROFILE_IMAGE_EXTENSIONS.has(path.extname(saved).toLowerCase())) return null;
+  const expectedPrefix = createHash('sha256').update(String(sender)).digest('hex');
+  if (path.basename(saved) !== expectedPrefix + path.extname(saved).toLowerCase()) return null;
+  try {
+    const realDirectory = await fs.realpath(profileDirectory());
+    const realFile = await fs.realpath(saved);
+    if (path.dirname(realFile) !== realDirectory || !isInsideDirectory(realDirectory, realFile)) return null;
+    const stat = await fs.stat(realFile);
+    if (!stat.isFile() || stat.size <= 0 || stat.size > 10 * 1024 * 1024) return null;
+    return await fs.readFile(realFile);
+  } catch { return null; }
+}
+
+async function persistProfileImage(sender, sourcePath, user, db) {
+  const image = await readCachedProfileImage(sourcePath);
+  if (!image) throw new Error('UNSAFE_OR_MISSING_PROFILE_SOURCE');
+  const requestedDirectory = profileDirectory();
+  await fs.mkdir(requestedDirectory, { recursive: true });
+  const realDirectory = await fs.realpath(requestedDirectory);
+  const extension = PROFILE_IMAGE_EXTENSIONS.has(path.extname(sourcePath).toLowerCase())
+    ? path.extname(sourcePath).toLowerCase() : '.jpg';
+  const prefix = createHash('sha256').update(String(sender)).digest('hex');
+  const destination = path.join(realDirectory, prefix + extension);
+  if (!isInsideDirectory(realDirectory, destination)) throw new Error('UNSAFE_PROFILE_DESTINATION');
+  const temporary = path.join(realDirectory, prefix + '.' + process.pid + '.' + Date.now() + '.tmp');
+  await fs.writeFile(temporary, image, { flag: 'wx' });
+  await fs.rename(temporary, destination);
+  const previous = user.profilePhotoPath;
+  user.profilePhotoPath = destination;
+  user.profilePhotoUpdatedAt = Date.now();
+  db.users[sender] = user;
+  saveDB(db);
+  if (previous && previous !== destination && PROFILE_IMAGE_EXTENSIONS.has(path.extname(previous).toLowerCase())) {
+    try {
+      const previousRealPath = await fs.realpath(previous);
+      if (path.dirname(previousRealPath) === realDirectory && path.basename(previousRealPath).startsWith(prefix + '.')) {
+        await fs.unlink(previousRealPath);
+      }
+    } catch {}
+  }
+  return image;
+}
+
+async function isActualGroupAdmin(sock, groupJid, sender) {
+  if (!String(groupJid || '').endsWith('@g.us') || typeof sock.groupMetadata !== 'function') return false;
+  try {
+    const metadata = await sock.groupMetadata(groupJid);
+    const normalize = value => {
+      const raw = String(value || '');
+      if (!raw.includes('@')) return '';
+      const [local, domain] = raw.split('@');
+      return local.split(':')[0] + '@' + domain;
+    };
+    const senderId = normalize(sender);
+    for (const participant of metadata?.participants || []) {
+      const ids = [participant.id, participant.lid, participant.phoneNumber]
+        .filter(Boolean).map(value => String(value).includes('@') ? String(value) : String(value) + '@s.whatsapp.net');
+      if (!ids.map(normalize).includes(senderId)) continue;
+      if (participant.admin === 'admin' || participant.admin === 'superadmin' || participant.isAdmin === true) return true;
+    }
+  } catch {}
+  return false;
+}
+
 const RECEPTION_LETTERS = ['أ','ب','ت','ث','ج','ح','خ','د','ذ','ر','ز','س','ش','ص','ض','ط','ظ','ع','غ','ف','ق','ك','ل','م','ن','ه','و','ي'];
 
 function nicknameInitial(value) {
@@ -94,7 +223,8 @@ export async function rankCommand(sock, m, text) {
         })).filter(member => member.mentionJid);
       } catch {}
     } else {
-      members = Object.keys(db.users || {}).map(id => ({ mentionJid: id, aliases: [id] }));
+      // In a private chat, show the full rank ladder but disclose only the sender's own rank.
+      members = [{ mentionJid: sender, aliases: [sender] }];
     }
     const mentions = [];
     const lines = ['🌀 ═══════════════════════', '        👑 جميع الرتب', '        رقم الإمبراطور: 0', '🌀 ═══════════════════════', ''];
@@ -109,15 +239,21 @@ export async function rankCommand(sock, m, text) {
         const user = entry?.[1];
         return (isDeveloper(identity) ? 50 : Number(user?.rank || 1)) === number;
       });
-      const tags = holders.map(member => {
-        mentions.push(member.mentionJid);
-        return '@' + String(member.mentionJid).split('@')[0].split(':')[0];
-      });
+      const chunks = [];
+      for (let i = 0; i < holders.length; i += MAX_RANK_TAGS_PER_LINE) chunks.push(holders.slice(i, i + MAX_RANK_TAGS_PER_LINE));
       const displayNumber = number === 50 ? 0 : number;
-      lines.push((ranks[number] || 'رتبة غير مسماة') + ' — ' + displayNumber + (tags.length ? ' | ' + tags.join('، ') : ''));
+      const title = (ranks[number] || 'رتبة غير مسماة') + ' — ' + displayNumber;
+      if (!chunks.length) {
+        rows.push({ text: title, mentions: [] });
+        continue;
+      }
+      chunks.forEach((chunk, index) => {
+        const mentions = chunk.map(member => member.mentionJid);
+        const tags = chunk.map(member => '@' + String(member.mentionJid).split('@')[0].split(':')[0]);
+        rows.push({ text: (index ? '↳ ' + title + ' (تكملة)' : title) + ' | ' + tags.join('، '), mentions });
+      });
     }
-    lines.push('', '🌀 ═══════════════════════');
-    await sock.sendMessage(jid, { text: lines.join('\n'), mentions: [...new Set(mentions)] });
+    for (const page of paginateRankRows(rows)) await sock.sendMessage(jid, page);
     return true;
   }
 
@@ -154,27 +290,30 @@ export async function rankCommand(sock, m, text) {
       return true;
     }
     try {
-      const profileDir = path.resolve(process.env.PROFILE_DIR || path.join(process.env.DATA_DIR || '.', 'profiles'));
-      await fs.mkdir(profileDir, { recursive: true });
-      const ext = path.extname(cached.filePath) || '.jpg';
-      const fileName = createHash('sha256').update(String(sender)).digest('hex') + ext;
-      const destination = path.join(profileDir, fileName);
-      await fs.copyFile(cached.filePath, destination);
-      const user = getUser(sender);
-      const previous = user.profilePhotoPath;
-      user.profilePhotoPath = destination;
-      user.profilePhotoUpdatedAt = Date.now();
-      const db = getDB();
-      db.users[sender] = user;
-      saveDB(db);
-      if (previous && previous !== destination && previous.includes(path.sep + 'profiles' + path.sep)) {
-        await fs.unlink(previous).catch(() => {});
+      if (cached?.filePath && cached.kind === 'image') {
+        updatedImage = await persistProfileImage(sender, cached.filePath, user, db);
       }
       await sock.sendMessage(jid, { text: '✅ تم تحديث صورة بروفايلك بنجاح. استخدم .بروفايل لعرضها.' }, { quoted: m });
     } catch (error) {
       console.error('Profile photo update:', error?.stack || error?.message || error);
-      await sock.sendMessage(jid, { text: '❌ تعذر حفظ صورة البروفايل. حاول إرسالها مرة أخرى.' }, { quoted: m });
     }
+    const profileImage = updatedImage || await readProfileImage(sender, user);
+    const rank = isDeveloper(sender) ? 50 : Math.max(1, Math.min(50, Number(user.rank) || 1));
+    const profileText = [
+      '👤 الملف الشخصي في WABAM',
+      '🏷️ الاسم: ' + String(user.nickname || 'عضو جديد').slice(0, 60),
+      '👑 الرتبة: ' + (isDeveloper(sender) ? 'المطور' : (ranks[rank] || 'غير محددة')),
+      '🔢 رقم الرتبة: ' + (isDeveloper(sender) ? 0 : rank),
+      ...(!jid.endsWith('@g.us') ? [
+        '⭐ نقاط الخبرة: ' + (isDeveloper(sender) ? '∞' : Number(user.xp || 0)) + ' XP',
+        '💬 الرسائل المسجلة: ' + Number(user.xpMessageCount || 0),
+        '💰 المحفظة: ' + Number(user.wallet || 0) + ' ج | 🏦 البنك: ' + Number(user.bank || 0) + ' ج',
+        '❤️ القلوب: ' + Number(user.hearts || 0) + ' | ⚠️ التحذيرات: ' + Number(user.warnings || 0)
+      ] : []),
+      updatedImage ? '✅ تم تحديث صورة ملفك الشخصي.' : ''
+    ].filter(Boolean).join('\n');
+    if (profileImage) await sock.sendMessage(jid, { image: profileImage, caption: profileText }, { quoted: m });
+    else await sock.sendMessage(jid, { text: profileText }, { quoted: m });
     return true;
   }
 
@@ -271,15 +410,26 @@ export async function rankCommand(sock, m, text) {
     const rankToken = trimmed.slice(commandPrefix.length).trim().replace(/^[-–]\s*/, '').split(/\s+/).find(token => /^\d{1,2}$/.test(normalizeDigits(token)));
     const number = rankToken ? Number(normalizeDigits(rankToken)) : NaN;
     if (!target) {
-      await sock.sendMessage(jid, { text: '🏅 اعمل ردًا على العضو أو منشن له، ثم اكتب رقم الرتبة من 45 إلى 49.\nمثال: .لقبه 48 أو .ترقيه 48' });
+      const range = titleCommand || developer ? '45 إلى 49' : '2 إلى 42 داخل مجموعتك';
+      await sock.sendMessage(jid, { text: '🏅 اعمل ردًا على العضو أو منشن له، ثم اكتب رقم الرتبة من ' + range + '.\nمثال: .لقبه 48 أو .ترقيه 10' });
       return true;
     }
-    if (!Number.isInteger(number) || ![45, 46, 47, 48, 49].includes(number)) {
-      await sock.sendMessage(jid, { text: '⚠️ الأمر متاح لهذه الرتب الخمس فقط:\n🛡️ نائب الإمبراطور — 49\n👑 الملك — 48\n🛡️ نائب الملك — 47\n🤴 الأمير — 46\n🛡️ نائب الأمير — 45\nمثال: .لقبه 48' });
+    if (cmd !== '.لقبه' && target === sender) {
+      await sock.sendMessage(jid, { text: '⛔ لا يمكنك ترقية نفسك بهذا الأمر.' });
       return true;
     }
     if (isDeveloper(target)) {
       await sock.sendMessage(jid, { text: '👑 رتبة المطور ثابتة: الإمبراطور (رقم 0).', mentions: [target] });
+      return true;
+    }
+    const validRank = Number.isInteger(number) && (titleCommand
+      ? [45, 46, 47, 48, 49].includes(number)
+      : developer ? [45, 46, 47, 48, 49].includes(number) : actualGroupAdmin && number >= 2 && number <= 42);
+    if (!validRank) {
+      const range = titleCommand || developer
+        ? 'رتب المطور المعتمدة فقط: 45 إلى 49.'
+        : 'مشرف المجموعة يستطيع الترقية داخل مجموعته إلى الرتب 2–42 فقط؛ الرتب 45–49 محفوظة للمطور.';
+      await sock.sendMessage(jid, { text: '⚠️ ' + range });
       return true;
     }
     const db = getDB();

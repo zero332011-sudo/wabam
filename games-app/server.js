@@ -3,6 +3,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { commandPreviewGroups, hiddenOtherPreview } from './command-previews.js';
+import { createLudoState, getLegalLudoMoves, rollLudo, moveLudoToken } from './public/ludo-engine.js';
+import { createSpyGame, createGuessGame, getRoomGameView, applySpyAction, applyGuessAction } from './room-games.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(root, 'public');
@@ -26,6 +29,17 @@ const ROOM_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_ROOM_MEMBERS = 8;
 const MAX_ROOM_MESSAGES = 200;
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+const SPY_WORDS = ['السفينة','المدرسة','المطار','المستشفى','الحديقة','المكتبة','المطعم','الملعب','القطار','القمر','المتحف','المخبز'];
+const ROOM_GAMES = new Set(['ludo', 'chess', 'guess', 'spy']);
+const guessImageDir = path.resolve(root, '..', 'whatsapp-bot', 'anime', 'images');
+const YUGIOH_PAGE_SIZE = 24;
+const YUGIOH_CACHE_TTL_MS = 48 * 60 * 60 * 1000;
+const YUGIOH_CACHE_MAX_FILES = 250;
+const YUGIOH_IMAGE_CACHE_MAX_FILES = 100;
+const YUGIOH_IMAGE_CACHE_MAX_BYTES = 64 * 1024 * 1024;
+const yugiohCacheDir = path.join(dataRoot, 'games', 'yugioh-cache');
+const yugiohImageCacheDir = path.join(dataRoot, 'games', 'yugioh-images');
+const yugiohInflight = new Map();
 
 function verifyTelegramInitData(initData) {
   if (!botToken || !initData || typeof initData !== 'string') return null;
@@ -52,6 +66,90 @@ function sendJson(res, status, value) {
   if (res.headersSent) return res.end();
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
   res.end(JSON.stringify(value));
+}
+function yugiohPageCachePath(query, offset) {
+  const key = crypto.createHash('sha256').update(query.trim().toLocaleLowerCase('en-US') + ':' + offset).digest('hex');
+  return path.join(yugiohCacheDir, key + '.json');
+}
+function readYugiohPageCache(query, offset, allowExpired = false) {
+  try {
+    const file = yugiohPageCachePath(query, offset), saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+    if (!saved?.cachedAt || (!allowExpired && Date.now() - saved.cachedAt > YUGIOH_CACHE_TTL_MS)) return null;
+    return saved;
+  } catch { return null; }
+}
+function writeYugiohPageCache(query, offset, payload) {
+  fs.mkdirSync(yugiohCacheDir, { recursive: true });
+  const file = yugiohPageCachePath(query, offset), temp = file + '.tmp';
+  fs.writeFileSync(temp, JSON.stringify({ cachedAt: Date.now(), payload }), { mode: 0o600 });
+  fs.renameSync(temp, file);
+  const files = fs.readdirSync(yugiohCacheDir).filter(name => name.endsWith('.json'))
+    .map(name => ({ name, mtime: fs.statSync(path.join(yugiohCacheDir, name)).mtimeMs }))
+    .sort((a, b) => b.mtime - a.mtime);
+  for (const stale of files.slice(YUGIOH_CACHE_MAX_FILES)) fs.rmSync(path.join(yugiohCacheDir, stale.name), { force: true });
+}
+function trimYugiohImageCache() {
+  let files;
+  try {
+    files = fs.readdirSync(yugiohImageCacheDir)
+      .filter(name => /^\d+(?:-small)?\.jpg$/.test(name))
+      .map(name => ({ name, ...fs.statSync(path.join(yugiohImageCacheDir, name)) }))
+      .filter(file => file.isFile())
+      .sort((a, b) => b.mtimeMs - a.mtimeMs);
+  } catch { return; }
+  let totalBytes = 0;
+  let kept = 0;
+  for (const file of files) {
+    if (kept >= YUGIOH_IMAGE_CACHE_MAX_FILES || totalBytes + file.size > YUGIOH_IMAGE_CACHE_MAX_BYTES) {
+      try { fs.rmSync(path.join(yugiohImageCacheDir, file.name), { force: true }); } catch {}
+      continue;
+    }
+    kept++;
+    totalBytes += file.size;
+  }
+}
+function yugiohCardView(card) {
+  const imageId = Number(card.card_images?.[0]?.id || card.id);
+  const image = Number.isSafeInteger(imageId) && imageId > 0 ? '/api/yugioh/card-image/' + imageId : null;
+  return {
+    id: card.id, name: card.name, type: card.type, frameType: card.frameType, desc: card.desc,
+    atk: card.atk, def: card.def, level: card.level, race: card.race, attribute: card.attribute,
+    scale: card.scale, linkval: card.linkval, linkmarkers: card.linkmarkers, archetype: card.archetype,
+    banlist_info: card.banlist_info, image, imageSmall: image ? image + '?size=small' : null
+  };
+}
+async function getYugiohPage(query, offset) {
+  const cached = readYugiohPageCache(query, offset);
+  if (cached) return { ...cached.payload, cached: true };
+  const key = yugiohPageCachePath(query, offset);
+  if (yugiohInflight.has(key)) return yugiohInflight.get(key);
+  const request = (async () => {
+    try {
+      const upstream = new URL('https://db.ygoprodeck.com/api/v7/cardinfo.php');
+      if (query) upstream.searchParams.set('fname', query);
+      upstream.searchParams.set('num', String(YUGIOH_PAGE_SIZE));
+      upstream.searchParams.set('offset', String(offset));
+      const response = await fetch(upstream, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15_000) });
+      const data = await response.json();
+      if (!response.ok && !data?.error) throw new Error('Card API returned HTTP ' + response.status);
+      const payload = {
+        cards: (Array.isArray(data.data) ? data.data : []).slice(0, YUGIOH_PAGE_SIZE).map(yugiohCardView),
+        totalRows: Number(data.meta?.total_rows) || 0,
+        offset,
+        pageSize: YUGIOH_PAGE_SIZE,
+        hasMore: Number(data.meta?.rows_remaining) > 0,
+        source: 'YGOPRODeck'
+      };
+      writeYugiohPageCache(query, offset, payload);
+      return { ...payload, cached: false };
+    } catch (error) {
+      const stale = readYugiohPageCache(query, offset, true);
+      if (stale) return { ...stale.payload, cached: true, stale: true };
+      throw error;
+    } finally { yugiohInflight.delete(key); }
+  })();
+  yugiohInflight.set(key, request);
+  return request;
 }
 function readBody(req, limit = 16_000) {
   return new Promise((resolve, reject) => {
@@ -130,6 +228,7 @@ function authRateLimited(key) {
   if (recent.length >= 10) { authAttempts.set(key, recent); return true; }
   recent.push(now); authAttempts.set(key, recent); return false;
 }
+function clientAddress(req) { return req.socket?.remoteAddress || 'unknown'; }
 function passwordRecord(password, salt = crypto.randomBytes(16).toString('hex')) {
   return { salt, hash: crypto.scryptSync(password, salt, 64).toString('hex') };
 }
@@ -150,10 +249,35 @@ function verifyRoomToken(room, peerId, token) {
   const left = Buffer.from(supplied, 'hex'), right = Buffer.from(expected, 'hex');
   return Boolean(member && /^[a-f0-9]{64}$/.test(String(token || '')) && left.length === right.length && right.length === 32 && crypto.timingSafeEqual(left, right));
 }
-function roomSnapshot(room) {
-  return { code: room.code, ownerId: room.ownerId, createdAt: room.createdAt, game: room.game || 'ludo', gameState: room.gameState || null,
+function roomGameView(state, peerId) {
+  if (['spy', 'guess'].includes(state?.gameType)) return getRoomGameView(state, peerId);
+  if (state?.gameType === 'ludo') return { ...state, legalMoves: getLegalLudoMoves(state, peerId) };
+  return state || null;
+}
+function migrateSavedLudoState(state) {
+  if (!state || state.gameType === 'ludo') return state || null;
+  if (!Array.isArray(state.players) || state.players.length < 2 || state.players.length > 4 ||
+      !Number.isInteger(state.turnIndex) || state.turnIndex < 0 || state.turnIndex >= state.players.length ||
+      state.players.some(player => !validPeerId(player?.peerId) || !Number.isInteger(player.position) || player.position < -1 || player.position > 57)) return null;
+  try {
+    const migrated = createLudoState(state.players.map(player => ({ peerId: player.peerId })));
+    migrated.currentPlayerIndex = state.turnIndex;
+    state.players.forEach((player, index) => {
+      migrated.players[index].name = safeName(player.name);
+      migrated.players[index].tokens[0] = player.position;
+    });
+    migrated.gameType = 'ludo';
+    migrated.status = state.status === 'finished' || state.winnerId ? 'finished' : 'playing';
+    migrated.gameOver = migrated.status === 'finished';
+    migrated.winnerPeerId = state.winnerId || null;
+    migrated.revision = Math.max(1, Number(state.revision) || 1);
+    return migrated;
+  } catch { return null; }
+}
+function roomSnapshot(room, viewerPeerId = '') {
+  return { code: room.code, ownerId: room.ownerId, createdAt: room.createdAt, game: room.game || 'ludo', gameState: roomGameView(room.gameState, viewerPeerId),
     members: [...room.members.values()].map(({ peerId, name, online, joinedAt, role }) => ({ peerId, name, online, joinedAt, role: role || 'player' })),
-    messages: room.messages.slice(-MAX_ROOM_MESSAGES), match: room.match || null, game: room.game || 'ludo', gameState: room.gameState || null };
+    messages: room.messages.slice(-MAX_ROOM_MESSAGES), match: room.match || null };
 }
 function persistRooms() {
   fs.mkdirSync(path.dirname(roomsFile), { recursive: true });
@@ -173,7 +297,7 @@ function loadRooms() {
     for (const saved of data) {
       if (!/^[A-HJ-NP-Z2-9]{6}$/.test(saved?.code || '')) continue;
       const room = { code: saved.code, ownerId: saved.ownerId || '', createdAt: saved.createdAt || new Date().toISOString(),
-        updatedAt: Number(saved.updatedAt) || Date.now(), members: new Map(), messages: Array.isArray(saved.messages) ? saved.messages.slice(-MAX_ROOM_MESSAGES) : [], match: saved.match || null, game: ['ludo','chess','xo'].includes(saved.game) ? saved.game : 'ludo', gameState: saved.gameState || null, clients: new Set() };
+        updatedAt: Number(saved.updatedAt) || Date.now(), members: new Map(), messages: Array.isArray(saved.messages) ? saved.messages.slice(-MAX_ROOM_MESSAGES) : [], match: saved.match || null, game: ROOM_GAMES.has(saved.game) ? saved.game : 'ludo', gameState: saved.game === 'ludo' ? migrateSavedLudoState(saved.gameState) : (saved.gameState || null), clients: new Set() };
       for (const member of saved.members || []) if (validPeerId(member.peerId)) room.members.set(member.peerId, { ...member, online: false });
       rooms.set(room.code, room);
     }
@@ -182,10 +306,12 @@ function loadRooms() {
   }
 }
 function emit(room, event, targetPeerId = '') {
-  const payload = 'data: ' + JSON.stringify(event) + '\n\n';
   for (const client of room.clients) {
     if (targetPeerId && client.peerId !== targetPeerId) continue;
-    try { client.res.write(payload); } catch {}
+    const visibleEvent = event.type === 'game' && event.gameState
+      ? { ...event, gameState: roomGameView(event.gameState, client.peerId) }
+      : event;
+    try { client.res.write('data: ' + JSON.stringify(visibleEvent) + '\n\n'); } catch {}
   }
 }
 function emitPresence(room) {
@@ -197,6 +323,17 @@ function makeRoomCode() {
   do { code = Array.from({ length: 6 }, () => ROOM_CODE_CHARS[crypto.randomInt(ROOM_CODE_CHARS.length)]).join(''); }
   while (rooms.has(code));
   return code;
+}
+function roomSeatCapacity(game) {
+  if (game === 'ludo') return 4;
+  if (game === 'chess') return 2;
+  return MAX_ROOM_MEMBERS;
+}
+function isRoomGamePlaying(state) {
+  if (!state) return false;
+  if (state.status) return state.status === 'playing';
+  if (state.phase) return state.phase !== 'finished';
+  return state.gameOver !== true;
 }
 function touch(room) { room.updatedAt = Date.now(); }
 function cleanupRooms() {
@@ -392,37 +529,46 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 200, { ok: true, library: library && typeof library === 'object' ? library : {} });
     } catch { return sendJson(res, 200, { ok: true, library: {} }); }
   }
-  if (url.pathname === '/api/guess-images' && req.method === 'GET') {
-    const imageDir = path.resolve(root, '..', 'whatsapp-bot', 'anime', 'images');
-    try {
-      const files = fs.readdirSync(imageDir).filter(name => /\.(jpe?g|png|webp)$/i.test(name));
-      return sendJson(res, 200, { ok: true, images: files.map(name => ({ file: name, name: name.replace(/\.[^.]+$/, '') })) });
-    } catch (error) { return sendJson(res, 500, { ok: false, error: 'تعذر قراءة مجلد صور لعبة خمن.' }); }
-  }
-  const guessImage = url.pathname.match(/^\/api\/guess-images\/([^/]+)$/);
-  if (guessImage && req.method === 'GET') {
-    let name;
-    try { name = decodeURIComponent(guessImage[1]); } catch { return sendJson(res, 400, { ok: false }); }
-    if (path.basename(name) !== name || !/\.(jpe?g|png|webp)$/i.test(name)) return sendJson(res, 400, { ok: false });
-    const image = path.resolve(root, '..', 'whatsapp-bot', 'anime', 'images', name);
-    if (!image.startsWith(path.resolve(root, '..', 'whatsapp-bot', 'anime', 'images') + path.sep)) return sendJson(res, 403, { ok: false });
-    return fs.readFile(image, (error, data) => {
-      if (error) return sendJson(res, 404, { ok: false });
-      const ext = path.extname(image).toLowerCase();
-      res.writeHead(200, { 'content-type': ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg', 'cache-control': 'public, max-age=3600' });
+  const guessRoundImage = url.pathname.match(/^\/api\/guess-round-image\/([a-f0-9]{32})$/);
+  if (guessRoundImage && req.method === 'GET') {
+    const gameRoom = [...rooms.values()].find(item => item.gameState?.gameType === 'guess' && item.gameState.secret?.imageKey === guessRoundImage[1]);
+    const imageName = gameRoom?.gameState?.secret?.imageFile;
+    if (!imageName || path.basename(imageName) !== imageName || !/\.(jpe?g|png|webp)$/i.test(imageName)) return sendJson(res, 404, { ok: false, error: 'صورة الجولة غير متاحة.' });
+    const imagePath = path.join(guessImageDir, imageName);
+    return fs.readFile(imagePath, (error, data) => {
+      if (error) return sendJson(res, 404, { ok: false, error: 'صورة الجولة غير متاحة.' });
+      const ext = path.extname(imagePath).toLowerCase();
+      res.writeHead(200, { 'content-type': ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg', 'cache-control': 'private, max-age=300', 'x-content-type-options': 'nosniff' });
       res.end(data);
     });
   }
   if (url.pathname === '/api/yugioh/cards' && req.method === 'GET') {
     const query = String(url.searchParams.get('q') || '').trim().slice(0, 80);
-    if (query.length < 2) return sendJson(res, 400, { ok: false, error: 'اكتب اسم بطاقة من حرفين على الأقل.' });
+    const offset = Number(url.searchParams.get('offset') || 0);
+    if (query.length === 1) return sendJson(res, 400, { ok: false, error: 'اكتب حرفين على الأقل أو اترك البحث فارغًا لتصفح كل البطاقات.' });
+    if (!Number.isSafeInteger(offset) || offset < 0 || offset > 100_000 || offset % YUGIOH_PAGE_SIZE !== 0) return sendJson(res, 400, { ok: false, error: 'رقم صفحة البطاقات غير صالح.' });
+    try { return sendJson(res, 200, { ok: true, ...(await getYugiohPage(query, offset)) }); }
+    catch { return sendJson(res, 502, { ok: false, error: 'قاعدة البطاقات غير متاحة الآن ولا توجد نسخة محفوظة لهذه الصفحة.' }); }
+  }
+  const yugiohImageMatch = url.pathname.match(/^\/api\/yugioh\/card-image\/(\d+)$/);
+  if (yugiohImageMatch && req.method === 'GET') {
+    const imageId = Number(yugiohImageMatch[1]);
+    if (!Number.isSafeInteger(imageId) || imageId <= 0 || imageId > 100_000_000) return sendJson(res, 400, { ok: false });
+    const small = url.searchParams.get('size') === 'small';
+    const cacheFile = path.join(yugiohImageCacheDir, imageId + (small ? '-small' : '') + '.jpg');
+    const sendImage = buffer => { res.writeHead(200, { 'content-type': 'image/jpeg', 'cache-control': 'public, max-age=2592000', 'x-content-type-options': 'nosniff' }); res.end(buffer); };
+    try { return sendImage(fs.readFileSync(cacheFile)); } catch {}
     try {
-      const upstream = 'https://db.ygoprodeck.com/api/v7/cardinfo.php?fname=' + encodeURIComponent(query) + '&num=24&offset=0';
-      const response = await fetch(upstream, { headers: { accept: 'application/json' }, signal: AbortSignal.timeout(15000) });
-      const data = await response.json();
-      if (!response.ok || data.error) return sendJson(res, 200, { ok: true, cards: [] });
-      return sendJson(res, 200, { ok: true, cards: (data.data || []).slice(0, 24).map(card => ({ id: card.id, name: card.name, type: card.type, desc: card.desc, atk: card.atk, def: card.def, level: card.level, race: card.race, attribute: card.attribute, image: card.card_images?.[0]?.image_url })) });
-    } catch { return sendJson(res, 502, { ok: false, error: 'قاعدة بيانات البطاقات غير متاحة مؤقتًا.' }); }
+      const upstream = 'https://images.ygoprodeck.com/images/cards' + (small ? '_small' : '') + '/' + imageId + '.jpg';
+      const response = await fetch(upstream, { signal: AbortSignal.timeout(15_000) });
+      if (!response.ok) return sendJson(res, 404, { ok: false, error: 'صورة البطاقة غير متاحة.' });
+      const buffer = Buffer.from(await response.arrayBuffer());
+      if (buffer.length > 4_000_000) return sendJson(res, 413, { ok: false, error: 'حجم صورة البطاقة أكبر من المسموح.' });
+      fs.mkdirSync(yugiohImageCacheDir, { recursive: true });
+      fs.writeFileSync(cacheFile + '.tmp', buffer, { mode: 0o600 }); fs.renameSync(cacheFile + '.tmp', cacheFile);
+      trimYugiohImageCache();
+      return sendImage(buffer);
+    } catch { return sendJson(res, 502, { ok: false, error: 'تعذر تحميل صورة البطاقة.' }); }
   }
 
 
@@ -431,7 +577,7 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req, 256_000);
       const password = typeof body.password === 'string' ? body.password : '';
       const configuredPassword = String(process.env.DEV_LOGIN_PASSWORD || '').trim();
-      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
+      const ip = clientAddress(req);
       if (!configuredPassword) return sendJson(res, 503, { ok: false, error: 'حساب المطور غير مُعدّ. أضف DEV_LOGIN_PASSWORD في إعدادات الاستضافة.' });
       if (authRateLimited(ip + ':developer')) return sendJson(res, 429, { ok: false, error: 'محاولات كثيرة. انتظر 15 دقيقة ثم حاول مجددًا.' });
       const supplied = Buffer.from(password, 'utf8');
@@ -450,7 +596,7 @@ const server = http.createServer(async (req, res) => {
       const name = safeName(rawName);
       const password = typeof body.password === 'string' ? body.password : '';
       const normalized = normalizeAccountName(name);
-      const ip = String(req.headers['x-forwarded-for'] || req.socket.remoteAddress || 'unknown').split(',')[0].trim();
+      const ip = clientAddress(req);
       if (rawName.length < 2 || rawName.length > 32 || /[\u0000-\u001f<>]/.test(rawName)) return sendJson(res, 400, { ok: false, error: 'الاسم يجب أن يكون من حرفين إلى 32 حرفًا.' });
       if (password.length < 8 || password.length > 128) return sendJson(res, 400, { ok: false, error: 'كلمة السر يجب أن تكون من 8 إلى 128 حرفًا.' });
       if (authRateLimited(ip + ':' + normalized)) return sendJson(res, 429, { ok: false, error: 'محاولات كثيرة. انتظر 15 دقيقة ثم حاول مجددًا.' });
@@ -482,6 +628,11 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/auth/logout' && req.method === 'POST') {
     clearSession(req, res);
     return sendJson(res, 200, { ok: true });
+  }
+  if (url.pathname === '/api/developer/command-previews' && req.method === 'GET') {
+    const current = currentSession(req);
+    if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'معاينة الأوامر متاحة لحساب المطور فقط.' });
+    return sendJson(res, 200, { ok: true, groups: commandPreviewGroups, hiddenOtherPreview });
   }
 
   if (url.pathname === '/api/bot/theme' && req.method === 'GET') {
@@ -573,12 +724,12 @@ const server = http.createServer(async (req, res) => {
       if (!validPeerId(body.peerId)) return sendJson(res, 400, { ok: false, error: 'معرّف اللاعب غير صالح.' });
       cleanupRooms();
       const code = makeRoomCode(), now = new Date().toISOString();
-      const selectedGame = ['ludo','chess','xo'].includes(body.game) ? body.game : 'ludo';
+      const selectedGame = ['ludo','chess','guess','spy'].includes(body.game) ? body.game : 'ludo';
       const room = { code, ownerId: body.peerId, createdAt: now, updatedAt: Date.now(), members: new Map(), messages: [], game: selectedGame, gameState: null, clients: new Set() };
       room.members.set(body.peerId, { peerId: body.peerId, name: safeName(body.name), role: 'player', online: true, joinedAt: now });
       const memberToken = issueRoomToken(room, body.peerId);
       rooms.set(code, room); persistRooms();
-      return sendJson(res, 201, { ok: true, room: roomSnapshot(room), memberToken });
+      return sendJson(res, 201, { ok: true, room: roomSnapshot(room, body.peerId), memberToken });
     } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message }); }
   }
 
@@ -598,18 +749,20 @@ const server = http.createServer(async (req, res) => {
         }
         // Once a match starts, every new arrival is a spectator automatically.
         // Existing members keep their current role until the match is over.
+        const matchPlaying = room.match?.status === 'playing' || isRoomGamePlaying(room.gameState);
         const role = existing
-          ? (room.match?.status === 'playing' ? (existing.role || 'player') : requestedRole)
-          : (room.match?.status === 'playing' ? 'viewer' : requestedRole);
+          ? (matchPlaying ? (existing.role || 'player') : requestedRole)
+          : (matchPlaying ? 'viewer' : requestedRole);
         const playerSeats = [...room.members.values()].filter(member => (member.role || 'player') === 'player').length;
-        if (!existing && role === 'player' && playerSeats >= (room.game === 'ludo' ? 4 : MAX_ROOM_MEMBERS)) return sendJson(res, 409, { ok: false, error: room.game === 'ludo' ? 'لودو تسمح بأربعة لاعبين فقط.' : 'الغرفة وصلت للحد الأقصى من اللاعبين.' });
+        if (existing && role === 'player' && (existing.role || 'player') !== 'player' && playerSeats >= roomSeatCapacity(room.game)) return sendJson(res, 409, { ok: false, error: 'وصلت الغرفة إلى عدد مقاعد اللاعبين المسموح لهذه اللعبة.' });
+        if (!existing && role === 'player' && playerSeats >= roomSeatCapacity(room.game)) return sendJson(res, 409, { ok: false, error: 'وصلت الغرفة إلى عدد مقاعد اللاعبين المسموح لهذه اللعبة.' });
         const member = existing || { peerId: body.peerId, joinedAt: new Date().toISOString() };
         if (room.match?.status === 'playing' && existing && (member.role || 'player') !== role) return sendJson(res, 409, { ok: false, error: 'لا يمكن تغيير دورك أثناء المباراة.' });
         member.name = safeName(body.name || member.name); member.role = role; member.online = true;
         room.members.set(body.peerId, member);
         const memberToken = existing ? body.token : issueRoomToken(room, body.peerId);
         touch(room); persistRooms(); emitPresence(room);
-        return sendJson(res, 200, { ok: true, room: roomSnapshot(room), memberToken });
+        return sendJson(res, 200, { ok: true, room: roomSnapshot(room, body.peerId), memberToken });
       } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message }); }
     }
 
@@ -620,7 +773,7 @@ const server = http.createServer(async (req, res) => {
       res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache, no-transform', connection: 'keep-alive', 'x-accel-buffering': 'no' });
       res.write('retry: 2500\n\n');
       const client = { peerId, res }; room.clients.add(client);
-      res.write('data: ' + JSON.stringify({ type: 'snapshot', room: roomSnapshot(room) }) + '\n\n');
+      res.write('data: ' + JSON.stringify({ type: 'snapshot', room: roomSnapshot(room, peerId) }) + '\n\n');
       const heartbeat = setInterval(() => { try { res.write(': keep-alive\n\n'); } catch {} }, 20_000);
       res.on('close', () => {
         clearInterval(heartbeat); room.clients.delete(client);
@@ -668,20 +821,39 @@ const server = http.createServer(async (req, res) => {
         if (!member || !member.online || !verifyRoomToken(room, body.peerId, body.token)) return sendJson(res, 403, { ok: false, error: 'جلسة الغرفة غير صالحة.' });
         if (body.action === 'select') {
           if (body.peerId !== room.ownerId) return sendJson(res, 403, { ok: false, error: 'صاحب الغرفة فقط يختار اللعبة.' });
-          if (room.gameState?.status === 'playing') return sendJson(res, 409, { ok: false, error: 'لا يمكن تغيير اللعبة أثناء المباراة.' });
-          if (!['ludo','chess','xo'].includes(body.game)) return sendJson(res, 400, { ok: false, error: 'اللعبة غير مدعومة.' });
+          if ((member.role || 'player') !== 'player') return sendJson(res, 403, { ok: false, error: 'المشاهد لا يستطيع تغيير إعدادات اللعبة.' });
+          if (isRoomGamePlaying(room.gameState)) return sendJson(res, 409, { ok: false, error: 'لا يمكن تغيير اللعبة أثناء المباراة.' });
+          if (!['ludo','chess','guess','spy'].includes(body.game)) return sendJson(res, 400, { ok: false, error: 'اللعبة غير مدعومة داخل الغرف حتى الآن.' });
+          const seatedPlayers = [...room.members.values()].filter(item => (item.role || 'player') === 'player').length;
+          if (seatedPlayers > roomSeatCapacity(body.game)) return sendJson(res, 409, { ok: false, error: 'عدد اللاعبين الحالي يتجاوز سعة اللعبة المختارة. غيّر بعض الأعضاء إلى مشاهدين أولًا.' });
           room.game = body.game; room.gameState = null;
         } else if (body.action === 'start') {
           if (body.peerId !== room.ownerId) return sendJson(res, 403, { ok: false, error: 'صاحب الغرفة فقط يبدأ اللعبة.' });
+          if ((member.role || 'player') !== 'player') return sendJson(res, 403, { ok: false, error: 'المشاهد لا يستطيع بدء اللعبة.' });
+          if (isRoomGamePlaying(room.gameState)) return sendJson(res, 409, { ok: false, error: 'هناك مباراة جارية بالفعل.' });
           const players = [...room.members.values()].filter(item => item.online && (item.role || 'player') === 'player');
+          if (players.length > roomSeatCapacity(room.game)) return sendJson(res, 400, { ok: false, error: 'عدد اللاعبين يتجاوز سعة اللعبة المختارة.' });
           if (room.game === 'chess') {
             if (players.length !== 2) return sendJson(res, 400, { ok: false, error: 'الشطرنج يحتاج لاعبين اثنين بالضبط.' });
             room.gameState = { status: 'playing', players: players.map((item,index) => ({ peerId:item.peerId,name:item.name,color:index===0?'white':'black' })), turn:'white', board:['rnbqkbnr','pppppppp','........','........','........','........','PPPPPPPP','RNBQKBNR'], selected:null, winnerId:null, revision:1 };
           } else if (room.game === 'ludo') {
             const ludoPlayers=players.slice(0,4);
             if (ludoPlayers.length < 2) return sendJson(res, 400, { ok: false, error: 'تحتاج لودو إلى لاعبين على الأقل.' });
-            room.gameState = { status:'playing',players:ludoPlayers.map((item,index)=>({peerId:item.peerId,name:item.name,position:-1,color:['أحمر','أزرق','أصفر','أخضر'][index]})),turnIndex:0,dice:null,winnerId:null,revision:1 };
-          } else return sendJson(res, 400, { ok:false,error:'هذه اللعبة الجماعية غير مفعلة بعد.' });
+            const ludoState=createLudoState(ludoPlayers);
+            room.gameState = { ...ludoState, gameType:'ludo', status:'playing', players:ludoState.players.map((player,index)=>({...player,name:ludoPlayers[index].name})), revision:1 };
+          } else if (room.game === 'spy') {
+            if (players.length < 4) return sendJson(res, 400, { ok: false, error: 'الجاسوس يحتاج أربعة لاعبين على الأقل.' });
+            if (players.length > 8) return sendJson(res, 400, { ok: false, error: 'الجاسوس يسمح بثمانية لاعبين كحد أقصى.' });
+            const spyPeerId = players[crypto.randomInt(players.length)].peerId;
+            room.gameState = createSpyGame(players.map(item=>({peerId:item.peerId,name:item.name})), { spyPeerId, word:SPY_WORDS[crypto.randomInt(SPY_WORDS.length)] });
+          } else if (room.game === 'guess') {
+            if (players.length < 2) return sendJson(res, 400, { ok: false, error: 'خمن تحتاج لاعبين على الأقل.' });
+            let imageFiles=[]; try { imageFiles=fs.readdirSync(guessImageDir).filter(name=>/\.(jpe?g|png|webp)$/i.test(name)); } catch {}
+            if (!imageFiles.length) return sendJson(res, 503, { ok:false, error:'لا توجد صور متاحة لبدء جولة خمن.' });
+            const imageFile=imageFiles[crypto.randomInt(imageFiles.length)], imageKey=crypto.randomBytes(16).toString('hex');
+            room.gameState = createGuessGame(players.map(item=>({peerId:item.peerId,name:item.name})), { answer:path.basename(imageFile,path.extname(imageFile)), imageUrl:'/api/guess-round-image/'+imageKey });
+            room.gameState.secret.imageFile=imageFile; room.gameState.secret.imageKey=imageKey;
+          } else return sendJson(res, 400, { ok:false,error:'المزامنة الجماعية لهذه اللعبة غير مفعّلة بعد.' });
         } else if (body.action === 'move') {
           const game=room.gameState;
           if(room.game!=='chess'||!game||game.status!=='playing') return sendJson(res,409,{ok:false,error:'ابدأ مباراة شطرنج أولًا.'});
@@ -709,20 +881,23 @@ const server = http.createServer(async (req, res) => {
           if(kind==='p'&&(tr===0||tr===7))board[tr][tc]=own?'Q':'q';
           game.board=board.map(row=>row.join(''));game.turn=own?'black':'white';game.revision+=1;
           if(target.toLowerCase()==='k'){game.status='finished';game.winnerId=body.peerId;}
+        } else if (body.action === 'move-token') {
+          if (room.game !== 'ludo' || !room.gameState || room.gameState.gameOver) return sendJson(res,409,{ok:false,error:'ابدأ مباراة لودو أولًا.'});
+          room.gameState=moveLudoToken(room.gameState,body.peerId,body.tokenIndex);
+          room.gameState.status=room.gameState.gameOver?'finished':'playing'; room.gameState.revision=(room.gameState.revision||0)+1;
         } else if (body.action === 'roll') {
-          const game = room.gameState;
-          if (room.game !== 'ludo' || !game || game.status !== 'playing') return sendJson(res, 409, { ok: false, error: 'ابدأ مباراة لودو أولًا.' });
-          const player = game.players[game.turnIndex];
-          if (!player || player.peerId !== body.peerId) return sendJson(res, 403, { ok: false, error: 'ليس دورك الآن.' });
-          const dice = crypto.randomInt(1, 7); game.dice = dice;
-          if (player.position < 0) { if (dice === 6) player.position = 0; }
-          else player.position = Math.min(57, player.position + dice);
-          if (player.position >= 57) { game.status = 'finished'; game.winnerId = player.peerId; }
-          else if (dice !== 6) game.turnIndex = (game.turnIndex + 1) % game.players.length;
-          game.revision += 1;
+          if (room.game !== 'ludo' || !room.gameState || room.gameState.gameOver) return sendJson(res, 409, { ok: false, error: 'ابدأ مباراة لودو أولًا.' });
+          room.gameState=rollLudo(room.gameState,body.peerId,crypto.randomInt(1,7));
+          room.gameState.status=room.gameState.gameOver?'finished':'playing'; room.gameState.revision=(room.gameState.revision||0)+1;
+        } else if (body.action === 'spy') {
+          if (room.game !== 'spy' || !room.gameState) return sendJson(res,409,{ok:false,error:'ابدأ لعبة الجاسوس أولًا.'});
+          room.gameState=applySpyAction(room.gameState,body.peerId,body.spyAction);
+        } else if (body.action === 'guess') {
+          if (room.game !== 'guess' || !room.gameState) return sendJson(res,409,{ok:false,error:'ابدأ لعبة خمن أولًا.'});
+          room.gameState=applyGuessAction(room.gameState,body.peerId,{type:'guess',text:body.text});
         } else return sendJson(res, 400, { ok: false, error: 'إجراء لعبة غير صالح.' });
         touch(room); persistRooms(); emit(room, { type: 'game', game: room.game, gameState: room.gameState });
-        return sendJson(res, 200, { ok: true, game: room.game, gameState: room.gameState });
+        return sendJson(res, 200, { ok: true, game: room.game, gameState: roomGameView(room.gameState, body.peerId) });
       } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message }); }
     }
 
@@ -788,7 +963,7 @@ const server = http.createServer(async (req, res) => {
     if (action === 'state' && req.method === 'GET') {
       const viewer = url.searchParams.get('peerId') || '';
       if (!validPeerId(viewer) || !verifyRoomToken(room, viewer, url.searchParams.get('token'))) return sendJson(res, 403, { ok: false, error: 'جلسة الغرفة غير صالحة.' });
-      return sendJson(res, 200, { ok: true, room: roomSnapshot(room) });
+      return sendJson(res, 200, { ok: true, room: roomSnapshot(room, viewer) });
     }
   }
 

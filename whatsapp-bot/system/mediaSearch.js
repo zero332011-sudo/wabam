@@ -1,9 +1,13 @@
 import ffmpegPath from 'ffmpeg-static';
+import https from 'node:https';
+import { lookup as dnsLookup } from 'node:dns/promises';
+import { isIP } from 'node:net';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
+import { stripSearchUrls } from './webSearchFallback.js';
 
 const execFileAsync = promisify(execFile);
 const API = 'https://commons.wikimedia.org/w/api.php';
@@ -22,13 +26,40 @@ function safeFileKind(mime, requested) {
 function sourcePage(title) {
   return 'https://commons.wikimedia.org/wiki/' + encodeURIComponent(String(title || '').replace(/ /g, '_'));
 }
+export function getMediaSearchQueries(query) {
+  const original = String(query || '').trim();
+  const arabicCompact = original.toLowerCase().replace(/[\u064b-\u065f\u0670\u0640\s\p{P}\p{S}]/gu, '');
+  if (/^كاميهاميها+$/.test(arabicCompact) || /\bkamehameha\b/i.test(original)) {
+    return [
+      'Dragon Ball Kamehameha sound effect',
+      'Kamehameha sound effect',
+      'anime energy blast sound effect'
+    ];
+  }
+  return original ? [original] : [];
+}
+function commonsLicense(page) {
+  const metadata = page?.imageinfo?.[0]?.extmetadata || {};
+  const label = String(metadata.LicenseShortName?.value || metadata.UsageTerms?.value || '').toLowerCase();
+  const normalized = label.replace(/<[^>]*>/g, '').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  if (/^(?:cc0|cc-zero|pdm)(?:-|$)/.test(normalized) || /public-domain|publicdomain/.test(normalized)) return 'CC0/Public Domain';
+  if (/attribution[- ]share[- ]alike/.test(label) || /cc-by-sa/.test(normalized)) return 'CC BY-SA';
+  if (/attribution[- ]non[- ]commercial[- ]share[- ]alike/.test(label) || /cc-by-nc-sa/.test(normalized)) return 'CC BY-NC-SA';
+  if (/attribution[- ]non[- ]commercial[- ]no[- ]derivatives/.test(label) || /cc-by-nc-nd/.test(normalized)) return 'CC BY-NC-ND';
+  if (/attribution[- ]non[- ]commercial/.test(label) || /cc-by-nc/.test(normalized)) return 'CC BY-NC';
+  if (/attribution[- ]no[- ]derivatives/.test(label) || /cc-by-nd/.test(normalized)) return 'CC BY-ND';
+  if (/attribution/.test(label) || /cc-by(?:-|$)/.test(normalized)) return 'CC BY';
+  return '';
+}
 async function searchCommons(query, kind) {
-  const searches = [query + ' filetype:' + ({ image: 'bitmap', audio: 'audio', video: 'video' })[kind], query];
+  const type = ({ image: 'bitmap', audio: 'audio', video: 'video' })[kind];
+  const searches = getMediaSearchQueries(query).flatMap(term => [term + ' filetype:' + type, term]);
+  const collected = new Map();
   for (const searchText of searches) {
     const params = new URLSearchParams({
       action: 'query', format: 'json', formatversion: '2', generator: 'search',
       gsrnamespace: '6', gsrlimit: '18', gsrsearch: searchText,
-      prop: 'imageinfo', iiprop: 'url|mime|size', iiurlwidth: '1280'
+      prop: 'imageinfo', iiprop: 'url|mime|size|extmetadata', iiurlwidth: '1280'
     });
     const response = await fetch(API + '?' + params, {
       headers: { 'User-Agent': 'WABAM/2.0 (WhatsApp media search; contact: project repository)' },
@@ -41,49 +72,136 @@ async function searchCommons(query, kind) {
       return {
         title: String(page.title || '').replace(/^File:/, ''),
         url: info.url, mime: info.mime, size: Number(info.size || 0),
-        pageUrl: sourcePage(page.title)
+        pageUrl: sourcePage(page.title), license: commonsLicense(page), source: 'Wikimedia Commons'
       };
-    }).filter(item => item.url && safeFileKind(item.mime, kind) && item.size > 0 && item.size <= MAX_BYTES[kind]);
-    if (results.length) return results;
+    }).filter(item => item.url && safeFileKind(item.mime, kind) && item.size > 0 && item.size <= MAX_BYTES[kind] && item.license);
+    for (const item of results) collected.set(item.url, item);
+    if (collected.size >= 12) break;
   }
-  return [];
+  return [...collected.values()].slice(0, 12);
 }
 
-function isSafePublicMediaHost(hostname) {
-  const host = String(hostname || '').toLowerCase();
-  if (!host || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || host.includes(':')) return false;
-  const octets = host.split('.').map(Number);
-  if (octets.length === 4 && octets.every(value => Number.isInteger(value) && value >= 0 && value <= 255)) {
-    const [a, b] = octets;
-    if (a === 0 || a === 10 || a === 127 || a >= 224 ||
-        (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
-        (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) ||
-        (a === 198 && (b === 18 || b === 19))) return false;
+export function isSafePublicAddress(address) {
+  const family = isIP(address);
+  if (family === 4) {
+    const [a, b, c] = address.split('.').map(Number);
+    return !(a === 0 || a === 10 || a === 127 || a >= 224 ||
+      (a === 100 && b >= 64 && b <= 127) ||
+      (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
+      (a === 192 && ([0, 2, 168].includes(b) || (b === 88 && c === 99))) ||
+      (a === 198 && [18, 19, 51].includes(b)) ||
+      (a === 203 && b === 0 && c === 113));
   }
-  return host.includes('.');
+  if (family !== 6) return false;
+  const host = address.toLowerCase().split('%')[0];
+  const halves = host.split('::');
+  if (halves.length > 2) return false;
+  const left = halves[0] ? halves[0].split(':') : [];
+  const right = halves.length === 2 && halves[1] ? halves[1].split(':') : [];
+  const missing = 8 - left.length - right.length;
+  if ((halves.length === 1 && missing !== 0) || (halves.length === 2 && missing < 1)) return false;
+  const parts = [...left, ...Array(missing).fill('0'), ...right];
+  if (parts.some(value => !/^[0-9a-f]{1,4}$/i.test(value))) return false;
+  const groups = parts.map(value => Number.parseInt(value || '0', 16));
+  if (groups.length !== 8 || groups.some(value => !Number.isInteger(value) || value < 0 || value > 0xffff)) return false;
+  const [first, second] = groups;
+  if ((first & 0xe000) !== 0x2000) return false; // Only global-unicast 2000::/3.
+  if (first === 0x2001 && (second <= 0x01ff || second === 0x0db8)) return false;
+  if (first === 0x2002) return false; // 6to4 can encode non-public IPv4 destinations.
+  if (first === 0x3fff && (second & 0xf000) === 0) return false; // Documentation prefix 3fff::/20.
+  return true;
 }
 
-async function downloadMedia(item, kind) {
-  const url = new URL(item.url);
-  if (url.protocol !== 'https:' || !isSafePublicMediaHost(url.hostname)) throw new Error('UNTRUSTED_MEDIA_HOST');
-  let response;
-  let currentUrl = url;
-  for (let attempt = 0; attempt < 4; attempt++) {
-    if (currentUrl.protocol !== 'https:' || !isSafePublicMediaHost(currentUrl.hostname)) throw new Error('UNTRUSTED_MEDIA_REDIRECT');
-    response = await fetch(currentUrl, { redirect: 'manual', signal: AbortSignal.timeout(30_000) });
-    if (![301, 302, 303, 307, 308].includes(response.status)) break;
-    const location = response.headers.get('location');
-    if (!location) throw new Error('MEDIA_REDIRECT_WITHOUT_LOCATION');
-    currentUrl = new URL(location, currentUrl);
+function parseDownloadUrl(value) {
+  let url;
+  try { url = new URL(value); } catch { throw new Error('UNTRUSTED_MEDIA_HOST'); }
+  const host = url.hostname.toLowerCase();
+  if (url.protocol !== 'https:' || url.username || url.password || (url.port && url.port !== '443') ||
+      !host.includes('.') || host === 'localhost' || host.endsWith('.localhost') || host.endsWith('.local') || isIP(host)) {
+    throw new Error('UNTRUSTED_MEDIA_HOST');
   }
-  if (!response || !response.ok) throw new Error('MEDIA_DOWNLOAD_' + (response?.status || 'FAILED'));
-  const declaredSize = Number(response.headers.get('content-length') || 0);
-  if (declaredSize > MAX_BYTES[kind]) throw new Error('MEDIA_TOO_LARGE');
-  const buffer = Buffer.from(await response.arrayBuffer());
-  if (!buffer.length || buffer.length > MAX_BYTES[kind]) throw new Error('MEDIA_TOO_LARGE');
-  const mime = String(response.headers.get('content-type') || item.mime || '').split(';')[0];
-  if (!safeFileKind(mime, kind) && !safeFileKind(item.mime, kind)) throw new Error('MEDIA_MIME_MISMATCH');
-  return buffer;
+  return url;
+}
+
+async function resolvePublicMediaAddresses(host) {
+  const addresses = await dnsLookup(host, { all: true, verbatim: true });
+  if (!addresses.length || addresses.some(record => !isSafePublicAddress(record.address))) throw new Error('UNTRUSTED_MEDIA_ADDRESS');
+  return addresses;
+}
+
+async function requestMediaResponse(url, maxBytes) {
+  const addresses = await resolvePublicMediaAddresses(url.hostname);
+  return new Promise((resolve, reject) => {
+    let settled = false;
+    const finish = (error, value) => {
+      if (settled) return;
+      settled = true;
+      error ? reject(error) : resolve(value);
+    };
+    const request = https.request({
+      protocol: 'https:', hostname: url.hostname, port: 443, path: url.pathname + url.search,
+      method: 'GET', servername: url.hostname,
+      headers: { 'user-agent': 'WABAM/2.0 (media download)', 'accept-encoding': 'identity' },
+      lookup(host, options, callback) {
+        if (host !== url.hostname) return callback(new Error('UNTRUSTED_MEDIA_HOST'));
+        if (options?.all) return callback(null, addresses);
+        return callback(null, addresses[0].address, addresses[0].family);
+      }
+    }, response => {
+      const status = Number(response.statusCode || 0);
+      if ([301, 302, 303, 307, 308].includes(status)) {
+        const location = response.headers.location;
+        response.resume();
+        return finish(null, { status, location });
+      }
+      if (status < 200 || status >= 300) {
+        response.resume();
+        return finish(new Error('MEDIA_DOWNLOAD_' + status));
+      }
+      const declaredSize = Number(response.headers['content-length'] || 0);
+      if (declaredSize > maxBytes) {
+        response.destroy();
+        return finish(new Error('MEDIA_TOO_LARGE'));
+      }
+      const chunks = [];
+      let total = 0;
+      response.on('data', chunk => {
+        total += chunk.length;
+        if (total > maxBytes) {
+          response.destroy();
+          request.destroy();
+          return finish(new Error('MEDIA_TOO_LARGE'));
+        }
+        chunks.push(chunk);
+      });
+      response.on('end', () => finish(null, {
+        status, headers: response.headers, buffer: Buffer.concat(chunks, total)
+      }));
+      response.on('error', error => finish(error));
+    });
+    request.setTimeout(30_000, () => request.destroy(new Error('MEDIA_DOWNLOAD_TIMEOUT')));
+    request.on('error', error => finish(error));
+    request.end();
+  });
+}
+
+export async function downloadMedia(item, kind) {
+  let currentUrl = parseDownloadUrl(item?.url);
+  for (let attempt = 0; attempt <= 3; attempt++) {
+    const response = await requestMediaResponse(currentUrl, MAX_BYTES[kind]);
+    if ([301, 302, 303, 307, 308].includes(response.status)) {
+      if (!response.location) throw new Error('MEDIA_REDIRECT_WITHOUT_LOCATION');
+      if (attempt === 3) throw new Error('MEDIA_TOO_MANY_REDIRECTS');
+      currentUrl = parseDownloadUrl(new URL(response.location, currentUrl).href);
+      continue;
+    }
+    if (!response.buffer.length) throw new Error('MEDIA_EMPTY_RESPONSE');
+    const responseMime = String(response.headers['content-type'] || '').split(';')[0].trim();
+    const mime = responseMime && responseMime !== 'application/octet-stream' ? responseMime : item.mime;
+    if (!safeFileKind(mime, kind)) throw new Error('MEDIA_MIME_MISMATCH');
+    return response.buffer;
+  }
+  throw new Error('MEDIA_TOO_MANY_REDIRECTS');
 }
 function openverseMime(filetype, kind) {
   const value = String(filetype || '').toLowerCase().replace(/^\./, '');
@@ -96,26 +214,31 @@ function openverseMime(filetype, kind) {
 async function searchOpenverse(query, kind) {
   if (!['image', 'audio'].includes(kind)) return [];
   const endpoint = kind === 'image' ? 'images' : 'audio';
-  const params = new URLSearchParams({ q: query, page_size: '12', mature: 'false' });
-  const response = await fetch('https://api.openverse.org/v1/' + endpoint + '/?' + params, {
-    headers: { 'User-Agent': 'WABAM/2.0 (open media search)' },
-    signal: AbortSignal.timeout(15_000)
-  });
-  if (!response.ok) throw new Error('OPENVERSE_HTTP_' + response.status);
-  const data = await response.json();
-  const allowedLicenses = new Set(['by', 'by-sa', 'by-nd', 'by-nc', 'by-nc-sa', 'by-nc-nd', 'cc0', 'pdm']);
-  return (data?.results || []).map(item => ({
-    title: String(item.title || 'Openly licensed media'),
-    url: item.url,
-    mime: openverseMime(item.filetype, kind),
-    size: Number(item.filesize || MAX_BYTES[kind]),
-    pageUrl: item.foreign_landing_url || item.detail_url || 'https://openverse.org/',
-    license: String(item.license || '').toLowerCase(),
-    creator: String(item.creator || '')
-  })).filter(item =>
-    item.url && item.mime && safeFileKind(item.mime, kind) &&
-    allowedLicenses.has(item.license) && item.size > 0 && item.size <= MAX_BYTES[kind]
-  );
+  const collected = new Map();
+  for (const term of getMediaSearchQueries(query)) {
+    const params = new URLSearchParams({ q: term, page_size: '12', mature: 'false' });
+    const response = await fetch('https://api.openverse.org/v1/' + endpoint + '/?' + params, {
+      headers: { 'User-Agent': 'WABAM/2.0 (open media search)' },
+      signal: AbortSignal.timeout(15_000)
+    });
+    if (!response.ok) throw new Error('OPENVERSE_HTTP_' + response.status);
+    const data = await response.json();
+    const results = (data?.results || []).map(item => ({
+      title: String(item.title || 'Openly licensed media'),
+      url: item.url,
+      mime: openverseMime(item.filetype, kind),
+      size: Number(item.filesize || MAX_BYTES[kind]),
+      pageUrl: item.foreign_landing_url || item.detail_url || 'https://openverse.org/',
+      license: String(item.license || '').toLowerCase(),
+      creator: String(item.creator || ''), source: 'Openverse'
+    })).filter(item =>
+      item.url && item.mime && safeFileKind(item.mime, kind) &&
+      MEDIA_LICENSES.has(item.license) && item.size > 0 && item.size <= MAX_BYTES[kind]
+    );
+    for (const item of results) collected.set(item.url, item);
+    if (collected.size >= 12) break;
+  }
+  return [...collected.values()].slice(0, 12);
 }
 
 async function searchInternetArchiveVideo(query) {
@@ -161,26 +284,27 @@ async function searchInternetArchiveVideo(query) {
         license: license.includes('publicdomain') ? 'public domain' : 'creative commons'
       });
     } catch (error) {
-      console.warn('Internet Archive item skipped:', doc.identifier, error?.message || error);
+      console.warn('Internet Archive item skipped:', error?.name || 'item unavailable');
     }
     if (results.length >= 5) break;
   }
   return results;
 }
 
-async function searchMediaProviders(query, kind) {
+export async function searchMediaProviders(query, kind) {
   const errors = [];
+  const collected = new Map();
   for (const provider of [searchCommons, searchOpenverse, ...(kind === 'video' ? [searchInternetArchiveVideo] : [])]) {
     try {
       const results = await provider(query, kind);
-      if (results.length) return results;
+      for (const item of results) if (item.url && !collected.has(item.url)) collected.set(item.url, item);
     } catch (error) {
-      errors.push(String(error?.message || error));
-      console.warn('WABAM media search provider failed:', error?.message || error);
+      errors.push(error?.name || 'provider error');
+      console.warn('WABAM media search provider failed:', error?.name || 'provider error');
     }
   }
-  if (errors.length) console.warn('WABAM media search providers exhausted:', errors.join(' | '));
-  return [];
+  if (!collected.size && errors.length) console.warn('WABAM media search providers exhausted:', errors.join(' | '));
+  return [...collected.values()].slice(0, 12);
 }
 
 async function toWhatsAppMp4(buffer) {
@@ -223,6 +347,13 @@ async function toWhatsAppMp3(buffer) {
 }
 function kindLabel(kind) {
   return ({ image: 'صورة', audio: 'صوت', video: 'فيديو' })[kind] || 'وسائط';
+}
+export function formatMediaAttribution(item) {
+  return '📎 ' + stripSearchUrls(item?.title || 'وسائط مرخّصة').slice(0, 180) +
+    (item?.creator ? '\n👤 المنشئ: ' + stripSearchUrls(item.creator).slice(0, 120) : '') +
+    (item?.license ? '\n⚖️ الترخيص: ' + String(item.license).toUpperCase() : '') +
+    '\n📚 المصدر: ' + stripSearchUrls(item?.source || 'مكتبة وسائط مرخّصة') +
+    '\n🪪 راجع شروط الترخيص والإسناد قبل إعادة الاستخدام.';
 }
 export async function mediaSearchCommand(sock, m, text) {
   const jid = m.key.remoteJid;
@@ -286,15 +417,15 @@ export async function mediaSearchCommand(sock, m, text) {
         break;
       } catch (error) {
         lastError = error;
-        console.warn('WABAM media candidate skipped:', item.title, error?.message || error);
+        console.warn('WABAM media candidate skipped:', item.source || 'media provider', error?.name || 'send failed');
       }
     }
     if (!sent) {
-      console.error('WABAM media search could not send a result:', lastError?.message || lastError);
+      console.error('WABAM media search could not send a result:', lastError?.name || 'send failed');
       await sock.sendMessage(jid, { text: 'وجدت نتائج، لكن لم أتمكن من إرسالها بصيغة واتساب المدعومة. جرّب عبارة بحث أخرى.' }, { quoted: m });
     }
   } catch (error) {
-    console.error('WABAM media search:', error?.stack || error?.message || error);
+    console.error('WABAM media search:', error?.name || 'request failed');
     await sock.sendMessage(jid, { text: '❌ تعذر البحث في مكتبة الوسائط الآن. حاول مرة أخرى لاحقًا.' }, { quoted: m });
   }
   return true;

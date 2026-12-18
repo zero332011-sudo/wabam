@@ -9,7 +9,7 @@ import os from 'node:os';
 import sharp from 'sharp';
 import { getDB, saveDB } from '../database/db.js';
 
-const MEDIA_TYPES = ['imageMessage', 'videoMessage', 'audioMessage', 'documentMessage', 'ptvMessage'];
+const MEDIA_TYPES = ['imageMessage', 'videoMessage', 'audioMessage', 'documentMessage', 'ptvMessage', 'stickerMessage'];
 const WRAPPERS = ['ephemeralMessage', 'viewOnceMessage', 'viewOnceMessageV2', 'viewOnceMessageV2Extension', 'documentWithCaptionMessage'];
 
 function unwrapMessage(message) {
@@ -25,7 +25,17 @@ function unwrapMessage(message) {
 function getMedia(message) {
   const unwrapped = unwrapMessage(message);
   for (const key of MEDIA_TYPES) {
-    if (unwrapped[key]) return { kind: key.replace('Message', ''), value: unwrapped[key] };
+    if (unwrapped[key]) {
+      const value = unwrapped[key];
+      let kind = key.replace('Message', '');
+      if (key === 'documentMessage') {
+        const mime = String(value.mimetype || '').toLowerCase();
+        if (mime.startsWith('image/')) kind = 'image';
+        else if (mime.startsWith('video/')) kind = 'video';
+        else if (mime.startsWith('audio/')) kind = 'audio';
+      }
+      return { kind, value, messageType: key };
+    }
   }
   return null;
 }
@@ -34,7 +44,7 @@ function getContextInfo(message) {
   const unwrapped = unwrapMessage(message);
   for (const key of [
     'extendedTextMessage', 'imageMessage', 'videoMessage',
-    'documentMessage', 'audioMessage'
+    'documentMessage', 'audioMessage', 'stickerMessage'
   ]) {
     if (unwrapped[key]?.contextInfo) return unwrapped[key].contextInfo;
   }
@@ -49,6 +59,11 @@ function extensionFor(kind, mimetype = '') {
   if (mime.includes('mp4')) return 'mp4';
   if (mime.includes('mpeg')) return 'mp3';
   if (mime.includes('ogg')) return 'ogg';
+  if (mime.includes('webm')) return 'webm';
+  if (mime.includes('wav') || mime.includes('wave')) return 'wav';
+  if (mime.includes('aac')) return 'aac';
+  if (mime.includes('flac')) return 'flac';
+  if (mime.includes('m4a')) return 'm4a';
   if (mime.includes('pdf')) return 'pdf';
   if (kind === 'image') return 'jpg';
   if (kind === 'video' || kind === 'ptv') return 'mp4';
@@ -67,6 +82,7 @@ export async function sendPayload(sock, jid, record, buffer) {
   if (record.kind === 'image') return sock.sendMessage(jid, { image: buffer, caption });
   if (record.kind === 'video' || record.kind === 'ptv') return sock.sendMessage(jid, { video: buffer, caption });
   if (record.kind === 'audio') return sock.sendMessage(jid, { audio: buffer, mimetype: record.mimetype || 'audio/ogg; codecs=opus', ptt: !!record.ptt });
+  if (record.kind === 'sticker') return sock.sendMessage(jid, { sticker: buffer });
   if (record.kind === 'document') return sock.sendMessage(jid, { document: buffer, fileName: record.fileName || 'file', mimetype: record.mimetype || 'application/octet-stream', caption });
   return false;
 }
@@ -203,7 +219,80 @@ export async function showMedia(sock, message) {
 
 const execFileAsync = promisify(execFile);
 
-// إنشاء ملصق متحرك من فيديو مقتبس. صيغة ملصقات واتساب لا تدعم الصوت.
+async function encodeAudioToOgg(inputPath, outputPath) {
+  await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [
+    '-y', '-i', inputPath, '-vn', '-t', '60', '-c:a', 'libopus',
+    '-b:a', '48k', '-ac', '1', '-f', 'ogg', outputPath
+  ], { timeout: 45000, maxBuffer: 1024 * 1024 });
+  return fs.readFile(outputPath);
+}
+
+async function createAudioWaveSticker(inputPath, outputPath) {
+  const waveformPath = path.join(path.dirname(outputPath), 'waveform.png');
+  await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [
+    '-y', '-t', '60', '-i', inputPath,
+    '-filter_complex', '[0:a:0]aformat=channel_layouts=mono,showwavespic=s=480x220:colors=0x52e0b0:scale=sqrt[w];color=c=0x111827:s=512x512:d=1[bg];[bg][w]overlay=16:146,format=rgba[v]',
+    '-map', '[v]', '-frames:v', '1', '-vcodec', 'png', waveformPath
+  ], { timeout: 45000, maxBuffer: 1024 * 1024 });
+  const label = Buffer.from('<svg width="512" height="512" xmlns="http://www.w3.org/2000/svg"><rect x="24" y="26" width="464" height="92" rx="28" fill="#1f2937"/><circle cx="82" cy="72" r="22" fill="#52e0b0"/><path d="M77 60v24l20-12z" fill="#111827"/><text x="121" y="82" fill="#f9fafb" font-size="27" font-family="sans-serif">صوت واتساب</text></svg>');
+  const sticker = await sharp(await fs.readFile(waveformPath))
+    .composite([{ input: label, top: 0, left: 0 }])
+    .webp({ quality: 82, effort: 5 }).toBuffer();
+  if (sticker.length > 500 * 1024) throw new Error('AUDIO_STICKER_TOO_LARGE');
+  return sticker;
+}
+
+export async function createAudioStickerAssets(input, directory) {
+  if (!Buffer.isBuffer(input) || !input.length || !directory) throw new TypeError('audio buffer and temporary directory are required');
+  const inputPath = path.join(directory, 'source-audio');
+  const stickerPath = path.join(directory, 'sticker.webp');
+  const audioPath = path.join(directory, 'audio.ogg');
+  await fs.writeFile(inputPath, input);
+  const sticker = await createAudioWaveSticker(inputPath, stickerPath);
+  const audio = await encodeAudioToOgg(inputPath, audioPath);
+  return { sticker, audio };
+}
+
+export async function createVideoStickerAsset(input, directory) {
+  if (!Buffer.isBuffer(input) || !input.length || !directory) throw new TypeError('video buffer and temporary directory are required');
+  const inputPath = path.join(directory, 'source-video');
+  const outputPath = path.join(directory, 'sticker.webp');
+  await fs.writeFile(inputPath, input);
+  // WebP stickers must stay below WhatsApp's 500 KiB limit. Retry with fewer
+  // frames and stronger lossy compression rather than failing after one encode.
+  const profiles = [
+    { fps: 15, quality: 58 },
+    { fps: 12, quality: 48 },
+    { fps: 10, quality: 38 },
+    { fps: 8, quality: 30 },
+    { fps: 6, quality: 22 },
+    { fps: 5, quality: 16 }
+  ];
+  let lastError = null;
+  for (const profile of profiles) {
+    await fs.rm(outputPath, { force: true }).catch(() => {});
+    try {
+      await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [
+        '-y', '-i', inputPath, '-t', '6', '-an', '-sn', '-dn',
+        '-vf', `fps=${profile.fps},scale=512:512:force_original_aspect_ratio=decrease:flags=lanczos,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000`,
+        '-frames:v', String(profile.fps * 6), '-vcodec', 'libwebp', '-lossless', '0',
+        '-compression_level', '6', '-q:v', String(profile.quality), '-loop', '0', '-preset', 'default',
+        outputPath
+      ], { timeout: 30_000, maxBuffer: 2 * 1024 * 1024 });
+      const sticker = await fs.readFile(outputPath);
+      if (sticker.length >= 12 && sticker.toString('ascii', 0, 4) === 'RIFF' && sticker.toString('ascii', 8, 12) === 'WEBP' && sticker.length <= 500 * 1024) {
+        return sticker;
+      }
+      lastError = new Error(sticker.length > 500 * 1024 ? 'STICKER_TOO_LARGE' : 'INVALID_WEBP_OUTPUT');
+    } catch (error) {
+      throw error;
+    }
+  }
+  if (lastError?.message === 'STICKER_TOO_LARGE') throw lastError;
+  throw lastError || new Error('VIDEO_STICKER_ENCODE_FAILED');
+}
+
+// صيغة ملصقات واتساب لا تحمل صوتًا؛ عند إدخال صوت نرسل موجة مرئية كملصق والصوت كرسالة منفصلة.
 export async function createVideoSticker(sock, message) {
   const jid = message?.key?.remoteJid;
   const ctx = getContextInfo(message?.message);
@@ -211,11 +300,11 @@ export async function createVideoSticker(sock, message) {
   const found = getMedia(quotedMessage);
   const isDirectMedia = !ctx?.quotedMessage && Boolean(getMedia(message?.message));
   if (!jid || !found || (!isDirectMedia && (!ctx?.quotedMessage || !ctx?.stanzaId))) {
-    await sock.sendMessage(jid, { text: '🖼️ رد على صورة أو فيديو بالأمر .ملصق، أو أرسل الأمر في وصف الصورة/الفيديو نفسه.' });
+    await sock.sendMessage(jid, { text: '🖼️ استخدم .ملصق بهذه الطرق:\n• رد على صورة أو فيديو أو ملصق أو صوت.\n• أرسل .ملصق في وصف الوسيط نفسه.\n• للصوت: سأرسل ملصق موجة مرئيًا ثم الصوت كرسالة منفصلة؛ واتساب لا يدعم صوتًا داخل ملف الملصق.' });
     return true;
   }
-  if (!['image', 'video', 'ptv'].includes(found.kind)) {
-    await sock.sendMessage(jid, { text: '⚠️ نوع الوسائط غير مدعوم. استخدم صورة أو فيديو.' });
+  if (!['image', 'video', 'ptv', 'sticker', 'audio'].includes(found.kind)) {
+    await sock.sendMessage(jid, { text: '⚠️ النوع غير مدعوم. استخدم صورة أو فيديو أو ملصق أو صوت.' });
     return true;
   }
   const quoted = isDirectMedia ? message : {
@@ -237,6 +326,14 @@ export async function createVideoSticker(sock, message) {
     const input = Buffer.isBuffer(downloaded) ? downloaded : Buffer.from(downloaded);
     if (!input.length || input.length > 80 * 1024 * 1024) {
       await sock.sendMessage(jid, { text: '⚠️ حجم الوسائط كبير جدًا. الحد الأقصى 80 ميجابايت. سيُقص الفيديو إلى أول 6 ثوانٍ قبل ضغطه.' });
+      return true;
+    }
+    if (found.kind === 'sticker') {
+      if (input.length > 500 * 1024) {
+        await sock.sendMessage(jid, { text: '⚠️ الملصق الوارد أكبر من الحد المدعوم (500 كيلوبايت).' });
+        return true;
+      }
+      await sock.sendMessage(jid, { sticker: input });
       return true;
     }
     if (found.kind === 'image') {
@@ -283,6 +380,8 @@ export async function createVideoSticker(sock, message) {
     }
     await sock.sendMessage(jid, { sticker });
     // WhatsApp stickers cannot contain audio; send the video's audio separately when available.
+    const inputPath = path.join(directory, 'source-video');
+    await fs.writeFile(inputPath, input);
     const audioPath = path.join(directory, 'audio.ogg');
     try {
       await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [

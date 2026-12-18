@@ -50,7 +50,9 @@ function normalize(data = {}) {
     muted: data.muted || {}, anime: data.anime || {}, games: data.games || {},
     blockedWords: data.blockedWords || [], blockedEmojis: data.blockedEmojis || [],
     marriages: data.marriages || {},
-    transfers: data.transfers || [], islamicSessions: data.islamicSessions || {}, storeItems: Array.isArray(data.storeItems) ? data.storeItems : [], timezoneSessions: data.timezoneSessions || {}, mediaCache: Object.fromEntries(Object.entries(data.mediaCache || {}).filter(([, record]) => record?.kind !== 'sticker'))
+    transfers: data.transfers || [], islamicSessions: data.islamicSessions || {}, storeItems: Array.isArray(data.storeItems) ? data.storeItems : [], timezoneSessions: data.timezoneSessions || {},
+    mediaCache: Object.fromEntries(Object.entries(data.mediaCache || {}).filter(([, record]) =>
+      record && typeof record.filePath === 'string' && ['image', 'video', 'ptv', 'audio', 'document', 'sticker'].includes(record.kind)))
   };
 }
 

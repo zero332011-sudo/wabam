@@ -49,7 +49,7 @@ export async function moderationCommand(sock,m,text) {
  if(cmd==='.كتم الجروب'||cmd==='.فك الجروب') {
   const mute=cmd==='.كتم الجروب';
   if(mute&&!await isBotAdmin(sock,jid)){await sock.sendMessage(jid,{text:'❌ لازم البوت يكون مشرفًا حتى يستطيع حذف رسائل الأعضاء.'});return true;}
-  const db=getDB(); db.groups[jid]||={prayerEnabled:true}; db.groups[jid].messageMute=mute; saveDB(db);
+  const db=getDB(); db.groups[jid]||={prayerEnabled:false}; db.groups[jid].messageMute=mute; saveDB(db);
   await sock.sendMessage(jid,{text:mute?'🔒 تم كتم المجموعة. سيتم حذف رسائل الأعضاء تلقائيًا حتى تستخدم .فك الجروب.':'🔓 تم فك كتم المجموعة. عادت الرسائل للظهور بشكل طبيعي.'}); return true;
  }
  const target=getTargetJid(m);

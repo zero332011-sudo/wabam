@@ -56,6 +56,41 @@ function prayerDuaBlock(timeZone) {
     afterPrayerDua + '\n📚 المصدر: حديث صحيح — سنن أبي داود (1522)\n🔗 ' + afterPrayerDuaSource;
 }
 
+export function buildGroupMentionData(participants = [], botId = '') {
+  const botValues = Array.isArray(botId) ? botId : [botId];
+  const botDigits = new Set(botValues.map(value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '')).filter(Boolean));
+  const byIdentity = new Map();
+  for (const participant of participants || []) {
+    const candidates = typeof participant === 'string'
+      ? [participant]
+      : [participant?.phoneNumber, participant?.id, participant?.lid];
+    const raw = candidates.map(value => String(value || '').trim()).filter(Boolean)
+      .find(value => value.endsWith('@s.whatsapp.net')) || candidates.map(value => String(value || '').trim()).find(Boolean);
+    if (!raw) continue;
+    const identity = String(raw).includes('@') ? String(raw) : String(raw) + '@s.whatsapp.net';
+    const digits = identity.split('@')[0].split(':')[0].replace(/\D/g, '');
+    if (!digits || botDigits.has(digits)) continue;
+    if (!byIdentity.has(digits)) byIdentity.set(digits, identity);
+  }
+  const mentions = [...byIdentity.values()];
+  return {
+    mentions,
+    suffix: mentions.length
+      ? '\n\n👥 تنبيه لأعضاء المجموعة:\n' + mentions.map(id => '@' + id.split('@')[0].split(':')[0]).join(' ')
+      : ''
+  };
+}
+
+async function groupMentionData(sock, jid) {
+  try {
+    const metadata = await sock.groupMetadata(jid);
+    return buildGroupMentionData(metadata?.participants || [], [sock.user?.id, sock.user?.lid, sock.user?.phoneNumber]);
+  } catch (error) {
+    console.warn('Prayer group mentions unavailable:', jid, error?.message || error);
+    return { mentions: [], suffix: '' };
+  }
+}
+
 async function getTimings(city = config.prayerCity, country = config.prayerCountry) {
   const cacheKey = String(city) + '|' + String(country);
   const cached = timingCache.get(cacheKey);
@@ -118,7 +153,7 @@ export async function checkPrayer(sock) {
     await sendPersonalReminders(sock);
     const db = getDB();
     for (const [jid, group] of Object.entries(db.groups || {})) {
-      if (group?.prayerEnabled === false) continue;
+      if (group?.prayerEnabled !== true) continue;
       const city = group?.prayerCity || config.prayerCity;
       const country = group?.prayerCountry || config.prayerCountry;
       const timeZone = safeTimeZone(group?.timezone || config.timezone);
@@ -131,11 +166,13 @@ export async function checkPrayer(sock) {
         if (!prayer) continue;
         const sentKey = date + ':' + jid + ':' + prayer[0];
         if (sent.has(sentKey)) continue;
+        const groupMentions = await groupMentionData(sock, jid);
         await sock.sendMessage(jid, {
           text: '🕌 حان الآن موعد صلاة ' + prayer[1] + ' بتوقيت ' + (group?.prayerCityLabel || city) +
             '، الساعة ' + formatClock(now) + '. تقبل الله منكم.\n\n' +
             ramadanCountdown(timeZone) + '\n\n' + prayerDuaBlock(timeZone) +
-            '\n\n🌿 لا تنسوا الصلاة — WABAM'
+            '\n\n🌿 لا تنسوا الصلاة — WABAM' + groupMentions.suffix,
+          mentions: groupMentions.mentions
         });
         sent.add(sentKey);
       } catch (error) {

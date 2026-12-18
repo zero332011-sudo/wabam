@@ -5,6 +5,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import { config } from './config.js';
 import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppInstances, setPrimaryWhatsApp, setPairingNotifier, resendPairingCode, startWhatsApp, normalizeInternationalNumber, sendTelegramChessFile, stopWhatsApp, restartWhatsApp, unlinkWhatsApp, resetAllWhatsAppSessions } from './process-manager.js';
+import { commandPreviewGroups, hiddenOtherPreview } from '../games-app/command-previews.js';
 
 const bot = new Bot(config.token);
 let fadeHostDeployInProgress = false;
@@ -26,7 +27,7 @@ function frameMessage(value) {
   ].join('\n');
 }
 
-bot.hears(/^\\.?ايموجي$/u, async ctx => {
+bot.hears(/^\/?\.?ايموجي(?:@\w+)?$/u, async ctx => {
   // Telegram's sendDice method renders its built-in animated emoji.
   const animated = ['🎲', '🎯', '🏀', '⚽', '🎳'];
   const emoji = animated[Math.floor(Math.random() * animated.length)];
@@ -418,7 +419,27 @@ const whatsappKeyboard = () => new InlineKeyboard()
   .text('↩️ لوحة الإدارة', 'admin:home');
 const adminKeyboard = () => new InlineKeyboard()
   .text('📱 إدارة الواتس', 'admin:whatsapp').text('🍥 إدارة الأنمي', 'admin:anime').row()
-  .text('🚀 تحديث الاستضافة', 'host:deploy');
+  .text('🚀 تحديث الاستضافة', 'host:deploy').row()
+  .text('🧾 معاينة ردود الأوامر', 'admin:command-previews');
+function commandPreviewCategoriesKeyboard() {
+  const kb = new InlineKeyboard();
+  for (const group of commandPreviewGroups) kb.text(group.category, 'preview:group:' + group.id + ':0').row();
+  kb.text(hiddenOtherPreview.label, 'preview:other').row();
+  kb.text('↩️ لوحة الإدارة', 'admin:home');
+  return kb;
+}
+function commandPreviewGroupKeyboard(group, page = 0) {
+  const kb = new InlineKeyboard(), pageSize = 10, start = page * pageSize;
+  group.commands.slice(start, start + pageSize).forEach((item, offset) => kb.text((item.label || 'معاينة').slice(0, 48), 'preview:item:' + group.id + ':' + (start + offset)).row());
+  const pages = Math.ceil(group.commands.length / pageSize);
+  if (pages > 1) {
+    if (page > 0) kb.text('⬅️ السابق', 'preview:group:' + group.id + ':' + (page - 1));
+    if (page + 1 < pages) kb.text('التالي ➡️', 'preview:group:' + group.id + ':' + (page + 1));
+    kb.row();
+  }
+  kb.text('↩️ الفئات', 'admin:command-previews');
+  return kb;
+}
 const whatsappNumbersKeyboard = (items, prefix = 'wa:primary:set:') => {
   const kb = new InlineKeyboard();
   for (const item of items) kb.text((item.primary ? '⭐ ' : '📱 ') + '+' + item.number + (item.running ? ' 🟢' : ' ⚪'), prefix + item.number).row();
@@ -896,6 +917,11 @@ bot.command('done', async ctx => {
 });
 
 bot.callbackQuery('home', async ctx => { await ctx.answerCallbackQuery(); await showHome(ctx); });
+bot.callbackQuery('emoji:dice', async ctx => {
+  await ctx.answerCallbackQuery();
+  const animated = ['🎲', '🎯', '🏀', '⚽', '🎳'];
+  await ctx.replyWithDice(animated[Math.floor(Math.random() * animated.length)]);
+});
 bot.callbackQuery('games:home', async ctx => {
   await ctx.answerCallbackQuery();
   const keyboard = new InlineKeyboard();
@@ -950,6 +976,33 @@ bot.callbackQuery(/^lib:e:(\d+):(\d+):(\d+)$/, async ctx => {
 
 bot.callbackQuery('admin:home', async ctx => { await ctx.answerCallbackQuery(); await showAdmin(ctx); });
 bot.callbackQuery('admin:anime', async ctx => { await ctx.answerCallbackQuery(); await showAnimeAdmin(ctx); });
+bot.callbackQuery('admin:command-previews', async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  await ctx.reply('🧾 معاينات أوامر WABAM\nهذه عروض ثابتة فقط؛ لا يُرسل أي أمر إلى واتساب ولا تُجرى تغييرات. اختر الفئة:', { reply_markup: commandPreviewCategoriesKeyboard() });
+});
+bot.callbackQuery(/^preview:group:([a-z-]+):(\d+)$/, async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  const group = commandPreviewGroups.find(item => item.id === ctx.match[1]);
+  if (!group) return ctx.reply('❌ الفئة غير موجودة.');
+  const pageSize = 10, pages = Math.ceil(group.commands.length / pageSize), page = Math.min(Number(ctx.match[2]), Math.max(0, pages - 1));
+  await ctx.editMessageText('🧾 ' + group.category + '\nاختر الأمر الذي تريد معاينته؛ لن يتم تشغيله:', { reply_markup: commandPreviewGroupKeyboard(group, page) });
+});
+bot.callbackQuery(/^preview:item:([a-z-]+):(\d+)$/, async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  const group = commandPreviewGroups.find(item => item.id === ctx.match[1]), index = Number(ctx.match[2]), item = group?.commands[index];
+  if (!item) return ctx.reply('❌ المعاينة غير موجودة.');
+  const kind = item.previewable ? 'معاينة رد توضيحية' : 'الرد يعتمد على سياق أو بيانات حيّة';
+  const text = ['🧾 ' + item.label, 'الأمر: ' + item.command, '', item.preview || 'لا تتوفر معاينة ثابتة.', '', item.note || '', '', 'للمعاينة فقط — لم يُرسل أمر إلى واتساب ولم تتغير أي بيانات.'].join('\n').slice(0, 3900);
+  await ctx.editMessageText(text, { reply_markup: commandPreviewGroupKeyboard(group, Math.floor(index / 10)) });
+});
+bot.callbackQuery('preview:other', async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  await ctx.editMessageText(hiddenOtherPreview.preview, { reply_markup: new InlineKeyboard().text('↩️ الفئات', 'admin:command-previews') });
+});
 
 bot.callbackQuery('publish:anime', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);

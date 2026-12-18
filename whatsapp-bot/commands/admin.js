@@ -1,6 +1,6 @@
-import {getDB,saveDB} from '../database/db.js';
-import {isDeveloper,isOwner} from '../utils/permissions.js';
-import {getTargetJid, getMentioned, getRepliedJid, jidNumber} from '../utils/helpers.js';
+import { getDB, saveDB } from '../database/db.js';
+import { isDeveloper, isOwner } from '../utils/permissions.js';
+import { getTargetJid, getMentioned, getRepliedJid, jidNumber } from '../utils/helpers.js';
 
 const pendingDeveloperAdds = new Map();
 
