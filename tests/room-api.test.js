@@ -45,6 +45,8 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
   const legacyOwner = 'legacy-owner-0001';
   const legacyPlayer = 'legacy-player-0002';
   fs.mkdirSync(path.join(dataDir, 'games'), { recursive: true });
+  fs.mkdirSync(path.join(dataDir, 'shared'), { recursive: true });
+  fs.writeFileSync(path.join(dataDir, 'shared', 'anime-library.json'), JSON.stringify({ sections: [{ name: 'المكتبة القديمة', animes: [{ name: 'أنمي محفوظ', episodes: [{ number: '1', url: 'https://media.example/old.mp4' }], sections: { 'موسم قديم': [{ number: '2', url: 'https://media.example/season.mp4' }] } }] }] }));
   fs.writeFileSync(path.join(dataDir, 'games', 'rooms.json'), JSON.stringify([{
     code: 'AB234C', ownerId: legacyOwner, createdAt: new Date().toISOString(), updatedAt: Date.now(), game: 'ludo',
     members: [
@@ -77,6 +79,18 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
       await new Promise(resolve => setTimeout(resolve, 100));
     }
     assert.equal(ready, true, 'game server should become healthy');
+    const simulatorPage = await fetch(baseUrl + '/bot.html');
+    assert.equal(simulatorPage.status, 200);
+    const simulatorHtml = await simulatorPage.text();
+    assert.match(simulatorHtml, /id="botAdmin"/);
+    assert.match(simulatorHtml, /id="senderRole"/);
+    assert.match(simulatorHtml, /api\/bot\/simulator/);
+    const animePage = await fetch(baseUrl + '/anime.html');
+    assert.equal(animePage.status, 200);
+    const animeHtml = await animePage.text();
+    assert.match(animeHtml, /إضافة أنمي إلى قسم رئيسي/);
+    assert.match(animeHtml, /إضافة قسم داخل أنمي/);
+    assert.match(animeHtml, /إضافة قسم داخل قسم داخل أنمي/);
     const migratedResponse = await fetch(`${baseUrl}/api/rooms/AB234C?peerId=${legacyOwner}&token=${legacyToken}`);
     assert.equal(migratedResponse.status, 200);
     const migratedState = (await migratedResponse.json()).room.gameState;
@@ -120,6 +134,17 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
 
     const anonymousPreview = await fetch(baseUrl + '/api/developer/command-previews');
     assert.equal(anonymousPreview.status, 403, 'command previews require a server-authenticated developer session');
+    const simulatorCatalogResponse = await fetch(baseUrl + '/api/bot/simulator');
+    assert.equal(simulatorCatalogResponse.status, 200, 'the public simulator can read its safe preview catalog');
+    const simulatorCatalog = await simulatorCatalogResponse.json();
+    assert.equal(simulatorCatalog.groups.reduce((count, group) => count + group.commands.length, 0), 97);
+    assert.equal([...simulatorCatalog.hiddenOtherPreview.label].length, 1);
+    const oldLibraryResponse = await fetch(baseUrl + '/api/anime/library');
+    const oldLibrary = (await oldLibraryResponse.json()).library;
+    assert.equal(oldLibrary.sections[0].animes[0].name, 'أنمي محفوظ', 'legacy anime remains visible after normalization');
+    assert.equal(oldLibrary.sections[0].animes[0].sections[0].name, 'موسم قديم', 'legacy anime section maps remain visible');
+    const anonymousAnimeWrite = await jsonRequest('/api/anime/library', { action: 'add-section', section: { name: 'غير مصرح' } });
+    assert.equal(anonymousAnimeWrite.status, 403, 'anime library writes remain developer-only');
     const developerLogin = await jsonRequest('/api/auth/developer', { password: 'room-api-test-developer-password' });
     assert.equal(developerLogin.status, 200);
     const cookie = (developerLogin.headers.get('set-cookie') || '').split(';')[0];
@@ -149,6 +174,29 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
     assert.match(promotionPreview.access, /45–49 للمطورين فقط/);
     assert.match(promotionPreview.description, /2 إلى 42 للمشرف/);
     assert.match(promotionPreview.description, /2 إلى 49 للمطور/);
+
+    const animeWrite = async body => {
+      const response = await fetch(baseUrl + '/api/anime/library', { method: 'POST', headers: { 'content-type': 'application/json', cookie }, body: JSON.stringify(body) });
+      return { status: response.status, data: await response.json() };
+    };
+    let animeMutation = await animeWrite({ action: 'add-section', section: { name: 'قسم رئيسي جديد', description: 'قسم للاختبار' } });
+    assert.equal(animeMutation.status, 200, JSON.stringify(animeMutation.data));
+    animeMutation = await animeWrite({ action: 'add-anime', categoryPath: '1', anime: { name: 'أنمي جديد', description: 'وصف', imageUrl: '' } });
+    assert.equal(animeMutation.status, 200, JSON.stringify(animeMutation.data));
+    animeMutation = await animeWrite({ action: 'add-anime-section', categoryPath: '1', animeIndex: 0, section: { name: 'موسم جديد' } });
+    assert.equal(animeMutation.status, 200, JSON.stringify(animeMutation.data));
+    animeMutation = await animeWrite({ action: 'add-anime-subsection', categoryPath: '1', animeIndex: 0, animeSectionPath: '0', section: { name: 'جزء فرعي' } });
+    assert.equal(animeMutation.status, 200, JSON.stringify(animeMutation.data));
+    animeMutation = await animeWrite({ action: 'add-episode', categoryPath: '1', animeIndex: 0, animeSectionPath: '0/0', episode: { number: '3', languages: { arabic: { url: 'https://media.example/new.mp4', qualities: {} } } } });
+    assert.equal(animeMutation.status, 200, JSON.stringify(animeMutation.data));
+    assert.deepEqual(animeMutation.data.library.sections[1].animes[0].sections[0].children[0].episodes.map(item => item.number), ['3']);
+    const duplicateAnimeSection = await animeWrite({ action: 'add-anime-section', categoryPath: '1', animeIndex: 0, section: { name: 'موسم جديد' } });
+    assert.equal(duplicateAnimeSection.status, 409, 'duplicate nested section names are rejected');
+    const badAnimePath = await animeWrite({ action: 'add-anime-subsection', categoryPath: '1', animeIndex: 0, animeSectionPath: '7', section: { name: 'قسم خطأ' } });
+    assert.equal(badAnimePath.status, 400, 'nested section path must resolve within the selected anime');
+    const savedAnimeLibrary = (await (await fetch(baseUrl + '/api/anime/library')).json()).library;
+    assert.equal(savedAnimeLibrary.sections[0].animes[0].episodes[0].number, '1', 'pre-existing root episode was not lost');
+    assert.equal(savedAnimeLibrary.sections[0].animes[0].sections[0].episodes[0].number, '2', 'pre-existing nested episode was not lost');
 
     const unsupportedGame = await create('unsupported-xo-owner', 'لاعب محلي', 'xo');
     assert.equal(unsupportedGame.game, 'ludo', 'unsupported room games fall back to a supported game');

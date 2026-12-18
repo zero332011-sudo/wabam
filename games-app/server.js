@@ -67,6 +67,50 @@ function sendJson(res, status, value) {
   res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
   res.end(JSON.stringify(value));
 }
+function normalizeAnimeNodes(value) {
+  const nodes = Array.isArray(value) ? value : value && typeof value === 'object'
+    ? Object.entries(value).map(([name, item]) => Array.isArray(item) ? { name, episodes: item, children: [] } : { name, ...(item || {}) })
+    : [];
+  return nodes.map(node => {
+    const normalized = { ...node };
+    normalized.children = normalizeAnimeNodes(node?.children || node?.sections);
+    return normalized;
+  });
+}
+function normalizeAnimeLibrary(value) {
+  const library = value && typeof value === 'object' && !Array.isArray(value) ? value : {};
+  if (!Array.isArray(library.sections)) {
+    if (library.sections && typeof library.sections === 'object') {
+      library.sections = Object.entries(library.sections).map(([name, section]) => ({ name, ...(section && typeof section === 'object' ? section : {}) }));
+    } else {
+      const legacyAnimes = Object.entries(library).filter(([, anime]) => anime && typeof anime === 'object' && !Array.isArray(anime) && ('sections' in anime || 'episodes' in anime || 'image' in anime || 'imageUrl' in anime));
+      library.sections = legacyAnimes.length ? [{ name: 'الأنميات السابقة', description: 'محتوى محفوظ قبل تنظيم الأقسام الرئيسية.', animes: legacyAnimes.map(([name, anime]) => ({ name, ...anime })) }] : [];
+    }
+  }
+  const normalizeCategories = categories => (categories || []).map(category => {
+    const normalized = { ...category };
+    normalized.animes = (category.animes || category.items || []).map(anime => ({
+      ...anime,
+      episodes: Array.isArray(anime.episodes) ? anime.episodes : [],
+      sections: normalizeAnimeNodes(anime.sections)
+    }));
+    normalized.children = normalizeCategories(category.children || category.sections || []);
+    return normalized;
+  });
+  library.sections = normalizeCategories(library.sections);
+  return library;
+}
+function resolveIndexPath(nodes, value) {
+  const indexes = Array.isArray(value) ? value : String(value ?? '').split('/').filter(Boolean).map(Number);
+  if (!indexes.length) return null;
+  let list = nodes, current = null;
+  for (const index of indexes) {
+    if (!Number.isInteger(index) || index < 0 || !Array.isArray(list) || index >= list.length) return null;
+    current = list[index];
+    list = current.children;
+  }
+  return current;
+}
 function yugiohPageCachePath(query, offset) {
   const key = crypto.createHash('sha256').update(query.trim().toLocaleLowerCase('en-US') + ':' + offset).digest('hex');
   return path.join(yugiohCacheDir, key + '.json');
@@ -427,24 +471,21 @@ const server = http.createServer(async (req, res) => {
       const libraryFile = path.join(dataRoot, 'shared', 'anime-library.json');
       let library = {};
       try { library = JSON.parse(fs.readFileSync(libraryFile, 'utf8')); } catch {}
-      if (!Array.isArray(library.sections)) library.sections = Array.isArray(library.sections) ? library.sections : Object.entries(library.sections || {}).map(([name,value]) => ({ name, ...(value && typeof value === 'object' ? value : {}) }));
-      const sectionByPath = value => {
-        const indexes = Array.isArray(value) ? value : String(value || '').split('/').filter(Boolean).map(Number);
-        let list = library.sections;
-        let current = null;
-        for (const index of indexes) {
-          if (!Number.isInteger(index) || index < 0 || index >= list.length) return null;
-          current = list[index];
-          if (!Array.isArray(current.children)) current.children = Array.isArray(current.sections) ? current.sections : [];
-          list = current.children;
-        }
-        return current;
-      };
+      library = normalizeAnimeLibrary(library);
+      const sectionByPath = value => resolveIndexPath(library.sections, value);
       const targetSection = body => {
+        if (body.categoryPath !== undefined) return sectionByPath(body.categoryPath);
         if (body.sectionPath !== undefined) return sectionByPath(body.sectionPath);
         const index = Number(body.sectionIndex);
         return Number.isInteger(index) && index >= 0 && index < library.sections.length ? library.sections[index] : null;
       };
+      const targetAnime = body => {
+        const section = targetSection(body), animeIndex = Number(body.animeIndex);
+        if (!section || !Number.isInteger(animeIndex) || animeIndex < 0) return null;
+        if (!Array.isArray(section.animes)) section.animes = Array.isArray(section.items) ? section.items : [];
+        return section.animes[animeIndex] || null;
+      };
+      const targetAnimeSection = (anime, value) => resolveIndexPath(anime?.sections || [], value);
       if (body.action === 'add-subsection') {
         const parent = sectionByPath(body.parentPath);
         const name = String(body.section?.name || '').trim().slice(0, 60);
@@ -462,14 +503,29 @@ const server = http.createServer(async (req, res) => {
         if (!Array.isArray(section.animes)) section.animes = Array.isArray(section.items) ? section.items : [];
         const imageUrl = String(anime.imageUrl || '').trim();
         if (imageUrl && !imageUrl.startsWith('/uploads/anime/')) { try { const parsed = new URL(imageUrl); if (!['https:','http:'].includes(parsed.protocol)) throw new Error(); } catch { return sendJson(res, 400, { ok: false, error: 'رابط الصورة غير صالح.' }); } }
-        section.animes.push({ name, description: String(anime.description || '').slice(0, 500), imageUrl });
+        if (section.animes.some(item => String(item.name || '').trim().toLocaleLowerCase('ar') === name.toLocaleLowerCase('ar'))) return sendJson(res, 409, { ok: false, error: 'يوجد أنمي بهذا الاسم داخل القسم المحدد بالفعل.' });
+        section.animes.push({ name, description: String(anime.description || '').slice(0, 500), imageUrl, episodes: [], sections: [] });
+      } else if (body.action === 'add-anime-section') {
+        const anime = targetAnime(body), name = String(body.section?.name || '').trim().slice(0, 60);
+        if (!anime || name.length < 2) return sendJson(res, 400, { ok: false, error: 'اختر أنميًا صحيحًا واكتب اسم القسم بداخله.' });
+        anime.sections ||= [];
+        if (anime.sections.some(item => String(item.name || '').trim().toLocaleLowerCase('ar') === name.toLocaleLowerCase('ar'))) return sendJson(res, 409, { ok: false, error: 'يوجد قسم بهذا الاسم داخل الأنمي بالفعل.' });
+        anime.sections.push({ name, description: String(body.section?.description || '').slice(0, 300), episodes: [], children: [] });
+      } else if (body.action === 'add-anime-subsection') {
+        const anime = targetAnime(body), parent = targetAnimeSection(anime, body.animeSectionPath);
+        const name = String(body.section?.name || '').trim().slice(0, 60);
+        if (!anime || !parent || name.length < 2) return sendJson(res, 400, { ok: false, error: 'اختر قسمًا صحيحًا داخل أنمي واكتب اسم القسم المتداخل.' });
+        parent.children ||= [];
+        if (parent.children.some(item => String(item.name || '').trim().toLocaleLowerCase('ar') === name.toLocaleLowerCase('ar'))) return sendJson(res, 409, { ok: false, error: 'يوجد قسم بهذا الاسم داخل القسم المحدد بالفعل.' });
+        parent.children.push({ name, description: String(body.section?.description || '').slice(0, 300), episodes: [], children: [] });
       } else if (body.action === 'add-episode') {
-        const section = targetSection(body), animeIndex = Number(body.animeIndex);
+        const anime = targetAnime(body);
         const number = String(body.episode?.number || '').trim().slice(0, 12);
-        if (!section || !Number.isInteger(animeIndex) || animeIndex < 0 || !number) return sendJson(res, 400, { ok: false, error: 'اختر الأنمي والقسم واكتب رقم الحلقة.' });
-        const anime = section.animes?.[animeIndex];
-        if (!anime) return sendJson(res, 404, { ok: false, error: 'الأنمي غير موجود في القسم.' });
-        anime.episodes ||= [];
+        if (!anime || !number) return sendJson(res, 400, { ok: false, error: 'اختر الأنمي والقسم واكتب رقم الحلقة.' });
+        const animeSection = body.animeSectionPath !== undefined && String(body.animeSectionPath) !== '' ? targetAnimeSection(anime, body.animeSectionPath) : null;
+        if (body.animeSectionPath !== undefined && String(body.animeSectionPath) !== '' && !animeSection) return sendJson(res, 400, { ok: false, error: 'القسم المحدد للحلقة غير موجود داخل الأنمي.' });
+        const episodeTarget = animeSection || anime;
+        episodeTarget.episodes ||= [];
         const validMediaUrl = value => {
           const input = String(value || '').trim();
           if (!input) return '';
@@ -509,9 +565,9 @@ const server = http.createServer(async (req, res) => {
         }
         if (!Object.keys(languages).length) return sendJson(res, 400, { ok: false, error: 'أضف رابطًا أو ملفًا للنسخة العربية أو الأصلية على الأقل.' });
         const episode = { number, languages, addedAt: new Date().toISOString() };
-        const existing = anime.episodes.findIndex(item => String(item.number) === number);
-        if (existing >= 0) anime.episodes[existing] = episode; else anime.episodes.push(episode);
-        anime.episodes.sort((a,b) => Number(a.number) - Number(b.number));
+        const existing = episodeTarget.episodes.findIndex(item => String(item.number) === number);
+        if (existing >= 0) episodeTarget.episodes[existing] = episode; else episodeTarget.episodes.push(episode);
+        episodeTarget.episodes.sort((a,b) => Number(a.number) - Number(b.number));
       } else return sendJson(res, 400, { ok: false, error: 'عملية غير معروفة.' });
       fs.mkdirSync(path.dirname(libraryFile), { recursive: true });
       const temp = libraryFile + '.tmp';
@@ -524,10 +580,10 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/anime/library' && req.method === 'GET') {
     const libraryFile = path.join(dataRoot, 'shared', 'anime-library.json');
     try {
-      const library = JSON.parse(fs.readFileSync(libraryFile, 'utf8'));
+      const library = normalizeAnimeLibrary(JSON.parse(fs.readFileSync(libraryFile, 'utf8')));
       res.setHeader('cache-control', 'private, max-age=60');
       return sendJson(res, 200, { ok: true, library: library && typeof library === 'object' ? library : {} });
-    } catch { return sendJson(res, 200, { ok: true, library: {} }); }
+    } catch { return sendJson(res, 200, { ok: true, library: { sections: [] } }); }
   }
   const guessRoundImage = url.pathname.match(/^\/api\/guess-round-image\/([a-f0-9]{32})$/);
   if (guessRoundImage && req.method === 'GET') {
@@ -628,6 +684,9 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/auth/logout' && req.method === 'POST') {
     clearSession(req, res);
     return sendJson(res, 200, { ok: true });
+  }
+  if (url.pathname === '/api/bot/simulator' && req.method === 'GET') {
+    return sendJson(res, 200, { ok: true, groups: commandPreviewGroups, hiddenOtherPreview });
   }
   if (url.pathname === '/api/developer/command-previews' && req.method === 'GET') {
     const current = currentSession(req);

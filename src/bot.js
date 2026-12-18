@@ -6,6 +6,7 @@ import crypto from 'node:crypto';
 import { config } from './config.js';
 import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppInstances, setPrimaryWhatsApp, setPairingNotifier, resendPairingCode, startWhatsApp, normalizeInternationalNumber, sendTelegramChessFile, stopWhatsApp, restartWhatsApp, unlinkWhatsApp, resetAllWhatsAppSessions } from './process-manager.js';
 import { commandPreviewGroups, hiddenOtherPreview } from '../games-app/command-previews.js';
+import { getTelegramAnimeEntries as mapTelegramAnimeEntries } from './anime-library.js';
 
 const bot = new Bot(config.token);
 let fadeHostDeployInProgress = false;
@@ -141,27 +142,7 @@ function writeLibrary(value) {
 }
 function entries(obj) { return Object.entries(obj || {}); }
 function getTelegramAnimeEntries() {
-  const library = readLibrary();
-  if (!Array.isArray(library.sections)) return entries(library);
-  const normalized = {};
-  const visit = (nodes, parents = []) => {
-    for (const section of nodes || []) {
-      const sectionName = String(section?.name || section?.title || 'قسم');
-      const fullPath = [...parents, sectionName].join(' / ');
-      for (const anime of section?.animes || section?.items || []) {
-        const name = String(anime?.name || anime?.title || '').trim();
-        if (!name) continue;
-        normalized[name] ||= { sections: {}, image: anime.image?.fileId ? anime.image : (anime.imageUrl ? { url: anime.imageUrl } : null) };
-        normalized[name].sections[fullPath] = {
-          episodes: Array.isArray(anime.episodes) ? anime.episodes : [],
-          image: anime.sectionImage?.fileId ? anime.sectionImage : null
-        };
-      }
-      visit(section?.children || section?.sections || [], [...parents, sectionName]);
-    }
-  };
-  visit(library.sections);
-  return entries(normalized);
+  return mapTelegramAnimeEntries(readLibrary());
 }
 function readWhatsAppDb() {
   const file = whatsappDbFile();
