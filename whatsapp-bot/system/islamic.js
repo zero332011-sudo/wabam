@@ -102,7 +102,7 @@ function packageDetails() {
 }
 const normalizeArabicName = value => String(value || '').normalize('NFKC').toLocaleLowerCase('ar')
   .replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي').trim();
-let reciters = [
+export let reciters = [
   { id: 'ar.alafasy', name: 'مشاري العفاسي', aliases: ['العفاسي', 'مشاري العفاسي', 'مشاري'] },
   { id: 'ar.abdurrahmaansudais', name: 'عبدالرحمن السديس', aliases: ['السديس', 'عبدالرحمن السديس', 'عبد الرحمن السديس'] },
   { id: 'ar.mahermuaiqly', name: 'ماهر المعيقلي', aliases: ['الماهر', 'ماهر المعيقلي', 'المعيقلي'] },
@@ -137,6 +137,27 @@ async function loadReciterCatalog() {
   }
   return reciters;
 }
+export function parseSurahAudioRequest(value) {
+  const request = String(value || '').trim().replace(/^(?:\.سوره|\.سورة|سوره|سورة)\s*/u, '');
+  const normalized = normalizeArabicName(request);
+  const match = surahs.find(([name]) => {
+    const candidate = normalizeArabicName(name);
+    return normalized === candidate || normalized.startsWith(candidate + ' ');
+  });
+  if (!match) return { surahName: '', reciter: reciters[0], invalidSurah: true, invalidReciter: false };
+  const reciterQuery = request.slice(match[0].length).trim();
+  const wanted = normalizeArabicName(reciterQuery);
+  const reciter = reciterQuery
+    ? reciters.find(item => item.id === reciterQuery || normalizeArabicName(item.name) === wanted ||
+      item.aliases.some(alias => normalizeArabicName(alias) === wanted))
+    : reciters[0];
+  return {
+    surahName: match[0],
+    reciter: reciter || reciters[0],
+    reciterSpecified: Boolean(reciterQuery),
+    invalidReciter: Boolean(reciterQuery && !reciter)
+  };
+}
 async function sendReciterPicker(sock, jid, quoted, sender, page = 0) {
   await loadReciterCatalog();
   const pageSize = 7;
@@ -159,7 +180,7 @@ async function sendReciterPicker(sock, jid, quoted, sender, page = 0) {
   }
   return true;
 }
-async function sendSurahAudio(sock, jid, name, quoted, reciter = reciters[0]) {
+export async function sendSurahAudio(sock, jid, name, quoted, reciter = reciters[0]) {
   const wanted = normalizeArabicName(String(name || '').replace(/^سوره\s*/, '').replace(/^سورة\s*/, ''));
   const number = surahs.findIndex(([surahName]) => normalizeArabicName(surahName) === wanted) + 1;
   if (!wanted || number < 1) {
@@ -175,7 +196,7 @@ async function sendSurahAudio(sock, jid, name, quoted, reciter = reciters[0]) {
     const audio = Buffer.from(await response.arrayBuffer());
     if (!audio.length || audio.length > 120 * 1024 * 1024) throw new Error('QURAN_AUDIO_INVALID_SIZE');
     if (audio.length <= 14 * 1024 * 1024) {
-      await sock.sendMessage(jid, { audio, mimetype: 'audio/mpeg', fileName: 'Surah-' + number + '.mp3', ptt: false }, { quoted });
+      await sock.sendMessage(jid, { audio, mimetype: 'audio/mpeg', fileName: 'Surah-' + number + '.mp3', ptt: false }, quoted ? { quoted } : {});
       return true;
     }
     directory = await fs.mkdtemp(path.join(os.tmpdir(), 'son-quran-'));
@@ -284,14 +305,20 @@ export async function islamicMessage(sock, m, text) {
     return true;
   }
   if (cmd === '.سوره' || cmd === '.سورة') {
-    const surahName = trimmed.slice(cmd.length).trim();
+    const parsed = parseSurahAudioRequest(trimmed.slice(cmd.length).trim());
+    const surahName = parsed.surahName;
     if (!surahName) {
       saveSession(sender, { mode: 'quran-audio-surah' });
       await sock.sendMessage(jid, { text: '🎧 اكتب اسم السورة التي تريد سماعها.' }, { quoted: m });
       return true;
     }
+    if (parsed.invalidReciter) {
+      await sock.sendMessage(jid, { text: '⚠️ لم أتعرف على اسم القارئ. أرسل اسم قارئ معروف أو اختره من القائمة.' }, { quoted: m });
+      return true;
+    }
     const surahNumber = surahs.findIndex(([name]) => normalizeArabicName(name) === normalizeArabicName(surahName)) + 1;
     if (surahNumber < 1) { await sock.sendMessage(jid, { text: '⚠️ لم أتعرف على اسم السورة. اكتب الاسم الصحيح مثل: الفاتحة.' }, { quoted: m }); return true; }
+    if (parsed.reciterSpecified) return sendSurahAudio(sock, jid, surahName, m, parsed.reciter);
     saveSession(sender, { mode: 'quran-audio-reciter', surah: surahNumber });
     return sendReciterPicker(sock, jid, m, sender);
   }

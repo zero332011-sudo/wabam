@@ -1,7 +1,7 @@
 import { getDB, saveDB } from '../database/db.js';
 import { isDeveloper } from '../utils/permissions.js';
 import { canUseDeveloperTools } from '../utils/groupAdmin.js';
-import { searchWebFallback, isSearchAllowed } from './webSearchFallback.js';
+import { searchWebFallback, isSearchAllowed, formatFallbackSearchReply } from './webSearchFallback.js';
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 const API_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
@@ -79,15 +79,17 @@ function stripSearchLinks(value) {
     .trim();
 }
 
-function formatReply(result) {
-  const sources = result.citations.length
-    ? '\n\n🔎 المصادر:\n' + result.citations.map((item, index) => {
-        let host = '';
-        try { host = new URL(item.url).hostname.replace(/^www\./, ''); } catch {}
-        return (index + 1) + '. ' + stripSearchLinks(item.title) + (host ? ' — ' + host : '');
-      }).join('\n')
+export function formatReply(result) {
+  const citations = Array.isArray(result?.citations) ? result.citations : [];
+  const sourceNames = [...new Set(citations.slice(0, 5).map(item => {
+    let host = '';
+    try { host = new URL(item?.url).hostname.replace(/^www\./, ''); } catch {}
+    return stripSearchLinks(item?.title || '') || host;
+  }).filter(Boolean))];
+  const sources = sourceNames.length
+    ? '\n\n🔎 المصادر: ' + sourceNames.join('، ')
     : '';
-  return ('🌀 SON Malek AI\n\n' + stripSearchLinks(result.text) + sources).slice(0, 6500);
+  return ('🌀 SON Malek AI\n\n' + stripSearchLinks(result?.text) + sources).slice(0, 6500);
 }
 
 async function sendAI(sock, jid, prompt, useSearch, quoted) {

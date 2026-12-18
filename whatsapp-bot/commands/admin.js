@@ -1,6 +1,8 @@
 import { getDB, saveDB } from '../database/db.js';
 import { isDeveloper, isOwner } from '../utils/permissions.js';
 import { getTargetJid, getMentioned, getRepliedJid, jidNumber } from '../utils/helpers.js';
+import fs from 'node:fs/promises';
+import path from 'node:path';
 
 const pendingDeveloperAdds = new Map();
 
@@ -110,7 +112,8 @@ export async function adminCommand(sock,m,text) {
   }
   const context = m.message?.extendedTextMessage?.contextInfo || m.message?.imageMessage?.contextInfo || m.message?.videoMessage?.contextInfo || {};
   const candidates = [...new Set([target, ...getMentioned(m), getRepliedJid(m), context.participantPn, context.participantAlt].filter(x => typeof x === 'string' && x.includes('@')))];
-  const number = candidates.map(jidNumber).find(n => n && n.length >= 8 && !n.startsWith('69033026138303'));
+  const number = candidates.filter(value => value.endsWith('@s.whatsapp.net')).map(jidNumber)
+    .find(n => n && n.length >= 8 && !n.startsWith('69033026138303'));
   let phoneJid = target;
   if (number && typeof sock.onWhatsApp === 'function') {
     try {
@@ -120,14 +123,24 @@ export async function adminCommand(sock,m,text) {
     } catch {}
   }
   const finalCandidates = [...new Set([phoneJid, target, ...candidates])];
-  const finalNumber = jidNumber(phoneJid) || number;
-  pendingDeveloperAdds.set(pendingKey,{target:phoneJid,candidates:finalCandidates,number:finalNumber});
-  const prompt = '👑 تأكيد إضافة مطور جديد\n\n👤 العضو: @'+phoneJid.split('@')[0].split(':')[0]+'\n🆔 معرف واتساب: '+phoneJid+'\n📱 الرقم: '+(finalNumber ? '+'+finalNumber : 'غير متاح')+'\n\nهل تؤكد منحه رتبة المطور؟';
+  const finalNumber = phoneJid.endsWith('@s.whatsapp.net') ? jidNumber(phoneJid) : number;
+  if (isOwner(phoneJid)) {
+    await sock.sendMessage(jid,{text:'⛔ المطور الأساسي لا يمكن تعديل هويته من الأمر.'},{quoted:m});
+    return true;
+  }
+  pendingDeveloperAdds.set(pendingKey, { target: phoneJid, candidates: finalCandidates, number: finalNumber });
+  const prompt = '👑 تأكيد إضافة مطور جديد\n\n👤 العضو: @' + phoneJid.split('@')[0].split(':')[0] +
+    '\n🆔 معرف واتساب: ' + phoneJid + '\n📱 الرقم: ' + (finalNumber ? '+' + finalNumber : 'غير متاح') +
+    '\n\nهل تؤكد منحه رتبة المطور؟';
   try {
     const { sendButtons } = await import('baileys-buttons');
-    await sendButtons(sock,jid,{title:'تأكيد إضافة مطور',text:prompt,footer:'SON Malek',buttons:[{id:'developer:add:confirm',displayText:'✅ تأكيد الإضافة'},{id:'developer:add:cancel',displayText:'❌ إلغاء'}],mentions:[phoneJid],ai:false});
+    await sendButtons(sock, jid, {
+      title: 'تأكيد إضافة مطور', text: prompt, footer: 'SON Malek',
+      buttons: [{ id: 'developer:add:confirm', displayText: '✅ تأكيد الإضافة' }, { id: 'developer:add:cancel', displayText: '❌ إلغاء' }],
+      mentions: [phoneJid], ai: false
+    });
   } catch {
-    await sock.sendMessage(jid,{text:prompt+'\n\nاكتب developer:add:confirm للتأكيد أو developer:add:cancel للإلغاء.',mentions:[phoneJid]},{quoted:m});
+    await sock.sendMessage(jid, { text: prompt + '\n\nاكتب developer:add:confirm للتأكيد أو developer:add:cancel للإلغاء.', mentions: [phoneJid] }, { quoted: m });
   }
   return true;
 }

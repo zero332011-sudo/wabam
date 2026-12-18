@@ -191,6 +191,34 @@ async function showCountryPicker(sock, jid, regionId) {
   })));
 }
 
+function zoneEntryAt(index) {
+  return Number.isInteger(index) && index >= 0 ? worldTimeEntries[index] || null : null;
+}
+
+async function showWorldResults(sock, jid, session) {
+  const results = searchWorldTimeEntries(session.query || '');
+  const pageSize = 8;
+  const pageCount = Math.max(1, Math.ceil(results.length / pageSize));
+  const page = Math.max(0, Math.min(pageCount - 1, Number(session.resultPage) || 0));
+  session.resultPage = page;
+  if (!results.length) {
+    await sock.sendMessage(jid, { text: '🌐 لم أجد دولة أو مدينة أو منطقة زمنية مطابقة. اكتب اسمًا آخر، مثل: Japan أو Asia/Tokyo.' });
+    return;
+  }
+  const start = page * pageSize;
+  const rows = results.slice(start, start + pageSize).map(entry => {
+    const country = worldCountries.get(entry.countryCode);
+    return {
+      id: 'worldtime:zone:' + worldTimeEntries.indexOf(entry),
+      title: zoneCity(entry.timezone),
+      description: (country?.name || entry.countryCode) + ' — ' + entry.timezone
+    };
+  });
+  if (page > 0) rows.push({ id: 'worldtime:page:' + (page - 1), title: '⬅️ السابق', description: 'الصفحة ' + page + ' من ' + pageCount });
+  if (page + 1 < pageCount) rows.push({ id: 'worldtime:page:' + (page + 1), title: 'التالي ➡️', description: 'الصفحة ' + (page + 2) + ' من ' + pageCount });
+  await showList(sock, jid, '🌐 نتائج التوقيت العالمي', 'البحث: ' + session.query + '\nالصفحة: ' + (page + 1) + '/' + pageCount + '\nاختر مدينة أو منطقة زمنية:', rows);
+}
+
 async function showCityPicker(sock, jid, countryId, page = 0) {
   const country = countryById(countryId);
   if (!country) return showRegionPicker(sock, jid);
@@ -249,7 +277,9 @@ export async function worldTimeCommand(sock, message, text) {
     return true;
   }
 
-  if (command === '.توقيت' || command === '.منطقتي' || command === '.تغير التوقيت') {
+  const timezoneCommand = command.match(/^(?:\.توقيت|\.منطقتي|\.تغير التوقيت)(?:\s+([\s\S]*))?$/u);
+  if (timezoneCommand) {
+    const query = String(timezoneCommand[1] || '').trim();
     const db = getDB();
     db.timezoneSessions ||= {};
     db.timezoneSessions[sessionKey] = { step: query ? 'world-results' : 'region', ...(query ? { query, resultPage: 0 } : {}), updatedAt: Date.now() };
@@ -299,6 +329,16 @@ export async function worldTimeCommand(sock, message, text) {
       const choices = countries.filter(country => country.region === session.regionId);
       selected = 'worldtime:country:' + (choices[index]?.id || '');
     } else if (session.step === 'city') selected = 'worldtime:city:' + session.countryId + ':' + ((Number(session.cityPage || 0) * 8) + index);
+  }
+
+  if (selected === 'worldtime:world' && session.step === 'region') {
+    session.step = 'world-search';
+    session.query = '';
+    session.resultPage = 0;
+    session.updatedAt = Date.now();
+    saveDB(db);
+    await sock.sendMessage(jid, { text: '🔎 اكتب اسم الدولة أو المدينة أو المنطقة الزمنية، مثل: Japan أو JP أو Asia/Tokyo.' }, { quoted: message });
+    return true;
   }
 
   if (selected.startsWith('worldtime:region:') && session.step === 'region') {

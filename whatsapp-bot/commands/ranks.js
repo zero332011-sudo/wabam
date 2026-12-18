@@ -226,8 +226,7 @@ export async function rankCommand(sock, m, text) {
       // In a private chat, show the full rank ladder but disclose only the sender's own rank.
       members = [{ mentionJid: sender, aliases: [sender] }];
     }
-    const mentions = [];
-    const lines = ['🌀 ═══════════════════════', '        👑 جميع الرتب', '        رقم الإمبراطور: 0', '🌀 ═══════════════════════', ''];
+    const rows = [];
     for (let number = 50; number >= 1; number--) {
       const holders = members.filter(member => {
         const entry = Object.entries(db.users || {}).find(([id]) =>
@@ -265,55 +264,49 @@ export async function rankCommand(sock, m, text) {
     return true;
   }
 
-  if (cmd === '.بروفايل') {
-    await sendProfile(sock, m, getTargetJid(m) || sender);
-    return true;
-  }
-
-  if (trimmed.startsWith('.تعديل بروفايل')) {
+  if (cmd === '.بروفايل' || trimmed.startsWith('.تعديل بروفايل')) {
+    const profileTarget = getTargetJid(m) || sender;
+    const profileDb = getDB();
+    profileDb.users ||= {};
+    const user = getUser(profileTarget);
     const context = m.message?.extendedTextMessage?.contextInfo ||
       m.message?.imageMessage?.contextInfo ||
-      m.message?.documentMessage?.contextInfo || {};
+      m.message?.videoMessage?.contextInfo || {};
     let mediaKey = null;
-    if (m.message?.imageMessage) {
-      await cacheIncomingMedia(sock, m);
+    const hasCurrentImage = Boolean(m.message?.imageMessage);
+    const hasQuotedImage = Boolean(context.stanzaId && context.quotedMessage?.imageMessage);
+    if (hasCurrentImage) {
+      try { await cacheIncomingMedia(sock, m); } catch {}
       mediaKey = String(jid) + ':' + String(m.key.id);
-    } else if (context.stanzaId && context.quotedMessage?.imageMessage) {
+    } else if (hasQuotedImage) {
       mediaKey = String(jid) + ':' + String(context.stanzaId);
     }
-    const cached = mediaKey ? getDB().mediaCache?.[mediaKey] : null;
-    if (!cached?.filePath || cached.kind !== 'image') {
-      await sock.sendMessage(jid, {
-        text: '🖼️ لتغيير صورة بروفايلك، أرسل .تعديل بروفايل مع صورة، أو رد على صورة بالأمر نفسه.',
-        mentions: [sender]
-      }, { quoted: m });
-      return true;
+    const cached = mediaKey ? profileDb.mediaCache?.[mediaKey] : null;
+    let updatedImage = null;
+    if ((hasCurrentImage || hasQuotedImage) && profileTarget === sender && cached?.filePath && cached.kind === 'image') {
+      try { updatedImage = await persistProfileImage(profileTarget, cached.filePath, user, profileDb); }
+      catch (error) { console.error('Profile photo update:', error?.name || 'profile update failed'); }
     }
-    try {
-      if (cached?.filePath && cached.kind === 'image') {
-        updatedImage = await persistProfileImage(sender, cached.filePath, user, db);
-      }
-      await sock.sendMessage(jid, { text: '✅ تم تحديث صورة بروفايلك بنجاح. استخدم .بروفايل لعرضها.' }, { quoted: m });
-    } catch (error) {
-      console.error('Profile photo update:', error?.stack || error?.message || error);
-    }
-    const profileImage = updatedImage || await readProfileImage(sender, user);
-    const rank = isDeveloper(sender) ? 50 : Math.max(1, Math.min(50, Number(user.rank) || 1));
+    const profileImage = updatedImage || await readProfileImage(profileTarget, user);
+    const rank = isDeveloper(profileTarget) ? 50 : Math.max(1, Math.min(50, Number(user.rank) || 1));
     const profileText = [
       '👤 الملف الشخصي في WABAM',
-      '🏷️ الاسم: ' + String(user.nickname || 'عضو جديد').slice(0, 60),
-      '👑 الرتبة: ' + (isDeveloper(sender) ? 'المطور' : (ranks[rank] || 'غير محددة')),
-      '🔢 رقم الرتبة: ' + (isDeveloper(sender) ? 0 : rank),
-      ...(!jid.endsWith('@g.us') ? [
-        '⭐ نقاط الخبرة: ' + (isDeveloper(sender) ? '∞' : Number(user.xp || 0)) + ' XP',
+      'الاسم: ' + String(user.nickname || 'عضو جديد').slice(0, 60),
+      '👑 الرتبة: ' + (isDeveloper(profileTarget) ? 'المطور' : (ranks[rank] || 'غير محددة')),
+      '🔢 رقم الرتبة: ' + (isDeveloper(profileTarget) ? 0 : rank),
+      ...(!jid.endsWith('@g.us') && profileTarget === sender ? [
+        '⭐ نقاط الخبرة: ' + (isDeveloper(profileTarget) ? '∞' : Number(user.xp || 0)) + ' XP',
         '💬 الرسائل المسجلة: ' + Number(user.xpMessageCount || 0),
-        '💰 المحفظة: ' + Number(user.wallet || 0) + ' ج | 🏦 البنك: ' + Number(user.bank || 0) + ' ج',
+        'المحفظة: ' + Number(user.wallet || 0) + ' ج | 🏦 البنك: ' + Number(user.bank || 0) + ' ج',
         '❤️ القلوب: ' + Number(user.hearts || 0) + ' | ⚠️ التحذيرات: ' + Number(user.warnings || 0)
       ] : []),
       updatedImage ? '✅ تم تحديث صورة ملفك الشخصي.' : ''
     ].filter(Boolean).join('\n');
     if (profileImage) await sock.sendMessage(jid, { image: profileImage, caption: profileText }, { quoted: m });
     else await sock.sendMessage(jid, { text: profileText }, { quoted: m });
+    if (trimmed.startsWith('.تعديل بروفايل') && !hasCurrentImage && !hasQuotedImage) {
+      await sock.sendMessage(jid, { text: '🖼️ لتغيير صورتك، أرسل .بروفايل مع صورة أو رد على صورة بالأمر نفسه.' }, { quoted: m });
+    }
     return true;
   }
 
@@ -397,7 +390,10 @@ export async function rankCommand(sock, m, text) {
   }
 
   if (cmd === '.لقبه' || cmd === '.ترقيه' || trimmed.startsWith('.ترقيه-')) {
-    if (!(hasRankPermission(sender) || await canUseDeveloperTools(sock, m, sender))) {
+    const titleCommand = cmd === '.لقبه';
+    const developer = isDeveloper(sender);
+    const actualGroupAdmin = await isActualGroupAdmin(sock, jid, sender);
+    if (!(developer || actualGroupAdmin || hasRankPermission(sender))) {
       await sock.sendMessage(jid, { text: '⛔ صلاحية الترقية للرتب العليا والمطورين فقط.' });
       return true;
     }
@@ -423,7 +419,7 @@ export async function rankCommand(sock, m, text) {
       return true;
     }
     const validRank = Number.isInteger(number) && (titleCommand
-      ? [45, 46, 47, 48, 49].includes(number)
+      ? developer && [45, 46, 47, 48, 49].includes(number)
       : developer ? [45, 46, 47, 48, 49].includes(number) : actualGroupAdmin && number >= 2 && number <= 42);
     if (!validRank) {
       const range = titleCommand || developer

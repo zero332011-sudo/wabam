@@ -7,7 +7,7 @@
   "scripts": {
     "start": "node scripts/sync-on-start.js && node src/index.js",
     "check": "node --check src/index.js && node --check src/bot.js && node --check src/process-manager.js && node --check src/utils/pairing-attempt-guard.js && node --check whatsapp-bot/index.js && node --check games-app/server.js && node --check scripts/check-chess-html.js && node scripts/check-chess-html.js && node scripts/check-games-html.js && npm run check --workspace=whatsapp-bot",
-    "test": "node --test tests/*.test.js",
+    "test": "node --test --test-concurrency=1 tests/*.test.js",
     "games": "node games-app/server.js"
   },
   "engines": {

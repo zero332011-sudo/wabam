@@ -352,6 +352,13 @@ export async function createVideoSticker(sock, message) {
       await sock.sendMessage(jid, { sticker });
       return true;
     }
+    if (found.kind === 'audio') {
+      directory = await fs.mkdtemp(path.join(os.tmpdir(), 'wabam-audio-sticker-'));
+      const { sticker, audio } = await createAudioStickerAssets(input, directory);
+      await sock.sendMessage(jid, { sticker });
+      await sock.sendMessage(jid, { audio, mimetype: 'audio/ogg; codecs=opus', ptt: true });
+      return true;
+    }
     directory = await fs.mkdtemp(path.join(os.tmpdir(), 'wabam-sticker-'));
     const inputPath = path.join(directory, 'source.mp4');
     const outputPath = path.join(directory, 'sticker.webp');
@@ -380,8 +387,6 @@ export async function createVideoSticker(sock, message) {
     }
     await sock.sendMessage(jid, { sticker });
     // WhatsApp stickers cannot contain audio; send the video's audio separately when available.
-    const inputPath = path.join(directory, 'source-video');
-    await fs.writeFile(inputPath, input);
     const audioPath = path.join(directory, 'audio.ogg');
     try {
       await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [

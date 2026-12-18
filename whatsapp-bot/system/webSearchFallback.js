@@ -164,7 +164,9 @@ async function searchDuckDuckGoInstant(query) {
     }
   };
   collect(data?.RelatedTopics);
-  const results = rankRelevant(query, [...new Map(rows.map(item => [item.url, item])).values()]).slice(0, 5);
+  const uniqueRows = [...new Map(rows.map(item => [item.url, item])).values()];
+  const ranked = rankRelevant(query, uniqueRows);
+  const results = (ranked.length ? ranked : uniqueRows).slice(0, 5);
   if (!results.length) return null;
   return {
     text: '🔎 نتائج بحث بديلة:\n\n' + results.map((item, index) =>
@@ -209,7 +211,9 @@ export async function searchWebFallback(query) {
       if (/captcha|unusual traffic|verify you are human|robot check/i.test(html.slice(0, 12000))) {
         throw new Error(provider.name.toUpperCase() + '_BLOCKED');
       }
-      const results = rankRelevant(cleanedQuery, parseResults(html, provider.name.startsWith('duckduckgo') ? 'duckduckgo' : provider.name));
+      const parsed = parseResults(html, provider.name.startsWith('duckduckgo') ? 'duckduckgo' : provider.name);
+      const ranked = rankRelevant(cleanedQuery, parsed);
+      const results = ranked.length ? ranked : parsed;
       if (!results.length) throw new Error(provider.name.toUpperCase() + '_NO_RESULTS');
       const selected = results.slice(0, 5);
       return {

@@ -207,6 +207,13 @@ test('.اضافه مطور stores only the selected user JID and a real paired p
   };
 
   assert.equal(await adminCommand(sock, reply, '.اضافه مطور'), true);
+  assert.ok(!getDB().developers.includes(phone), 'developer identity is not saved before confirmation');
+  assert.ok(sent.some(payload => /تأكيد إضافة مطور/.test(payload.text || '')), 'a confirmation prompt is shown');
+  const confirm = {
+    key: { remoteJid: 'admin-test@g.us', participant: developer, id: 'admin-add-confirm' },
+    message: { conversation: 'developer:add:confirm' }
+  };
+  assert.equal(await adminCommand(sock, confirm, 'developer:add:confirm'), true);
   const saved = getDB().developers;
   assert.ok(saved.includes(phone));
   assert.ok(saved.includes(lid));
