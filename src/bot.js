@@ -388,9 +388,14 @@ const whatsappKeyboard = () => new InlineKeyboard()
   .text('🧹 مسح كل الجلسات', 'wa:reset').row()
   .text('↩️ لوحة الإدارة', 'admin:home');
 const adminKeyboard = () => new InlineKeyboard()
-  .text('📱 إدارة الواتس', 'admin:whatsapp').text('🖥️ إدارة الأنمي', 'admin:anime').row()
-  .text('🚀 تحديث الاستضافة', 'host:deploy').row()
-  .text('🧾 معاينة ردود الأوامر', 'admin:command-previews');
+  .text('🔑 كلمة سر التنصيب', 'admin:install-codes').text('🔐 كود معلومات', 'admin:info-codes').row()
+  .text('🖥️ كلمة سر الأنمي', 'admin:anime-password').text('📱 الأرقام المرتبطة', 'wa:list').row()
+  .text('➕ ربط رقم', 'wa:pair').text('🔓 إلغاء ربط رقم', 'wa:unlink').row()
+  .text('✏️ تغير اسم', 'admin:rename-bot').text('⭐ اختيار الأساسي', 'wa:primary:choose').row()
+  .text('⏹ إيقاف تشغيل', 'wa:stop').text('🔄 إعادة تشغيل', 'wa:restart').row()
+  .text('📊 الحالة', 'wa:status').text('📜 السجلات', 'wa:logs').row()
+  .text('🧹 مسح السجلات', 'wa:clear-logs').row()
+  .text('↩️ رجوع', 'home');
 function commandPreviewCategoriesKeyboard() {
   const kb = new InlineKeyboard();
   for (const group of commandPreviewGroups) kb.text(group.category, 'preview:group:' + group.id + ':0').row();
@@ -894,18 +899,12 @@ bot.callbackQuery('emoji:dice', async ctx => {
 });
 bot.callbackQuery('games:home', async ctx => {
   await ctx.answerCallbackQuery();
-  const keyboard = new InlineKeyboard();
-  if (config.gamesAppUrl && config.gamesAppUrl.startsWith('https://')) {
-    keyboard.webApp('🎮 فتح مكتبة الألعاب', config.gamesAppUrl.replace(/\/+$/, '')).row();
-  }
-  keyboard
+  const keyboard = new InlineKeyboard()
     .text('♟️ الشطرنج', 'games:chess').text('⭕ إكس أو', 'games:xo').row()
-    .text('🕵️ الجاسوس', 'games:spy').text('🧩 خمن شخصية', 'games:guess').row()
+    .text('🕵️ الجاسوس', 'games:spy').text('🧩 جمن', 'games:guess').row()
     .text('🎲 لودو', 'games:ludo').text('⚔️ المبارزة', 'games:duel').row()
-    .text('↩️ الرئيسية', 'home');
-  await ctx.reply('🎮 ألعاب WABAM\nاختر اللعبة لفتحها داخل Telegram. ويمكن تنزيل نفس ملفات الألعاب من أوامر WhatsApp دون إرسال روابط.', {
-    reply_markup: keyboard
-  });
+    .text('↩️ رجوع', 'home');
+  await ctx.reply('🎮 ألعاب SON Bot\\nاختر اللعبة لتبدأ داخل Telegram:', { reply_markup: keyboard });
 });
 bot.callbackQuery(/^games:(xo|guess|spy|ludo|duel|chess)$/, async ctx => {
   await ctx.answerCallbackQuery();
