@@ -40,7 +40,7 @@ export async function commandHandler(sock, m, text) {
   if (pendingBroadcast && !String(text).trim().startsWith('.')) {
     const rawIndex = String(text).trim().replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
     if (/^\d+$/.test(rawIndex)) {
-      if (rawIndex === '0' && isRootDeveloper) {
+      if (rawIndex === '0' && isRootDeveloper(sender)) {
         pendingBroadcastSelections.delete(pendingKey);
         await createBroadcast(pendingBroadcast.body, { sender: String(sender), source: String(jid) });
         await sock.sendMessage(jid, { text: '> ✅ تم اختيار النشر العام. سيتم الإرسال إلى جروبات كل نسخ WABAM المرتبطة.' }, { quoted: m });
@@ -118,7 +118,8 @@ export async function commandHandler(sock, m, text) {
   if (await competitionCommand(sock, m, text)) return true;
   // islamicMessage already runs once in messageHandler so numeric menu replies
   // are handled before command routing. Do not invoke it a second time here.
-  const nightAiAlias = trimmed.startsWith('.استرا') ? '.ذكاء' + trimmed.slice('.استرا'.length) : text;\n  if (await aiCommand(sock, m, nightAiAlias)) return true;
+  const nightAiAlias = trimmed.startsWith('.استرا') ? '.ذكاء' + trimmed.slice('.استرا'.length) : text;
+  if (await aiCommand(sock, m, nightAiAlias)) return true;
 
   const handlers = [
     () => adminCommand(sock, m, text),
