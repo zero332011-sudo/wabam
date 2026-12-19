@@ -114,6 +114,7 @@ export async function animeCommand(sock, m, text) {
   const jid = m.key.remoteJid, sender = m.key.participant || jid;
   const parts = text.trim().split(/\s+/), cmd = parts[0], db = getDB();
   if (cmd === '.انمي' && parts[1] === 'ن') {
+    if (jid.endsWith('@g.us')) { await sock.sendMessage(jid, { text: '🔐 أرسل .انمي ن في الخاص حتى لا تظهر كلمة السر داخل المجموعة.' }, { quoted: m }); return true; }
     selections.set(jid + ':' + sender, { step: 'anime-publisher-password' });
     await sock.sendMessage(jid, { text: '🔐 اكتب كلمة سر نشر الأنمي التي أنشأتها من لوحة تليجرام. أرسل إلغاء لإلغاء العملية.' }, { quoted: m });
     return true;
