@@ -12,8 +12,8 @@ export async function ownerTools(sock, m, text) {
   );
   const rename = Boolean(renameCommand);
   if (rename) {
-    if (!(await canUseDeveloperTools(sock, m, sender))) {
-      await sock.sendMessage(jid, { text: '⛔ تغيير اسم البوت للمطور الأساسي فقط.' });
+    if (!isDeveloper(sender)) {
+      await sock.sendMessage(jid, { text: '⛔ تغيير اسم البوت للمالك والمطورين المعتمدين فقط.' });
       return true;
     }
     const name = trimmed.slice(renameCommand.length).trim();
@@ -37,8 +37,8 @@ export async function ownerTools(sock, m, text) {
   }
   const editDeveloperCommand = ['.تعديل بيانات', '.تعديل المطور'].find(command => trimmed === command || trimmed.startsWith(command + ' '));
   if (editDeveloperCommand) {
-    if (!(await canUseDeveloperTools(sock, m, sender))) {
-      await sock.sendMessage(jid, { text: '⛔ تعديل معلومات المطور للمطور المعتمد فقط.' });
+    if (!isDeveloper(sender)) {
+      await sock.sendMessage(jid, { text: '⛔ تعديل معلومات المطور للمالك والمطورين المعتمدين فقط.' });
       return true;
     }
     const value = trimmed.slice(editDeveloperCommand.length).trim();
