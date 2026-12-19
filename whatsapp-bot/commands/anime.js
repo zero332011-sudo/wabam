@@ -73,7 +73,7 @@ async function sendLibraryCover(sock, jid, media, caption) {
 
 
 async function sendEpisode(sock, jid, anime, section, episode) {
-  const caption = '🍥 الأنمي: ' + anime + '\n📁 القسم: ' + section + '\n🎬 الحلقة: ' + episode.number;
+  const caption = '🖥️ الأنمي: ' + anime + '\n📁 القسم: ' + section + '\n🎬 الحلقة: ' + episode.number;
   const languages = episode.languages || { original: { url: episode.url, qualities: episode.qualities || {} } };
   const lines = [caption];
   const base = process.env.GAMES_APP_URL || 'https://son.fadehost.app';
@@ -105,7 +105,7 @@ export async function animeCommand(sock, m, text) {
   if (cmd === '.انمي') {
     const names = Object.keys(getTargetLibrary());
     if (!names.length) {
-      await sock.sendMessage(jid, { text: '🍥 مكتبة الأنمي فارغة حاليًا. يمكن للمطور إضافة الأنميات من لوحة إدارة التليجرام.' });
+      await sock.sendMessage(jid, { text: '🖥️ مكتبة الأنمي فارغة حاليًا. يمكن للمطور إضافة الأنميات من لوحة إدارة التليجرام.' });
       return true;
     }
     selections.set(jid + ':' + sender, { step: 'anime', animeNames: names });
@@ -113,12 +113,12 @@ export async function animeCommand(sock, m, text) {
       text: [
         '🌌═══════════════════════',
         '                       ✨ SON Malek ✨',
-        '         🍥 مكتبة الأنمي',
+        '         🖥️ مكتبة الأنمي',
         '🌐 موقع المكتبة: https://son.fadehost.app/anime.html',
         ' ═══════════════════════',
         '',
-        '🍥 ── الأنميات المتاحة ──',
-        ...names.map((name, i) => `┊ ${i + 1}. 🍥 ${name}`),
+        '🖥️ ── الأنميات المتاحة ──',
+        ...names.map((name, i) => `┊ ${i + 1}. 🖥️ ${name}`),
         '',
         '🔢 أرسل رقم الأنمي الذي تريده.',
         '',
@@ -138,7 +138,7 @@ export async function animeCommand(sock, m, text) {
     if (cmd === '.حلقات') {
       const list = episodes.map(e => typeof e === 'string' ? path.basename(e) : '🎬 الحلقة ' + e.number).join('\n');
       const caption = list
-        ? ['🌌═══════════════════════', '                       ✨ SON Malek ✨', '          📺 قائمة الحلقات', ' ═══════════════════════', '', '🍥 ── ' + anime + ' ──', '📁 القسم: ' + section, ...list.split('\n').map(line => '┊ ' + line), '', '🔢 اختر الحلقة بالأمر: .حلقه ' + anime + '|' + section + '|رقم الحلقة', '', ' ═══════════════════════'].join('\n')
+        ? ['🌌═══════════════════════', '                       ✨ SON Malek ✨', '          📺 قائمة الحلقات', ' ═══════════════════════', '', '🖥️ ── ' + anime + ' ──', '📁 القسم: ' + section, ...list.split('\n').map(line => '┊ ' + line), '', '🔢 اختر الحلقة بالأمر: .حلقه ' + anime + '|' + section + '|رقم الحلقة', '', ' ═══════════════════════'].join('\n')
         : '🌌═══════════════════════\n                       ✨ SON Malek ✨\n          📺 قائمة الحلقات\n ═══════════════════════\n\nلا توجد حلقات مضافة لهذا القسم.\n\n ═══════════════════════';
       await sock.sendMessage(jid, { text: caption });
       return true;
@@ -159,7 +159,7 @@ export async function animeCommand(sock, m, text) {
   }
   if (parts[1] === 'انمي' && cmd === '.اضافه') {
     const name = parts.slice(2).join(' ').trim();
-    if (!name) { await sock.sendMessage(jid, { text: '🍥 اكتب اسم الأنمي.' }); return true; }
+    if (!name) { await sock.sendMessage(jid, { text: '🖥️ اكتب اسم الأنمي.' }); return true; }
     try {
       const result = addSharedAnime(readSharedLibrary(), name);
       if (!result.ok) { await sock.sendMessage(jid, { text: '⚠️ ' + result.error }); return true; }
@@ -274,7 +274,7 @@ export async function animeMessage(sock, m, text) {
     const caption = [
       '🌌═══════════════════════',
       '                       ✨ SON Malek ✨',
-      `         🍥 ${name}`,
+      `         🖥️ ${name}`,
       ' ═══════════════════════',
       '',
       '📁 ── الأقسام المتاحة ──',
