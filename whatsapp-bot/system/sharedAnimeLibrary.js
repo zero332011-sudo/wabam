@@ -108,7 +108,7 @@ export function addSharedAnimeSection(value, animeName, sectionName) {
   return { ok: true, library };
 }
 
-export function addSharedAnimeEpisode(value, animeName, sectionPath, episodeNumber, url) {
+export function addSharedAnimeEpisode(value, animeName, sectionPath, episodeNumber, url, options = {}) {
   const library = normalizeSharedAnimeLibrary(value);
   const name = String(animeName || '').trim();
   const targetPath = String(sectionPath || '').trim().replace(/\s*\/\s*/g, ' / ');
@@ -149,7 +149,7 @@ export function addSharedAnimeEpisode(value, animeName, sectionPath, episodeNumb
   if (exact.length !== 1) return { ok: false, error: 'القسم غير موجود أو الاسم غير فريد. انسخ اسم القسم كاملًا من قائمة .انمي.' };
   const target = exact[0].node;
   target.episodes ||= [];
-  const episode = { number, thumbnailUrl: '', languages: { original: { url: parsed.href, qualities: {} } }, addedAt: new Date().toISOString() };
+  const title = String(options.title || '').trim().slice(0, 160);\n  const thumbnailUrl = String(options.thumbnailUrl || '').trim();\n  if (thumbnailUrl) { let image; try { image = new URL(thumbnailUrl); } catch {} if (!image || !['http:', 'https:'].includes(image.protocol)) return { ok: false, error: 'رابط صورة الحلقة غير صالح.' }; }\n  const episode = { number, title, thumbnailUrl, languages: { original: { url: parsed.href, qualities: {} } }, addedAt: new Date().toISOString() };
   const index = target.episodes.findIndex(item => String(item.number) === number);
   if (index >= 0) target.episodes[index] = episode; else target.episodes.push(episode);
   target.episodes.sort((a, b) => Number(a.number) - Number(b.number));
