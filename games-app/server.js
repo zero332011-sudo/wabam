@@ -548,7 +548,22 @@ const server = http.createServer(async (req, res) => {
         const imageUrl = String(anime.imageUrl || '').trim();
         if (imageUrl && !imageUrl.startsWith('/uploads/anime/')) { try { const parsed = new URL(imageUrl); if (!['https:','http:'].includes(parsed.protocol)) throw new Error(); } catch { return sendJson(res, 400, { ok: false, error: 'رابط الصورة غير صالح.' }); } }
         if (section.animes.some(item => String(item.name || '').trim().toLocaleLowerCase('ar') === name.toLocaleLowerCase('ar'))) return sendJson(res, 409, { ok: false, error: 'يوجد أنمي بهذا الاسم داخل القسم المحدد بالفعل.' });
-        section.animes.push({ name, description: String(anime.description || '').slice(0, 500), imageUrl, episodes: [], sections: [] });
+        const yearValue = Number(anime.year);
+        const ratingValue = Number(anime.rating);
+        const genres = (Array.isArray(anime.genres) ? anime.genres : String(anime.genres || '').split(/[،,]/))
+          .map(value => String(value || '').trim().slice(0, 40)).filter(Boolean).slice(0, 12);
+        section.animes.push({
+          name,
+          englishName: String(anime.englishName || '').trim().slice(0, 120),
+          year: Number.isInteger(yearValue) && yearValue >= 1950 && yearValue <= 2100 ? yearValue : null,
+          status: ['مستمر','منتهي','مكتمل'].includes(String(anime.status || '')) ? String(anime.status) : 'مستمر',
+          genres,
+          rating: Number.isFinite(ratingValue) && ratingValue >= 0 && ratingValue <= 10 ? Math.round(ratingValue * 10) / 10 : null,
+          description: String(anime.description || '').slice(0, 500),
+          imageUrl,
+          episodes: [],
+          sections: []
+        });
       } else if (body.action === 'add-anime-section') {
         const anime = targetAnime(body), name = String(body.section?.name || '').trim().slice(0, 60);
         if (!anime || name.length < 2) return sendJson(res, 400, { ok: false, error: 'اختر أنميًا صحيحًا واكتب اسم القسم بداخله.' });
@@ -585,7 +600,7 @@ const server = http.createServer(async (req, res) => {
             const url = validMediaUrl(urlValue);
             if (urlValue && !url) return sendJson(res, 400, { ok: false, error: 'رابط النسخة ' + (key === 'arabic' ? 'العربية' : 'الأصلية') + ' غير صالح.' });
             const qualities = {};
-            for (const quality of ['240p','360p','480p','720p','1080p']) {
+            for (const quality of ['144p','240p','360p','480p','540p','720p','1080p','1440p','2160p']) {
               const value = String(source.qualities?.[quality] || '').trim();
               if (!value) continue;
               const valid = validMediaUrl(value);
@@ -599,7 +614,7 @@ const server = http.createServer(async (req, res) => {
           const legacyUrlValid = validMediaUrl(legacyUrl);
           if (legacyUrl && !legacyUrlValid) return sendJson(res, 400, { ok: false, error: 'رابط الحلقة غير صالح.' });
           const legacyQualities = {};
-          for (const quality of ['240p','360p','480p','720p','1080p']) {
+          for (const quality of ['144p','240p','360p','480p','540p','720p','1080p','1440p','2160p']) {
             const value = String(body.episode?.qualities?.[quality] || '').trim();
             if (!value) continue;
             const valid = validMediaUrl(value);
@@ -612,7 +627,7 @@ const server = http.createServer(async (req, res) => {
         const thumbnailUrl = validMediaUrl(thumbnailInput);
         if (thumbnailInput && !thumbnailUrl) return sendJson(res, 400, { ok: false, error: 'رابط صورة الحلقة غير صالح.' });
         const title = String(body.episode?.title || '').trim().slice(0, 160);
-        const episode = { number, title, thumbnailUrl, languages, addedAt: new Date().toISOString() };
+        const episode = { number, title, duration: String(body.episode?.duration || '').trim().slice(0, 40), thumbnailUrl, languages, addedAt: new Date().toISOString() };
         if (current.session.user.role === 'publisher') {
           const pendingFile = path.join(dataRoot, 'shared', 'anime-pending-episodes.json');
           let pending = [];
