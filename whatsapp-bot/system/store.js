@@ -73,7 +73,7 @@ async function sendButtons(sock, jid, item) {
       ai: false
     });
   } catch {
-    await sock.sendMessage(jid, { text: 'للتأكيد اكتب .تأكيد_شراء، وللإلغاء اكتب .الغاء_شراء.' });
+    await sock.sendMessage(jid, { text: 'للتأكيد اكتب .تأكيد شراء، وللإلغاء اكتب .الغاء شراء.' });
   }
 }
 
@@ -98,9 +98,9 @@ export async function storeCommand(sock, message, text) {
   const storeSelectionUntil = Number(user.storeSelectionUntil || 0);
   const recognized = command === '.متجر' || command === '.المتجر' ||
     command === '.ممتلكاتي' || command === '.املاكي' || command === '.أملاكي' ||
-    command.startsWith('.شراء') || command.startsWith('.متجر_اضافة') ||
+    command.startsWith('.شراء') || command.startsWith('.متجر اضافة') || command.startsWith('.متجر_اضافة') ||
     command.startsWith('store:yes:') || command === 'store:no' ||
-    command === '.تأكيد_شراء' || command === '.الغاء_شراء' || Boolean(numberChoice && storeSelectionUntil);
+    command === '.تأكيد شراء' || command === '.الغاء شراء' || command === '.تأكيد_شراء' || command === '.الغاء_شراء' || Boolean(numberChoice && storeSelectionUntil);
   if (!recognized) return false;
   const items = catalog(db);
 
@@ -134,7 +134,7 @@ export async function storeCommand(sock, message, text) {
     return true;
   }
 
-  if (command.startsWith('store:yes:') || command === '.تأكيد_شراء') {
+  if (command.startsWith('store:yes:') || command === '.تأكيد شراء' || command === '.تأكيد_شراء') {
     const pending = user.pendingStorePurchase;
     if (pending && Date.now() - Number(pending.createdAt || 0) > 10 * 60 * 1000) {
       delete user.pendingStorePurchase;
@@ -179,7 +179,7 @@ export async function storeCommand(sock, message, text) {
     return true;
   }
 
-  if (command === 'store:no' || command === '.الغاء_شراء') {
+  if (command === 'store:no' || command === '.الغاء شراء' || command === '.الغاء_شراء') {
     delete user.pendingStorePurchase;
     delete user.storeSelectionUntil;
     saveDB(db);
@@ -228,16 +228,17 @@ export async function storeCommand(sock, message, text) {
     return true;
   }
 
-  if (command.startsWith('.متجر_اضافة')) {
+  if (command.startsWith('.متجر اضافة') || command.startsWith('.متجر_اضافة')) {
     if (!isDeveloper(sender)) {
       await sock.sendMessage(jid, { text: '⛔ إضافة سلع للمتجر متاحة للمطور فقط.' }, { quoted: message });
       return true;
     }
-    const raw = command.slice('.متجر_اضافة'.length).trim();
+    const addPrefix = command.startsWith('.متجر اضافة') ? '.متجر اضافة' : '.متجر_اضافة';
+    const raw = command.slice(addPrefix.length).trim();
     const [priceText, name, emoji] = raw.split('|').map(value => value.trim());
     const price = Number(priceText);
     if (!Number.isSafeInteger(price) || price <= 0 || !name || !emoji) {
-      await sock.sendMessage(jid, { text: 'الاستخدام: .متجر_اضافة السعر | اسم السلعة | رمز تعبيري' }, { quoted: message });
+      await sock.sendMessage(jid, { text: 'الاستخدام: .متجر اضافة السعر | اسم السلعة | رمز تعبيري' }, { quoted: message });
       return true;
     }
     const id = 'custom-' + Date.now().toString(36);
