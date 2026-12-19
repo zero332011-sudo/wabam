@@ -249,7 +249,7 @@ export async function worldTimeCommand(sock, message, text) {
   const command = String(text || '').trim();
   const sessionKey = sender + ':' + jid;
 
-  if (command === '.توقيت_الجروب') {
+  if (command === '.توقيت_الجروب' || String(text || '').trim() === '.توقيت الجروب') {
     if (!jid.endsWith('@g.us')) {
       await sock.sendMessage(jid, { text: 'استخدم .توقيت_الجروب داخل المجموعة.' }, { quoted: message });
       return true;
