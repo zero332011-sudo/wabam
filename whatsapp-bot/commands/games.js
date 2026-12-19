@@ -37,18 +37,9 @@ function getMentionedPlayers(m) {
 
 async function showGamesMenu(sock, m) {
   const jid = m.key.remoteJid;
-  const buttons = getGameMenuButtons();
   await sock.sendMessage(jid, {
-    text: '🎮 ألعاب SON Malek على الموقع\nاضغط زر اللعبة لفتحها في الموقع. مجرد فتح القائمة لا يبدأ أي لعبة.'
+    text: '🎮 ألعاب SON Bot في واتساب\\n\\n♟️ .شطرنج\\n🎲 .لودو\\n🧩 .جمن\\n🕵️ .الجاسوس\\n⭕ .اكس اوه\\n\\nاكتب الأمر كما هو لبدء اللعبة.'
   }, { quoted: m });
-  const { sendUrlButtons } = await import('baileys-buttons');
-  for (let index = 0; index < buttons.length; index += 3) {
-    const batch = buttons.slice(index, index + 3);
-    await sendUrlButtons(sock, jid, {
-      text: index === 0 ? 'اختر اللعبة:' : 'المزيد من الألعاب:',
-      buttons: batch
-    });
-  }
 }
 
 export async function gamesCommand(sock, m, text) {
@@ -74,7 +65,7 @@ export async function gamesCommand(sock, m, text) {
   if (cmd === '.لودو') return startLudo(sock, m, targets);
   if (cmd === '.يوغي' || cmd === '.مبارزة') return startDuel(sock, m, opponent);
   if (cmd === '.تصويت' || cmd === '.كلمه') return false;
-  if (cmd === '.لهب' || cmd === '.خمن') return startGuess(sock, m, targets);
+  if (cmd === '.لهب' || cmd === '.خمن' || cmd === '.جمن') return startGuess(sock, m, targets);
 
   if (cmd === '.نهاء' || cmd === '.انهاء') {
     const results = [
