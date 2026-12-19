@@ -106,7 +106,7 @@ export async function generalCommand(sock, m, text) {
     return true;
   }
 
-  if (cmd === '.تغير' && parts[1] === 'الصلاحيات' || trimmed.startsWith('.تغير الصلاحيات ')) {
+  if (trimmed === '.تغير الصلاحيات' || trimmed.startsWith('.تغير الصلاحيات ')) {
     if (!jid.endsWith('@g.us')) {
       await sock.sendMessage(jid, { text: 'استخدم الأمر داخل الجروب الخاص برقم البوت.' }, { quoted: m });
       return true;
