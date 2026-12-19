@@ -128,7 +128,7 @@ export async function animeCommand(sock, m, text) {
     await sock.sendMessage(jid, {
       text: [
         '🌌═══════════════════════',
-        '                       ✨ SON Malek ✨',
+        '                       🌀 SON Bot',
         '         🖥️ مكتبة الأنمي',
         '🌐 موقع المكتبة: https://son.fadehost.app/anime.html',
         ' ═══════════════════════',
@@ -203,7 +203,7 @@ export async function animeCommand(sock, m, text) {
     return true;
   }
   if (parts[1] === 'حلقه' && cmd === '.اضافه') {
-    const [anime, section, requestedNo, episodeUrl] = parsePair(parts.slice(2).join(' '));
+    const [anime, section, requestedNo, episodeUrl, episodeTitle, thumbnailUrl] = parsePair(parts.slice(2).join(' '));
     const media = m.message?.videoMessage || m.message?.documentMessage;
     const filename = String(media?.fileName || media?.title || '');
     const detected = filename.match(/(?:episode|ep|حلقة|الحلقه|e)?\s*0*(\d{1,4})(?!.*\d)/i)?.[1];
@@ -239,7 +239,7 @@ export async function animeCommand(sock, m, text) {
         if (!['https:', 'http:'].includes(publicBase.protocol)) throw new Error('رابط الموقع العام غير صالح.');
         url = new URL('/uploads/anime/' + filename, publicBase).href;
       }
-      const result = addSharedAnimeEpisode(readSharedLibrary(), anime, section, episodeNo, url);
+      const result = addSharedAnimeEpisode(readSharedLibrary(), anime, section, episodeNo, url, { title: episodeTitle, thumbnailUrl });
       if (!result.ok) { await sock.sendMessage(jid, { text: '⚠️ ' + result.error }); return true; }
       writeSharedLibrary(result.library);
       uploadedFile = null;
