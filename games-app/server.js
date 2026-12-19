@@ -103,7 +103,13 @@ function readPublicDeveloperContact() {
   } catch {}
   const number = normalizePublicContactNumber(saved.number) ||
     normalizePublicContactNumber(process.env.CONTACT_NUMBER) || normalizePublicContactNumber(process.env.DEVELOPER_NUMBER);
-  return { number, available: Boolean(number), displayNumber: number ? '+' + number : '' };
+  let telegramUrl = '';
+  const rawTelegramUrl = String(process.env.TELEGRAM_BOT_URL || '').trim();
+  try {
+    const parsed = new URL(rawTelegramUrl);
+    if (parsed.protocol === 'https:' && parsed.hostname === 't.me' && /^\/[A-Za-z0-9_]{5,32}\/?$/.test(parsed.pathname)) telegramUrl = parsed.href;
+  } catch {}
+  return { number, available: Boolean(number), displayNumber: number ? '+' + number : '', telegramUrl };
 }
 function normalizeAnimeNodes(value) {
   const nodes = Array.isArray(value) ? value : value && typeof value === 'object'
