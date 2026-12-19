@@ -253,6 +253,74 @@ export async function createAudioStickerAssets(input, directory) {
   return { sticker, audio };
 }
 
+export async function createAudioFromVideoAsset(input, directory) {
+  if (!Buffer.isBuffer(input) || !input.length || !directory) throw new TypeError('video buffer and temporary directory are required');
+  const inputPath = path.join(directory, 'source-video');
+  const outputPath = path.join(directory, 'extracted-audio.ogg');
+  await fs.writeFile(inputPath, input);
+  await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [
+    '-y', '-i', inputPath, '-vn', '-sn', '-dn', '-map', '0:a:0', '-t', '600',
+    '-c:a', 'libopus', '-b:a', '64k', '-ac', '1', '-f', 'ogg', outputPath
+  ], { timeout: 120000, maxBuffer: 2 * 1024 * 1024 });
+  return fs.readFile(outputPath);
+}
+
+export async function extractAudioFromVideo(sock, message) {
+  const jid = message?.key?.remoteJid;
+  const context = getContextInfo(message?.message);
+  const found = getMedia(context?.quotedMessage);
+  if (!jid || !context?.quotedMessage || !context?.stanzaId || !found || !['video', 'ptv'].includes(found.kind)) {
+    await sock.sendMessage(jid, { text: '🎧 رد على فيديو بالأمر .استخراج_صوت أو .صوت_الفيديو لاستخراج مساره الصوتي.' });
+    return true;
+  }
+
+  let directory;
+  try {
+    const cached = getDB().mediaCache?.[cacheKey(jid, context.stanzaId)];
+    let input;
+    if (['video', 'ptv'].includes(cached?.kind) && cached.filePath) {
+      try { input = await fs.readFile(cached.filePath); } catch {}
+    }
+    if (!input) {
+      const quoted = {
+        key: {
+          remoteJid: jid,
+          id: context.stanzaId,
+          participant: context.participant || context.participantPn || context.participantAlt || message.key.participant,
+          fromMe: !!context.fromMe
+        },
+        message: context.quotedMessage,
+        messageTimestamp: message.messageTimestamp
+      };
+      const downloaded = await downloadMediaMessage(quoted, 'buffer', {}, {
+        logger: sock.logger || console,
+        reuploadRequest: sock.updateMediaMessage
+      });
+      input = Buffer.isBuffer(downloaded) ? downloaded : Buffer.from(downloaded);
+    }
+    if (!input.length || input.length > 100 * 1024 * 1024) {
+      await sock.sendMessage(jid, { text: '⚠️ حجم الفيديو كبير جدًا؛ الحد المدعوم لاستخراج الصوت 100 ميجابايت.' });
+      return true;
+    }
+    directory = await fs.mkdtemp(path.join(os.tmpdir(), 'wabam-video-audio-'));
+    const audio = await createAudioFromVideoAsset(input, directory);
+    if (!audio.length) throw new Error('EMPTY_AUDIO_OUTPUT');
+    await sock.sendMessage(jid, { audio, mimetype: 'audio/ogg; codecs=opus', ptt: false });
+  } catch (error) {
+    console.error('Extract audio from video:', error?.message || error);
+    const reason = String(error?.message || error);
+    const messageText = error?.code === 'ENOENT'
+      ? '❌ استخراج الصوت غير متاح لأن FFmpeg غير مثبت على الاستضافة.'
+      : /matches no streams|does not contain any stream|Output file #0 does not contain any stream|EMPTY_AUDIO_OUTPUT/i.test(reason)
+        ? '⚠️ الفيديو لا يحتوي على مسار صوتي قابل للاستخراج.'
+        : '❌ تعذر استخراج الصوت من الفيديو. جرّب فيديو آخر بصيغة مدعومة.';
+    await sock.sendMessage(jid, { text: messageText });
+  } finally {
+    if (directory) await fs.rm(directory, { recursive: true, force: true }).catch(() => {});
+  }
+  return true;
+}
+
 export async function createVideoStickerAsset(input, directory) {
   if (!Buffer.isBuffer(input) || !input.length || !directory) throw new TypeError('video buffer and temporary directory are required');
   const inputPath = path.join(directory, 'source-video');

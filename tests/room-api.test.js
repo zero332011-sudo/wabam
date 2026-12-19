@@ -237,9 +237,12 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
     assert.equal(animeMutation.status, 200, JSON.stringify(animeMutation.data));
     animeMutation = await animeWrite({ action: 'add-anime-subsection', categoryPath: '1', animeIndex: 0, animeSectionPath: '0', section: { name: 'جزء فرعي' } });
     assert.equal(animeMutation.status, 200, JSON.stringify(animeMutation.data));
-    animeMutation = await animeWrite({ action: 'add-episode', categoryPath: '1', animeIndex: 0, animeSectionPath: '0/0', episode: { number: '3', languages: { arabic: { url: 'https://media.example/new.mp4', qualities: {} } } } });
+    animeMutation = await animeWrite({ action: 'add-episode', categoryPath: '1', animeIndex: 0, animeSectionPath: '0/0', episode: { number: '3', thumbnailUrl: 'https://media.example/thumb.jpg', languages: { arabic: { url: 'https://media.example/new.mp4', qualities: {} } } } });
     assert.equal(animeMutation.status, 200, JSON.stringify(animeMutation.data));
     assert.deepEqual(animeMutation.data.library.sections[1].animes[0].sections[0].children[0].episodes.map(item => item.number), ['3']);
+    assert.equal(animeMutation.data.library.sections[1].animes[0].sections[0].children[0].episodes[0].thumbnailUrl, 'https://media.example/thumb.jpg');
+    const badEpisodeThumbnail = await animeWrite({ action: 'add-episode', categoryPath: '1', animeIndex: 0, animeSectionPath: '0/0', episode: { number: '4', thumbnailUrl: 'javascript:alert(1)', languages: { original: { url: 'https://media.example/4.mp4', qualities: {} } } } });
+    assert.equal(badEpisodeThumbnail.status, 400, 'episode thumbnail URL must use HTTP or HTTPS');
     const duplicateAnimeSection = await animeWrite({ action: 'add-anime-section', categoryPath: '1', animeIndex: 0, section: { name: 'موسم جديد' } });
     assert.equal(duplicateAnimeSection.status, 409, 'duplicate nested section names are rejected');
     const badAnimePath = await animeWrite({ action: 'add-anime-subsection', categoryPath: '1', animeIndex: 0, animeSectionPath: '7', section: { name: 'قسم خطأ' } });

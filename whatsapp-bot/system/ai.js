@@ -150,7 +150,7 @@ export async function aiCommand(sock, m, text) {
       }
       db.groups[jid].aiEnabled = true;
       saveDB(db);
-      await sock.sendMessage(jid, { text: '✅ تم تشغيل SON Malek AI في هذه المجموعة. سيرد على الرسائل العادية، ويمكنك استخدام .ذكاء إيقاف لإيقافه.' }, { quoted: m });
+      await sock.sendMessage(jid, { text: '✅ تم تشغيل SON Malek AI في هذه المجموعة. اسأل بكتابة «بوت» قبل السؤال، مثل: بوت من الأب الروحي للأنمي؟ ويمكنك استخدام .ذكاء إيقاف لإيقافه.' }, { quoted: m });
       return true;
     }
     if (action === 'إيقاف' || action === 'ايقاف' || action === 'تعطيل') {
@@ -164,7 +164,7 @@ export async function aiCommand(sock, m, text) {
       return true;
     }
     await sock.sendMessage(jid, {
-      text: '🤖 حالة SON Malek AI: ' + (db.groups[jid].aiEnabled ? '🟢 يعمل' : '🔴 متوقف') +
+      text: '🤖 حالة SON Malek AI: ' + (db.groups[jid].aiEnabled ? '🟢 يعمل عند كتابة «بوت» قبل السؤال' : '🔴 متوقف') +
         '\nلتشغيله: .ذكاء تشغيل\nلإيقافه: .ذكاء إيقاف\nللبحث المباشر: .بحث سؤالك'
     }, { quoted: m });
     return true;
@@ -201,7 +201,8 @@ export async function aiMessage(sock, m, text) {
   if (!jid?.endsWith('@g.us') || !text?.trim() || text.trim().startsWith('.')) return false;
   const db = getDB();
   if (!db.groups?.[jid]?.aiEnabled) return false;
-  const prompt = text.trim();
+  const prompt = extractBotAiPrompt(text);
+  if (!prompt) return false;
   if (prompt.length > 1600) {
     await sock.sendMessage(jid, { text: '⚠️ رسالة طويلة جدًا لوضع الذكاء الاصطناعي. اختصرها إلى 1600 حرف.' }, { quoted: m });
     return true;
@@ -211,4 +212,9 @@ export async function aiMessage(sock, m, text) {
   groupCooldowns.set(jid, Date.now());
   await sendAI(sock, jid, prompt, false, m);
   return true;
+}
+
+export function extractBotAiPrompt(value) {
+  const match = String(value || '').trim().match(/^بوت(?:[\s،,:؛-]+)([\s\S]*?)\s*$/u);
+  return match?.[1]?.trim() || '';
 }

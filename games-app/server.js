@@ -602,7 +602,10 @@ const server = http.createServer(async (req, res) => {
           if (legacyUrlValid || Object.keys(legacyQualities).length) languages.original = { url: legacyUrlValid, qualities: legacyQualities };
         }
         if (!Object.keys(languages).length) return sendJson(res, 400, { ok: false, error: 'أضف رابطًا أو ملفًا للنسخة العربية أو الأصلية على الأقل.' });
-        const episode = { number, languages, addedAt: new Date().toISOString() };
+        const thumbnailInput = String(body.episode?.thumbnailUrl || '').trim();
+        const thumbnailUrl = validMediaUrl(thumbnailInput);
+        if (thumbnailInput && !thumbnailUrl) return sendJson(res, 400, { ok: false, error: 'رابط صورة الحلقة غير صالح.' });
+        const episode = { number, thumbnailUrl, languages, addedAt: new Date().toISOString() };
         const existing = episodeTarget.episodes.findIndex(item => String(item.number) === number);
         if (existing >= 0) episodeTarget.episodes[existing] = episode; else episodeTarget.episodes.push(episode);
         episodeTarget.episodes.sort((a,b) => Number(a.number) - Number(b.number));

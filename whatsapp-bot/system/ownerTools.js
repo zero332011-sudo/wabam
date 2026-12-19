@@ -7,7 +7,7 @@ import { canUseDeveloperTools } from '../utils/groupAdmin.js';
 export async function ownerTools(sock, m, text) {
   const jid = m.key.remoteJid, sender = jid.endsWith('@g.us') ? (m.key.participantPn || m.key.participantAlt || m.key.participant || jid) : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
   const trimmed = text.trim();
-  const renameCommand = ['.اسم البوت', '.تغير اسم', '.تعديل اسم'].find(command =>
+  const renameCommand = ['.تغير الاسم', '.اسم البوت', '.تغير اسم', '.تعديل اسم'].find(command =>
     trimmed === command || trimmed.startsWith(command + ' ')
   );
   const rename = Boolean(renameCommand);
@@ -18,7 +18,7 @@ export async function ownerTools(sock, m, text) {
     }
     const name = trimmed.slice(renameCommand.length).trim();
     if (!name) {
-      await sock.sendMessage(jid, { text: '✏️ اكتب الاسم الجديد: .اسم البوت WABAM الجديد' });
+      await sock.sendMessage(jid, { text: '✏️ اكتب الاسم الجديد: .تغير الاسم WABAM الجديد' });
       return true;
     }
     const db = getDB(); db.botName = name.slice(0, 40); saveDB(db);
@@ -35,16 +35,17 @@ export async function ownerTools(sock, m, text) {
     });
     return true;
   }
-  if (trimmed === '.تعديل المطور' || trimmed.startsWith('.تعديل المطور ')) {
+  const editDeveloperCommand = ['.تعديل بيانات', '.تعديل المطور'].find(command => trimmed === command || trimmed.startsWith(command + ' '));
+  if (editDeveloperCommand) {
     if (!(await canUseDeveloperTools(sock, m, sender))) {
       await sock.sendMessage(jid, { text: '⛔ تعديل معلومات المطور للمطور المعتمد فقط.' });
       return true;
     }
-    const value = trimmed.slice('.تعديل المطور'.length).trim();
+    const value = trimmed.slice(editDeveloperCommand.length).trim();
     const [name, ageText] = value.split('|').map(part => part.trim());
     const age = Number(ageText);
     if (!name || !Number.isInteger(age) || age < 13 || age > 99) {
-      await sock.sendMessage(jid, { text: '✏️ الصيغة: .تعديل المطور الاسم الكامل | السن\nمثال: .تعديل المطور اسمك الكامل | 15' });
+      await sock.sendMessage(jid, { text: '✏️ الصيغة: .تعديل بيانات الاسم الكامل | السن\nمثال: .تعديل بيانات اسمك الكامل | 15' });
       return true;
     }
     const db = getDB();

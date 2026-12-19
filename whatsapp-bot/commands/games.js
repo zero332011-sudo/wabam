@@ -1,5 +1,4 @@
 import { getTargetJid } from '../utils/helpers.js';
-import { sendGameCard } from '../games/controls.js';
 import { endGuess, startGuess } from '../games/guess.js';
 import { endXO, startXO } from '../games/xo.js';
 import { endSpy, startSpy } from '../games/spy.js';
@@ -8,13 +7,22 @@ import { endLudo, startLudo } from '../games/ludo.js';
 import { endDuel, startDuel } from '../games/duel.js';
 
 const GAME_ROWS = [
-  { title: '❎ إكس أو', description: 'تحدي لاعب في المجموعة', id: '.اكس اوه' },
-  { title: '♟️ الشطرنج', description: 'مباراة شطرنج بنقلات قانونية', id: '.شطرنج' },
-  { title: '🎲 لودو', description: 'سباق نرد حتى 4 لاعبين', id: '.لودو' },
-  { title: '🕵️ بكاسا', description: 'جاسوس وكلمة سرية وتصويت', id: '.بكاسا' },
-  { title: '🃏 المبارزة', description: 'بطاقات وأدوار ونقاط حياة', id: '.يوغي' },
-  { title: '🔥 لعبة لهب', description: 'جولات تخمين شخصيات الأنمي والقلوب النارية', id: '.لهب' }
+  { title: '⭕ إكس أو', game: 'xo' },
+  { title: '♟️ الشطرنج', game: 'chess' },
+  { title: '🎲 لودو', game: 'ludo' },
+  { title: '🕵️ الجاسوس', game: 'spy' },
+  { title: '🧩 خمن شخصية', game: 'guess' },
+  { title: '⚔️ المبارزة', game: 'duel' },
+  { title: '🃏 يوغي', game: 'yugioh' }
 ];
+
+export function getGameMenuButtons(base = process.env.GAMES_APP_URL || process.env.PUBLIC_BASE_URL || 'https://son.fadehost.app') {
+  const root = String(base).replace(/\/+$/, '');
+  return GAME_ROWS.map(({ title, game }) => ({
+    displayText: title,
+    url: root + '/play.html?game=' + encodeURIComponent(game)
+  }));
+}
 
 function getMentionedPlayers(m) {
   const context = m.message?.extendedTextMessage?.contextInfo
@@ -28,22 +36,19 @@ function getMentionedPlayers(m) {
 }
 
 async function showGamesMenu(sock, m) {
-  await sendGameCard(sock, m.key.remoteJid, {
-    title: '🎮 مكتبة ألعاب WABAM',
-    subtitle: 'ألعاب تفاعلية داخل محادثة واتساب',
-    lines: [
-      'اختر لعبة من القائمة لبدئها.',
-      'الألعاب تستخدم أزرار واتساب والرسائل التفاعلية؛ لا تحتاج تنزيل ملفات أو فتح روابط.','🌐 موقع الألعاب: https://son.fadehost.app/games.html',
-      'للألعاب التي تحتاج خصمًا، اكتب الأمر مع منشن اللاعب.',
-      '📋 زر «الأوامر» يفتح اختصارات أوامر البوت.'
-    ],
-    buttons: [
-      { label: '📋 الأوامر', id: '.اوامر' },
-      { label: '🛑 إنهاء اللعبة', id: '.انهاء' }
-    ],
-    options: GAME_ROWS,
-    mentions: []
-  });
+  const jid = m.key.remoteJid;
+  const buttons = getGameMenuButtons();
+  await sock.sendMessage(jid, {
+    text: '🎮 ألعاب SON Malek على الموقع\nاضغط زر اللعبة لفتحها في الموقع. مجرد فتح القائمة لا يبدأ أي لعبة.'
+  }, { quoted: m });
+  const { sendUrlButtons } = await import('baileys-buttons');
+  for (let index = 0; index < buttons.length; index += 3) {
+    const batch = buttons.slice(index, index + 3);
+    await sendUrlButtons(sock, jid, {
+      text: index === 0 ? 'اختر اللعبة:' : 'المزيد من الألعاب:',
+      buttons: batch
+    });
+  }
 }
 
 export async function gamesCommand(sock, m, text) {
@@ -93,7 +98,7 @@ export async function gamesCommand(sock, m, text) {
 
   if (cmd === '.انسحب' || cmd === '.مشارك' || cmd === '.لعب') {
     await sock.sendMessage(jid, {
-      text: '🎮 استخدم أزرار اللعبة الظاهرة في المحادثة، أو اكتب .الألعاب لفتح مكتبة الألعاب.'
+      text: '🎮 استخدم أزرار اللعبة الظاهرة في المحادثة، أو اكتب .الألعاب لفتح ألعاب الموقع.'
     }, { quoted: m });
     return true;
   }

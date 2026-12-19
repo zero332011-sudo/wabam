@@ -1,51 +1,38 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import crypto from 'node:crypto';
 import { downloadMediaMessage } from '@whiskeysockets/baileys';
 import { getDB, saveDB } from '../database/db.js';
-import { isDeveloper } from '../utils/permissions.js';
 import { canUseDeveloperTools } from '../utils/groupAdmin.js';
+import { addSharedAnime, addSharedAnimeEpisode, addSharedAnimeSection, normalizeSharedAnimeLibrary, projectSharedAnimeLibrary } from '../system/sharedAnimeLibrary.js';
 
-const mediaDir = path.resolve(process.env.MEDIA_DIR || path.join(process.env.DATA_DIR || '.', 'anime', 'media'));
 const sharedDataRoot = process.env.WABAM_DATA_DIR || process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
 const libraryFile = path.resolve(process.env.ANIME_LIBRARY_FILE || path.join(sharedDataRoot, 'shared', 'anime-library.json'));
+const animeUploadDir = path.resolve(path.dirname(path.dirname(libraryFile)), 'anime-uploads');
 const selections = new Map();
-const safe = s => String(s || '').replace(/[^\p{L}\p{N}_-]/gu, '_').slice(0, 80);
 const parsePair = value => String(value || '').split('|').map(x => x.trim());
 const readSharedLibrary = () => {
   try {
     const data = JSON.parse(fs.readFileSync(libraryFile, 'utf8'));
-    return data && typeof data === 'object' ? data : {};
-  } catch { return {}; }
+    const library = normalizeSharedAnimeLibrary(data);
+    if (library.sections.length || !Object.keys(getDB().anime || {}).length) return library;
+    return normalizeSharedAnimeLibrary(getDB().anime);
+  } catch (error) {
+    if (error.code === 'ENOENT') return normalizeSharedAnimeLibrary(getDB().anime || {});
+    throw new Error('تعذر قراءة مكتبة الأنمي المشتركة، ولم يتم تعديلها لتجنب فقد البيانات.');
+  }
 };
 const writeSharedLibrary = data => {
   fs.mkdirSync(path.dirname(libraryFile), { recursive: true });
-  fs.writeFileSync(libraryFile + '.tmp', JSON.stringify(data, null, 2));
-  fs.renameSync(libraryFile + '.tmp', libraryFile);
+  try { fs.copyFileSync(libraryFile, libraryFile + '.bak'); } catch (error) { if (error.code !== 'ENOENT') throw error; }
+  const temp = libraryFile + '.tmp';
+  fs.writeFileSync(temp, JSON.stringify(normalizeSharedAnimeLibrary(data), null, 2), { mode: 0o600 });
+  fs.renameSync(temp, libraryFile);
 };
 const getTargetLibrary = () => {
   const shared = readSharedLibrary();
-  if (Array.isArray(shared.sections)) {
-    const normalized = {};
-    const visit = (nodes, parents = []) => {
-      for (const section of nodes || []) {
-        const sectionName = String(section?.name || section?.title || 'قسم');
-        const fullPath = [...parents, sectionName].join(' / ');
-        for (const anime of section?.animes || section?.items || []) {
-          const name = String(anime?.name || anime?.title || '').trim();
-          if (!name) continue;
-          normalized[name] ||= { sections: {}, imageUrl: String(anime.imageUrl || '') };
-          normalized[name].sections[fullPath] = {
-            episodes: Array.isArray(anime.episodes) ? anime.episodes : [],
-            imageUrl: String(anime.imageUrl || '')
-          };
-        }
-        visit(section?.children || section?.sections || [], [...parents, sectionName]);
-      }
-    };
-    visit(shared.sections);
-    if (Object.keys(normalized).length) return normalized;
-  }
-  return Object.keys(shared).length ? shared : getDB().anime;
+  const projected = projectSharedAnimeLibrary(shared);
+  return Object.keys(projected).length ? projected : getDB().anime;
 };
 function getEpisodes(section) {
   if (Array.isArray(section)) return section;
@@ -173,45 +160,82 @@ export async function animeCommand(sock, m, text) {
   if (parts[1] === 'انمي' && cmd === '.اضافه') {
     const name = parts.slice(2).join(' ').trim();
     if (!name) { await sock.sendMessage(jid, { text: '🍥 اكتب اسم الأنمي.' }); return true; }
-    db.anime[name] ||= { sections: {} }; saveDB(db);
-    await sock.sendMessage(jid, { text: '✅ تمت إضافة الأنمي محليًا: ' + name });
+    try {
+      const result = addSharedAnime(readSharedLibrary(), name);
+      if (!result.ok) { await sock.sendMessage(jid, { text: '⚠️ ' + result.error }); return true; }
+      writeSharedLibrary(result.library);
+      await sock.sendMessage(jid, { text: '✅ تمت إضافة الأنمي إلى المكتبة المشتركة بين واتساب وتليجرام والموقع: ' + name });
+    } catch (error) {
+      await sock.sendMessage(jid, { text: '❌ تعذر حفظ الأنمي في المكتبة المشتركة: ' + String(error.message || error).slice(0, 180) });
+    }
     return true;
   }
   if (parts[1] === 'قسم' && cmd === '.اضافه') {
     const [anime, section] = parsePair(parts.slice(2).join(' '));
-    if (!anime || !section || !db.anime[anime]) {
+    if (!anime || !section) {
       await sock.sendMessage(jid, { text: '📁 الاستخدام: .اضافه قسم اسم_الانمي|اسم_القسم' });
       return true;
     }
-    db.anime[anime].sections ||= {}; db.anime[anime].sections[section] ||= []; saveDB(db);
-    await sock.sendMessage(jid, { text: '✅ تمت إضافة القسم ' + section + ' داخل ' + anime + '.' });
+    try {
+      const result = addSharedAnimeSection(readSharedLibrary(), anime, section);
+      if (!result.ok) { await sock.sendMessage(jid, { text: '⚠️ ' + result.error }); return true; }
+      writeSharedLibrary(result.library);
+      await sock.sendMessage(jid, { text: '✅ تمت إضافة القسم ' + section + ' داخل ' + anime + ' في المكتبة المشتركة.' });
+    } catch (error) {
+      await sock.sendMessage(jid, { text: '❌ تعذر حفظ القسم: ' + String(error.message || error).slice(0, 180) });
+    }
     return true;
   }
   if (parts[1] === 'حلقه' && cmd === '.اضافه') {
-    const [anime, section, requestedNo] = parsePair(parts.slice(2).join(' '));
-    const episodes = db.anime[anime]?.sections?.[section];
+    const [anime, section, requestedNo, episodeUrl] = parsePair(parts.slice(2).join(' '));
     const media = m.message?.videoMessage || m.message?.documentMessage;
     const filename = String(media?.fileName || media?.title || '');
     const detected = filename.match(/(?:episode|ep|حلقة|الحلقه|e)?\s*0*(\d{1,4})(?!.*\d)/i)?.[1];
     const episodeNo = requestedNo || detected;
-    if (!episodes || !media || !episodeNo) {
-      await sock.sendMessage(jid, { text: '🎬 أرفق الفيديو واكتب .اضافه حلقه الأنمي|القسم|رقم الحلقة. يمكن ترك الرقم إذا كان اسم الملف يحتوي رقم الحلقة.' });
+    if (!anime || !section || !episodeNo || (!episodeUrl && !media)) {
+      await sock.sendMessage(jid, { text: '🎬 الصيغ المدعومة:\n• رابط: .اضافه حلقه الأنمي|اسم القسم كما يظهر في .انمي|رقم الحلقة|رابط مباشر\n• ملف فيديو مرفق: .اضافه حلقه الأنمي|اسم القسم كما يظهر في .انمي|رقم الحلقة\nيمكن نسخ اسم القسم كاملًا من قائمة .انمي.' });
       return true;
     }
+    let uploadedFile = null;
     try {
-      fs.mkdirSync(mediaDir, { recursive: true });
-      const buffer = await downloadMediaMessage(m, 'buffer', {}, { logger: sock.logger || console });
-      const ext = media.mimetype === 'video/mp4' ? '.mp4' : (media.fileName ? path.extname(media.fileName) : '.bin') || '.bin';
-      const file = path.join(mediaDir, safe(anime + '_' + section + '_' + episodeNo) + ext);
-      fs.writeFileSync(file, buffer);
-      const old = episodes.findIndex(e => String(typeof e === 'string' ? path.parse(e).name : e.number) === String(episodeNo));
-      const record = { number: String(episodeNo), file };
-      if (old >= 0) episodes[old] = record; else episodes.push(record);
-      saveDB(db);
-      await sock.sendMessage(jid, { text: '✅ تم حفظ الحلقة ' + episodeNo + ' في ' + anime + ' / ' + section + '.' });
+      let url = episodeUrl;
+      if (!url) {
+        const mime = String(media.mimetype || '').toLowerCase();
+        const extByMime = { 'video/mp4': '.mp4', 'video/webm': '.webm', 'video/quicktime': '.mov', 'video/x-m4v': '.m4v' };
+        const ext = extByMime[mime];
+        if (!ext || (media === m.message?.documentMessage && !mime.startsWith('video/'))) {
+          await sock.sendMessage(jid, { text: '⚠️ أرفق فيديو بصيغة MP4 أو WebM أو MOV أو M4V، أو أرسل رابطًا مباشرًا.' });
+          return true;
+        }
+        const downloaded = await downloadMediaMessage(m, 'buffer', {}, { logger: sock.logger || console });
+        const buffer = Buffer.isBuffer(downloaded) ? downloaded : Buffer.from(downloaded);
+        if (!buffer.length || buffer.length > 500 * 1024 * 1024) {
+          await sock.sendMessage(jid, { text: '⚠️ حجم ملف الحلقة فارغ أو أكبر من الحد المدعوم (500 ميجابايت).' });
+          return true;
+        }
+        fs.mkdirSync(animeUploadDir, { recursive: true });
+        const filename = crypto.randomUUID() + ext;
+        const destination = path.join(animeUploadDir, filename);
+        fs.writeFileSync(destination + '.tmp', buffer, { mode: 0o600, flag: 'wx' });
+        fs.renameSync(destination + '.tmp', destination);
+        uploadedFile = destination;
+        const publicBase = new URL(process.env.PUBLIC_BASE_URL || process.env.GAMES_APP_URL || process.env.PUBLIC_APP_URL || 'https://son.fadehost.app');
+        if (!['https:', 'http:'].includes(publicBase.protocol)) throw new Error('رابط الموقع العام غير صالح.');
+        url = new URL('/uploads/anime/' + filename, publicBase).href;
+      }
+      const result = addSharedAnimeEpisode(readSharedLibrary(), anime, section, episodeNo, url);
+      if (!result.ok) { await sock.sendMessage(jid, { text: '⚠️ ' + result.error }); return true; }
+      writeSharedLibrary(result.library);
+      uploadedFile = null;
+      await sock.sendMessage(jid, { text: '✅ تم حفظ الحلقة ' + episodeNo + ' في المكتبة المشتركة: ' + anime + ' / ' + section + '.' });
     } catch (error) {
-      console.error('Anime episode download:', error);
-      await sock.sendMessage(jid, { text: '❌ فشل تحميل ملف الحلقة.' });
+      console.error('Shared anime episode save:', error?.message || error);
+      await sock.sendMessage(jid, { text: '❌ تعذر حفظ الحلقة: ' + String(error.message || error).slice(0, 180) });
+    } finally {
+      if (uploadedFile) {
+        try { fs.unlinkSync(uploadedFile); } catch {}
+        try { fs.unlinkSync(uploadedFile + '.tmp'); } catch {}
+      }
     }
     return true;
   }
