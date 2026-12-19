@@ -19,7 +19,7 @@ export async function adminCommand(sock,m,text) {
   const parts=trimmed.split(/\s+/);
   const command=parts[0];
 
-  if (command === '.مشرف' || trimmed.startsWith('.الغاء مشرف')) {
+  if (command === '.مشرف' || trimmed.startsWith('.رفع مشرف') || trimmed.startsWith('.الغاء مشرف') || trimmed.startsWith('.تنزيل مشرف')) {
     if (!jid.endsWith('@g.us')) { await sock.sendMessage(jid,{text:'استخدم الأمر داخل الجروب.'}); return true; }
     if (!(await isGroupAdmin(sock, jid, s, m))) { await sock.sendMessage(jid,{text:'⛔ الأمر متاح لمشرفي الجروب فقط.'}); return true; }
     const target=getTargetJid(m);
@@ -28,7 +28,7 @@ export async function adminCommand(sock,m,text) {
     if (String(participant).endsWith('@lid')) {
       try { participant = await sock.signalRepository?.lidMapping?.getPNForLID?.(participant) || participant; } catch {}
     }
-    const action = command === '.مشرف' ? 'promote' : 'demote';
+    const action = (command === '.مشرف' || trimmed.startsWith('.رفع مشرف')) ? 'promote' : 'demote';
     try {
       await sock.groupParticipantsUpdate(jid,[participant],action);
       await sock.sendMessage(jid,{text:action==='promote'?'✅ تم ترقية العضو إلى مشرف.':'✅ تم إرجاع المشرف إلى عضو عادي.',mentions:[target]});

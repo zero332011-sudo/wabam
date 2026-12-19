@@ -251,7 +251,7 @@ export async function worldTimeCommand(sock, message, text) {
 
   if (command === '.توقيت_الجروب' || String(text || '').trim() === '.توقيت الجروب') {
     if (!jid.endsWith('@g.us')) {
-      await sock.sendMessage(jid, { text: 'استخدم .توقيت_الجروب داخل المجموعة.' }, { quoted: message });
+      await sock.sendMessage(jid, { text: 'استخدم .توقيت الجروب داخل المجموعة.' }, { quoted: message });
       return true;
     }
     let allowed = false;
@@ -309,7 +309,7 @@ export async function worldTimeCommand(sock, message, text) {
     saveDB(db);
     return false;
   }
-  if (command === 'worldtime:cancel' || command === '.الغاء_التوقيت') {
+  if (command === 'worldtime:cancel' || command === '.الغاء التوقيت' || command === '.الغاء_التوقيت') {
     delete db.timezoneSessions[sessionKey];
     saveDB(db);
     await sock.sendMessage(jid, { text: 'تم إلغاء اختيار التوقيت.' }, { quoted: message });

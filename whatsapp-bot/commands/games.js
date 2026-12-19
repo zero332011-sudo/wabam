@@ -65,7 +65,7 @@ export async function gamesCommand(sock, m, text) {
   if (cmd === '.لودو') return startLudo(sock, m, targets);
   if (cmd === '.يوغي' || cmd === '.مبارزة') return startDuel(sock, m, opponent);
   if (cmd === '.تصويت' || cmd === '.كلمه') return false;
-  if (cmd === '.لهب' || cmd === '.خمن' || cmd === '.جمن') return startGuess(sock, m, targets);
+  if (trimmed === '.احزر شخصية' || trimmed.startsWith('.احزر شخصية ') || cmd === '.لهب' || cmd === '.خمن' || cmd === '.جمن') return startGuess(sock, m, targets);
 
   if (cmd === '.نهاء' || cmd === '.انهاء') {
     const results = [

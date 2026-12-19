@@ -69,7 +69,7 @@ export async function competitionCommand(sock, m, text) {
     const selection = trimmed.split(/\s+/)[1];
     if (!selection) {
       await sock.sendMessage(jid, { text: [
-        '🏆 ═══ مسابقات WABAM ═══',
+        '🏆 ═══ مسابقات SON Bot ═══',
         'اختار نوع المسابقة بإرسال الأمر ورقم النوع:',
         ...categories.map((category, index) => (index + 1) + '. ' + category.name),
         '',
@@ -85,7 +85,7 @@ export async function competitionCommand(sock, m, text) {
       return true;
     }
     if (active.has(jid)) {
-      await sock.sendMessage(jid, { text: '⏳ توجد مسابقة جارية بالفعل في المجموعة. استخدم .انهاء_مسابقة لإنهائها.' });
+      await sock.sendMessage(jid, { text: '⏳ توجد مسابقة جارية بالفعل في المجموعة. استخدم .انهاء مسابقة لإنهائها.' });
       return true;
     }
     const category = categories[index - 1];
@@ -131,7 +131,7 @@ export async function competitionCommand(sock, m, text) {
     return true;
   }
 
-  if (cmd === '.انهاء_مسابقة') {
+  if (cmd === '.انهاء_مسابقة' || trimmed === '.انهاء مسابقة') {
     const round = active.get(jid);
     if (!round) { await sock.sendMessage(jid, { text: 'ℹ️ لا توجد مسابقة نشطة.' }); return true; }
     const { isDeveloper } = await import('../utils/permissions.js');
