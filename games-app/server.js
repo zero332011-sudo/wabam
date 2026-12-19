@@ -797,7 +797,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/links' && req.method === 'POST') {
     try {
       const current = currentSession(req);
-      if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'إدارة الروابط متاحة لحساب المطور أو الناشر.' });
+      if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'إدارة الروابط متاحة لحساب المطور فقط.' });
       const body = await readBody(req, 4_000);
       const title = String(body.title || '').trim().replace(/[\u0000-\u001f<>]/g, '').slice(0, 48);
       const author = String(body.author || '').trim().replace(/[\u0000-\u001f<>]/g, '').slice(0, 32);
