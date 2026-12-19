@@ -361,14 +361,30 @@ export async function createVideoStickerAsset(input, directory) {
 }
 
 // صيغة ملصقات واتساب لا تحمل صوتًا؛ عند إدخال صوت نرسل موجة مرئية كملصق والصوت كرسالة منفصلة.
-export async function createVideoSticker(sock, message) {
+export function parseStickerTimeRange(value) {
+  const normalized = String(value || '').replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+  const match = normalized.match(/(?:^|\s)(\d+(?:\.\d+)?)\s*(?:-|–|—|إلى|الى)\s*(\d+(?:\.\d+)?)(?=\s|$)/u);
+  if (!match) return null;
+  const start = Number(match[1]), end = Number(match[2]);
+  if (!Number.isFinite(start) || !Number.isFinite(end) || start < 0 || end <= start || end - start > 6) {
+    return { error: '⚠️ حدد مقطعًا صحيحًا لا يتجاوز 6 ثوانٍ، مثل: .ملصق 10-16 (بالثواني).' };
+  }
+  return { start, duration: end - start };
+}
+
+export async function createVideoSticker(sock, message, commandText = '') {
   const jid = message?.key?.remoteJid;
   const ctx = getContextInfo(message?.message);
   const quotedMessage = ctx?.quotedMessage || message?.message;
   const found = getMedia(quotedMessage);
+  const timeRange = parseStickerTimeRange(commandText);
+  if (timeRange?.error) {
+    await sock.sendMessage(jid, { text: timeRange.error }, { quoted: message });
+    return true;
+  }
   const isDirectMedia = !ctx?.quotedMessage && Boolean(getMedia(message?.message));
   if (!jid || !found || (!isDirectMedia && (!ctx?.quotedMessage || !ctx?.stanzaId))) {
-    await sock.sendMessage(jid, { text: '🖼️ استخدم .ملصق بهذه الطرق:\n• رد على صورة أو فيديو أو ملصق أو صوت.\n• أرسل .ملصق في وصف الوسيط نفسه.\n• للصوت: سأرسل ملصق موجة مرئيًا ثم الصوت كرسالة منفصلة؛ واتساب لا يدعم صوتًا داخل ملف الملصق.' });
+    await sock.sendMessage(jid, { text: '🖼️ استخدم .ملصق بهذه الطرق:\n• رد على صورة أو فيديو أو ملصق أو صوت.\n• أرسل .ملصق في وصف الوسيط نفسه.\n• لاختيار مقطع فيديو: .ملصق 10-16 (بالثواني، بحد أقصى 6 ثوانٍ).\n• للصوت: سأرسل ملصق موجة مرئيًا ثم الصوت كرسالة منفصلة؛ واتساب لا يدعم صوتًا داخل ملف الملصق.' });
     return true;
   }
   if (!['image', 'video', 'ptv', 'sticker', 'audio'].includes(found.kind)) {
@@ -431,6 +447,8 @@ export async function createVideoSticker(sock, message) {
     const inputPath = path.join(directory, 'source.mp4');
     const outputPath = path.join(directory, 'sticker.webp');
     await fs.writeFile(inputPath, input);
+    const clipStart = timeRange?.start || 0;
+    const clipDuration = timeRange?.duration || 6;
     let sticker = null;
     const profiles = [
       { fps: 15, size: 512, quality: 55 },
@@ -440,12 +458,13 @@ export async function createVideoSticker(sock, message) {
     ];
     for (const profile of profiles) {
       await fs.rm(outputPath, { force: true }).catch(() => {});
-      await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [
-        '-y', '-i', inputPath, '-t', '6', '-an',
+      const ffmpegArgs = ['-y'];
+      if (clipStart > 0) ffmpegArgs.push('-ss', String(clipStart));
+      ffmpegArgs.push('-i', inputPath, '-t', String(clipDuration), '-an',
         '-vf', 'fps=' + profile.fps + ',scale=' + profile.size + ':' + profile.size + ':force_original_aspect_ratio=decrease:flags=lanczos,pad=' + profile.size + ':' + profile.size + ':(ow-iw)/2:(oh-ih)/2:color=0x00000000,format=yuva420p',
         '-vcodec', 'libwebp', '-lossless', '0', '-q:v', String(profile.quality), '-loop', '0',
-        '-preset', 'default', '-an', outputPath
-      ], { timeout: 120000, maxBuffer: 4 * 1024 * 1024 });
+        '-preset', 'default', '-an', outputPath);
+      await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', ffmpegArgs, { timeout: 120000, maxBuffer: 4 * 1024 * 1024 });
       sticker = await fs.readFile(outputPath);
       if (sticker.length <= 500 * 1024) break;
     }

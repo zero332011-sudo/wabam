@@ -14,7 +14,7 @@ import {
   normalizeSharedAnimeLibrary,
   projectSharedAnimeLibrary
 } from '../whatsapp-bot/system/sharedAnimeLibrary.js';
-import { createAudioFromVideoAsset } from '../whatsapp-bot/system/media.js';
+import { createAudioFromVideoAsset, parseStickerTimeRange } from '../whatsapp-bot/system/media.js';
 
 test('AI replies only to an explicit bot prefix and extracts the prompt', () => {
   assert.equal(extractBotAiPrompt('بوت من الأب الروحي للأنمي؟'), 'من الأب الروحي للأنمي؟');
@@ -22,6 +22,14 @@ test('AI replies only to an explicit bot prefix and extracts the prompt', () => 
   assert.equal(extractBotAiPrompt('يا بوت اشرح لي'), '');
   assert.equal(extractBotAiPrompt('بوت'), '');
   assert.equal(extractBotAiPrompt('.بحث بوت شيء'), '');
+});
+
+test('video sticker time ranges accept seconds but enforce a valid maximum six-second segment', () => {
+  assert.deepEqual(parseStickerTimeRange('.ملصق 10-16'), { start: 10, duration: 6 });
+  assert.deepEqual(parseStickerTimeRange('.ملصق ٢.٥-٨.٥'), { start: 2.5, duration: 6 });
+  assert.match(parseStickerTimeRange('.ملصق 10-17').error, /6 ثوانٍ/);
+  assert.match(parseStickerTimeRange('.ملصق 8-3').error, /6 ثوانٍ/);
+  assert.equal(parseStickerTimeRange('.ملصق'), null);
 });
 
 test('game menu buttons open supported website games and carry no WhatsApp command action', async () => {
