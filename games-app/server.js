@@ -622,6 +622,7 @@ const server = http.createServer(async (req, res) => {
             id: requestId,
             categoryPath: Array.isArray(body.categoryPath) ? body.categoryPath : String(body.categoryPath || '').split('/').filter(Boolean).map(Number),
             animeIndex: Number(body.animeIndex),
+            targetLabel: String(body.targetLabel || '').slice(0, 300),
             animeSectionPath: Array.isArray(body.animeSectionPath) ? body.animeSectionPath : (body.animeSectionPath ? String(body.animeSectionPath).split('/').filter(Boolean).map(Number) : []),
             episode,
             submittedAt: new Date().toISOString(),
