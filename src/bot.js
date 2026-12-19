@@ -915,7 +915,7 @@ bot.callbackQuery('games:home', async ctx => {
     .text('🕵️ الجاسوس', 'games:spy').text('🧩 جمن', 'games:guess').row()
     .text('🎲 لودو', 'games:ludo').text('⚔️ المبارزة', 'games:duel').row()
     .text('↩️ رجوع', 'home');
-  await ctx.reply('🎮 ألعاب SON Bot\\nاختر اللعبة لتبدأ داخل Telegram:', { reply_markup: keyboard });
+  await ctx.reply('🎮 ألعاب SON Bot\nاختر اللعبة لتبدأ داخل Telegram:', { reply_markup: keyboard });
 });
 bot.callbackQuery(/^games:(xo|guess|spy|ludo|duel|chess)$/, async ctx => {
   await ctx.answerCallbackQuery();
