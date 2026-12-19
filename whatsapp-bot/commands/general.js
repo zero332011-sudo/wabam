@@ -38,16 +38,19 @@ const menuFrame = (title, subtitle, sections, botName = 'SON Bot') => [
   '— SON Malek —'
 ].filter(Boolean).join('\n');
 
-const commandHub = botName => menuFrame('القائمة الرئيسية', 'القوائم المتاحة', [
-  { icon: '📋', title: 'قوائم SON Malek', lines: [
-    '🏠 .رئيسيه', '🛡️ .اداره', '🖥️ .انمي', '🎮 .الألعاب', '🌐 .رابط وب', '🏦 .بنك'
-  ] }
-], botName);
+const commandHub = (botName, access = {}) => {
+  const lines = ['🏠 .رئيسيه', '🎮 .الالعاب', '🖥️ .انمي', '🌐 .رابط وب', '🏦 .بنك'];
+  if (access.canAdmin) lines.splice(1, 0, '🛡️ .اداره');
+  if (access.isDeveloper) lines.push('⚙️ .المطور');
+  return menuFrame('القائمة الرئيسية', 'القوائم المتاحة حسب صلاحيتك', [
+    { icon: '📋', title: 'أقسام SON Malek', lines }
+  ], botName);
+};
 
 const mainMenu = botName => menuFrame('القائمة الرئيسية', 'أوامر الأعضاء', [
   { icon: '👤', title: 'ملفك الشخصي', lines: [
     '🏷️ .لقب', '✏️ .لقبي اللقب', '👤 .بروفايل', '🖼️ .تعديل بروفايل',
-    '🌍 .توقيت', '🌍 .توقيت الجروب', '🕒 .وقتي', '🛒 .متجر', '.ممتلكاتي', '👤 .معلومات'
+    '🌍 .توقيت', '🕒 .وقتي', '🛒 .متجر', '.ممتلكاتي', '👤 .معلومات'
   ] },
   { icon: '📖', title: 'القرآن الكريم', lines: ['📖 .قرآن — اختر الصوت أو النص'] },
   { icon: '🖥️', title: 'الأنمي', lines: ['🖥️ .انمي', '🌐 https://son.fadehost.app/anime.html', '🖥️ .سؤال', '✍️ .اجابة'] },
@@ -78,7 +81,8 @@ export async function generalCommand(sock, m, text) {
   const botName = !savedBotName || ['WABAM', 'SON Malek', '𝕬𝖓𝖎𝖒𝖊'].includes(savedBotName) ? 'SON Bot' : savedBotName;
 
   if (['.اوامر', '.الأوامر', '.الاوامر'].includes(trimmed)) {
-    await sock.sendMessage(jid, { text: commandHub(botName) });
+    const canAdmin = jid.endsWith('@g.us') && await canUseDeveloperTools(sock, m, sender);
+    await sock.sendMessage(jid, { text: commandHub(botName, { canAdmin, isDeveloper: isDeveloper(sender) }) });
     return true;
   }
   if (['.رئيسية', '.رئيسيه'].includes(trimmed)) {
@@ -129,33 +133,32 @@ export async function generalCommand(sock, m, text) {
   }
 
   if (trimmed === '.اداره' || trimmed === '.إدارة') {
-    await sock.sendMessage(jid, { text: menuFrame('إدارة الجروبات', 'أوامر إدارة المجموعة', [
+    if (!jid.endsWith('@g.us') || !(await canUseDeveloperTools(sock, m, sender))) {
+      await sock.sendMessage(jid, { text: '⛔ قائمة الإدارة متاحة لمشرفي المجموعة والمطور المعتمد فقط.' }, { quoted: m });
+      return true;
+    }
+    await sock.sendMessage(jid, { text: menuFrame('إدارة المجموعة', 'أوامر المشرفين فقط', [
       { icon: '🛡️', title: 'إدارة الأعضاء', lines: [
-        '🛡️ .اداره', '🔇 .كتم-@عضو', '🔊 .فك_كتم-@عضو', '🚪 .طرد-@عضو',
-        '📢 .منشن [1-10]', '🏆 .مسابقة [1-10]'
+        '🔇 .كتم @عضو', '🔊 .فك كتم @عضو', '🚪 .طرد @عضو',
+        '⬇️ .تنزيل مشرف @عضو', '⬆️ .مشرف @عضو', '📢 .منشن [1-10]'
       ] },
       { icon: '⚙️', title: 'إعدادات المجموعة', lines: [
-        '🔒 .كتمل الجروب', '🔓 .فك الجروب', '📊 .احصائيات', '🔗 .رابط',
-        '⭐ .تحديد الأساسي', '📥 .تحديد الاستقبال', '📋 .تحقق'
+        '🔒 .كتم الجروب', '🔓 .فك الجروب', '🔗 .رابط',
+        '⭐ .تحديد الأساسي', '📥 .تحديد الاستقبال', '📋 .تحقق',
+        '📝 .تعديل الوصف', '✏️ .تعديل القوانين', '📜 .قوانين',
+        '👋 .ترحيب تشغيل | .ترحيب إيقاف'
       ] },
-      { icon: '🧰', title: 'أدوات البوت', lines: [
-        '🛡️ .مشرف @عضو', '⬇️ .الغاء مشرف @عضو', '📝 .تعديل الوصف',
-        '🧹 .تنظيف', '🖼️ .عرض', '🎞️ .ملصق', '🎧 .استخراج صوت',
+      { icon: '🧰', title: 'أدوات الإدارة', lines: [
+        '📊 .احصائيات', '🧹 .تنظيف', '🚫 .ممنوعات',
         '🔐 .تغير الصلاحيات [1-50]'
-      ] },
-      { icon: '🌐', title: 'معلومات وخدمات المجموعة', lines: [
-        '🌐 .رابط الموقع', '🌍 .دول', '📇 .معلومات المطور', '📢 .نشر النص'
-      ] },
-      { icon: '📜', title: 'القوانين والمحتوى', lines: [
-        '🚫 .اضافه كلمه | .حذف كلمه', '😀 .اضافه ايموجي | .حذف ايموجي'
       ] }
     ], botName) });
     return true;
   }
 
   if (trimmed === '.المطور') {
-    if (!(await canUseDeveloperTools(sock, m, sender))) {
-      await sock.sendMessage(jid, { text: '⛔ هذه القائمة للمطور أو لمشرفي الجروب فقط.' });
+    if (!isDeveloper(sender)) {
+      await sock.sendMessage(jid, { text: '⛔ لوحة المطور للمالك والمطورين المعتمدين فقط.' }, { quoted: m });
       return true;
     }
     await sock.sendMessage(jid, { text: menuFrame('لوحة المطور', 'أوامر المطور فقط', [
