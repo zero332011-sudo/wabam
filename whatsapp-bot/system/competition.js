@@ -69,7 +69,7 @@ export async function competitionCommand(sock, m, text) {
     const selection = trimmed.split(/\s+/)[1];
     if (!selection) {
       await sock.sendMessage(jid, { text: [
-        '🏆 ═══ مسابقات WABAM ═══',
+        '🏆 ═══ مسابقات SON Bot ═══',
         'اختار نوع المسابقة بإرسال الأمر ورقم النوع:',
         ...categories.map((category, index) => (index + 1) + '. ' + category.name),
         '',
