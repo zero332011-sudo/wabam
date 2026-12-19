@@ -505,7 +505,7 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readBody(req, 20_000);
       const current = currentSession(req);
-      if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'يجب تسجيل الدخول بحساب المطور أولًا.' });
+      if (!current || !['developer', 'publisher'].includes(current.session.user?.role)) return sendJson(res, 403, { ok: false, error: 'يجب تسجيل الدخول بحساب المطور أو الناشر أولًا.' });
       const libraryFile = path.join(dataRoot, 'shared', 'anime-library.json');
       let library = {};
       try { library = JSON.parse(fs.readFileSync(libraryFile, 'utf8')); } catch {}
@@ -573,7 +573,7 @@ const server = http.createServer(async (req, res) => {
         const incomingLanguages = body.episode?.languages;
         const languages = {};
         if (incomingLanguages && typeof incomingLanguages === 'object') {
-          for (const key of ['arabic','original']) {
+          for (const key of ['arabic','original','dubbed','english']) {
             const source = incomingLanguages[key] || {};
             const urlValue = String(source.url || '').trim();
             const url = validMediaUrl(urlValue);
@@ -605,7 +605,7 @@ const server = http.createServer(async (req, res) => {
         const thumbnailInput = String(body.episode?.thumbnailUrl || '').trim();
         const thumbnailUrl = validMediaUrl(thumbnailInput);
         if (thumbnailInput && !thumbnailUrl) return sendJson(res, 400, { ok: false, error: 'رابط صورة الحلقة غير صالح.' });
-        const episode = { number, thumbnailUrl, languages, addedAt: new Date().toISOString() };
+        const title = String(body.episode?.title || '').trim().slice(0, 160);\n        const episode = { number, title, thumbnailUrl, languages, addedAt: new Date().toISOString() };
         const existing = episodeTarget.episodes.findIndex(item => String(item.number) === number);
         if (existing >= 0) episodeTarget.episodes[existing] = episode; else episodeTarget.episodes.push(episode);
         episodeTarget.episodes.sort((a,b) => Number(a.number) - Number(b.number));
