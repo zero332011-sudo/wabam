@@ -43,8 +43,8 @@ export function formatTelegramMessage(value, theme = {}) {
   const applyLiveFormatting = theme.applyLiveFormatting !== false;
   const botName = plainText(theme.botName, 32);
   const configuredHeader = applyLiveFormatting ? plainText(theme.messageHeader, 180) : '';
-  const customName = botName && botName !== 'SON Malek' ? `🌀 ${botName}` : '';
-  const header = configuredHeader || (applyLiveFormatting ? customName : '') || '        🌀 W A B A M';
+  const customName = botName && botName !== 'SON Bot' ? `🌀 ${botName}` : '';
+  const header = configuredHeader || (applyLiveFormatting ? customName : '') || '        🌀 SON Bot';
   const configuredFooter = applyLiveFormatting ? plainText(theme.messageFooter, 180) : '';
   const footer = configuredFooter || TELEGRAM_FOOTER;
   return [TELEGRAM_BORDER, header, '╰━━━━━━━━━━━━━━━━━━━━━━╯', '', content, '', footer].join('\n');
@@ -53,7 +53,7 @@ export function formatTelegramMessage(value, theme = {}) {
 export function formatWhatsAppCommandContent(content, theme = {}, active = isCommandReplyFormattingActive()) {
   if (!active || theme.applyLiveFormatting === false || !content || typeof content !== 'object') return content;
   const botName = plainText(theme.botName, 32);
-  const header = plainText(theme.messageHeader, 180) || (botName && botName !== 'SON Malek' ? `🌀 ${botName}` : '');
+  const header = plainText(theme.messageHeader, 180) || (botName && botName !== 'SON Bot' ? `🌀 ${botName}` : '');
   const footer = plainText(theme.messageFooter, 180);
   if (!header && !footer) return content;
   const next = { ...content };

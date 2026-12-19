@@ -447,6 +447,7 @@ export function getLogs(number) {
   if (number) return (logs.get(digits(number)) || []).slice(-20);
   return [...logs.entries()].flatMap(([n, lines]) => lines.slice(-5).map(line => '[' + n + '] ' + line)).slice(-30);
 }
+export function clearLogs() { logs.clear(); }
 export async function stopWhatsApp() {
   const numbers = [...children.keys()];
   await Promise.all(numbers.map(stopOne));

@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { config } from './config.js';
-import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppInstances, setPrimaryWhatsApp, setPairingNotifier, resendPairingCode, startWhatsApp, normalizeInternationalNumber, sendTelegramChessFile, stopWhatsApp, restartWhatsApp, unlinkWhatsApp, resetAllWhatsAppSessions } from './process-manager.js';
+import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppInstances, setPrimaryWhatsApp, setPairingNotifier, resendPairingCode, startWhatsApp, normalizeInternationalNumber, sendTelegramChessFile, stopWhatsApp, restartWhatsApp, unlinkWhatsApp, resetAllWhatsAppSessions, clearLogs } from './process-manager.js';
 import { commandPreviewGroups, hiddenOtherPreview } from '../games-app/command-previews.js';
 import { getTelegramAnimeEntries as mapTelegramAnimeEntries } from './anime-library.js';
 import { formatTelegramMessage, readBotMessageTheme } from './bot-message-theme.js';
@@ -76,9 +76,10 @@ function readTelegramSettings() {
     return {
       verificationEnabled: Boolean(value?.verificationEnabled),
       requiredLinks: Array.isArray(value?.requiredLinks) ? value.requiredLinks.filter(item => item && typeof item.url === 'string' && typeof item.title === 'string') : [],
-      publishChannels: Array.isArray(value?.publishChannels) ? value.publishChannels.filter(item => item && item.id && ['channel', 'group', 'supergroup'].includes(item.type)) : []
+      publishChannels: Array.isArray(value?.publishChannels) ? value.publishChannels.filter(item => item && item.id && ['channel', 'group', 'supergroup'].includes(item.type)) : [],
+      animePassword: typeof value?.animePassword === 'string' ? value.animePassword : ''
     };
-  } catch { return { verificationEnabled: false, requiredLinks: [], publishChannels: [] }; }
+  } catch { return { verificationEnabled: false, requiredLinks: [], publishChannels: [], animePassword: '' }; }
 }
 function writeTelegramSettings(value) {
   fs.mkdirSync(path.dirname(telegramSettingsFile), { recursive: true });
@@ -372,9 +373,9 @@ async function showSubscriptionGate(ctx, result) {
   await ctx.reply(message, { reply_markup: subscriptionKeyboard(settings) });
 }
 const mainKeyboard = (isOwner = false) => {
-  const kb = new InlineKeyboard().text('🍥 الأنمي', 'library:home');
-  kb.row().text('🎮 الألعاب', 'games:home');
-  kb.row().url('🌐 موقع SON Malek', 'https://son.fadehost.app');
+  const kb = new InlineKeyboard()
+    .text('🖥️ الأنمي', 'library:home').text('🎮 الألعاب', 'games:home').row()
+    .url('🌐 الموقع', 'https://son.fadehost.app');
   if (isOwner) kb.row().text('📱 إدارة واتساب', 'admin:whatsapp');
   return kb;
 };
@@ -388,9 +389,14 @@ const whatsappKeyboard = () => new InlineKeyboard()
   .text('🧹 مسح كل الجلسات', 'wa:reset').row()
   .text('↩️ لوحة الإدارة', 'admin:home');
 const adminKeyboard = () => new InlineKeyboard()
-  .text('📱 إدارة الواتس', 'admin:whatsapp').text('🍥 إدارة الأنمي', 'admin:anime').row()
-  .text('🚀 تحديث الاستضافة', 'host:deploy').row()
-  .text('🧾 معاينة ردود الأوامر', 'admin:command-previews');
+  .text('🔑 كلمة سر التنصيب', 'admin:install-codes').text('🔐 كود معلومات', 'admin:info-codes').row()
+  .text('🖥️ كلمة سر الأنمي', 'admin:anime-password').text('📱 الأرقام المرتبطة', 'wa:list').row()
+  .text('➕ ربط رقم', 'wa:pair').text('🔓 إلغاء ربط رقم', 'wa:unlink').row()
+  .text('✏️ تغير اسم', 'admin:rename-bot').text('⭐ اختيار الأساسي', 'wa:primary:choose').row()
+  .text('⏹ إيقاف تشغيل', 'wa:stop').text('🔄 إعادة تشغيل', 'wa:restart').row()
+  .text('📊 الحالة', 'wa:status').text('📜 السجلات', 'wa:logs').row()
+  .text('🧹 مسح السجلات', 'wa:clear-logs').row()
+  .text('↩️ رجوع', 'home');
 function commandPreviewCategoriesKeyboard() {
   const kb = new InlineKeyboard();
   for (const group of commandPreviewGroups) kb.text(group.category, 'preview:group:' + group.id + ':0').row();
@@ -430,7 +436,7 @@ const animeAdminKeyboard = () => new InlineKeyboard()
 function animePicker(prefix) {
   const anime = getTelegramAnimeEntries();
   const kb = new InlineKeyboard();
-  anime.forEach(([name], i) => kb.text('🍥 ' + name, prefix + i).row());
+  anime.forEach(([name], i) => kb.text('🖥️ ' + name, prefix + i).row());
   kb.text('↩️ إدارة الأنمي', 'admin:anime');
   return { anime, keyboard: kb };
 }
@@ -441,7 +447,7 @@ const ownerDeny = async ctx => {
   await ctx.reply('⛔ هذه الوظيفة للمالك فقط.');
 };
 async function showHome(ctx) {
-  await ctx.reply('🍥 مرحبًا بك في مكتبة الأنمي!\nاختر الأنمي لمشاهدة الأقسام والحلقات:', { reply_markup: mainKeyboard(ownerOnly(ctx)) });
+  await ctx.reply('🖥️ مرحبًا بك في مكتبة الأنمي!\nاختر الأنمي لمشاهدة الأقسام والحلقات:', { reply_markup: mainKeyboard(ownerOnly(ctx)) });
 }
 async function showAdmin(ctx) {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
@@ -449,12 +455,12 @@ async function showAdmin(ctx) {
 }
 async function showLibrary(ctx) {
   const anime = getTelegramAnimeEntries();
-  if (!anime.length) return ctx.reply('🍥 مكتبة الأنمي فارغة حاليًا.');
+  if (!anime.length) return ctx.reply('🖥️ مكتبة الأنمي فارغة حاليًا.');
   const kb = new InlineKeyboard();
-  anime.forEach(([name], i) => kb.text('🍥 ' + name, 'lib:a:' + i).row());
+  anime.forEach(([name], i) => kb.text('🖥️ ' + name, 'lib:a:' + i).row());
   kb.text('↩️ الرئيسية', 'home').row();
   kb.url('🌐 موقع مكتبة الأنمي', 'https://son.fadehost.app/anime.html');
-  await ctx.reply('🍥 مكتبة الأنمي\nاختر الأنمي:', { reply_markup: kb });
+  await ctx.reply('🖥️ مكتبة الأنمي\nاختر الأنمي:', { reply_markup: kb });
 }
 async function showAnime(ctx, animeIndex) {
   const anime = getTelegramAnimeEntries()[animeIndex];
@@ -464,7 +470,7 @@ async function showAnime(ctx, animeIndex) {
   const kb = new InlineKeyboard();
   sections.forEach(([name], i) => kb.text('📁 ' + name, 'lib:s:' + animeIndex + ':' + i).row());
   kb.text('↩️ مكتبة الأنمي', 'library:home');
-  const caption = frameMessage('🍥 ' + anime[0] + '\nاختر القسم:');
+  const caption = frameMessage('🖥️ ' + anime[0] + '\nاختر القسم:');
   if (anime[1].image?.fileId) return ctx.replyWithPhoto(anime[1].image.fileId, { caption, reply_markup: kb });
   if (anime[1].image?.url) return ctx.replyWithPhoto(anime[1].image.url, { caption, reply_markup: kb });
   return ctx.reply(caption, { reply_markup: kb });
@@ -489,14 +495,14 @@ async function sendEpisode(ctx, animeIndex, sectionIndex, episodeIndex) {
   const data = section && normalizeSection(section[1]);
   const episode = data && data.episodes[episodeIndex];
   if (!episode) return ctx.reply('❌ الحلقة غير متاحة.');
-  const caption = frameMessage('🍥 ' + anime[0] + ' — ' + section[0] + '\n🎬 الحلقة ' + episode.number);
+  const caption = frameMessage('🖥️ ' + anime[0] + ' — ' + section[0] + '\n🎬 الحلقة ' + episode.number);
   const isUrl = value => /^https?:\/\//i.test(String(value || ''));
   const languages = episode.languages && typeof episode.languages === 'object'
     ? episode.languages
     : { original: { url: episode.url, qualities: episode.qualities || {} } };
   const keyboard = new InlineKeyboard();
   let links = 0;
-  for (const [key, label] of [['arabic','🇪🇬 العربية'],['original','🌍 الأصلية']]) {
+  for (const [key, label] of [['original','🌍 الأصلية'],['dubbed','🎙️ الدبلجة'],['english','🇬🇧 الإنجليزية'],['arabic','🇪🇬 العربية القديمة']]) {
     const version = languages[key];
     if (!version) continue;
     if (isUrl(version.url)) {
@@ -543,7 +549,7 @@ async function sendEpisodeToDestination(chatId, episode, caption) {
     : { original: { url: episode.url, qualities: episode.qualities || {} } };
   const keyboard = new InlineKeyboard();
   let links = 0;
-  for (const [key, label] of [['arabic','🇪🇬 العربية'],['original','🌍 الأصلية']]) {
+  for (const [key, label] of [['original','🌍 الأصلية'],['dubbed','🎙️ الدبلجة'],['english','🇬🇧 الإنجليزية'],['arabic','🇪🇬 العربية القديمة']]) {
     const version = languages[key];
     if (!version) continue;
     if (isUrl(version.url)) { keyboard.url(label, String(version.url)).row(); links++; }
@@ -564,7 +570,7 @@ async function publishEpisodesToChannels(ctx, anime, section, episodes) {
   const failures = [];
   for (const destination of destinations) {
     for (const episode of episodes) {
-      const caption = frameMessage('🍥 ' + anime + '\n📁 ' + section + '\n🎬 الحلقة ' + episode.number + '\n🌀 WABAM');
+      const caption = frameMessage('🖥️ ' + anime + '\n📁 ' + section + '\n🎬 الحلقة ' + episode.number + '\n🌀 WABAM');
       try {
         await sendEpisodeToDestination(destination.id, episode, caption);
         success++;
@@ -574,7 +580,7 @@ async function publishEpisodesToChannels(ctx, anime, section, episodes) {
     }
   }
   const total = destinations.length * episodes.length;
-  const report = ['📢 نتيجة نشر الحلقات', '🍥 ' + anime, '📁 ' + section, '🎬 الحلقات: ' + episodes.map(item => item.number).join('، '), '', '✅ تم الإرسال: ' + success + ' من ' + total + ' عملية نشر', '📡 عدد الوجهات: ' + destinations.length];
+  const report = ['📢 نتيجة نشر الحلقات', '🖥️ ' + anime, '📁 ' + section, '🎬 الحلقات: ' + episodes.map(item => item.number).join('، '), '', '✅ تم الإرسال: ' + success + ' من ' + total + ' عملية نشر', '📡 عدد الوجهات: ' + destinations.length];
   if (failures.length) report.push('', '⚠️ تعذر النشر في:', ...failures.slice(0, 25));
   return ctx.reply(report.join('\n'), { reply_markup: animeAdminKeyboard() });
 }
@@ -585,7 +591,7 @@ async function publishEpisodeToChannels(ctx, anime, section, episode) {
 function publishAnimePicker(prefix) {
   const items = getTelegramAnimeEntries();
   const kb = new InlineKeyboard();
-  items.forEach(([name], i) => kb.text('🍥 ' + name, prefix + i).row());
+  items.forEach(([name], i) => kb.text('🖥️ ' + name, prefix + i).row());
   kb.text('↩️ إدارة الأنمي', 'admin:anime');
   return { items, keyboard: kb };
 }
@@ -607,7 +613,7 @@ function renderPublishEpisodePicker(animeIndex, sectionIndex, selected = new Set
 
 async function showAnimeAdmin(ctx) {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
-  const sent = await ctx.reply('🍥 إدارة مكتبة الأنمي\nكل أنمي وقسم له صورة، ويمكن حفظ الحلقة كملف أو كرابط مباشر.', { reply_markup: animeAdminKeyboard() });
+  const sent = await ctx.reply('🖥️ إدارة مكتبة الأنمي\nكل أنمي وقسم له صورة، ويمكن حفظ الحلقة كملف أو كرابط مباشر.', { reply_markup: animeAdminKeyboard() });
 }
 async function handleAdminInput(ctx, value) {
   const state = pendingInput.get(ctx.from.id);
@@ -630,6 +636,16 @@ async function handleAdminInput(ctx, value) {
     }
     return ctx.reply('✅ تم حفظ اسم WABAM الجديد: ' + name + (telegramRenamed ? '\n✅ وتم تحديث اسم بوت تليجرام أيضًا.' : '\nℹ️ تم تحديث اسم WABAM في واتساب، وتعذر تحديث اسم تليجرام من الواجهة الحالية.'));
   }
+  if (state.step === 'anime-password') {
+    const password = value.replace(/\\s+/g, '');
+    if (!/^[A-Za-z0-9]{4,32}$/.test(password)) return ctx.reply('⚠️ كلمة السر يجب أن تكون من 4 إلى 32 حرفًا أو رقمًا إنجليزيًا.');
+    const settings = readTelegramSettings();
+    settings.animePassword = password;
+    writeTelegramSettings(settings);
+    pendingInput.delete(ctx.from.id);
+    return ctx.reply('✅ تم حفظ كلمة سر إضافة الأنمي. استخدمها مع الأمر .انمي ن في واتساب.', { reply_markup: adminKeyboard() });
+  }
+
   if (state.step === 'install-code' || state.step === 'info-code') {
     const code = value.replace(/\s+/g, '').toUpperCase();
     if (!/^[A-Z0-9]{4,16}$/.test(code)) {
@@ -818,7 +834,7 @@ async function handleAdminMedia(ctx) {
     writeLibrary(library);
     state.uploadedCount = Number(state.uploadedCount || 0) + 1;
     pendingInput.set(ctx.from.id, state);
-    return ctx.reply('✅ تم حفظ الحلقة ' + episodeNo + ' تلقائيًا.\n🍥 ' + state.animeName + '\n📁 ' + state.sectionName + '\n📦 إجمالي الدفعة: ' + state.uploadedCount + '\nأرسل الحلقة التالية أو /done لإنهاء الإضافة.');
+    return ctx.reply('✅ تم حفظ الحلقة ' + episodeNo + ' تلقائيًا.\n🖥️ ' + state.animeName + '\n📁 ' + state.sectionName + '\n📦 إجمالي الدفعة: ' + state.uploadedCount + '\nأرسل الحلقة التالية أو /done لإنهاء الإضافة.');
   }
 
 
@@ -883,7 +899,7 @@ bot.command('done', async ctx => {
   const state = pendingInput.get(ctx.from.id);
   if (state?.step !== 'episode-upload') return ctx.reply('لا توجد دفعة حلقات مفتوحة حاليًا.');
   pendingInput.delete(ctx.from.id);
-  await ctx.reply('✅ انتهت إضافة الحلقات.\n🍥 ' + state.animeName + '\n📁 ' + state.sectionName + '\n🎬 عدد الحلقات المحفوظة: ' + Number(state.uploadedCount || 0), { reply_markup: animeAdminKeyboard() });
+  await ctx.reply('✅ انتهت إضافة الحلقات.\n🖥️ ' + state.animeName + '\n📁 ' + state.sectionName + '\n🎬 عدد الحلقات المحفوظة: ' + Number(state.uploadedCount || 0), { reply_markup: animeAdminKeyboard() });
 });
 
 bot.callbackQuery('home', async ctx => { await ctx.answerCallbackQuery(); await showHome(ctx); });
@@ -894,18 +910,12 @@ bot.callbackQuery('emoji:dice', async ctx => {
 });
 bot.callbackQuery('games:home', async ctx => {
   await ctx.answerCallbackQuery();
-  const keyboard = new InlineKeyboard();
-  if (config.gamesAppUrl && config.gamesAppUrl.startsWith('https://')) {
-    keyboard.webApp('🎮 فتح مكتبة الألعاب', config.gamesAppUrl.replace(/\/+$/, '')).row();
-  }
-  keyboard
+  const keyboard = new InlineKeyboard()
     .text('♟️ الشطرنج', 'games:chess').text('⭕ إكس أو', 'games:xo').row()
-    .text('🕵️ الجاسوس', 'games:spy').text('🧩 خمن شخصية', 'games:guess').row()
+    .text('🕵️ الجاسوس', 'games:spy').text('🧩 جمن', 'games:guess').row()
     .text('🎲 لودو', 'games:ludo').text('⚔️ المبارزة', 'games:duel').row()
-    .text('↩️ الرئيسية', 'home');
-  await ctx.reply('🎮 ألعاب WABAM\nاختر اللعبة لفتحها داخل Telegram. ويمكن تنزيل نفس ملفات الألعاب من أوامر WhatsApp دون إرسال روابط.', {
-    reply_markup: keyboard
-  });
+    .text('↩️ رجوع', 'home');
+  await ctx.reply('🎮 ألعاب SON Bot\nاختر اللعبة لتبدأ داخل Telegram:', { reply_markup: keyboard });
 });
 bot.callbackQuery(/^games:(xo|guess|spy|ludo|duel|chess)$/, async ctx => {
   await ctx.answerCallbackQuery();
@@ -978,7 +988,7 @@ bot.callbackQuery('publish:anime', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
   const picker = publishAnimePicker('publish:anime:');
-  if (!picker.items.length) return ctx.reply('🍥 المكتبة فارغة. أضف أنمي أولًا.');
+  if (!picker.items.length) return ctx.reply('🖥️ المكتبة فارغة. أضف أنمي أولًا.');
   await ctx.reply('📢 اختر الأنمي الذي تريد نشر حلقة منه:', { reply_markup: picker.keyboard });
 });
 bot.callbackQuery(/^publish:anime:(\d+)$/, async ctx => {
@@ -1132,6 +1142,18 @@ bot.callbackQuery('sub:verify', async ctx => {
   if (result.ok) return showHome(ctx);
   return showSubscriptionGate(ctx, result);
 });
+bot.callbackQuery('admin:anime-password', async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  pendingInput.set(ctx.from.id, { step: 'anime-password' });
+  await ctx.reply('🖥️ اكتب كلمة سر .انمي ن بنفسك. من 4 إلى 32 حرفًا أو رقمًا إنجليزيًا. هذه الكلمة تسمح بإضافة بيانات الأنمي من واتساب. أرسل /cancel للإلغاء.');
+});
+bot.callbackQuery('wa:clear-logs', async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  clearLogs();
+  await ctx.answerCallbackQuery({ text: 'تم مسح السجلات.' });
+  await ctx.reply('🧹 تم مسح سجلات التشغيل لجميع أرقام واتساب.', { reply_markup: adminKeyboard() });
+});
 bot.callbackQuery('admin:install-codes', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
@@ -1185,7 +1207,7 @@ bot.callbackQuery(/^anime:section:image:anime:(\d+)$/, async ctx => {
   const anime = entries(readLibrary())[Number(ctx.match[1])];
   if (!anime) return ctx.reply('❌ الأنمي غير موجود.');
   const kb = new InlineKeyboard()
-    .text('🍥 إضافة أو تغيير صورة الأنمي نفسه', 'anime:section:image:cover:' + ctx.match[1]).row();
+    .text('🖥️ إضافة أو تغيير صورة الأنمي نفسه', 'anime:section:image:cover:' + ctx.match[1]).row();
   const sections = entries(anime[1].sections);
   sections.forEach(([name], i) => kb.text('📁 صورة قسم: ' + name, 'anime:section:image:pick:' + ctx.match[1] + ':' + i).row());
   kb.text('↩️ إدارة الأنمي', 'admin:anime');
@@ -1197,7 +1219,7 @@ bot.callbackQuery(/^anime:section:image:cover:(\d+)$/, async ctx => {
   const anime = entries(readLibrary())[Number(ctx.match[1])];
   if (!anime) return ctx.reply('❌ الأنمي غير موجود.');
   pendingInput.set(ctx.from.id, { step: 'anime-image-only', animeName: anime[0] });
-  await ctx.reply('🍥 أرسل صورة الأنمي نفسه: ' + anime[0] + '\nلن تحتاج إلى اختيار قسم، ولن تتأثر الأقسام أو الحلقات.');
+  await ctx.reply('🖥️ أرسل صورة الأنمي نفسه: ' + anime[0] + '\nلن تحتاج إلى اختيار قسم، ولن تتأثر الأقسام أو الحلقات.');
 });
 bot.callbackQuery(/^anime:section:image:pick:(\d+):(\d+)$/, async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);

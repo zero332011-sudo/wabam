@@ -20,7 +20,7 @@ function normalizePhoneNumber(value) {
 }
 
 export const config = {
-  name: process.env.BOT_NAME || '𝕬𝖓𝖎𝖒𝖊',
+  name: process.env.BOT_NAME || 'SON Bot',
   developerId: String(process.env.DEVELOPER_ID || '69033026138303').replace(/\D/g, ''),
   developerNumber: normalizePhoneNumber(process.env.DEVELOPER_NUMBER || '01032219184'),
   contactNumber: process.env.CONTACT_NUMBER || '01032219184',

@@ -7,7 +7,7 @@ import path from 'node:path';
 import { createHash } from 'node:crypto';
 import { cacheIncomingMedia } from '../system/media.js';
 import { sendProfile } from '../system/profile.js';
-import { canUseDeveloperTools } from '../utils/groupAdmin.js';
+import { canUseDeveloperTools, isGroupAdmin as checkGroupAdmin } from '../utils/groupAdmin.js';
 
 const MAX_RANK_MESSAGE_LENGTH = 3500;
 const MAX_RANK_MESSAGE_MENTIONS = 80;
@@ -117,25 +117,10 @@ async function persistProfileImage(sender, sourcePath, user, db) {
   return image;
 }
 
-async function isActualGroupAdmin(sock, groupJid, sender) {
-  if (!String(groupJid || '').endsWith('@g.us') || typeof sock.groupMetadata !== 'function') return false;
-  try {
-    const metadata = await sock.groupMetadata(groupJid);
-    const normalize = value => {
-      const raw = String(value || '');
-      if (!raw.includes('@')) return '';
-      const [local, domain] = raw.split('@');
-      return local.split(':')[0] + '@' + domain;
-    };
-    const senderId = normalize(sender);
-    for (const participant of metadata?.participants || []) {
-      const ids = [participant.id, participant.lid, participant.phoneNumber]
-        .filter(Boolean).map(value => String(value).includes('@') ? String(value) : String(value) + '@s.whatsapp.net');
-      if (!ids.map(normalize).includes(senderId)) continue;
-      if (participant.admin === 'admin' || participant.admin === 'superadmin' || participant.isAdmin === true) return true;
-    }
-  } catch {}
-  return false;
+async function isActualGroupAdmin(sock, groupJid, sender, message) {
+  const key = message?.key || {};
+  const aliases = [key.participant, key.participantAlt, key.participantPn, key.senderPn, key.senderLid, key.remoteJidAlt];
+  return checkGroupAdmin(sock, groupJid, sender, aliases);
 }
 
 const RECEPTION_LETTERS = ['أ','ب','ت','ث','ج','ح','خ','د','ذ','ر','ز','س','ش','ص','ض','ط','ظ','ع','غ','ف','ق','ك','ل','م','ن','ه','و','ي'];
@@ -392,7 +377,7 @@ export async function rankCommand(sock, m, text) {
   if (cmd === '.لقبه' || cmd === '.ترقيه' || trimmed.startsWith('.ترقيه-')) {
     const titleCommand = cmd === '.لقبه';
     const developer = isDeveloper(sender);
-    const actualGroupAdmin = await isActualGroupAdmin(sock, jid, sender);
+    const actualGroupAdmin = await isActualGroupAdmin(sock, jid, sender, m);
     if (!(developer || actualGroupAdmin || hasRankPermission(sender))) {
       await sock.sendMessage(jid, { text: '⛔ صلاحية الترقية للرتب العليا والمطورين فقط.' });
       return true;

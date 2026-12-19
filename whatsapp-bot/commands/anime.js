@@ -10,6 +10,17 @@ const sharedDataRoot = process.env.WABAM_DATA_DIR || process.env.DATA_DIR || pat
 const libraryFile = path.resolve(process.env.ANIME_LIBRARY_FILE || path.join(sharedDataRoot, 'shared', 'anime-library.json'));
 const animeUploadDir = path.resolve(path.dirname(path.dirname(libraryFile)), 'anime-uploads');
 const selections = new Map();
+const animePublisherSessions = new Map();
+const telegramSettingsFile = path.resolve(sharedDataRoot, 'shared', 'telegram-settings.json');
+function readAnimePublisherPassword() {
+  try { const settings = JSON.parse(fs.readFileSync(telegramSettingsFile, 'utf8')); return String(settings.animePassword || ''); }
+  catch { return ''; }
+}
+function hasAnimePublisherSession(sender) {
+  const expiresAt = animePublisherSessions.get(String(sender)) || 0;
+  if (expiresAt <= Date.now()) { animePublisherSessions.delete(String(sender)); return false; }
+  return true;
+}
 const parsePair = value => String(value || '').split('|').map(x => x.trim());
 const readSharedLibrary = () => {
   try {
@@ -73,11 +84,11 @@ async function sendLibraryCover(sock, jid, media, caption) {
 
 
 async function sendEpisode(sock, jid, anime, section, episode) {
-  const caption = '🍥 الأنمي: ' + anime + '\n📁 القسم: ' + section + '\n🎬 الحلقة: ' + episode.number;
+  const caption = '🖥️ الأنمي: ' + anime + '\n📁 القسم: ' + section + '\n🎬 الحلقة: ' + episode.number + (episode.title ? ' — ' + episode.title : '');
   const languages = episode.languages || { original: { url: episode.url, qualities: episode.qualities || {} } };
   const lines = [caption];
   const base = process.env.GAMES_APP_URL || 'https://son.fadehost.app';
-  for (const [key, label] of [['arabic', '🇪🇬 النسخة العربية'], ['original', '🌍 النسخة الأصلية']]) {
+  for (const [key, label] of [['original', '🌍 النسخة الأصلية'], ['dubbed', '🎙️ الدبلجة'], ['english', '🇬🇧 النسخة الإنجليزية'], ['arabic', '🇪🇬 النسخة العربية القديمة']]) {
     const version = languages[key];
     if (!version) continue;
     const links = [];
@@ -102,23 +113,29 @@ async function sendEpisode(sock, jid, anime, section, episode) {
 export async function animeCommand(sock, m, text) {
   const jid = m.key.remoteJid, sender = m.key.participant || jid;
   const parts = text.trim().split(/\s+/), cmd = parts[0], db = getDB();
+  if (cmd === '.انمي' && parts[1] === 'ن') {
+    if (jid.endsWith('@g.us')) { await sock.sendMessage(jid, { text: '🔐 أرسل .انمي ن في الخاص حتى لا تظهر كلمة السر داخل المجموعة.' }, { quoted: m }); return true; }
+    selections.set(jid + ':' + sender, { step: 'anime-publisher-password' });
+    await sock.sendMessage(jid, { text: '🔐 اكتب كلمة سر نشر الأنمي التي أنشأتها من لوحة تليجرام. أرسل إلغاء لإلغاء العملية.' }, { quoted: m });
+    return true;
+  }
   if (cmd === '.انمي') {
     const names = Object.keys(getTargetLibrary());
     if (!names.length) {
-      await sock.sendMessage(jid, { text: '🍥 مكتبة الأنمي فارغة حاليًا. يمكن للمطور إضافة الأنميات من لوحة إدارة التليجرام.' });
+      await sock.sendMessage(jid, { text: '🖥️ مكتبة الأنمي فارغة حاليًا. يمكن للمطور إضافة الأنميات من لوحة إدارة التليجرام.' });
       return true;
     }
     selections.set(jid + ':' + sender, { step: 'anime', animeNames: names });
     await sock.sendMessage(jid, {
       text: [
         '🌌═══════════════════════',
-        '                       ✨ SON Malek ✨',
-        '         🍥 مكتبة الأنمي',
+        '                       🌀 SON Bot',
+        '         🖥️ مكتبة الأنمي',
         '🌐 موقع المكتبة: https://son.fadehost.app/anime.html',
         ' ═══════════════════════',
         '',
-        '🍥 ── الأنميات المتاحة ──',
-        ...names.map((name, i) => `┊ ${i + 1}. 🍥 ${name}`),
+        '🖥️ ── الأنميات المتاحة ──',
+        ...names.map((name, i) => `┊ ${i + 1}. 🖥️ ${name}`),
         '',
         '🔢 أرسل رقم الأنمي الذي تريده.',
         '',
@@ -138,8 +155,8 @@ export async function animeCommand(sock, m, text) {
     if (cmd === '.حلقات') {
       const list = episodes.map(e => typeof e === 'string' ? path.basename(e) : '🎬 الحلقة ' + e.number).join('\n');
       const caption = list
-        ? ['🌌═══════════════════════', '                       ✨ SON Malek ✨', '          📺 قائمة الحلقات', ' ═══════════════════════', '', '🍥 ── ' + anime + ' ──', '📁 القسم: ' + section, ...list.split('\n').map(line => '┊ ' + line), '', '🔢 اختر الحلقة بالأمر: .حلقه ' + anime + '|' + section + '|رقم الحلقة', '', ' ═══════════════════════'].join('\n')
-        : '🌌═══════════════════════\n                       ✨ SON Malek ✨\n          📺 قائمة الحلقات\n ═══════════════════════\n\nلا توجد حلقات مضافة لهذا القسم.\n\n ═══════════════════════';
+        ? ['🌌═══════════════════════', '                       ✨ SON Bot ✨', '          📺 قائمة الحلقات', ' ═══════════════════════', '', '🖥️ ── ' + anime + ' ──', '📁 القسم: ' + section, ...list.split('\n').map(line => '┊ ' + line), '', '🔢 اختر الحلقة بالأمر: .حلقه ' + anime + '|' + section + '|رقم الحلقة', '', ' ═══════════════════════'].join('\n')
+        : '🌌═══════════════════════\n                       ✨ SON Bot ✨\n          📺 قائمة الحلقات\n ═══════════════════════\n\nلا توجد حلقات مضافة لهذا القسم.\n\n ═══════════════════════';
       await sock.sendMessage(jid, { text: caption });
       return true;
     }
@@ -153,13 +170,13 @@ export async function animeCommand(sock, m, text) {
     return true;
   }
   if (!['.اضافه', '.حذف'].includes(cmd)) return false;
-  if (!(await canUseDeveloperTools(sock, m, sender))) {
-    await sock.sendMessage(jid, { text: '⛔ إدارة مكتبة الأنمي للمطورين فقط.' });
+  if (!(await canUseDeveloperTools(sock, m, sender)) && !hasAnimePublisherSession(sender)) {
+    await sock.sendMessage(jid, { text: '⛔ إدارة مكتبة الأنمي للمطور أو لمن أدخل كلمة سر النشر.' });
     return true;
   }
   if (parts[1] === 'انمي' && cmd === '.اضافه') {
     const name = parts.slice(2).join(' ').trim();
-    if (!name) { await sock.sendMessage(jid, { text: '🍥 اكتب اسم الأنمي.' }); return true; }
+    if (!name) { await sock.sendMessage(jid, { text: '🖥️ اكتب اسم الأنمي.' }); return true; }
     try {
       const result = addSharedAnime(readSharedLibrary(), name);
       if (!result.ok) { await sock.sendMessage(jid, { text: '⚠️ ' + result.error }); return true; }
@@ -187,7 +204,7 @@ export async function animeCommand(sock, m, text) {
     return true;
   }
   if (parts[1] === 'حلقه' && cmd === '.اضافه') {
-    const [anime, section, requestedNo, episodeUrl] = parsePair(parts.slice(2).join(' '));
+    const [anime, section, requestedNo, episodeUrl, episodeTitle, thumbnailUrl] = parsePair(parts.slice(2).join(' '));
     const media = m.message?.videoMessage || m.message?.documentMessage;
     const filename = String(media?.fileName || media?.title || '');
     const detected = filename.match(/(?:episode|ep|حلقة|الحلقه|e)?\s*0*(\d{1,4})(?!.*\d)/i)?.[1];
@@ -223,7 +240,7 @@ export async function animeCommand(sock, m, text) {
         if (!['https:', 'http:'].includes(publicBase.protocol)) throw new Error('رابط الموقع العام غير صالح.');
         url = new URL('/uploads/anime/' + filename, publicBase).href;
       }
-      const result = addSharedAnimeEpisode(readSharedLibrary(), anime, section, episodeNo, url);
+      const result = addSharedAnimeEpisode(readSharedLibrary(), anime, section, episodeNo, url, { title: episodeTitle, thumbnailUrl });
       if (!result.ok) { await sock.sendMessage(jid, { text: '⚠️ ' + result.error }); return true; }
       writeSharedLibrary(result.library);
       uploadedFile = null;
@@ -258,6 +275,24 @@ export async function animeMessage(sock, m, text) {
   const jid = m.key.remoteJid, sender = m.key.participant || jid, key = jid + ':' + sender;
   const state = selections.get(key);
   if (!state || !text || text.startsWith('.')) return false;
+  if (state.step === 'anime-publisher-password') {
+    const supplied = String(text).trim();
+    if (supplied === 'إلغاء' || supplied.toLowerCase() === 'cancel') {
+      selections.delete(key);
+      await sock.sendMessage(jid, { text: 'تم إلغاء نشر الأنمي.' });
+      return true;
+    }
+    const expected = readAnimePublisherPassword();
+    if (!expected || supplied !== expected) {
+      selections.delete(key);
+      await sock.sendMessage(jid, { text: '❌ كلمة السر غير صحيحة أو لم يتم إعدادها من لوحة تليجرام.' });
+      return true;
+    }
+    selections.delete(key);
+    animePublisherSessions.set(String(sender), Date.now() + 30 * 60 * 1000);
+    await sock.sendMessage(jid, { text: '✅ تم التحقق من كلمة السر. صلاحية النشر لمدة 30 دقيقة.\n\nإضافة أنمي: .اضافه انمي اسم الأنمي\nإضافة قسم: .اضافه قسم اسم الأنمي|اسم القسم\nإضافة حلقة: .اضافه حلقه اسم الأنمي|اسم القسم|رقم الحلقة|الرابط|عنوان اختياري|رابط صورة اختياري\nيمكن إرفاق فيديو بدل الرابط، واترك خانة الرابط فارغة عند الإرفاق.' });
+    return true;
+  }
   if (['الغاء', 'إلغاء', 'cancel'].includes(text.trim().toLowerCase())) {
     selections.delete(key);
     await sock.sendMessage(jid, { text: '↩️ تم إلغاء اختيار الأنمي.' });
@@ -273,8 +308,8 @@ export async function animeMessage(sock, m, text) {
     selections.set(key, { step: 'section', anime: name, sections });
     const caption = [
       '🌌═══════════════════════',
-      '                       ✨ SON Malek ✨',
-      `         🍥 ${name}`,
+      '                       ✨ SON Bot ✨',
+      `         🖥️ ${name}`,
       ' ═══════════════════════',
       '',
       '📁 ── الأقسام المتاحة ──',
@@ -297,7 +332,7 @@ export async function animeMessage(sock, m, text) {
     selections.set(key, { step: 'episode', anime: state.anime, section: selected[0], episodes });
     const caption = [
       '🌌═══════════════════════',
-      '                       ✨ SON Malek ✨',
+      '                       ✨ SON Bot ✨',
       `         📺 ${state.anime}`,
       `         📁 ${selected[0]}`,
       ' ═══════════════════════',

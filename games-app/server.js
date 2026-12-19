@@ -103,7 +103,13 @@ function readPublicDeveloperContact() {
   } catch {}
   const number = normalizePublicContactNumber(saved.number) ||
     normalizePublicContactNumber(process.env.CONTACT_NUMBER) || normalizePublicContactNumber(process.env.DEVELOPER_NUMBER);
-  return { number, available: Boolean(number), displayNumber: number ? '+' + number : '' };
+  let telegramUrl = '';
+  const rawTelegramUrl = String(process.env.TELEGRAM_BOT_URL || '').trim();
+  try {
+    const parsed = new URL(rawTelegramUrl);
+    if (parsed.protocol === 'https:' && parsed.hostname === 't.me' && /^\/[A-Za-z0-9_]{5,32}\/?$/.test(parsed.pathname)) telegramUrl = parsed.href;
+  } catch {}
+  return { number, available: Boolean(number), displayNumber: number ? '+' + number : '', telegramUrl };
 }
 function normalizeAnimeNodes(value) {
   const nodes = Array.isArray(value) ? value : value && typeof value === 'object'
@@ -474,7 +480,7 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/api/anime/upload' && req.method === 'POST') {
     const current = currentSession(req);
-    if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'رفع ملفات الأنمي متاح لحساب المطور فقط.' });
+    if (!current || !['developer', 'publisher'].includes(current.session.user?.role)) return sendJson(res, 403, { ok: false, error: 'رفع ملفات الأنمي متاح لحساب المطور أو الناشر.' });
     const kind = url.searchParams.get('kind') === 'image' ? 'image' : url.searchParams.get('kind') === 'video' ? 'video' : '';
     if (!kind) return sendJson(res, 400, { ok: false, error: 'حدد نوع الملف.' });
     try {
@@ -505,7 +511,7 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readBody(req, 20_000);
       const current = currentSession(req);
-      if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'يجب تسجيل الدخول بحساب المطور أولًا.' });
+      if (!current || !['developer', 'publisher'].includes(current.session.user?.role)) return sendJson(res, 403, { ok: false, error: 'يجب تسجيل الدخول بحساب المطور أو الناشر أولًا.' });
       const libraryFile = path.join(dataRoot, 'shared', 'anime-library.json');
       let library = {};
       try { library = JSON.parse(fs.readFileSync(libraryFile, 'utf8')); } catch {}
@@ -573,7 +579,7 @@ const server = http.createServer(async (req, res) => {
         const incomingLanguages = body.episode?.languages;
         const languages = {};
         if (incomingLanguages && typeof incomingLanguages === 'object') {
-          for (const key of ['arabic','original']) {
+          for (const key of ['arabic','original','dubbed','english']) {
             const source = incomingLanguages[key] || {};
             const urlValue = String(source.url || '').trim();
             const url = validMediaUrl(urlValue);
@@ -605,7 +611,8 @@ const server = http.createServer(async (req, res) => {
         const thumbnailInput = String(body.episode?.thumbnailUrl || '').trim();
         const thumbnailUrl = validMediaUrl(thumbnailInput);
         if (thumbnailInput && !thumbnailUrl) return sendJson(res, 400, { ok: false, error: 'رابط صورة الحلقة غير صالح.' });
-        const episode = { number, thumbnailUrl, languages, addedAt: new Date().toISOString() };
+        const title = String(body.episode?.title || '').trim().slice(0, 160);
+        const episode = { number, title, thumbnailUrl, languages, addedAt: new Date().toISOString() };
         const existing = episodeTarget.episodes.findIndex(item => String(item.number) === number);
         if (existing >= 0) episodeTarget.episodes[existing] = episode; else episodeTarget.episodes.push(episode);
         episodeTarget.episodes.sort((a,b) => Number(a.number) - Number(b.number));
@@ -682,6 +689,23 @@ const server = http.createServer(async (req, res) => {
       const valid = supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
       if (!valid) return sendJson(res, 401, { ok: false, error: 'رقم المطور غير صحيح.' });
       const user = { name: 'SON Developer', role: 'developer' }; createSession(res, user);
+      return sendJson(res, 200, { ok: true, user });
+    } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر تنفيذ الطلب.' }); }
+  }
+
+  if (url.pathname === '/api/auth/publisher' && req.method === 'POST') {
+    try {
+      const body = await readBody(req, 256_000);
+      const password = typeof body.password === 'string' ? body.password : '';
+      const configuredPassword = String(process.env.PUBLISHER_LOGIN_PASSWORD || '').trim();
+      const ip = clientAddress(req);
+      if (!configuredPassword) return sendJson(res, 503, { ok: false, error: 'حساب الناشر غير مُعدّ. أضف PUBLISHER_LOGIN_PASSWORD في إعدادات الاستضافة.' });
+      if (authRateLimited(ip + ':publisher')) return sendJson(res, 429, { ok: false, error: 'محاولات كثيرة. انتظر 15 دقيقة ثم حاول مجددًا.' });
+      const supplied = Buffer.from(password, 'utf8');
+      const expected = Buffer.from(configuredPassword, 'utf8');
+      const valid = supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
+      if (!valid) return sendJson(res, 401, { ok: false, error: 'كلمة سر الناشر غير صحيحة.' });
+      const user = { name: 'SON Publisher', role: 'publisher' }; createSession(res, user);
       return sendJson(res, 200, { ok: true, user });
     } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر تنفيذ الطلب.' }); }
   }
