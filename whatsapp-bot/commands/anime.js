@@ -73,11 +73,11 @@ async function sendLibraryCover(sock, jid, media, caption) {
 
 
 async function sendEpisode(sock, jid, anime, section, episode) {
-  const caption = '🖥️ الأنمي: ' + anime + '\n📁 القسم: ' + section + '\n🎬 الحلقة: ' + episode.number;
+  const caption = '🖥️ الأنمي: ' + anime + '\n📁 القسم: ' + section + '\n🎬 الحلقة: ' + episode.number + (episode.title ? ' — ' + episode.title : '');
   const languages = episode.languages || { original: { url: episode.url, qualities: episode.qualities || {} } };
   const lines = [caption];
   const base = process.env.GAMES_APP_URL || 'https://son.fadehost.app';
-  for (const [key, label] of [['arabic', '🇪🇬 النسخة العربية'], ['original', '🌍 النسخة الأصلية']]) {
+  for (const [key, label] of [['original', '🌍 النسخة الأصلية'], ['dubbed', '🎙️ الدبلجة'], ['english', '🇬🇧 النسخة الإنجليزية'], ['arabic', '🇪🇬 النسخة العربية القديمة']]) {
     const version = languages[key];
     if (!version) continue;
     const links = [];
