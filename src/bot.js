@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { config } from './config.js';
-import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppInstances, setPrimaryWhatsApp, setPairingNotifier, resendPairingCode, startWhatsApp, normalizeInternationalNumber, sendTelegramChessFile, stopWhatsApp, restartWhatsApp, unlinkWhatsApp, resetAllWhatsAppSessions } from './process-manager.js';
+import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppInstances, setPrimaryWhatsApp, setPairingNotifier, resendPairingCode, startWhatsApp, normalizeInternationalNumber, sendTelegramChessFile, stopWhatsApp, restartWhatsApp, unlinkWhatsApp, resetAllWhatsAppSessions, clearLogs } from './process-manager.js';
 import { commandPreviewGroups, hiddenOtherPreview } from '../games-app/command-previews.js';
 import { getTelegramAnimeEntries as mapTelegramAnimeEntries } from './anime-library.js';
 import { formatTelegramMessage, readBotMessageTheme } from './bot-message-theme.js';
@@ -76,9 +76,10 @@ function readTelegramSettings() {
     return {
       verificationEnabled: Boolean(value?.verificationEnabled),
       requiredLinks: Array.isArray(value?.requiredLinks) ? value.requiredLinks.filter(item => item && typeof item.url === 'string' && typeof item.title === 'string') : [],
-      publishChannels: Array.isArray(value?.publishChannels) ? value.publishChannels.filter(item => item && item.id && ['channel', 'group', 'supergroup'].includes(item.type)) : []
+      publishChannels: Array.isArray(value?.publishChannels) ? value.publishChannels.filter(item => item && item.id && ['channel', 'group', 'supergroup'].includes(item.type)) : [],
+      animePassword: typeof value?.animePassword === 'string' ? value.animePassword : ''
     };
-  } catch { return { verificationEnabled: false, requiredLinks: [], publishChannels: [] }; }
+  } catch { return { verificationEnabled: false, requiredLinks: [], publishChannels: [], animePassword: '' }; }
 }
 function writeTelegramSettings(value) {
   fs.mkdirSync(path.dirname(telegramSettingsFile), { recursive: true });
@@ -635,6 +636,16 @@ async function handleAdminInput(ctx, value) {
     }
     return ctx.reply('✅ تم حفظ اسم WABAM الجديد: ' + name + (telegramRenamed ? '\n✅ وتم تحديث اسم بوت تليجرام أيضًا.' : '\nℹ️ تم تحديث اسم WABAM في واتساب، وتعذر تحديث اسم تليجرام من الواجهة الحالية.'));
   }
+  if (state.step === 'anime-password') {
+    const password = value.replace(/\\s+/g, '');
+    if (!/^[A-Za-z0-9]{4,32}$/.test(password)) return ctx.reply('⚠️ كلمة السر يجب أن تكون من 4 إلى 32 حرفًا أو رقمًا إنجليزيًا.');
+    const settings = readTelegramSettings();
+    settings.animePassword = password;
+    writeTelegramSettings(settings);
+    pendingInput.delete(ctx.from.id);
+    return ctx.reply('✅ تم حفظ كلمة سر إضافة الأنمي. استخدمها مع الأمر .انمي ن في واتساب.', { reply_markup: adminKeyboard() });
+  }
+
   if (state.step === 'install-code' || state.step === 'info-code') {
     const code = value.replace(/\s+/g, '').toUpperCase();
     if (!/^[A-Z0-9]{4,16}$/.test(code)) {
@@ -1130,6 +1141,18 @@ bot.callbackQuery('sub:verify', async ctx => {
   await ctx.answerCallbackQuery({ text: result.ok ? '✅ تم التحقق من اشتراكك.' : '❌ لم يكتمل الاشتراك بعد.' });
   if (result.ok) return showHome(ctx);
   return showSubscriptionGate(ctx, result);
+});
+bot.callbackQuery('admin:anime-password', async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  pendingInput.set(ctx.from.id, { step: 'anime-password' });
+  await ctx.reply('🖥️ اكتب كلمة سر .انمي ن بنفسك. من 4 إلى 32 حرفًا أو رقمًا إنجليزيًا. هذه الكلمة تسمح بإضافة بيانات الأنمي من واتساب. أرسل /cancel للإلغاء.');
+});
+bot.callbackQuery('wa:clear-logs', async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  clearLogs();
+  await ctx.answerCallbackQuery({ text: 'تم مسح السجلات.' });
+  await ctx.reply('🧹 تم مسح سجلات التشغيل لجميع أرقام واتساب.', { reply_markup: adminKeyboard() });
 });
 bot.callbackQuery('admin:install-codes', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
