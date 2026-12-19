@@ -53,7 +53,7 @@ const mainMenu = botName => menuFrame('القائمة الرئيسية', 'أوا
     '🌍 .توقيت', '🕒 .وقتي', '🛒 .متجر', '.ممتلكاتي', '👤 .معلومات'
   ] },
   { icon: '📖', title: 'القرآن الكريم', lines: ['📖 .قرآن — اختر الصوت أو النص'] },
-  { icon: '🖥️', title: 'الأنمي', lines: ['🖥️ .انمي', '🌐 https://son.fadehost.app/anime.html', '🖥️ .سؤال', '✍️ .اجابة'] },
+  { icon: '🖥️', title: 'SON Anime', lines: ['🖥️ .انمي', '🌐 https://son.fadehost.app/anime.html', '🖥️ .سؤال', '✍️ .اجابة'] },
   { icon: '💍', title: 'الترفيه والتواصل', lines: ['💍 .زواج', '💔 .طلاق'] },
   { icon: '📈', title: 'التفاعل والإنجازات', lines: [
     '⭐ .نقاطي', '🏆 .متصدرين', '🎖️ .انجازاتي', '👑 .رتب', '⬆️ .ترقيه', '🎁 .مكافأة'
@@ -65,7 +65,7 @@ const mainMenu = botName => menuFrame('القائمة الرئيسية', 'أوا
   { icon: '📜', title: 'قوانين المجموعة', lines: ['📜 .القوانين'] }
 ], botName);
 
-const gamesMenu = botName => menuFrame('الألعاب', 'ألعاب واتساب — اكتب الأمر لبدء اللعب', [
+const gamesMenu = botName => menuFrame('Son Game', 'ألعاب واتساب — اكتب الأمر لبدء اللعب', [
   { icon: '🎮', title: 'الألعاب المتاحة', lines: [
     '♟️ .شطرنج', '🎲 .لودو', '🧩 .جمن', '🕵️ .الجاسوس', '⭕ .اكس اوه'
   ] }
