@@ -65,7 +65,7 @@ async function sendButtons(sock, jid, item) {
     await send(sock, jid, {
       title: 'تأكيد الشراء',
       text: 'هل تريد شراء ' + item.name + ' مقابل ' + currency(item.price) + '؟',
-      footer: '🌀 WABAM',
+      footer: '🌀 SON Bot',
       buttons: [
         { id: 'store:yes:' + item.id, displayText: 'تأكيد الشراء' },
         { id: 'store:no', displayText: 'إلغاء' }
@@ -105,7 +105,7 @@ export async function storeCommand(sock, message, text) {
   const items = catalog(db);
 
   if (command === '.متجر' || command === '.المتجر') {
-    const lines = ['🛒 متجر WABAM', 'أرسل رقم السلعة لعرض التفاصيل وتأكيد الشراء، أو استخدم .شراء رقم السلعة:', ''];
+    const lines = ['🛒 متجر SON Bot', 'أرسل رقم السلعة لعرض التفاصيل وتأكيد الشراء، أو استخدم .شراء رقم السلعة:', ''];
     for (const [index, item] of items.entries()) {
       lines.push((index + 1) + '. ' + item.emoji + ' ' + item.name + ' — ' + currency(item.price));
     }
