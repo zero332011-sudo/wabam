@@ -13,14 +13,14 @@ async function isBotAdmin(sock,jid) {
 export async function moderationCommand(sock,m,text) {
  const jid=m.key.remoteJid,sender=m.key.participant||jid,normalized=text.trim().replace(/\s+/g,' ');
  let cmd=normalized.split(' ')[0];
- if(normalized.startsWith('.كتم-')) cmd='.كتم';
- else if(normalized.startsWith('.فك_كتم-')||normalized.startsWith('.فك-كتم-')||normalized.startsWith('.فك كتم')) cmd='.فك كتم';
- else if(normalized.startsWith('.طرد-')) cmd='.طرد';
- else if(normalized.startsWith('.تنزيل_مشرف')) cmd='.تنزيل_مشرف';
- else if(/^\.(كتم|كتمل) الجروب(?:\s|$)/.test(normalized)) cmd='.كتم الجروب';
+ if(normalized.startsWith('.فك كتم') || normalized.startsWith('.فك_كتم-') || normalized.startsWith('.فك-كتم-')) cmd='.فك كتم';
+ else if(normalized.startsWith('.تنزيل مشرف') || normalized.startsWith('.تنزيل_مشرف')) cmd='.تنزيل مشرف';
+ else if(normalized.startsWith('.كتم الجروب') || normalized.startsWith('.كتمل الجروب')) cmd='.كتم الجروب';
  else if(normalized.startsWith('.فك الجروب')) cmd='.فك الجروب';
+ else if(normalized.startsWith('.كتم-') || normalized.startsWith('.كتم ')) cmd='.كتم';
+ else if(normalized.startsWith('.طرد-') || normalized.startsWith('.طرد ')) cmd='.طرد';
  if(normalized.startsWith('.منشن')) cmd='.منشن';
- if(!['.كتم','.فك','.فك_كتم','.فك كتم','.كتم الجروب','.فك الجروب','.طرد','.تنزيل_مشرف','.منشن'].includes(cmd)) return false;
+ if(!['.كتم','.فك كتم','.كتم الجروب','.فك الجروب','.طرد','.تنزيل مشرف','.منشن'].includes(cmd)) return false;
  if(!jid.endsWith('@g.us')) { await sock.sendMessage(jid,{text:'🛡️ هذا الأمر متاح داخل المجموعات فقط.'}); return true; }
  if(!await canManage(sock,jid,sender)) { await sock.sendMessage(jid,{text:'⛔ الأمر لمشرفي المجموعة أو المطور المعتمد فقط.'}); return true; }
  if(cmd==='.منشن') {
@@ -54,7 +54,7 @@ export async function moderationCommand(sock,m,text) {
  }
  const target=getTargetJid(m);
  if(!target){await sock.sendMessage(jid,{text:'👤 اعمل منشن للمشرف أو رد على رسالته بالأمر.'});return true;}
- if(cmd==='.تنزيل_مشرف') {
+ if(cmd==='.تنزيل مشرف') {
   if(jidNumber(target)===jidNumber(sender)||jidNumber(target)===jidNumber(sock.user?.id)||jidNumber(target)===jidNumber(sock.user?.lid)) {
    await sock.sendMessage(jid,{text:'⛔ لا يمكن تنزيل صلاحيتك أو صلاحية البوت بهذه الطريقة.'}); return true;
   }
