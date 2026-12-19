@@ -120,7 +120,7 @@ export async function storeCommand(sock, message, text) {
   if (command === '.ممتلكاتي' || command === '.املاكي' || command === '.أملاكي') {
     const inventory = user.properties || {};
     const owned = Object.entries(inventory).filter(([, count]) => Number(count) > 0);
-    const lines = ['🏠 ممتلكاتك في WABAM', ''];
+    const lines = ['🏠 ممتلكاتك في SON Bot', ''];
     if (!owned.length) lines.push('لا تمتلك أي مقتنيات حتى الآن. ابدأ من .متجر');
     let total = 0;
     for (const [id, count] of owned) {
