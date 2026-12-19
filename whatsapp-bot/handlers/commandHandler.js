@@ -15,6 +15,7 @@ import { aiCommand, aiMessage } from '../system/ai.js';
 import { competitionCommand } from '../system/competition.js';
 import { worldTimeCommand } from '../system/worldTime.js';
 import { storeCommand } from '../system/store.js';
+import { activityReportCommand } from '../system/activityReport.js';
 
 const pendingBroadcastSelections = new Map();
 const digitsOnly = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
@@ -60,7 +61,7 @@ export async function commandHandler(sock, m, text) {
       return true;
     }
   }
-  if (await worldTimeCommand(sock, m, text)) return true;
+  if (await activityReportCommand(sock, m, text)) return true;\n  if (await worldTimeCommand(sock, m, text)) return true;
   if (await storeCommand(sock, m, text)) return true;
   if (!text.startsWith('.') && !['developer:add:confirm','developer:add:cancel'].includes(String(text || '').trim())) {
     if (await competitionCommand(sock, m, text)) return true;
@@ -116,7 +117,7 @@ export async function commandHandler(sock, m, text) {
   if (await competitionCommand(sock, m, text)) return true;
   // islamicMessage already runs once in messageHandler so numeric menu replies
   // are handled before command routing. Do not invoke it a second time here.
-  if (await aiCommand(sock, m, text)) return true;
+  const nightAiAlias = trimmed.startsWith('.استرا') ? '.ذكاء' + trimmed.slice('.استرا'.length) : text;\n  if (await aiCommand(sock, m, nightAiAlias)) return true;
 
   const handlers = [
     () => adminCommand(sock, m, text),
@@ -128,7 +129,7 @@ export async function commandHandler(sock, m, text) {
     () => animeCommand(sock, m, text),
     () => gamesCommand(sock, m, text),
     () => marriageCommand(sock, m, ({ 'الزواج': 'زواج', 'الطلاق': 'طلاق' })[cmd.slice(1)] || cmd.slice(1)),
-    () => generalCommand(sock, m, text)
+    () => generalCommand(sock, m, trimmed.startsWith('.ملصق صوت') ? '.ملصق' + trimmed.slice('.ملصق صوت'.length) : text)
   ];
   for (const handler of handlers) if (await handler()) return true;
   // تجاهل الرسائل العادية والأوامر غير المعروفة بصمت، دون فرض فتح القائمة الرئيسية.
