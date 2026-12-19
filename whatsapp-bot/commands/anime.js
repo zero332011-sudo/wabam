@@ -10,6 +10,17 @@ const sharedDataRoot = process.env.WABAM_DATA_DIR || process.env.DATA_DIR || pat
 const libraryFile = path.resolve(process.env.ANIME_LIBRARY_FILE || path.join(sharedDataRoot, 'shared', 'anime-library.json'));
 const animeUploadDir = path.resolve(path.dirname(path.dirname(libraryFile)), 'anime-uploads');
 const selections = new Map();
+const animePublisherSessions = new Map();
+const telegramSettingsFile = path.resolve(sharedDataRoot, 'shared', 'telegram-settings.json');
+function readAnimePublisherPassword() {
+  try { const settings = JSON.parse(fs.readFileSync(telegramSettingsFile, 'utf8')); return String(settings.animePassword || ''); }
+  catch { return ''; }
+}
+function hasAnimePublisherSession(sender) {
+  const expiresAt = animePublisherSessions.get(String(sender)) || 0;
+  if (expiresAt <= Date.now()) { animePublisherSessions.delete(String(sender)); return false; }
+  return true;
+}
 const parsePair = value => String(value || '').split('|').map(x => x.trim());
 const readSharedLibrary = () => {
   try {
@@ -102,6 +113,11 @@ async function sendEpisode(sock, jid, anime, section, episode) {
 export async function animeCommand(sock, m, text) {
   const jid = m.key.remoteJid, sender = m.key.participant || jid;
   const parts = text.trim().split(/\s+/), cmd = parts[0], db = getDB();
+  if (cmd === '.انمي' && parts[1] === 'ن') {
+    selections.set(jid + ':' + sender, { step: 'anime-publisher-password' });
+    await sock.sendMessage(jid, { text: '🔐 اكتب كلمة سر نشر الأنمي التي أنشأتها من لوحة تليجرام. أرسل إلغاء لإلغاء العملية.' }, { quoted: m });
+    return true;
+  }
   if (cmd === '.انمي') {
     const names = Object.keys(getTargetLibrary());
     if (!names.length) {
@@ -153,8 +169,8 @@ export async function animeCommand(sock, m, text) {
     return true;
   }
   if (!['.اضافه', '.حذف'].includes(cmd)) return false;
-  if (!(await canUseDeveloperTools(sock, m, sender))) {
-    await sock.sendMessage(jid, { text: '⛔ إدارة مكتبة الأنمي للمطورين فقط.' });
+  if (!(await canUseDeveloperTools(sock, m, sender)) && !hasAnimePublisherSession(sender)) {
+    await sock.sendMessage(jid, { text: '⛔ إدارة مكتبة الأنمي للمطور أو لمن أدخل كلمة سر النشر.' });
     return true;
   }
   if (parts[1] === 'انمي' && cmd === '.اضافه') {
@@ -258,6 +274,24 @@ export async function animeMessage(sock, m, text) {
   const jid = m.key.remoteJid, sender = m.key.participant || jid, key = jid + ':' + sender;
   const state = selections.get(key);
   if (!state || !text || text.startsWith('.')) return false;
+  if (state.step === 'anime-publisher-password') {
+    const supplied = String(text).trim();
+    if (supplied === 'إلغاء' || supplied.toLowerCase() === 'cancel') {
+      selections.delete(key);
+      await sock.sendMessage(jid, { text: 'تم إلغاء نشر الأنمي.' });
+      return true;
+    }
+    const expected = readAnimePublisherPassword();
+    if (!expected || supplied !== expected) {
+      selections.delete(key);
+      await sock.sendMessage(jid, { text: '❌ كلمة السر غير صحيحة أو لم يتم إعدادها من لوحة تليجرام.' });
+      return true;
+    }
+    selections.delete(key);
+    animePublisherSessions.set(String(sender), Date.now() + 30 * 60 * 1000);
+    await sock.sendMessage(jid, { text: '✅ تم التحقق من كلمة السر. صلاحية النشر لمدة 30 دقيقة.\\n\\nإضافة أنمي: .اضافه انمي اسم الأنمي\\nإضافة قسم: .اضافه قسم اسم الأنمي|اسم القسم\\nإضافة حلقة برابط: .اضافه حلقه اسم الأنمي|اسم القسم|رقم الحلقة|الرابط\\nأو أرفق فيديو مع أمر إضافة الحلقة.' });
+    return true;
+  }
   if (['الغاء', 'إلغاء', 'cancel'].includes(text.trim().toLowerCase())) {
     selections.delete(key);
     await sock.sendMessage(jid, { text: '↩️ تم إلغاء اختيار الأنمي.' });
