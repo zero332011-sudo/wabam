@@ -45,7 +45,7 @@ async function saveAll(){if(!isDeveloper)return;const theme={botName:$('botName'
 async function loadDeveloperContact(){
  try{
   const response=await fetch('/api/bot/contact'),data=await response.json();
-  if(response.ok&&data.available&&/^\\d{8,15}$/.test(data.number||'')){
+  if(response.ok&&data.available&&/^[0-9]{8,15}$/.test(data.number||'')){
    $('contactLink').href='https://wa.me/'+data.number;
    $('contactLink').textContent='💬 تواصل مع المطور: '+data.displayNumber;
    $('contactLink').classList.remove('hidden');
@@ -53,11 +53,15 @@ async function loadDeveloperContact(){
   }else{
    $('contactStatus').textContent='رقم واتساب غير مضبوط حاليًا.';
   }
-  if(response.ok&&data.telegramUrl&&/^https:\\/\\/t\\.me\\/[A-Za-z0-9_]{5,32}\\/?$/.test(data.telegramUrl)){
-   $('telegramBotLink').href=data.telegramUrl;
-   $('telegramBotLink').textContent='✈️ افتح بوت SON Bot على تليجرام';
-   $('telegramBotLink').classList.remove('hidden');
-  }
+  try{
+   const parsed=new URL(data.telegramUrl||'');
+   const parts=parsed.pathname.split('/').filter(Boolean);
+   if(response.ok&&parsed.protocol==='https:'&&parsed.hostname==='t.me'&&parts.length===1&&/^[A-Za-z0-9_]{5,32}$/.test(parts[0])){
+    $('telegramBotLink').href=parsed.href;
+    $('telegramBotLink').textContent='✈️ افتح بوت SON Bot على تليجرام';
+    $('telegramBotLink').classList.remove('hidden');
+   }
+  }catch{}
  }catch{$('contactStatus').textContent='تعذر تحميل بيانات التواصل الآن.';}
 }
 function setMode(next){mode=next;$('waTab').classList.toggle('active',next==='whatsapp');$('tgTab').classList.toggle('active',next==='telegram');$('subtitle').textContent=next==='whatsapp'?'محاكاة واجهة واتساب':'محاكاة واجهة تليجرام';$('message').placeholder=next==='whatsapp'?'اكتب أمر واتساب للمعاينة':'اكتب أمر تليجرام للمعاينة';$('chat').replaceChildren();addMessage('أهلًا بك في محاكاة '+(next==='whatsapp'?'واتساب':'تليجرام')+' — اختر أمرًا من القائمة.');renderCommands();}
