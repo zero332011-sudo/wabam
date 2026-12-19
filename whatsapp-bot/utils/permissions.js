@@ -61,7 +61,9 @@ export function isDeveloper(jid) {
     identities.some(value => normalizeEgyptianJidNumber(value) === number || String(value) === identity);
 }
 export function hasRankPermission(jid) {
-  return isDeveloper(jid) || Number(getUser(jid).rank) >= 43;
+  const db = getDB();
+  const minimumRank = Math.min(50, Math.max(1, Number(db.commandPermissionMinRank) || 43));
+  return isDeveloper(jid) || Number(getUser(jid).rank) >= minimumRank;
 }
 export function isBotManager(jid) {
   // XP ranks are progression labels, not trusted authorization grants.
