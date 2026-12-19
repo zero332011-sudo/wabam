@@ -101,6 +101,32 @@ export async function generalCommand(sock, m, text) {
   }
 
 
+  if (trimmed === '.رابط وب' || trimmed === '.رابط الموقع') {
+    await sock.sendMessage(jid, { text: '🌐 موقع SON Malek\nhttps://son.fadehost.app' }, { quoted: m });
+    return true;
+  }
+
+  if (cmd === '.تغير' && parts[1] === 'الصلاحيات' || trimmed.startsWith('.تغير الصلاحيات ')) {
+    if (!jid.endsWith('@g.us')) {
+      await sock.sendMessage(jid, { text: 'استخدم الأمر داخل الجروب الخاص برقم البوت.' }, { quoted: m });
+      return true;
+    }
+    if (!(await canUseDeveloperTools(sock, m, sender))) {
+      await sock.sendMessage(jid, { text: '⛔ تغيير صلاحيات الرتب متاح للمطور أو مشرف الجروب فقط.' }, { quoted: m });
+      return true;
+    }
+    const value = Number(trimmed.slice('.تغير الصلاحيات'.length).trim());
+    if (!Number.isInteger(value) || value < 1 || value > 50) {
+      const current = Math.min(50, Math.max(1, Number(db.commandPermissionMinRank) || 43));
+      await sock.sendMessage(jid, { text: '🔐 الحد الأدنى الحالي للرتبة: ' + current + '\nلتغييره اكتب: .تغير الصلاحيات 10\nاختر رقمًا من 1 إلى 50. كل رتبة من الرقم المحدد فما فوق تحصل على صلاحيات الأوامر التي تعتمد على الرتبة.' }, { quoted: m });
+      return true;
+    }
+    db.commandPermissionMinRank = value;
+    saveDB(db);
+    await sock.sendMessage(jid, { text: '✅ تم تحديث صلاحيات هذا الرقم. أقل رتبة مسموح لها الآن هي رتبة ' + value + ' وما فوق.' }, { quoted: m });
+    return true;
+  }
+
   if (trimmed === '.اداره' || trimmed === '.إدارة') {
     await sock.sendMessage(jid, { text: menuFrame('إدارة الجروبات', 'أوامر إدارة المجموعة', [
       { icon: '🛡️', title: 'إدارة الأعضاء', lines: [
