@@ -1,25 +1,16 @@
 import { getDB, saveDB } from '../database/db.js';
 import { isDeveloper, isOwner } from '../utils/permissions.js';
+import { isGroupAdmin as checkGroupAdmin } from '../utils/groupAdmin.js';
 import { getTargetJid, getMentioned, getRepliedJid, jidNumber } from '../utils/helpers.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
 const pendingDeveloperAdds = new Map();
 
-async function isGroupAdmin(sock, jid, sender) {
-  if (isDeveloper(sender)) return true;
-  if (!jid.endsWith('@g.us')) return false;
-  try {
-    const metadata = await sock.groupMetadata(jid);
-    const digits = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
-    const senderDigits = digits(sender);
-    const member = (metadata.participants || []).find(item =>
-      [item.id, item.phoneNumber, item.lid].filter(Boolean).some(id =>
-        id === sender || (senderDigits && digits(id) === senderDigits)
-      )
-    );
-    return ['admin', 'superadmin'].includes(member?.admin);
-  } catch { return false; }
+async function isGroupAdmin(sock, jid, sender, message) {
+  const key = message?.key || {};
+  const aliases = [key.participant, key.participantAlt, key.participantPn, key.senderPn, key.senderLid, key.remoteJidAlt];
+  return isDeveloper(sender) || await checkGroupAdmin(sock, jid, sender, aliases);
 }
 
 export async function adminCommand(sock,m,text) {
@@ -30,7 +21,7 @@ export async function adminCommand(sock,m,text) {
 
   if (command === '.مشرف' || trimmed.startsWith('.الغاء مشرف')) {
     if (!jid.endsWith('@g.us')) { await sock.sendMessage(jid,{text:'استخدم الأمر داخل الجروب.'}); return true; }
-    if (!(await isGroupAdmin(sock, jid, s))) { await sock.sendMessage(jid,{text:'⛔ الأمر متاح لمشرفي الجروب فقط.'}); return true; }
+    if (!(await isGroupAdmin(sock, jid, s, m))) { await sock.sendMessage(jid,{text:'⛔ الأمر متاح لمشرفي الجروب فقط.'}); return true; }
     const target=getTargetJid(m);
     if(!target){await sock.sendMessage(jid,{text:'اعمل منشن للشخص أو رد على رسالته.'});return true;}
     let participant=target;
