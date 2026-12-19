@@ -605,7 +605,8 @@ const server = http.createServer(async (req, res) => {
         const thumbnailInput = String(body.episode?.thumbnailUrl || '').trim();
         const thumbnailUrl = validMediaUrl(thumbnailInput);
         if (thumbnailInput && !thumbnailUrl) return sendJson(res, 400, { ok: false, error: 'رابط صورة الحلقة غير صالح.' });
-        const title = String(body.episode?.title || '').trim().slice(0, 160);\n        const episode = { number, title, thumbnailUrl, languages, addedAt: new Date().toISOString() };
+        const title = String(body.episode?.title || '').trim().slice(0, 160);
+        const episode = { number, title, thumbnailUrl, languages, addedAt: new Date().toISOString() };
         const existing = episodeTarget.episodes.findIndex(item => String(item.number) === number);
         if (existing >= 0) episodeTarget.episodes[existing] = episode; else episodeTarget.episodes.push(episode);
         episodeTarget.episodes.sort((a,b) => Number(a.number) - Number(b.number));
