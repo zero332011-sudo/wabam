@@ -474,7 +474,7 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/api/anime/upload' && req.method === 'POST') {
     const current = currentSession(req);
-    if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'رفع ملفات الأنمي متاح لحساب المطور فقط.' });
+    if (!current || !['developer', 'publisher'].includes(current.session.user?.role)) return sendJson(res, 403, { ok: false, error: 'رفع ملفات الأنمي متاح لحساب المطور أو الناشر.' });
     const kind = url.searchParams.get('kind') === 'image' ? 'image' : url.searchParams.get('kind') === 'video' ? 'video' : '';
     if (!kind) return sendJson(res, 400, { ok: false, error: 'حدد نوع الملف.' });
     try {
@@ -686,6 +686,23 @@ const server = http.createServer(async (req, res) => {
     } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر تنفيذ الطلب.' }); }
   }
 
+  if (url.pathname === '/api/auth/publisher' && req.method === 'POST') {
+    try {
+      const body = await readBody(req, 256_000);
+      const password = typeof body.password === 'string' ? body.password : '';
+      const configuredPassword = String(process.env.PUBLISHER_LOGIN_PASSWORD || '').trim();
+      const ip = clientAddress(req);
+      if (!configuredPassword) return sendJson(res, 503, { ok: false, error: 'حساب الناشر غير مُعدّ. أضف PUBLISHER_LOGIN_PASSWORD في إعدادات الاستضافة.' });
+      if (authRateLimited(ip + ':publisher')) return sendJson(res, 429, { ok: false, error: 'محاولات كثيرة. انتظر 15 دقيقة ثم حاول مجددًا.' });
+      const supplied = Buffer.from(password, 'utf8');
+      const expected = Buffer.from(configuredPassword, 'utf8');
+      const valid = supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
+      if (!valid) return sendJson(res, 401, { ok: false, error: 'كلمة سر الناشر غير صحيحة.' });
+      const user = { name: 'SON Publisher', role: 'publisher' }; createSession(res, user);
+      return sendJson(res, 200, { ok: true, user });
+    } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر تنفيذ الطلب.' }); }
+  }
+
   if ((url.pathname === '/api/auth/register' || url.pathname === '/api/auth/login') && req.method === 'POST') {
     try {
       const body = await readBody(req, 4_000);
@@ -779,7 +796,7 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/links' && req.method === 'POST') {
     try {
       const current = currentSession(req);
-      if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'إدارة الروابط متاحة لحساب المطور فقط.' });
+      if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'إدارة الروابط متاحة لحساب المطور أو الناشر.' });
       const body = await readBody(req, 4_000);
       const title = String(body.title || '').trim().replace(/[\u0000-\u001f<>]/g, '').slice(0, 48);
       const author = String(body.author || '').trim().replace(/[\u0000-\u001f<>]/g, '').slice(0, 32);
