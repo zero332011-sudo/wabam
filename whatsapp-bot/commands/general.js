@@ -74,7 +74,8 @@ export async function generalCommand(sock, m, text) {
   const trimmed = text.trim();
   const cmd = trimmed.split(/\s+/)[0];
   const db = getDB();
-  const botName = db.botName || config.name;
+  const savedBotName = String(db.botName || '').trim();
+  const botName = !savedBotName || ['WABAM', 'SON Malek', '𝕬𝖓𝖎𝖒𝖊'].includes(savedBotName) ? 'SON Bot' : savedBotName;
 
   if (['.اوامر', '.الأوامر', '.الاوامر'].includes(trimmed)) {
     await sock.sendMessage(jid, { text: commandHub(botName) });
