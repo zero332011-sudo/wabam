@@ -502,7 +502,7 @@ async function sendEpisode(ctx, animeIndex, sectionIndex, episodeIndex) {
     : { original: { url: episode.url, qualities: episode.qualities || {} } };
   const keyboard = new InlineKeyboard();
   let links = 0;
-  for (const [key, label] of [['arabic','🇪🇬 العربية'],['original','🌍 الأصلية']]) {
+  for (const [key, label] of [['original','🌍 الأصلية'],['dubbed','🎙️ الدبلجة'],['english','🇬🇧 الإنجليزية'],['arabic','🇪🇬 العربية القديمة']]) {
     const version = languages[key];
     if (!version) continue;
     if (isUrl(version.url)) {
@@ -549,7 +549,7 @@ async function sendEpisodeToDestination(chatId, episode, caption) {
     : { original: { url: episode.url, qualities: episode.qualities || {} } };
   const keyboard = new InlineKeyboard();
   let links = 0;
-  for (const [key, label] of [['arabic','🇪🇬 العربية'],['original','🌍 الأصلية']]) {
+  for (const [key, label] of [['original','🌍 الأصلية'],['dubbed','🎙️ الدبلجة'],['english','🇬🇧 الإنجليزية'],['arabic','🇪🇬 العربية القديمة']]) {
     const version = languages[key];
     if (!version) continue;
     if (isUrl(version.url)) { keyboard.url(label, String(version.url)).row(); links++; }
