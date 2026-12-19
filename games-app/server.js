@@ -613,6 +613,26 @@ const server = http.createServer(async (req, res) => {
         if (thumbnailInput && !thumbnailUrl) return sendJson(res, 400, { ok: false, error: 'رابط صورة الحلقة غير صالح.' });
         const title = String(body.episode?.title || '').trim().slice(0, 160);
         const episode = { number, title, thumbnailUrl, languages, addedAt: new Date().toISOString() };
+        if (current.session.user.role === 'publisher') {
+          const pendingFile = path.join(dataRoot, 'shared', 'anime-pending-episodes.json');
+          let pending = [];
+          try { const saved = JSON.parse(fs.readFileSync(pendingFile, 'utf8')); if (Array.isArray(saved)) pending = saved; } catch {}
+          const requestId = crypto.randomUUID();
+          pending.push({
+            id: requestId,
+            categoryPath: Array.isArray(body.categoryPath) ? body.categoryPath : String(body.categoryPath || '').split('/').filter(Boolean).map(Number),
+            animeIndex: Number(body.animeIndex),
+            animeSectionPath: Array.isArray(body.animeSectionPath) ? body.animeSectionPath : (body.animeSectionPath ? String(body.animeSectionPath).split('/').filter(Boolean).map(Number) : []),
+            episode,
+            submittedAt: new Date().toISOString(),
+            submittedBy: current.session.user.name || 'SON Publisher'
+          });
+          fs.mkdirSync(path.dirname(pendingFile), { recursive: true });
+          const pendingTemp = pendingFile + '.tmp';
+          fs.writeFileSync(pendingTemp, JSON.stringify(pending, null, 2), { mode: 0o600 });
+          fs.renameSync(pendingTemp, pendingFile);
+          return sendJson(res, 200, { ok: true, pending: true, requestId, message: 'تم إرسال الحلقة للمراجعة، وهي الآن بانتظار موافقة المشرف.' });
+        }
         const existing = episodeTarget.episodes.findIndex(item => String(item.number) === number);
         if (existing >= 0) episodeTarget.episodes[existing] = episode; else episodeTarget.episodes.push(episode);
         episodeTarget.episodes.sort((a,b) => Number(a.number) - Number(b.number));
@@ -623,6 +643,61 @@ const server = http.createServer(async (req, res) => {
       fs.renameSync(temp, libraryFile);
       return sendJson(res, 200, { ok: true, library });
     } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر حفظ المكتبة.' }); }
+  }
+
+  if (url.pathname === '/api/anime/pending' && req.method === 'GET') {
+    const current = currentSession(req);
+    if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'مراجعة الحلقات متاحة للمشرف فقط.' });
+    const pendingFile = path.join(dataRoot, 'shared', 'anime-pending-episodes.json');
+    try {
+      const pending = JSON.parse(fs.readFileSync(pendingFile, 'utf8'));
+      return sendJson(res, 200, { ok: true, pending: Array.isArray(pending) ? pending : [] });
+    } catch { return sendJson(res, 200, { ok: true, pending: [] }); }
+  }
+
+  if (url.pathname === '/api/anime/pending/review' && req.method === 'POST') {
+    try {
+      const current = currentSession(req);
+      if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'اعتماد الحلقات متاح للمشرف فقط.' });
+      const body = await readBody(req, 20_000);
+      const action = body.action === 'approve' ? 'approve' : body.action === 'reject' ? 'reject' : '';
+      const id = String(body.id || '');
+      if (!action || !/^[a-f0-9-]{36}$/i.test(id)) return sendJson(res, 400, { ok: false, error: 'طلب المراجعة غير صالح.' });
+      const pendingFile = path.join(dataRoot, 'shared', 'anime-pending-episodes.json');
+      let pending = [];
+      try { const saved = JSON.parse(fs.readFileSync(pendingFile, 'utf8')); if (Array.isArray(saved)) pending = saved; } catch {}
+      const index = pending.findIndex(item => item.id === id);
+      if (index < 0) return sendJson(res, 404, { ok: false, error: 'الحلقة غير موجودة في قائمة الانتظار.' });
+      const request = pending[index];
+      if (action === 'approve') {
+        const libraryFile = path.join(dataRoot, 'shared', 'anime-library.json');
+        let library = {};
+        try { library = JSON.parse(fs.readFileSync(libraryFile, 'utf8')); } catch {}
+        library = normalizeAnimeLibrary(library);
+        const category = resolveIndexPath(library.sections, request.categoryPath);
+        const animeIndex = Number(request.animeIndex);
+        const anime = category && Array.isArray(category.animes) ? category.animes[animeIndex] : null;
+        const animeSection = anime && Array.isArray(request.animeSectionPath) && request.animeSectionPath.length
+          ? resolveIndexPath(anime.sections || [], request.animeSectionPath) : null;
+        const episodeTarget = animeSection || anime;
+        if (!episodeTarget) return sendJson(res, 409, { ok: false, error: 'مكان الحلقة لم يعد موجودًا. لم يتم اعتمادها.' });
+        episodeTarget.episodes ||= [];
+        const episode = { ...request.episode, approvedAt: new Date().toISOString(), approvedBy: current.session.user.name || 'SON Developer' };
+        const existing = episodeTarget.episodes.findIndex(item => String(item.number) === String(episode.number));
+        if (existing >= 0) episodeTarget.episodes[existing] = episode; else episodeTarget.episodes.push(episode);
+        episodeTarget.episodes.sort((a,b) => Number(a.number) - Number(b.number));
+        fs.mkdirSync(path.dirname(libraryFile), { recursive: true });
+        const libraryTemp = libraryFile + '.tmp';
+        fs.writeFileSync(libraryTemp, JSON.stringify(library, null, 2), { mode: 0o600 });
+        fs.renameSync(libraryTemp, libraryFile);
+      }
+      pending.splice(index, 1);
+      fs.mkdirSync(path.dirname(pendingFile), { recursive: true });
+      const pendingTemp = pendingFile + '.tmp';
+      fs.writeFileSync(pendingTemp, JSON.stringify(pending, null, 2), { mode: 0o600 });
+      fs.renameSync(pendingTemp, pendingFile);
+      return sendJson(res, 200, { ok: true, action, remaining: pending.length });
+    } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر مراجعة الحلقة.' }); }
   }
 
   if (url.pathname === '/api/anime/library' && req.method === 'GET') {
