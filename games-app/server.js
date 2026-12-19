@@ -548,8 +548,8 @@ const server = http.createServer(async (req, res) => {
         const imageUrl = String(anime.imageUrl || '').trim();
         if (imageUrl && !imageUrl.startsWith('/uploads/anime/')) { try { const parsed = new URL(imageUrl); if (!['https:','http:'].includes(parsed.protocol)) throw new Error(); } catch { return sendJson(res, 400, { ok: false, error: 'رابط الصورة غير صالح.' }); } }
         if (section.animes.some(item => String(item.name || '').trim().toLocaleLowerCase('ar') === name.toLocaleLowerCase('ar'))) return sendJson(res, 409, { ok: false, error: 'يوجد أنمي بهذا الاسم داخل القسم المحدد بالفعل.' });
-        const yearValue = Number(anime.year);
-        const ratingValue = Number(anime.rating);
+        const yearValue = anime.year === null || anime.year === undefined || anime.year === '' ? Number.NaN : Number(anime.year);
+        const ratingValue = anime.rating === null || anime.rating === undefined || anime.rating === '' ? Number.NaN : Number(anime.rating);
         const genres = (Array.isArray(anime.genres) ? anime.genres : String(anime.genres || '').split(/[،,]/))
           .map(value => String(value || '').trim().slice(0, 40)).filter(Boolean).slice(0, 12);
         section.animes.push({
