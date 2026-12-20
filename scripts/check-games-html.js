@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 
-const pages = ['play.html', 'bot.html', 'anime.html'];
+const pages = ['index.html', 'games.html', 'play.html', 'bot.html', 'anime.html'];
 for (const page of pages) {
   const htmlPath = new URL('../games-app/public/' + page, import.meta.url);
   const html = fs.readFileSync(fileURLToPath(htmlPath), 'utf8');
