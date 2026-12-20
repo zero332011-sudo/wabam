@@ -212,6 +212,8 @@ export async function messageHandler(sock, update) {
       if (!String(privateJid || '').endsWith('@s.whatsapp.net')) {
         await sock.sendMessage(jid, { text: '⚠️ لم أتمكن من فتح محادثتك الخاصة تلقائيًا. افتح الخاص مع SON Bot وأرسل .تنصيب هناك.' }, { quoted: m });
       } else {
+        installSessions.set(installSender, { step: 'number' });
+        installSessions.set(privateJid, { step: 'number' });
         try {
           await sock.sendMessage(privateJid, { text: '🛠️ بدأت طلب التنصيب من المجموعة. أكمل الخطوات هنا في الخاص فقط؛ رقمك ورمز الربط لن يُرسلا إلى المجموعة.\n\nأرسل رقم واتساب الذي تريد ربطه مع مفتاح الدولة، أرقام فقط.' });
           await sock.sendMessage(jid, { text: '📩 تم إرسال خطوات التنصيب إلى الخاص. أكمل هناك؛ رموز الربط والتأكيد تُرسل لك وحدك لحماية حسابك.' }, { quoted: m });
