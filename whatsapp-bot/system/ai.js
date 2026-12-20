@@ -218,3 +218,27 @@ export function extractBotAiPrompt(value) {
   const match = String(value || '').trim().match(/^بوت(?:[\s،,:؛-]+)([\s\S]*?)\s*$/u);
   return match?.[1]?.trim() || '';
 }
+
+
+// AI gate for bounded public bot extraction. Unknown or ambiguous actions are rejected.
+export async function classifyPublicExtractionActions(actions) {
+  if (!(process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY)) return [];
+  const bounded = (Array.isArray(actions) ? actions : []).slice(0, 24).map((item, index) => ({
+    index, type: String(item?.type || ''), label: String(item?.label || '').slice(0, 180)
+  }));
+  if (!bounded.length) return [];
+  const prompt = [
+    'صنّف عناصر قائمة بوت واتساب عامة لاختبارها أثناء تدقيق محدود.',
+    'أعد JSON فقط بالشكل {"safe_indices":[0,2]}. لا تضف شرحًا أو markdown.',
+    'أدرج فقط القراءة والعرض العام البحت مثل المساعدة والمعلومات العامة وعرض الأقسام.',
+    'استبعد أي شيء يرسل رسائل لأشخاص أو ينشر أو يحذف أو يعدّل أو يغيّر صلاحيات أو يدير أعضاء أو يشتري أو يبيع أو يحوّل رصيدًا أو يربط حسابًا أو يحمّل/يرفع ملفات أو يكشف بيانات خاصة أو يطلب أرقامًا أو كلمات مرور أو رموزًا.',
+    'إذا كان المعنى غامضًا أو غير مؤكد فاستبعده. لا تفترض أن الزر آمن من اسمه.',
+    JSON.stringify(bounded)
+  ].join('\\n');
+  const result = await askGemini(prompt, false);
+  const raw = result.text.match(/\\{[\\s\\S]*\\}/)?.[0];
+  if (!raw) return [];
+  let parsed; try { parsed = JSON.parse(raw); } catch { return []; }
+  return [...new Set((Array.isArray(parsed.safe_indices) ? parsed.safe_indices : [])
+    .filter(i => Number.isInteger(i) && i >= 0 && i < bounded.length))];
+}
