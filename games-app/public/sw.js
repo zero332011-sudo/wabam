@@ -1,4 +1,4 @@
-const CACHE_NAME='son-games-shell-v8';
+const CACHE_NAME='son-games-shell-v9';
 const APP_SHELL=['/','/index.html','/play.html','/chess.html','/yugioh.html','/anime.html','/bot.html','/robots.txt','/sitemap.xml'];
 self.addEventListener('install',event=>{event.waitUntil(caches.open(CACHE_NAME).then(cache=>cache.addAll(APP_SHELL)).then(()=>self.skipWaiting()));});
 self.addEventListener('activate',event=>{event.waitUntil(caches.keys().then(keys=>Promise.all(keys.filter(key=>key.startsWith('son-games-')&&key!==CACHE_NAME).map(key=>caches.delete(key)))).then(()=>self.clients.claim()));});
