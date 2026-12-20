@@ -15,7 +15,8 @@
   },
   "dependencies": {
     "grammy": "^1.35.0",
-    "dotenv": "^16.4.7"
+    "dotenv": "^16.4.7",
+    "@aws-sdk/client-s3": "^3.800.0"
   },
   "workspaces": [
     "whatsapp-bot"
