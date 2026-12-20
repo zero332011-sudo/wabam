@@ -980,6 +980,8 @@ const server = http.createServer(async (req, res) => {
       const target = users[targetId];
       target.friends ||= []; target.friendRequests ||= [];
       if (url.pathname === '/api/friends/request') {
+        if (authRateLimited('friend-request:' + accountId)) return sendJson(res, 429, { ok: false, error: 'أرسلت طلبات كثيرة. انتظر قليلًا ثم حاول مجددًا.' });
+        if (account.friends.length >= 200 || target.friendRequests.length >= 50) return sendJson(res, 429, { ok: false, error: 'وصلت قائمة الأصدقاء أو الطلبات إلى الحد المسموح.' });
         if (account.friends.includes(targetId)) return sendJson(res, 409, { ok: false, error: 'هذا الحساب موجود بالفعل في قائمة أصدقائك.' });
         if (target.friendRequests.some(item => item.from === accountId)) return sendJson(res, 409, { ok: false, error: 'أرسلت طلب صداقة بالفعل.' });
         if (account.friendRequests.some(item => item.from === targetId)) {
