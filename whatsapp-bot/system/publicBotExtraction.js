@@ -1,122 +1,91 @@
 import { randomUUID } from 'node:crypto';
-
+import { classifyPublicExtractionActions } from './ai.js';
 const activeScans = new Map();
-const MAX_MESSAGES = 24;
-const MAX_CHARS = 18000;
-const SCAN_WINDOW_MS = 90_000;
-
-function digits(value) {
-  return String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
+const MAX_MESSAGES = 36, MAX_CHARS = 24000, MAX_TESTS = 24;
+const SCAN_WINDOW_MS = 180000, ACTION_TIMEOUT_MS = 5000, ACTION_GAP_MS = 1500;
+const DENIED_ACTION = /(حذف|مسح|طرد|كتم|حظر|رفع مشرف|تنزيل مشرف|تغيير|تعديل|تعيين|اضاف|إضاف|شراء|بيع|تحويل|سحب|إيداع|ايداع|رصيد|نشر|دعوة|ربط|تنصيب|خروج|مغادرة|kick|ban|delete|remove|set |change|edit|transfer|pay|buy|sell|upload|download|admin|moderator|mute|block|invite|pair|login|password|token|secret|private|خاص|هاتف|رقم)/i;
+function digits(v){return String(v||'').split('@')[0].split(':')[0].replace(/\D/g,'');}
+function developerJid(){let n=digits(process.env.DEVELOPER_NUMBER||process.env.CONTACT_NUMBER);if(n.startsWith('00'))n=n.slice(2);else if(n.startsWith('0'))n='20'+n.slice(1);return n?n+'@s.whatsapp.net':'';}
+function safePublicText(v){return String(v||'').slice(0,2500).split('\n').filter(line=>!/(password|passphrase|token|secret|api.?key|session|cookie|كلمة\s*السر|رمز\s*الربط|مفتاح\s*سري|جلسة\s*خاصة)/i.test(line)).join('\n').trim();}
+function visibleMenuParts(message){
+ const found=[];const add=(k,v)=>{const s=safePublicText(v);if(s)found.push('['+k+'] '+s);};
+ const walk=(v,d=0)=>{if(!v||typeof v!=='object'||d>7)return;if(Array.isArray(v)){for(const x of v.slice(0,80))walk(x,d+1);return;}
+ for(const [k,c] of Object.entries(v)){if(typeof c==='string'){if(/^(text|title|description|footerText|contentText|buttonText|displayText|name)$/i.test(k))add(k,c);}
+ else if(c&&typeof c==='object'&&!/paramsJson|buttonId|rowId|id|url|mediaKey|fileSha256|fileEncSha256/i.test(k))walk(c,d+1);}};
+ walk(message);return [...new Set(found)].slice(0,100);
 }
-function developerJid() {
-  let number = digits(process.env.DEVELOPER_NUMBER || process.env.CONTACT_NUMBER);
-  if (number.startsWith('00')) number = number.slice(2);
-  else if (number.startsWith('0')) number = '20' + number.slice(1);
-  return number ? number + '@s.whatsapp.net' : '';
+function visibleOptions(message){
+ const found=[];const walk=(v,d=0)=>{if(!v||typeof v!=='object'||d>8)return;if(Array.isArray(v)){for(const x of v.slice(0,80))walk(x,d+1);return;}
+ const bid=typeof v.buttonId==='string'?v.buttonId:'';const bl=v.buttonText?.displayText||v.buttonText?.text||v.displayText||v.title;
+ if(bid&&typeof bl==='string')found.push({type:'button',id:bid,label:safePublicText(bl)});
+ const rid=typeof v.rowId==='string'?v.rowId:'';const rl=v.title||v.description;
+ if(rid&&typeof rl==='string')found.push({type:'list',id:rid,label:safePublicText(rl)});
+ for(const c of Object.values(v))if(c&&typeof c==='object')walk(c,d+1);};
+ walk(message);return [...new Map(found.filter(x=>x.id&&x.label).map(x=>[x.type+':'+x.id,x])).values()].slice(0,40);
 }
-function safePublicText(value) {
-  return String(value || '').slice(0, 2500).split('\n')
-    .filter(line => !/(password|passphrase|token|secret|api.?key|session|cookie|كلمة\s*السر|رمز\s*الربط|مفتاح\s*سري|جلسة\s*خاصة)/i.test(line))
-    .join('\n').trim();
+function commandLines(v){return [...new Set((String(v||'').match(/(?:^|\s)(\.[\p{L}\p{N}_-]+(?:\s+[\p{L}\p{N}_-]+)?)/gu)||[]).map(x=>x.trim()).filter(x=>x.length>1))].slice(0,100);}
+function isProblem(v){return /(error|failed|failure|exception|not found|invalid|unavailable|timeout|خطأ|فشل|تعذر|غير متاح|مشكلة|لا يمكن)/i.test(v);}
+function labelOf(a){return a.type==='command'?a.command:a.label;}
+function actionPayload(a,scan){
+ const contextInfo={stanzaId:a.context?.stanzaId,participant:scan.target,remoteJid:scan.groupJid};
+ if(a.type==='button')return {buttonsResponseMessage:{selectedButtonId:a.id,selectedDisplayText:a.label,contextInfo}};
+ if(a.type==='list')return {listResponseMessage:{title:a.label,listType:1,singleSelectReply:{selectedRowId:a.id},contextInfo}};
+ return {text:a.command};
 }
-function visibleMenuParts(message) {
-  const found = [];
-  const add = (kind, value) => {
-    const clean = safePublicText(value);
-    if (clean) found.push('[' + kind + '] ' + clean);
-  };
-  const walk = (value, depth = 0) => {
-    if (!value || typeof value !== 'object' || depth > 7) return;
-    if (Array.isArray(value)) { for (const item of value.slice(0, 60)) walk(item, depth + 1); return; }
-    for (const [key, child] of Object.entries(value)) {
-      if (typeof child === 'string') {
-        if (/^(text|title|description|footerText|contentText|buttonText|displayText|name)$/i.test(key)) add(key, child);
-      } else if (child && typeof child === 'object' && !/paramsJson|buttonId|rowId|id|url|mediaKey|fileSha256|fileEncSha256/i.test(key)) {
-        walk(child, depth + 1);
-      }
-    }
-  };
-  walk(message);
-  return [...new Set(found)].slice(0, 80);
+export function isPublicBotExtractionActive(groupJid){for(const s of activeScans.values())if(s.groupJid===groupJid&&!s.finished)return true;return false;}
+async function finishScan(sock,key,reason='انتهت مهلة الفحص'){
+ const s=activeScans.get(key);if(!s||s.finished)return;s.finished=true;
+ clearTimeout(s.timer);clearTimeout(s.fallbackTimer);clearTimeout(s.actionTimer);clearTimeout(s.planTimer);activeScans.delete(key);
+ const report=['🧠 تقرير فحص واستخراج الأوامر بالذكاء الاصطناعي','المجموعة: '+s.group,'البوت المستهدف: '+s.target,'النتيجة: '+reason,'',
+ 'الأوامر التي ظهرت في القائمة:',...(s.discovered.length?s.discovered.map(x=>'• '+x):['لم يتم العثور على أوامر نصية.']),'',
+ 'الاختيارات العامة التي ظهرت:',...(s.options.length?s.options.map(x=>'• '+x.label):['لم تظهر أزرار أو اختيارات قابلة للفحص.']),'',
+ 'نتائج اختبار الأوامر والاختيارات الآمنة:',...(s.results.length?s.results.map((x,i)=>(i+1)+'. '+x.action+'\n'+(x.response||'لم يصل رد خلال المهلة.')):['لم تُختبر إجراءات؛ تحقق من ضبط GEMINI_API_KEY أو ظهور قائمة الأوامر.']),'',
+ 'ملاحظات الأمان: استُبعدت الأوامر التي قد تغيّر البيانات أو الصلاحيات أو تؤثر على الأعضاء. لم يتم فحص المحادثات الخاصة أو الأسرار.'].join('\n').slice(0,22000);
+ const dev=developerJid();if(dev){try{await sock.sendMessage(dev,{text:report});}catch(e){console.warn('Extraction report send failed:',e?.message||e);}}
+ else console.warn('Extraction report destination is not configured.');
+ try{await sock.sendMessage(s.groupJid,{text:'🧪 انتهى فحص الأوامر العامة. أُرسل التقرير والنتائج للمطور.'});}catch{}
 }
-function commandLines(value) {
-  return [...new Set((String(value || '').match(/(?:^|\s)(\.[\p{L}\p{N}_-]+(?:\s+[\p{L}\p{N}_-]+)?)/gu) || [])
-    .map(item => item.trim()).filter(item => item.length > 1))].slice(0, 100);
+async function runNextAction(sock,key){
+ const s=activeScans.get(key);if(!s||s.finished)return;clearTimeout(s.actionTimer);
+ if(s.currentAction){s.results.push({action:labelOf(s.currentAction),response:s.currentResponse||'لم يصل رد خلال المهلة.'});s.currentAction=null;s.currentResponse='';}
+ const a=s.actions.shift();if(!a){await finishScan(sock,key,'اكتمل اختبار كل الإجراءات العامة الآمنة التي وافق عليها الذكاء الاصطناعي');return;}
+ s.currentAction=a;s.currentResponse='';
+ try{await sock.sendMessage(s.groupJid,actionPayload(a,s));}catch(e){s.currentResponse='تعذر إرسال الاختيار: '+String(e?.message||e).slice(0,180);}
+ s.actionTimer=setTimeout(()=>runNextAction(sock,key).catch(e=>console.warn('Extraction action loop failed:',e?.message||e)),ACTION_TIMEOUT_MS);s.actionTimer.unref?.();
 }
-function isProblem(value) {
-  return /(error|failed|failure|exception|not found|invalid|unavailable|timeout|خطأ|فشل|تعذر|غير متاح|مشكلة|لا يمكن)/i.test(value);
+async function planTests(sock,key){
+ const s=activeScans.get(key);if(!s||s.finished||s.planning||s.actions.length)return;s.planning=true;
+ const candidates=[...s.discovered.map(command=>({type:'command',command,label:command})),...s.options].slice(0,MAX_TESTS);
+ if(!candidates.length){s.planning=false;return;}
+ let approved=[];try{approved=await classifyPublicExtractionActions(candidates.map(a=>({type:a.type,label:labelOf(a)})));}catch(e){console.warn('AI extraction classification failed:',e?.message||e);}
+ const indices=new Set(Array.isArray(approved)?approved:[]);
+ s.actions=candidates.filter((a,i)=>indices.has(i)&&!DENIED_ACTION.test(labelOf(a)));s.planning=false;
+ if(!s.actions.length){s.results.push({action:'تصنيف الذكاء الاصطناعي',response:'لم يُعتمد أي أمر أو اختيار للاختبار الآلي الآمن.'});return;}
+ await runNextAction(sock,key);
 }
-export function isPublicBotExtractionActive(groupJid) {
-  for (const scan of activeScans.values()) if (scan.groupJid === groupJid && !scan.finished) return true;
-  return false;
+export async function startPublicBotExtraction(sock,message,targetJid){
+ const groupJid=message?.key?.remoteJid;if(!groupJid?.endsWith('@g.us'))return{ok:false,error:'يجب تشغيل الأمر داخل مجموعة.'};
+ const n=digits(targetJid);if(!n&&!String(targetJid).endsWith('@lid'))return{ok:false,error:'تعذر تحديد هوية البوت من المنشن.'};
+ if(isPublicBotExtractionActive(groupJid))return{ok:false,error:'يوجد فحص آخر جارٍ في هذه المجموعة بالفعل.'};
+ const key=groupJid+':'+(n||targetJid);const s={id:randomUUID(),groupJid,group:groupJid,target:targetJid,targetNumber:n,messages:[],problems:[],options:[],discovered:[],results:[],actions:[],chars:0,finished:false,planning:false,currentAction:null,currentResponse:''};
+ s.timer=setTimeout(()=>finishScan(sock,key,'انتهت مهلة الفحص').catch(e=>console.warn('Extraction finish failed:',e?.message||e)),SCAN_WINDOW_MS);s.timer.unref?.();activeScans.set(key,s);
+ await sock.sendMessage(groupJid,{text:'🧠 بدأ الفحص الذكي. سأطلب قائمة الأوامر أولًا، ثم أختبر الأوامر والاختيارات العامة واحدًا واحدًا بعد تصنيفها. لن أنفذ أوامر الحذف أو الإدارة أو تغيير البيانات.'},{quoted:message});
+ await sock.sendMessage(groupJid,{text:'.الأوامر'});
+ s.fallbackTimer=setTimeout(async()=>{if(!s.finished&&!s.messages.length){try{await sock.sendMessage(groupJid,{text:'.اوامر'});}catch{}}},6500);s.fallbackTimer.unref?.();
+ return{ok:true};
 }
-async function finishScan(sock, key, reason = 'انتهت مهلة الفحص') {
-  const scan = activeScans.get(key);
-  if (!scan || scan.finished) return;
-  scan.finished = true;
-  clearTimeout(scan.timer);
-  activeScans.delete(key);
-  const developer = developerJid();
-  const commands = [...new Set(scan.messages.flatMap(commandLines))];
-  const report = [
-    '🧾 تقرير فحص البوت والقوائم العامة',
-    'المجموعة: ' + scan.group,
-    'معرّف البوت المذكور: ' + scan.target,
-    'النتيجة: ' + reason,
-    '',
-    'الأوامر التي ظهرت في الردود:',
-    ...(commands.length ? commands.map(item => '• ' + item) : ['لم تظهر أوامر نصية قابلة للاستخراج.']),
-    '',
-    'النصوص والقوائم والأزرار العامة المرصودة:',
-    ...(scan.messages.length ? scan.messages.map((item, index) => (index + 1) + ') ' + item) : ['لم يرد البوت خلال فترة الفحص.'])
-  ].join('\n').slice(0, 15000);
-  if (developer) {
-    try { await sock.sendMessage(developer, { text: report }); }
-    catch (error) { console.warn('Could not send extraction report to developer:', error?.message || error); }
-  } else console.warn('Extraction report not sent: DEVELOPER_NUMBER/CONTACT_NUMBER is missing.');
-  if (!scan.problems.length) {
-    try { await sock.sendMessage(scan.groupJid, { text: '🧪 انتهى الفحص. لم تُرصد أخطاء واضحة في الردود العامة.' }); } catch {}
-  }
-}
-export async function startPublicBotExtraction(sock, message, targetJid) {
-  const groupJid = message?.key?.remoteJid;
-  if (!groupJid?.endsWith('@g.us')) return { ok: false, error: 'يجب تشغيل الأمر داخل مجموعة.' };
-  const targetNumber = digits(targetJid);
-  if (!targetNumber && !String(targetJid).endsWith('@lid')) return { ok: false, error: 'تعذر تحديد هوية البوت من المنشن.' };
-  if (isPublicBotExtractionActive(groupJid)) return { ok: false, error: 'يوجد فحص آخر جارٍ في هذه المجموعة بالفعل.' };
-  const key = groupJid + ':' + (targetNumber || targetJid);
-  const scan = { id: randomUUID(), groupJid, group: groupJid, target: targetJid, targetNumber, messages: [], problems: [], chars: 0, finished: false, timer: null };
-  scan.timer = setTimeout(() => finishScan(sock, key).catch(error => console.warn('Extraction finish failed:', error?.message || error)), SCAN_WINDOW_MS);
-  scan.timer.unref?.();
-  activeScans.set(key, scan);
-  await sock.sendMessage(groupJid, {
-    text: '🔎 بدأ فحص القوائم والردود العامة للبوت المذكور. يمكنه عرض قائمته العامة وأزراره هنا خلال 90 ثانية.\n\nسيتم حفظ النصوص والعناوين الظاهرة فقط؛ لن تُنفذ أوامر عشوائية أو تغييرات إدارية، ولن يتم الوصول إلى الخاص أو الأسرار.'
-  }, { quoted: message });
-  return { ok: true };
-}
-export async function capturePublicBotExtractionMessage(sock, message, text, sender) {
-  const groupJid = message?.key?.remoteJid;
-  if (!groupJid?.endsWith('@g.us')) return false;
-  const senderNumber = digits(sender);
-  for (const [key, scan] of activeScans) {
-    if (scan.groupJid !== groupJid || scan.finished) continue;
-    const matches = scan.targetNumber ? senderNumber === scan.targetNumber : String(sender) === String(scan.target);
-    if (!matches) continue;
-    const safeText = safePublicText(text);
-    const menu = visibleMenuParts(message?.message);
-    const entry = [safeText, ...menu].filter(Boolean).join('\n').slice(0, 3000);
-    if (entry && scan.messages.length < MAX_MESSAGES && scan.chars < MAX_CHARS) {
-      const remaining = Math.max(0, MAX_CHARS - scan.chars);
-      const bounded = entry.slice(0, Math.min(3000, remaining));
-      scan.messages.push(bounded);
-      scan.chars += bounded.length;
-    }
-    if (safeText && isProblem(safeText)) {
-      const problem = '⚠️ مشكلة ظهرت في رد البوت المذكور: ' + safeText.slice(0, 400);
-      if (scan.problems.length < 5) scan.problems.push(problem);
-      try { await sock.sendMessage(groupJid, { text: problem }); } catch {}
-    }
-    return true;
-  }
-  return false;
+export async function capturePublicBotExtractionMessage(sock,message,text,sender){
+ const groupJid=message?.key?.remoteJid;if(!groupJid?.endsWith('@g.us'))return false;const senderNumber=digits(sender);
+ for(const [key,s] of activeScans){if(s.groupJid!==groupJid||s.finished)continue;
+ const matches=s.targetNumber?senderNumber===s.targetNumber:String(sender)===String(s.target);if(!matches)continue;
+ clearTimeout(s.fallbackTimer);const safeText=safePublicText(text);const raw=message?.message||{};const menu=visibleMenuParts(raw);
+ for(const o of visibleOptions(raw)){o.context={stanzaId:message?.key?.id};if(!s.options.some(x=>x.type===o.type&&x.id===o.id))s.options.push(o);}
+ const entry=[safeText,...menu].filter(Boolean).join('\n').slice(0,3000);
+ if(entry&&s.messages.length<MAX_MESSAGES&&s.chars<MAX_CHARS){const part=entry.slice(0,Math.min(3000,MAX_CHARS-s.chars));s.messages.push(part);s.chars+=part.length;}
+ if(s.currentAction){const response=[safeText,...menu].filter(Boolean).join('\n').slice(0,1800);if(response)s.currentResponse=(s.currentResponse+'\n'+response).slice(0,2500);}
+ else{s.discovered=[...new Set([...s.discovered,...commandLines(safeText)])].slice(0,100);
+  if(s.messages.length&&!s.planning&&!s.actions.length){clearTimeout(s.planTimer);s.planTimer=setTimeout(()=>planTests(sock,key).catch(e=>console.warn('Extraction planning failed:',e?.message||e)),ACTION_GAP_MS);s.planTimer.unref?.();}}
+ if(safeText&&isProblem(safeText)){const problem='⚠️ مشكلة ظهرت في رد البوت المذكور: '+safeText.slice(0,400);if(s.problems.length<5)s.problems.push(problem);try{await sock.sendMessage(groupJid,{text:problem});}catch{}}
+ return true;
+ }return false;
 }
