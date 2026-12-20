@@ -11,6 +11,15 @@ const libraryFile = path.resolve(process.env.ANIME_LIBRARY_FILE || path.join(sha
 const animeUploadDir = path.resolve(path.dirname(path.dirname(libraryFile)), 'anime-uploads');
 const selections = new Map();
 const animePublisherSessions = new Map();
+function animeSenderId(message) {
+  const jid = String(message?.key?.remoteJid || '');
+  const group = jid.endsWith('@g.us');
+  const candidates = group
+    ? [message?.key?.participantPn, message?.key?.participantAlt, message?.key?.senderPn, message?.key?.participant]
+    : [message?.key?.remoteJidAlt, message?.key?.senderPn, message?.key?.participantPn, message?.key?.participantAlt, message?.key?.participant, jid];
+  return candidates.find(value => typeof value === 'string' && value.trim()) || jid;
+}
+
 const telegramSettingsFile = path.resolve(sharedDataRoot, 'shared', 'telegram-settings.json');
 function readAnimePublisherPassword() {
   try { const settings = JSON.parse(fs.readFileSync(telegramSettingsFile, 'utf8')); return String(settings.animePassword || ''); }
@@ -111,7 +120,7 @@ async function sendEpisode(sock, jid, anime, section, episode) {
 }
 
 export async function animeCommand(sock, m, text) {
-  const jid = m.key.remoteJid, sender = m.key.participant || jid;
+  const jid = m.key.remoteJid, sender = animeSenderId(m);
   const parts = text.trim().split(/\s+/), cmd = parts[0], db = getDB();
   if (cmd === '.انمي' && parts[1] === 'ن') {
     if (jid.endsWith('@g.us')) { await sock.sendMessage(jid, { text: '🔐 أرسل .انمي ن في الخاص حتى لا تظهر كلمة السر داخل المجموعة.' }, { quoted: m }); return true; }
@@ -272,9 +281,9 @@ export async function animeCommand(sock, m, text) {
 }
 
 export async function animeMessage(sock, m, text) {
-  const jid = m.key.remoteJid, sender = m.key.participant || jid, key = jid + ':' + sender;
+  const jid = m.key.remoteJid, sender = animeSenderId(m), key = jid + ':' + sender;
   const state = selections.get(key);
-  if (!state || !text || text.startsWith('.')) return false;
+  if (!state || !text || (text.startsWith('.') && state.step !== 'anime-publisher-password')) return false;
   if (state.step === 'anime-publisher-password') {
     const supplied = String(text).trim();
     if (supplied === 'إلغاء' || supplied.toLowerCase() === 'cancel') {
