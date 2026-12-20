@@ -39,7 +39,7 @@ const menuFrame = (title, subtitle, sections, botName = 'SON Bot') => [
 ].filter(Boolean).join('\n');
 
 const commandHub = (botName, access = {}) => {
-  const lines = ['🏠 .رئيسيه', '🎮 .الالعاب', '🖥️ .انمي', '🌐 .رابط وب', '🏦 .بنك'];
+  const lines = ['🏠 .رئيسيه', '🎮 .الالعاب', '🖥️ .انمي', '🌐 .رابط وب', '🏦 .بنك', '📖 .قرآن'];
   if (access.canAdmin) lines.splice(1, 0, '🛡️ .اداره');
   if (access.isDeveloper) lines.push('⚙️ .المطور');
   return menuFrame('القائمة الرئيسية', 'القوائم المتاحة حسب صلاحيتك', [
