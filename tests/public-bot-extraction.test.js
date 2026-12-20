@@ -8,7 +8,7 @@ test('public bot extraction is explicitly scoped to public group replies', async
   assert.match(source, /groupJid/);
   assert.match(source, /MAX_MESSAGES/);
   assert.match(source, /DEVELOPER_NUMBER/);
-  assert.match(source, /SCAN_WINDOW_MS/);
+  assert.match(source, /SCAN_WINDOW_MS/);\n  assert.match(source, /visibleMenuParts/);\n  assert.match(source, /isPublicBotExtractionActive/);
   assert.match(source, /password|passphrase|token|secret/i);
   assert.doesNotMatch(source, /chatHistory|fetchMessageHistory|downloadMediaMessage/);
 });
