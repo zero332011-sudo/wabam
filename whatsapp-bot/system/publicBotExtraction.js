@@ -29,6 +29,15 @@ function visibleOptions(message){
  }
  const rid=typeof v.rowId==='string'?v.rowId:'';const rl=v.title||v.description;
  if(rid&&typeof rl==='string')found.push({type:'list',id:rid,label:safePublicText(rl)});
+ // WhatsApp interactive/native-flow buttons can be attached below the command text.
+ if(typeof v.name==='string'&&typeof v.buttonParamsJson==='string'){
+  try{
+   const params=JSON.parse(v.buttonParamsJson);
+   const label=params.display_text||params.title||params.text||params.label||v.name;
+   const identity=String(params.id||params.row_id||params.selection_id||'');
+   if(identity&&label)found.push({type:'nativeFlow',id:identity,name:v.name,paramsJson:v.buttonParamsJson,label:safePublicText(label)});
+  }catch{}
+ }
  for(const c of Object.values(v))if(c&&typeof c==='object')walk(c,d+1);};
  walk(message);return [...new Map(found.filter(x=>x.id&&x.label).map(x=>[x.type+':'+x.id,x])).values()].slice(0,40);
 }
@@ -39,6 +48,7 @@ function actionPayload(a,scan){
  const contextInfo={stanzaId:a.context?.stanzaId,participant:scan.target,remoteJid:scan.groupJid};
  if(a.type==='button')return {buttonsResponseMessage:{selectedButtonId:a.id,selectedDisplayText:a.label,contextInfo}};
  if(a.type==='list')return {listResponseMessage:{title:a.label,listType:1,singleSelectReply:{selectedRowId:a.id},contextInfo}};
+ if(a.type==='nativeFlow')return {interactiveResponseMessage:{body:{text:a.label},nativeFlowResponseMessage:{name:a.name,paramsJson:a.paramsJson,version:1},contextInfo}};
  return {text:a.command};
 }
 export function isPublicBotExtractionActive(groupJid){for(const s of activeScans.values())if(s.groupJid===groupJid&&!s.finished)return true;return false;}
@@ -74,7 +84,7 @@ async function runNextAction(sock,key){
  }
  const a=s.actions.shift();if(!a){await finishScan(sock,key,'اكتمل اختبار كل الإجراءات العامة الآمنة التي وافق عليها الذكاء الاصطناعي');return;}
  s.currentAction=a;s.currentResponse='';
- if(a.type==='button'||a.type==='list')s.testedOptionIds.add(a.type+':'+a.id);
+ if(a.type==='button'||a.type==='list'||a.type==='nativeFlow')s.testedOptionIds.add(a.type+':'+(a.id||a.paramsJson||''));
  try{await sock.sendMessage(s.groupJid,actionPayload(a,s));}catch(e){s.currentResponse='تعذر إرسال الاختيار: '+String(e?.message||e).slice(0,180);}
  s.actionTimer=setTimeout(()=>runNextAction(sock,key).catch(e=>console.warn('Extraction action loop failed:',e?.message||e)),ACTION_TIMEOUT_MS);s.actionTimer.unref?.();
 }
@@ -106,7 +116,7 @@ export async function capturePublicBotExtractionMessage(sock,message,text,sender
  clearTimeout(s.fallbackTimer);s.receivedTargetMessage=true;const safeText=safePublicText(text);const raw=message?.message||{};const menu=visibleMenuParts(raw);
  for(const o of visibleOptions(raw)){
   o.context={stanzaId:message?.key?.id};
-  const optionKey=o.type+':'+o.id;
+  const optionKey=o.type+':'+(o.id||o.paramsJson||'');
   if(!s.options.some(x=>x.type===o.type&&x.id===o.id))s.options.push(o);
   if(s.currentAction&&!s.testedOptionIds.has(optionKey)&&!s.pendingOptions.some(x=>x.type===o.type&&x.id===o.id))s.pendingOptions.push(o);
  }
