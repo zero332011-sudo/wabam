@@ -4,6 +4,38 @@ import path from 'node:path';
 // A persistent per-number five-minute cooldown prevents rapid repeated pairing-code requests.
 // It is a safety backoff, not a ban bypass.
 export const PAIRING_COOLDOWN_MS = 5 * 60 * 1000;
+const PAIRING_COOLDOWN_STATE_VERSION = 2;
+
+// Remove cooldown files created by the old 60-minute implementation.
+// New files carry a version marker and are preserved.
+async function clearLegacyPairingCooldowns(directory) {
+  let names;
+  try {
+    names = await fs.readdir(directory);
+  } catch (error) {
+    if (error?.code === 'ENOENT') return;
+    throw error;
+  }
+
+  await Promise.all(names.filter(name => /^\d{7,15}\.json$/.test(name)).map(async name => {
+    const filePath = path.join(directory, name);
+    try {
+      const state = JSON.parse(await fs.readFile(filePath, 'utf8'));
+      if (state?.version !== PAIRING_COOLDOWN_STATE_VERSION) {
+        await fs.unlink(filePath);
+      }
+    } catch (error) {
+      if (error?.code === 'ENOENT') return;
+      if (error instanceof SyntaxError) {
+        await fs.unlink(filePath).catch(unlinkError => {
+          if (unlinkError?.code !== 'ENOENT') throw unlinkError;
+        });
+        return;
+      }
+      throw error;
+    }
+  }));
+}
 
 export function pairingGuardPath(dataRoot, number) {
   const digits = String(number || '').replace(/\D/g, '');
@@ -14,6 +46,7 @@ export function pairingGuardPath(dataRoot, number) {
 }
 
 export async function getPairingCooldownRemaining(filePath, now = Date.now()) {
+  await clearLegacyPairingCooldowns(path.dirname(filePath));
   try {
     const state = JSON.parse(await fs.readFile(filePath, 'utf8'));
     const nextAllowedAt = Number(state?.nextAllowedAt);
@@ -38,19 +71,12 @@ export async function extendPairingCooldown(
     throw new Error('Invalid WhatsApp pairing cooldown duration.');
   }
   await fs.mkdir(path.dirname(filePath), { recursive: true });
+  await clearLegacyPairingCooldowns(path.dirname(filePath));
 
-  let existingNextAllowedAt = 0;
-  try {
-    const existing = JSON.parse(await fs.readFile(filePath, 'utf8'));
-    const value = Number(existing?.nextAllowedAt);
-    if (Number.isSafeInteger(value) && value >= 0) existingNextAllowedAt = value;
-  } catch (error) {
-    if (error?.code !== 'ENOENT' && !(error instanceof SyntaxError)) throw error;
-  }
-
-  const nextAllowedAt = Math.max(existingNextAllowedAt, now + cooldownMs);
+  const nextAllowedAt = now + cooldownMs;
   const tempPath = `${filePath}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
   const state = {
+    version: PAIRING_COOLDOWN_STATE_VERSION,
     nextAllowedAt,
     updatedAt: now,
     reason: String(reason || 'pairing-attempt').slice(0, 40)
