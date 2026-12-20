@@ -70,7 +70,7 @@ export async function startPublicBotExtraction(sock,message,targetJid){
  const key=groupJid+':'+(n||targetJid);const s={id:randomUUID(),groupJid,group:groupJid,target:targetJid,targetNumber:n,messages:[],problems:[],options:[],discovered:[],results:[],actions:[],chars:0,finished:false,planning:false,currentAction:null,currentResponse:''};
  s.timer=setTimeout(()=>finishScan(sock,key,'انتهت مهلة الفحص').catch(e=>console.warn('Extraction finish failed:',e?.message||e)),SCAN_WINDOW_MS);s.timer.unref?.();activeScans.set(key,s);
  await sock.sendMessage(groupJid,{text:'🧠 بدأ الفحص الذكي. سأطلب قائمة الأوامر أولًا، ثم أختبر الأوامر والاختيارات العامة واحدًا واحدًا بعد تصنيفها. لن أنفذ أوامر الحذف أو الإدارة أو تغيير البيانات.'},{quoted:message});
- await sock.sendMessage(groupJid,{text:'.الأوامر'});
+ await sock.sendMessage(groupJid,{text:'.الاوامر'});
  s.fallbackTimer=setTimeout(async()=>{if(!s.finished&&!s.messages.length){try{await sock.sendMessage(groupJid,{text:'.اوامر'});}catch{}}},6500);s.fallbackTimer.unref?.();
  return{ok:true};
 }
