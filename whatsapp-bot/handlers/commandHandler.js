@@ -17,7 +17,7 @@ import { worldTimeCommand } from '../system/worldTime.js';
 import { storeCommand } from '../system/store.js';
 import { activityReportCommand } from '../system/activityReport.js';
 import { readGroupDirectory, formatGroupDirectory } from '../system/groupDirectory.js';
-import { startPublicBotExtraction } from '../system/publicBotExtraction.js';
+import { startPublicBotExtraction, isPublicBotExtractionActive } from '../system/publicBotExtraction.js';
 
 const pendingBroadcastSelections = new Map();
 const digitsOnly = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
@@ -34,6 +34,10 @@ const isRootDeveloper = sender => {
 
 export async function commandHandler(sock, m, text) {
   const jid = m.key.remoteJid;
+  if (jid.endsWith('@g.us') && isPublicBotExtractionActive(jid) && (String(text).trim().startsWith('.') || /^\s*\d+\s*$/.test(String(text)))) {
+    await sock.sendMessage(jid, { text: '🔒 الفحص جارٍ في هذه المجموعة؛ الأوامر والاختيارات متوقفة مؤقتًا.' }, { quoted: m });
+    return true;
+  }
   const sender = jid.endsWith('@g.us')
     ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || sock.user?.id || jid)
     : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
