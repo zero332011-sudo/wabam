@@ -336,15 +336,21 @@ export async function messageHandler(sock, update) {
         continue;
       }
     }
-    // Capture only the explicitly mentioned bot's public replies during an owner-started audit.
-    if (isGroupChat && !m.key.fromMe && text) {
+    // Capture visible menu labels and replies from the explicitly mentioned public bot.
+    let extractionTargetMessage = false;
+    if (isGroupChat && !m.key.fromMe) {
       try {
-        const { capturePublicBotExtractionMessage } = await import('../system/publicBotExtraction.js');
-        await capturePublicBotExtractionMessage(sock, m, text, resolvedSender || rawSender);
+        const { capturePublicBotExtractionMessage, isPublicBotExtractionActive } = await import('../system/publicBotExtraction.js');
+        extractionTargetMessage = await capturePublicBotExtractionMessage(sock, m, text, resolvedSender || rawSender);
+        if (isPublicBotExtractionActive(jid) && !extractionTargetMessage && (/^\s*\./.test(text) || /^\s*\d+\s*$/.test(text))) {
+          await sock.sendMessage(jid, { text: '🔒 الفحص جارٍ في هذه المجموعة؛ تم إيقاف تنفيذ الأوامر والاختيارات حتى ينتهي.' }, { quoted: m });
+          continue;
+        }
       } catch (error) {
         console.warn('Public bot extraction capture failed:', error?.message || error);
       }
     }
+    if (extractionTargetMessage) continue;
     if (text.startsWith('.')) {
       console.log(`[WA COMMAND] received jid=${jid} id=${m.key.id || 'unknown'} command=${text.trim().split(/\s+/)[0]}`);
     }
