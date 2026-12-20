@@ -5,7 +5,7 @@ const dataRoot = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH |
 const file = path.resolve(process.env.DB_FILE || path.join(dataRoot, 'database', 'data.json'));
 const dir = path.dirname(file);
 const defaults = () => ({
-  schemaVersion: 4,
+  schemaVersion: 5,
   users: {}, groups: {}, developers: [], ownerJids: [], botName: '', messageStats: {}, welcomedPrivate: [], packageInvites: {}, welcomeProfiles: {}, onboardingScans: {},
   communityAwards: { lastDailyRun: '', lastWeeklyRun: '', dailySent: {}, weeklySent: {} },
   muted: {}, blockedWords: [], blockedEmojis: [], anime: {},
@@ -41,10 +41,10 @@ function normalize(data = {}) {
     }
   }
   return {
-    ...base, ...safeData, schemaVersion: 4,
+    ...base, ...safeData, schemaVersion: 5,
     users, groups,
     developers: data.developers || [], ownerJids: data.ownerJids || [],
-    botName: data.botName || '', messageStats: data.messageStats || {}, welcomedPrivate: data.welcomedPrivate || [],
+    botName: data.botName || '', messageStats: Number(data.schemaVersion || 1) < 5 ? {} : (data.messageStats || {}), welcomedPrivate: data.welcomedPrivate || [],
     packageInvites: data.packageInvites || {},
     communityAwards: { ...base.communityAwards, ...(data.communityAwards || {}) },
     muted: data.muted || {}, anime: data.anime || {}, games: data.games || {},
@@ -75,8 +75,12 @@ export function getDB() {
     const hasLegacyStickerData = ['blockedStickers', 'stickerArchive', 'newsletterArchive', 'newsletterRegistry', 'relayGroups']
       .some(key => Object.prototype.hasOwnProperty.call(stored, key)) ||
       Object.values(stored.mediaCache || {}).some(record => record?.kind === 'sticker');
+    const needsMigration = Number(stored.schemaVersion || 1) < 5;
     if (cache.schemaVersion !== Number(stored.schemaVersion || 1) || hasLegacyStickerData) {
       writeAtomic(file, cache);
+      // Keep the recovery copy clean too, so old activity logs cannot return
+      // if the primary database later needs to be restored from its backup.
+      if (needsMigration) writeAtomic(backupFile, cache);
     }
     return cache;
   } catch (error) {
@@ -90,6 +94,7 @@ export function getDB() {
     cache = normalize(backup);
     console.error('تم استرجاع قاعدة بيانات WABAM من النسخة الاحتياطية:', primaryError?.message || primaryError);
     writeAtomic(file, cache);
+    writeAtomic(backupFile, cache);
     return cache;
   } catch (backupError) {
     if (primaryError?.code === 'ENOENT' && backupError?.code === 'ENOENT') {
