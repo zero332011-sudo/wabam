@@ -10,7 +10,9 @@ function digits(value) {
 }
 
 function developerJid() {
-  const number = digits(process.env.DEVELOPER_NUMBER || process.env.CONTACT_NUMBER);
+  let number = digits(process.env.DEVELOPER_NUMBER || process.env.CONTACT_NUMBER);
+  if (number.startsWith('00')) number = number.slice(2);
+  else if (number.startsWith('0')) number = '20' + number.slice(1);
   return number ? number + '@s.whatsapp.net' : '';
 }
 
