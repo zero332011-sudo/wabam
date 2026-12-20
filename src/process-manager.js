@@ -95,7 +95,14 @@ function logLine(number, line) {
         return;
       }
       const source = children.get(chatId.viaNumber);
-      if (source?.connected) source.send({ type: 'pairing-code-to-wa', target: chatId.requesterJid, code: match[1], number });
+      if (source?.connected) {
+        // Short delay requested by the user; delivery remains private to the requester.
+        const timer = setTimeout(() => {
+          const activeSource = children.get(chatId.viaNumber);
+          if (activeSource?.connected) activeSource.send({ type: 'pairing-code-to-wa', target: chatId.requesterJid, code: match[1], number });
+        }, 3000);
+        timer.unref?.();
+      }
     } else {
       pairingNotifier(chatId, match[1], number).catch(err => console.error(err));
     }
