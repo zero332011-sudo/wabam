@@ -205,6 +205,24 @@ export async function messageHandler(sock, update) {
     const isPrivateChat = !jid.endsWith('@g.us') && (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'));
     const installSender = m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid;
     const installSenderNumber = phoneDigits(installSender);
+    // Allow anyone to start installation from a group, but continue in private
+    // so phone numbers and WhatsApp pairing/verification codes are never exposed.
+    if (jid.endsWith('@g.us') && text.trim() === '.تنصيب') {
+      const privateJid = await resolveSenderJid(sock, installSender);
+      if (!String(privateJid || '').endsWith('@s.whatsapp.net')) {
+        await sock.sendMessage(jid, { text: '⚠️ لم أتمكن من فتح محادثتك الخاصة تلقائيًا. افتح الخاص مع SON Bot وأرسل .تنصيب هناك.' }, { quoted: m });
+      } else {
+        installSessions.set(installSender, { step: 'number' });
+        installSessions.set(privateJid, { step: 'number' });
+        try {
+          await sock.sendMessage(privateJid, { text: '🛠️ بدأت طلب التنصيب من المجموعة. أكمل الخطوات هنا في الخاص فقط؛ رقمك ورمز الربط لن يُرسلا إلى المجموعة.\n\nأرسل رقم واتساب الذي تريد ربطه مع مفتاح الدولة، أرقام فقط.' });
+          await sock.sendMessage(jid, { text: '📩 تم إرسال خطوات التنصيب إلى الخاص. أكمل هناك؛ رموز الربط والتأكيد تُرسل لك وحدك لحماية حسابك.' }, { quoted: m });
+        } catch (error) {
+          await sock.sendMessage(jid, { text: '⚠️ تعذر إرسال رسالة خاصة. افتح الخاص مع SON Bot وأرسل .تنصيب.' }, { quoted: m });
+        }
+      }
+      continue;
+    }
     const pendingAuthority = isPrivateChat ? pendingAuthorityVerifications.get(installSenderNumber) : null;
     if (pendingAuthority) {
       if (Date.now() > pendingAuthority.expiresAt) {
@@ -236,13 +254,8 @@ export async function messageHandler(sock, update) {
     if (isPrivateChat) {
       const state = installSessions.get(installSender);
       if (text.trim() === '.تنصيب') {
-        if (!isDeveloper(installSender)) {
-          installSessions.delete(installSender);
-          await sock.sendMessage(jid, { text: '⛔ تنصيب الأرقام الثانوية متاح لحساب المطور المعتمد فقط.' }, { quoted: m });
-          continue;
-        }
         installSessions.set(installSender, { step: 'number' });
-        await sock.sendMessage(jid, { text: '🛠️ تنصيب رقم واتساب ثانوي\n\n📱 أرسل رقم واتساب الثانوي مع مفتاح الدولة، أرقام فقط.\nمثال: 201234567890\n\nلن تُمنح صلاحيات المطور إلا بعد التحقق من ملكية الرقم الأساسي.' }, { quoted: m });
+        await sock.sendMessage(jid, { text: '🛠️ تنصيب رقم واتساب ثانوي متاح للجميع\n\n📱 أرسل رقم واتساب الذي تريد ربطه مع مفتاح الدولة، أرقام فقط.\nمثال: 201234567890\n\n🔐 أكمل كل خطوات التنصيب في الخاص. إثبات ملكية الرقم الأساسي مطلوب قبل اعتماد الصلاحيات.' }, { quoted: m });
         continue;
       }
       if (state?.step === 'number') {
