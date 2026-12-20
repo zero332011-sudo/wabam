@@ -431,6 +431,8 @@ ${developerContactMessage}` });
         }
       }
       if (text && await replyToGreeting(sock, m, text, privateSender)) continue;
+      // Handle an active publisher password prompt before other text/numeric flows and filters.
+      if (text && await animeMessage(sock, m, text)) continue;
       if (text && await runWithCommandReplyFormatting(() => islamicMessage(sock, m, text), text.trim().startsWith('.'))) continue;
       // Route dot-commands before content filters and game input handlers so group commands
       // cannot be swallowed by a game session or another message-specific handler.
@@ -440,7 +442,6 @@ ${developerContactMessage}` });
       if (text && await ludoMessage(sock, m, text)) continue;
       if (text && await duelMessage(sock, m, text)) continue;
       if (text && await spyMessage(sock, m, text)) continue;
-      if (text && await animeMessage(sock, m, text)) continue;
       if (text && await xoMessage(sock, m, text)) continue;
       if (text && await guessMessage(sock, m, text)) continue;
     } catch (error) {

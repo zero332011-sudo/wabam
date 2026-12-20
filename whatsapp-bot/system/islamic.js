@@ -266,27 +266,38 @@ export async function islamicMessage(sock, m, text) {
   const trimmed = String(text || '').trim();
   const numericText = normalizeDigits(trimmed === 'كامل' || trimmed === 'كاملة' ? '0' : trimmed === 'quran:mode:audio' ? '1' : trimmed === 'quran:mode:text' ? '2' : trimmed);
   const cmd = trimmed.split(/\s+/)[0];
+  const isGroupChat = jid.endsWith('@g.us');
   const packageRequired = ['.تفسير', '.حديث', '.احاديث', '.أحاديث', '.دعاء', '.ادعية', '.أدعية'];
-  if (packageRequired.includes(cmd) && !isDeveloper(sender) && !getDB().users?.[sender]?.islamicPackage?.active) {
+  if (packageRequired.includes(cmd) && !isGroupChat && !isDeveloper(sender) && !getDB().users?.[sender]?.islamicPackage?.active) {
     await sock.sendMessage(jid, { text: '🔒 هذه الخدمة ضمن باقة طاعة الله المجانية. اكتب .الباقات للاشتراك أولًا.' }, { quoted: m });
     return true;
   }
 
   if (cmd === '.تذكير' && trimmed.startsWith('.تذكير الصلاة')) {
-    const user = getDB().users?.[sender];
-    if (!isDeveloper(sender) && !user?.islamicPackage?.active) {
+    const db = getDB();
+    db.users ||= {};
+    db.users[sender] ||= { jid: sender, nickname: 'عضو جديد', rank: 1, bank: 40, wallet: 0, hearts: 3, warnings: 0 };
+    if (isGroupChat) {
+      db.users[sender].islamicPackage ||= { id: 'taat-allah', name: 'طاعة الله', activatedAt: new Date().toISOString(), active: true, prayerEnabled: false };
+      db.users[sender].islamicPackage.active = true;
+      saveDB(db);
+    }
+    const user = db.users[sender];
+    if (!isDeveloper(sender) && !isGroupChat && !user?.islamicPackage?.active) {
       await sock.sendMessage(jid, { text: '🔒 اشترك في باقة طاعة الله أولًا من خلال .الباقات.' }, { quoted: m }); return true;
     }
     const action = trimmed.split(/\s+/)[2];
+    user.islamicPackage ||= { id: 'taat-allah', name: 'طاعة الله', activatedAt: new Date().toISOString(), active: true, prayerEnabled: false };
     if (['إيقاف', 'ايقاف', 'off'].includes(action)) {
-      const db = getDB(); db.users[sender].islamicPackage.prayerEnabled = false; saveDB(db);
+      user.islamicPackage.prayerEnabled = false; saveDB(db);
       await sock.sendMessage(jid, { text: '🔕 تم إيقاف تذكيرات الصلاة والأدعية التلقائية.' }, { quoted: m }); return true;
     }
     if (['تشغيل', 'on'].includes(action)) {
       if (user.islamicPackage.wakeTime && user.islamicPackage.sleepTime) {
-        const db = getDB(); db.users[sender].islamicPackage.prayerEnabled = true; saveDB(db);
+        user.islamicPackage.prayerEnabled = true; saveDB(db);
         await sock.sendMessage(jid, { text: '🕌 تم تشغيل تذكيرات الصلاة والأدعية التلقائية.' }, { quoted: m }); return true;
       }
+      saveDB(db);
       saveSession(sender, { mode: 'wake-time' });
       await sock.sendMessage(jid, { text: '🌅 اكتب وقت استيقاظك بصيغة 24 ساعة، مثال: 06:30' }, { quoted: m }); return true;
     }
@@ -302,7 +313,7 @@ export async function islamicMessage(sock, m, text) {
   if (trimmed === '.الانظمة الي في الباقة' || trimmed === '.الأنظمة الي في الباقة' || trimmed === '.الانظمة في الباقة') {
     const user = getDB().users?.[sender];
     const details = packageDetails().replace('اكتب 1 للاشتراك، أو 0 للإلغاء.','هذه أنظمة باقتك الحالية.');
-    await sock.sendMessage(jid, { text: user?.islamicPackage?.active ? details : '🔒 لم تشترك في باقة بعد. اكتب .الباقات أولًا.' }, { quoted: m });
+    await sock.sendMessage(jid, { text: (isGroupChat || user?.islamicPackage?.active) ? (isGroupChat ? '🆓 خدمات باقة طاعة الله متاحة لكل أعضاء هذه المجموعة.\n\n' : '') + details : '🔒 لم تشترك في باقة بعد. اكتب .الباقات أولًا.' }, { quoted: m });
     return true;
   }
   if (cmd === '.سوره' || cmd === '.سورة') {
