@@ -376,7 +376,7 @@ const whatsappKeyboard = () => new InlineKeyboard()
   .text('🧹 مسح كل الجلسات', 'wa:reset').row()
   .text('↩️ لوحة الإدارة', 'admin:home');
 const adminKeyboard = () => new InlineKeyboard()
-  .text('🖥️ كلمة سر الأنمي', 'admin:anime-password').text('🔐 كود معلومات', 'admin:info-codes').row()
+  .text('🔐 كود معلومات', 'admin:info-codes').row()
   .text('🖥️ كلمة سر الأنمي', 'admin:anime-password').text('📱 الأرقام المرتبطة', 'wa:list').row()
   .text('➕ ربط رقم', 'wa:pair').text('🔓 إلغاء ربط رقم', 'wa:unlink').row()
   .text('✏️ تغير اسم', 'admin:rename-bot').text('⭐ اختيار الأساسي', 'wa:primary:choose').row()
@@ -1119,7 +1119,7 @@ bot.callbackQuery('admin:anime-password', async ctx => {
   const settings = readTelegramSettings();
   settings.animePassword = password;
   writeTelegramSettings(settings);
-  await ctx.reply('🔐 تم إنشاء كلمة سر جديدة لأمر .انمي ن.\\n\\nانسخ الكلمة من المربع التالي، ثم أرسلها في الخاص بعد تنفيذ .انمي ن في واتساب:\\n\\n<pre><code>' + password + '</code></pre>\\n\\n⚠️ إنشاء كلمة جديدة يُلغي الكلمة السابقة فورًا.', { parse_mode: 'HTML', reply_markup: adminKeyboard() });
+  await ctx.reply('🔐 تم إنشاء كلمة سر جديدة لأمر .انمي ن.\n\nانسخ الكلمة من المربع التالي، ثم أرسلها في الخاص بعد تنفيذ .انمي ن في واتساب:\n\n<pre><code>' + password + '</code></pre>\n\n⚠️ إنشاء كلمة جديدة يُلغي الكلمة السابقة فورًا.', { parse_mode: 'HTML', reply_markup: adminKeyboard() });
 });
 bot.callbackQuery('wa:clear-logs', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
