@@ -6,8 +6,8 @@ import { getDB, saveDB } from '../database/db.js';
 import { canUseDeveloperTools } from '../utils/groupAdmin.js';
 import { addSharedAnime, addSharedAnimeEpisode, addSharedAnimeSection, normalizeSharedAnimeLibrary, projectSharedAnimeLibrary } from '../system/sharedAnimeLibrary.js';
 
-const sharedDataRoot = process.env.WABAM_DATA_DIR || process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
-const libraryFile = path.resolve(process.env.ANIME_LIBRARY_FILE || path.join(sharedDataRoot, 'shared', 'anime-library.json'));
+const sharedDataRoot = path.resolve(process.env.SHARED_DATA_DIR || path.join(process.env.WABAM_DATA_DIR || process.env.DATA_DIR || path.resolve(process.cwd(), 'data'), 'shared'));
+const libraryFile = path.resolve(process.env.ANIME_LIBRARY_FILE || path.join(sharedDataRoot, 'anime-library.json'));
 const animeUploadDir = path.resolve(path.dirname(path.dirname(libraryFile)), 'anime-uploads');
 const selections = new Map();
 const animePublisherSessions = new Map();
@@ -20,7 +20,7 @@ function animeSenderId(message) {
   return candidates.find(value => typeof value === 'string' && value.trim()) || jid;
 }
 
-const telegramSettingsFile = path.resolve(sharedDataRoot, 'shared', 'telegram-settings.json');
+const telegramSettingsFile = path.join(sharedDataRoot, 'telegram-settings.json');
 function readAnimePublisherPassword() {
   try { const settings = JSON.parse(fs.readFileSync(telegramSettingsFile, 'utf8')); return String(settings.animePassword || ''); }
   catch { return ''; }
