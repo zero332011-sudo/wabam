@@ -47,7 +47,7 @@ export async function gamesCommand(sock, m, text) {
   const parts = trimmed.split(/\s+/);
   const cmd = parts[0];
   const jid = m.key.remoteJid;
-  const sender = m.key.participant || jid;
+  const sender = jid.endsWith('@g.us') ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid) : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
   const targets = getMentionedPlayers(m);
   const opponent = targets.find(id => id !== sender) || null;
 
