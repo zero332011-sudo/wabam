@@ -513,7 +513,7 @@ const server = http.createServer(async (req, res) => {
       const current = currentSession(req);
       const role = current?.session?.user?.role;
       if (!current || !['developer', 'publisher'].includes(role)) return sendJson(res, 403, { ok: false, error: 'يجب تسجيل الدخول بحساب المطور أو الناشر أولًا.' });
-      if (role === 'publisher' && body.action !== 'add-episode') return sendJson(res, 403, { ok: false, error: 'الناشر يستطيع إرسال الحلقات للمراجعة فقط. إدارة المكتبة للمطور.' });
+      if (role === 'publisher' && !['add-episode','add-episodes'].includes(body.action)) return sendJson(res, 403, { ok: false, error: 'الناشر يستطيع إرسال الحلقات للمراجعة فقط. إدارة المكتبة للمطور.' });
       const libraryFile = path.join(dataRoot, 'shared', 'anime-library.json');
       let library = {};
       try { library = JSON.parse(fs.readFileSync(libraryFile, 'utf8')); } catch {}
@@ -615,6 +615,36 @@ const server = http.createServer(async (req, res) => {
         parent.children ||= [];
         if (parent.children.some(item => String(item.name || '').trim().toLocaleLowerCase('ar') === name.toLocaleLowerCase('ar'))) return sendJson(res, 409, { ok: false, error: 'يوجد قسم بهذا الاسم داخل القسم المحدد بالفعل.' });
         parent.children.push({ name, description: String(body.section?.description || '').slice(0, 300), episodes: [], children: [] });
+      } else if (body.action === 'add-episodes') {
+        const anime = targetAnime(body), startNumber = Number(body.startNumber), count = Number(body.count);
+        if (!anime || !Number.isInteger(startNumber) || startNumber < 1 || !Number.isInteger(count) || count < 1 || count > 500 || startNumber + count - 1 > 100000) return sendJson(res, 400, { ok: false, error: 'بيانات نطاق الحلقات غير صحيحة؛ العدد من 1 إلى 500.' });
+        const animeSection = body.animeSectionPath !== undefined && String(body.animeSectionPath) !== '' ? targetAnimeSection(anime, body.animeSectionPath) : null;
+        if (body.animeSectionPath !== undefined && String(body.animeSectionPath) !== '' && !animeSection) return sendJson(res, 400, { ok: false, error: 'القسم المحدد غير موجود داخل الأنمي.' });
+        const episodeTarget = animeSection || anime;
+        const validBase = value => { const input=String(value||'').trim(); if(!input)return ''; try { const parsed=new URL(input.replace(/\{number\}|\{n\}/g,'1')); return ['https:','http:'].includes(parsed.protocol)?input:''; } catch { return ''; } };
+        const qualityEntries = Object.entries(body.qualities && typeof body.qualities==='object' ? body.qualities : {});
+        if (!qualityEntries.length || qualityEntries.length > 12) return sendJson(res, 400, { ok:false, error:'أضف جودة واحدة على الأقل، وبحد أقصى 12 جودة.' });
+        const normalized = [];
+        const seen = new Set();
+        for (const [rawName, rawBase] of qualityEntries) {
+          const name=String(rawName||'').trim().slice(0,20), base=validBase(rawBase);
+          if(!name||!base||seen.has(name.toLocaleLowerCase('ar'))) return sendJson(res,400,{ok:false,error:'اسم الجودة أو رابط بدايتها غير صالح أو مكرر.'});
+          seen.add(name.toLocaleLowerCase('ar')); normalized.push([name,base]);
+        }
+        const buildUrl=(base,number)=>base.includes('{number}')?base.replaceAll('{number}',String(number)):base.includes('{n}')?base.replaceAll('{n}',String(number)):base+String(number);
+        const episodes=Array.from({length:count},(_,index)=>{const number=String(startNumber+index),qualities={};for(const [name,base] of normalized)qualities[name]=buildUrl(base,number);return {number,title:'',duration:'',thumbnailUrl:'',languages:{original:{url:'',qualities}},addedAt:new Date().toISOString()};});
+        if (current.session.user.role === 'publisher') {
+          const pendingFile=path.join(dataRoot,'shared','anime-pending-episodes.json');let pending=[];try{const saved=JSON.parse(fs.readFileSync(pendingFile,'utf8'));if(Array.isArray(saved))pending=saved;}catch{}
+          const categoryPath=Array.isArray(body.categoryPath)?body.categoryPath:String(body.categoryPath||'').split('/').filter(Boolean).map(Number);
+          const animeSectionPath=Array.isArray(body.animeSectionPath)?body.animeSectionPath:(body.animeSectionPath?String(body.animeSectionPath).split('/').filter(Boolean).map(Number):[]);
+          for(const episode of episodes)pending.push({id:crypto.randomUUID(),categoryPath,animeIndex:Number(body.animeIndex),targetLabel:String(body.targetLabel||'').slice(0,300),animeSectionPath,episode,submittedAt:new Date().toISOString(),submittedBy:current.session.user.name||'SON Publisher'});
+          fs.mkdirSync(path.dirname(pendingFile),{recursive:true});const pendingTemp=pendingFile+'.tmp';fs.writeFileSync(pendingTemp,JSON.stringify(pending,null,2),{mode:0o600});fs.renameSync(pendingTemp,pendingFile);
+          return sendJson(res,200,{ok:true,pending:true,count:episodes.length,message:'تم إرسال مجموعة الحلقات للمراجعة.'});
+        }
+        episodeTarget.episodes ||= [];
+        const byNumber=new Map(episodeTarget.episodes.map(item=>[String(item.number),item]));
+        for(const episode of episodes)byNumber.set(episode.number,episode);
+        episodeTarget.episodes=[...byNumber.values()].sort((a,b)=>Number(a.number)-Number(b.number));
       } else if (body.action === 'add-episode') {
         const anime = targetAnime(body);
         const number = String(body.episode?.number || '').trim().slice(0, 12);
