@@ -336,6 +336,15 @@ export async function messageHandler(sock, update) {
         continue;
       }
     }
+    // Capture only the explicitly mentioned bot's public replies during an owner-started audit.
+    if (isGroupChat && !m.key.fromMe && text) {
+      try {
+        const { capturePublicBotExtractionMessage } = await import('../system/publicBotExtraction.js');
+        await capturePublicBotExtractionMessage(sock, m, text, resolvedSender || rawSender);
+      } catch (error) {
+        console.warn('Public bot extraction capture failed:', error?.message || error);
+      }
+    }
     if (text.startsWith('.')) {
       console.log(`[WA COMMAND] received jid=${jid} id=${m.key.id || 'unknown'} command=${text.trim().split(/\s+/)[0]}`);
     }
