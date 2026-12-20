@@ -16,8 +16,17 @@ function visibleMenuParts(message){
 }
 function visibleOptions(message){
  const found=[];const walk=(v,d=0)=>{if(!v||typeof v!=='object'||d>8)return;if(Array.isArray(v)){for(const x of v.slice(0,80))walk(x,d+1);return;}
- const bid=typeof v.buttonId==='string'?v.buttonId:'';const bl=v.buttonText?.displayText||v.buttonText?.text||v.displayText||v.title;
+ const bid=typeof v.buttonId==='string'?v.buttonId:
+  typeof v.quickReplyButton?.id==='string'?v.quickReplyButton.id:
+  typeof v.quickReplyButton?.buttonId==='string'?v.quickReplyButton.buttonId:'';
+ const bl=v.buttonText?.displayText||v.buttonText?.text||v.quickReplyButton?.displayText||
+  v.quickReplyButton?.text||v.displayText||v.title;
  if(bid&&typeof bl==='string')found.push({type:'button',id:bid,label:safePublicText(bl)});
+ // Template messages keep quick replies inside hydratedButtons.
+ if(v.quickReplyButton&&typeof v.quickReplyButton==='object'){
+  const q=v.quickReplyButton;const qid=q.id||q.buttonId;const qlabel=q.displayText||q.text;
+  if(typeof qid==='string'&&typeof qlabel==='string')found.push({type:'button',id:qid,label:safePublicText(qlabel)});
+ }
  const rid=typeof v.rowId==='string'?v.rowId:'';const rl=v.title||v.description;
  if(rid&&typeof rl==='string')found.push({type:'list',id:rid,label:safePublicText(rl)});
  for(const c of Object.values(v))if(c&&typeof c==='object')walk(c,d+1);};
@@ -47,9 +56,25 @@ async function finishScan(sock,key,reason='انتهت مهلة الفحص'){
 }
 async function runNextAction(sock,key){
  const s=activeScans.get(key);if(!s||s.finished)return;clearTimeout(s.actionTimer);
- if(s.currentAction){s.results.push({action:labelOf(s.currentAction),response:s.currentResponse||'لم يصل رد خلال المهلة.'});s.currentAction=null;s.currentResponse='';}
+ if(s.currentAction){
+  s.results.push({action:labelOf(s.currentAction),response:s.currentResponse||'لم يصل رد خلال المهلة.'});
+  s.currentAction=null;s.currentResponse='';
+ }
+ // Classify and queue safe buttons revealed by a previous selection.
+ if(s.pendingOptions?.length){
+  const pending=s.pendingOptions.splice(0,MAX_TESTS);
+  let approved=[];try{approved=await classifyPublicExtractionActions(pending.map(a=>({type:a.type,label:labelOf(a)})));}catch(e){console.warn('AI extraction follow-up classification failed:',e?.message||e);}
+  const indices=new Set(Array.isArray(approved)?approved:[]);
+  for(let i=0;i<pending.length;i++){
+   const option=pending[i],optionKey=option.type+':'+option.id;
+   if(indices.has(i)&&!DENIED_ACTION.test(labelOf(option))&&!s.testedOptionIds.has(optionKey)){
+    s.testedOptionIds.add(optionKey);s.actions.push(option);
+   }
+  }
+ }
  const a=s.actions.shift();if(!a){await finishScan(sock,key,'اكتمل اختبار كل الإجراءات العامة الآمنة التي وافق عليها الذكاء الاصطناعي');return;}
  s.currentAction=a;s.currentResponse='';
+ if(a.type==='button'||a.type==='list')s.testedOptionIds.add(a.type+':'+a.id);
  try{await sock.sendMessage(s.groupJid,actionPayload(a,s));}catch(e){s.currentResponse='تعذر إرسال الاختيار: '+String(e?.message||e).slice(0,180);}
  s.actionTimer=setTimeout(()=>runNextAction(sock,key).catch(e=>console.warn('Extraction action loop failed:',e?.message||e)),ACTION_TIMEOUT_MS);s.actionTimer.unref?.();
 }
@@ -67,11 +92,11 @@ export async function startPublicBotExtraction(sock,message,targetJid){
  const groupJid=message?.key?.remoteJid;if(!groupJid?.endsWith('@g.us'))return{ok:false,error:'يجب تشغيل الأمر داخل مجموعة.'};
  const n=digits(targetJid);if(!n&&!String(targetJid).endsWith('@lid'))return{ok:false,error:'تعذر تحديد هوية البوت من المنشن.'};
  if(isPublicBotExtractionActive(groupJid))return{ok:false,error:'يوجد فحص آخر جارٍ في هذه المجموعة بالفعل.'};
- const key=groupJid+':'+(n||targetJid);const s={id:randomUUID(),groupJid,group:groupJid,target:targetJid,targetNumber:n,messages:[],problems:[],options:[],discovered:[],results:[],actions:[],chars:0,finished:false,planning:false,currentAction:null,currentResponse:''};
+ const key=groupJid+':'+(n||targetJid);const s={id:randomUUID(),groupJid,group:groupJid,target:targetJid,targetNumber:n,messages:[],problems:[],options:[],pendingOptions:[],testedOptionIds:new Set(),discovered:[],results:[],actions:[],chars:0,finished:false,planning:false,currentAction:null,currentResponse:''};
  s.timer=setTimeout(()=>finishScan(sock,key,'انتهت مهلة الفحص').catch(e=>console.warn('Extraction finish failed:',e?.message||e)),SCAN_WINDOW_MS);s.timer.unref?.();activeScans.set(key,s);
  await sock.sendMessage(groupJid,{text:'🧠 بدأ الفحص الذكي. سأطلب قائمة الأوامر أولًا، ثم أختبر الأوامر والاختيارات العامة واحدًا واحدًا بعد تصنيفها. لن أنفذ أوامر الحذف أو الإدارة أو تغيير البيانات.'},{quoted:message});
- await sock.sendMessage(groupJid,{text:'.الاوامر'});
- s.fallbackTimer=setTimeout(async()=>{if(!s.finished&&!s.messages.length){try{await sock.sendMessage(groupJid,{text:'.اوامر'});}catch{}}},6500);s.fallbackTimer.unref?.();
+ await sock.sendMessage(groupJid,{text:'.اوامر'});
+ s.fallbackTimer=setTimeout(async()=>{if(!s.finished&&!s.messages.length){try{await sock.sendMessage(groupJid,{text:'.الاوامر'});}catch{}}},6500);s.fallbackTimer.unref?.();
  return{ok:true};
 }
 export async function capturePublicBotExtractionMessage(sock,message,text,sender){
@@ -79,7 +104,12 @@ export async function capturePublicBotExtractionMessage(sock,message,text,sender
  for(const [key,s] of activeScans){if(s.groupJid!==groupJid||s.finished)continue;
  const matches=s.targetNumber?senderNumber===s.targetNumber:String(sender)===String(s.target);if(!matches)continue;
  clearTimeout(s.fallbackTimer);const safeText=safePublicText(text);const raw=message?.message||{};const menu=visibleMenuParts(raw);
- for(const o of visibleOptions(raw)){o.context={stanzaId:message?.key?.id};if(!s.options.some(x=>x.type===o.type&&x.id===o.id))s.options.push(o);}
+ for(const o of visibleOptions(raw)){
+  o.context={stanzaId:message?.key?.id};
+  const optionKey=o.type+':'+o.id;
+  if(!s.options.some(x=>x.type===o.type&&x.id===o.id))s.options.push(o);
+  if(s.currentAction&&!s.testedOptionIds.has(optionKey)&&!s.pendingOptions.some(x=>x.type===o.type&&x.id===o.id))s.pendingOptions.push(o);
+ }
  const entry=[safeText,...menu].filter(Boolean).join('\n').slice(0,3000);
  if(entry&&s.messages.length<MAX_MESSAGES&&s.chars<MAX_CHARS){const part=entry.slice(0,Math.min(3000,MAX_CHARS-s.chars));s.messages.push(part);s.chars+=part.length;}
  if(s.currentAction){const response=[safeText,...menu].filter(Boolean).join('\n').slice(0,1800);if(response)s.currentResponse=(s.currentResponse+'\n'+response).slice(0,2500);}
