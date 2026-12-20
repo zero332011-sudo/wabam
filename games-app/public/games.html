@@ -18,10 +18,20 @@ button.primary{background:#17633f;border-color:#35a36d}
 .hidden{display:none!important}
 #connectionOptions{margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:16px;background:#111b2e}
 @media(max-width:480px){.grid{grid-template-columns:1fr}.choice{min-height:125px}}
+#friendsPanel{margin:14px 0;padding:16px;border:1px solid var(--line);border-radius:18px;background:var(--panel)}
+#friendsPanel h2{font-size:19px;margin:0 0 8px}
+.friend-search{display:flex;gap:8px;margin:10px 0}
+.friend-search input{min-width:0;flex:1;padding:11px;border-radius:12px;border:1px solid var(--line);background:#0b1425;color:white;font:inherit}
+.friend-list{display:grid;gap:8px;margin-top:10px}
+.friend-row{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px;border:1px solid var(--line);border-radius:12px;background:#101a2c}
+.friend-row small{display:block;color:#aab9d0;margin-top:3px}
+.friend-row button{padding:7px 10px;font-size:13px}
+.friend-empty{color:#aab9d0;font-size:13px;padding:10px}
+#friendsStatus{min-height:20px;color:#b9c7dc;font-size:13px}
 </style></head>
 <body><main>
 <header><div><h1>🎮 Son Game</h1><p>اختار طريقة اللعب وابدأ.</p></div><button onclick="location.href='index.html'">🏠 الرئيسية</button></header>
-<div class="grid">
+<section id="friendsPanel"><h2>👥 قائمة الأصدقاء</h2><p>ابحث عن لاعبين، أرسل طلب صداقة، واقبل الطلبات الواردة.</p><form id="friendSearchForm" class="friend-search"><input id="friendSearchInput" minlength="2" maxlength="32" placeholder="ابحث باسم اللاعب" autocomplete="off"><button class="primary" type="submit">بحث</button></form><div id="friendsStatus" role="status"></div><h3>طلبات الصداقة</h3><div id="friendRequests" class="friend-list"><div class="friend-empty">جارٍ التحميل...</div></div><h3>أصدقائي</h3><div id="friendsList" class="friend-list"><div class="friend-empty">جارٍ التحميل...</div></div><div id="friendSearchResults" class="friend-list"></div></section><div class="grid">
 <button class="choice" id="createRoom"><span class="emoji">🌐</span><b>إنشاء غرفة</b><small>أنشئ غرفة عبر الإنترنت وادعُ أصحابك برمز الغرفة.</small></button>
 <button class="choice" id="localPlay"><span class="emoji">📱</span><b>اللعب المحلي</b><small>العب على نفس الجهاز دون اتصال بالإنترنت.</small></button>
 </div>
@@ -36,4 +46,10 @@ button.primary{background:#17633f;border-color:#35a36d}
 document.getElementById('createRoom').onclick=()=>document.getElementById('connectionOptions').classList.toggle('hidden');
 document.getElementById('localPlay').onclick=()=>location.href='play.html#home';
 document.getElementById('hotspotInfo').onclick=()=>{document.getElementById('hotspotMessage').textContent='📡 نقطة الاتصال المحلية غير مفعّلة بعد؛ لن نعرضها كأنها تعمل دون خادم محلي.';};
+const friendStatus=document.getElementById('friendsStatus'),friendRequests=document.getElementById('friendRequests'),friendsList=document.getElementById('friendsList'),friendResults=document.getElementById('friendSearchResults');
+async function friendApi(path,body){const r=await fetch(path,{method:body?'POST':'GET',credentials:'same-origin',headers:body?{'content-type':'application/json'}:{},body:body?JSON.stringify(body):undefined});const d=await r.json().catch(()=>({ok:false,error:'استجابة غير مفهومة'}));if(!r.ok||!d.ok)throw new Error(d.error||'تعذر تنفيذ الطلب');return d;}
+function friendRow(user,action,label){const row=document.createElement('div');row.className='friend-row';const info=document.createElement('div'),name=document.createElement('strong');name.textContent=user.name;info.append(name);const button=document.createElement('button');button.type='button';button.textContent=label;button.onclick=async()=>{button.disabled=true;try{await action();await loadFriends();}catch(error){friendStatus.textContent=error.message;button.disabled=false;}};row.append(info,button);return row;}
+async function loadFriends(){try{const data=await friendApi('/api/friends');friendRequests.replaceChildren();friendsList.replaceChildren();if(!data.requests.length)friendRequests.innerHTML='<div class="friend-empty">لا توجد طلبات جديدة.</div>';data.requests.forEach(user=>friendRequests.append(friendRow(user,()=>friendApi('/api/friends/accept',{accountId:user.accountId}),'قبول')));if(!data.friends.length)friendsList.innerHTML='<div class="friend-empty">قائمة الأصدقاء فارغة. ابحث عن لاعب لإضافته.</div>';data.friends.forEach(user=>friendsList.append(friendRow(user,()=>friendApi('/api/friends/remove',{accountId:user.accountId}),'إزالة')));}catch(error){friendRequests.innerHTML='<div class="friend-empty">سجّل الدخول بحساب SON من الصفحة الرئيسية لاستخدام الأصدقاء.</div>';friendsList.replaceChildren();friendStatus.textContent=error.message;}}
+document.getElementById('friendSearchForm').onsubmit=async event=>{event.preventDefault();friendResults.replaceChildren();const q=document.getElementById('friendSearchInput').value.trim();if(q.length<2){friendStatus.textContent='اكتب حرفين على الأقل للبحث.';return;}friendStatus.textContent='جارٍ البحث...';try{const data=await friendApi('/api/friends/search?q='+encodeURIComponent(q));if(!data.results.length){friendResults.innerHTML='<div class="friend-empty">لم يتم العثور على لاعبين بهذا الاسم.</div>';friendStatus.textContent='';return;}data.results.forEach(user=>friendResults.append(friendRow(user,()=>friendApi('/api/friends/request',{accountId:user.accountId}),'إضافة صديق')));friendStatus.textContent='نتائج البحث';}catch(error){friendStatus.textContent=error.message;}};
+loadFriends();
 </script></main></body></html>
