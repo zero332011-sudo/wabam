@@ -17,6 +17,7 @@ import { worldTimeCommand } from '../system/worldTime.js';
 import { storeCommand } from '../system/store.js';
 import { activityReportCommand } from '../system/activityReport.js';
 import { readGroupDirectory, formatGroupDirectory } from '../system/groupDirectory.js';
+import { startPublicBotExtraction, isPublicBotExtractionActive } from '../system/publicBotExtraction.js';
 
 const pendingBroadcastSelections = new Map();
 const digitsOnly = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
@@ -33,6 +34,10 @@ const isRootDeveloper = sender => {
 
 export async function commandHandler(sock, m, text) {
   const jid = m.key.remoteJid;
+  if (jid.endsWith('@g.us') && isPublicBotExtractionActive(jid) && (String(text).trim().startsWith('.') || /^\s*\d+\s*$/.test(String(text)))) {
+    await sock.sendMessage(jid, { text: '🔒 الفحص جارٍ في هذه المجموعة؛ الأوامر والاختيارات متوقفة مؤقتًا.' }, { quoted: m });
+    return true;
+  }
   const sender = jid.endsWith('@g.us')
     ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || sock.user?.id || jid)
     : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
@@ -74,6 +79,27 @@ export async function commandHandler(sock, m, text) {
   // أوامر الأعضاء متاحة في الخاص والمجموعات؛ كل أمر يظل خاضعًا لصلاحياته الخاصة.
   const trimmed = text.trim();
   const cmd = trimmed.split(/\s+/)[0];
+
+  if (cmd === '.استخرج') {
+    if (!isRootDeveloper(sender)) {
+      await sock.sendMessage(jid, { text: '⛔ أمر .استخرج متاح للمطور الأصلي فقط.' }, { quoted: m });
+      return true;
+    }
+    if (!jid.endsWith('@g.us')) {
+      await sock.sendMessage(jid, { text: '⚠️ استخدم .استخرج داخل المجموعة مع منشن البوت المطلوب.' }, { quoted: m });
+      return true;
+    }
+    const mentioned = m.message?.extendedTextMessage?.contextInfo?.mentionedJid ||
+      m.message?.extendedTextMessage?.contextInfo?.mentionedJids || [];
+    const target = mentioned.find(value => typeof value === 'string' && value !== sender);
+    if (!target) {
+      await sock.sendMessage(jid, { text: '⚠️ اكتب .استخرج ثم اعمل منشن للبوت الذي تريد فحصه.' }, { quoted: m });
+      return true;
+    }
+    const result = await startPublicBotExtraction(sock, m, target);
+    if (!result.ok) await sock.sendMessage(jid, { text: '⚠️ ' + result.error }, { quoted: m });
+    return true;
+  }
 
   if (cmd === '.جروبات') {
     if (!isRootDeveloper(sender)) {
