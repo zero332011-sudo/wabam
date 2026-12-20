@@ -1,3 +1,4 @@
+import { isDeveloper } from '../utils/permissions.js';
 import { getDB, saveDB } from '../database/db.js';
 import ffmpegPath from 'ffmpeg-static';
 import fs from 'node:fs/promises';
@@ -266,14 +267,14 @@ export async function islamicMessage(sock, m, text) {
   const numericText = normalizeDigits(trimmed === 'كامل' || trimmed === 'كاملة' ? '0' : trimmed === 'quran:mode:audio' ? '1' : trimmed === 'quran:mode:text' ? '2' : trimmed);
   const cmd = trimmed.split(/\s+/)[0];
   const packageRequired = ['.تفسير', '.حديث', '.احاديث', '.أحاديث', '.دعاء', '.ادعية', '.أدعية'];
-  if (packageRequired.includes(cmd) && !getDB().users?.[sender]?.islamicPackage?.active) {
+  if (packageRequired.includes(cmd) && !isDeveloper(sender) && !getDB().users?.[sender]?.islamicPackage?.active) {
     await sock.sendMessage(jid, { text: '🔒 هذه الخدمة ضمن باقة طاعة الله المجانية. اكتب .الباقات للاشتراك أولًا.' }, { quoted: m });
     return true;
   }
 
   if (cmd === '.تذكير' && trimmed.startsWith('.تذكير الصلاة')) {
     const user = getDB().users?.[sender];
-    if (!user?.islamicPackage?.active) {
+    if (!isDeveloper(sender) && !user?.islamicPackage?.active) {
       await sock.sendMessage(jid, { text: '🔒 اشترك في باقة طاعة الله أولًا من خلال .الباقات.' }, { quoted: m }); return true;
     }
     const action = trimmed.split(/\s+/)[2];

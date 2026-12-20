@@ -617,10 +617,11 @@ const server = http.createServer(async (req, res) => {
         parent.children.push({ name, description: String(body.section?.description || '').slice(0, 300), episodes: [], children: [] });
       } else if (body.action === 'add-episodes') {
         const anime = targetAnime(body), startNumber = Number(body.startNumber), count = Number(body.count);
-        if (!anime || !Number.isInteger(startNumber) || startNumber < 1 || !Number.isInteger(count) || count < 1 || count > 500 || startNumber + count - 1 > 100000) return sendJson(res, 400, { ok: false, error: 'بيانات نطاق الحلقات غير صحيحة؛ العدد من 1 إلى 500.' });
+        if (!anime || !body.animeSectionPath || String(body.animeSectionPath).trim() === '' || !Number.isInteger(startNumber) || startNumber < 1 || !Number.isInteger(count) || count < 1 || count > 500 || startNumber + count - 1 > 100000) return sendJson(res, 400, { ok: false, error: 'بيانات نطاق الحلقات غير صحيحة؛ العدد من 1 إلى 500.' });
         const animeSection = body.animeSectionPath !== undefined && String(body.animeSectionPath) !== '' ? targetAnimeSection(anime, body.animeSectionPath) : null;
         if (body.animeSectionPath !== undefined && String(body.animeSectionPath) !== '' && !animeSection) return sendJson(res, 400, { ok: false, error: 'القسم المحدد غير موجود داخل الأنمي.' });
-        const episodeTarget = animeSection || anime;
+        if (!animeSection) return sendJson(res, 400, { ok:false, error:'اختر قسمًا داخل الأنمي أو قسمًا متداخلًا لإضافة الحلقات.' });
+        const episodeTarget = animeSection;
         const validBase = value => { const input=String(value||'').trim(); if(!input)return ''; try { const parsed=new URL(input.replace(/\{number\}|\{n\}/g,'1')); return ['https:','http:'].includes(parsed.protocol)?input:''; } catch { return ''; } };
         const qualityEntries = Object.entries(body.qualities && typeof body.qualities==='object' ? body.qualities : {});
         if (!qualityEntries.length || qualityEntries.length > 12) return sendJson(res, 400, { ok:false, error:'أضف جودة واحدة على الأقل، وبحد أقصى 12 جودة.' });
@@ -648,10 +649,10 @@ const server = http.createServer(async (req, res) => {
       } else if (body.action === 'add-episode') {
         const anime = targetAnime(body);
         const number = String(body.episode?.number || '').trim().slice(0, 12);
-        if (!anime || !number) return sendJson(res, 400, { ok: false, error: 'اختر الأنمي والقسم واكتب رقم الحلقة.' });
+        if (!anime || !number || !body.animeSectionPath || String(body.animeSectionPath).trim() === '') return sendJson(res, 400, { ok: false, error: 'اختر قسمًا داخل الأنمي واكتب رقم الحلقة.' });
         const animeSection = body.animeSectionPath !== undefined && String(body.animeSectionPath) !== '' ? targetAnimeSection(anime, body.animeSectionPath) : null;
-        if (body.animeSectionPath !== undefined && String(body.animeSectionPath) !== '' && !animeSection) return sendJson(res, 400, { ok: false, error: 'القسم المحدد للحلقة غير موجود داخل الأنمي.' });
-        const episodeTarget = animeSection || anime;
+        if (!animeSection) return sendJson(res, 400, { ok: false, error: 'القسم المحدد للحلقة غير موجود داخل الأنمي.' });
+        const episodeTarget = animeSection;
         episodeTarget.episodes ||= [];
         const validMediaUrl = value => {
           const input = String(value || '').trim();

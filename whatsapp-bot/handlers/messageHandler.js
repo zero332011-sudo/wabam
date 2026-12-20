@@ -18,7 +18,6 @@ import { isMuted } from '../system/warnings.js';
 import { isBotManager, isDeveloper } from '../utils/permissions.js';
 import { redeemInfoCode } from '../system/infoAccess.js';
 import { islamicMessage } from '../system/islamic.js';
-import { consumeInstallCode } from '../system/installAccess.js';
 import { recordGroupMessageProgress } from '../system/rankProgression.js';
 import { ranks } from '../config/settings.js';
 import { runWithCommandReplyFormatting } from '../../src/bot-message-theme.js';
@@ -237,17 +236,13 @@ export async function messageHandler(sock, update) {
     if (isPrivateChat) {
       const state = installSessions.get(installSender);
       if (text.trim() === '.تنصيب') {
-        installSessions.set(installSender, { step: 'password' });
-        await sock.sendMessage(jid, { text: '🛠️ تنصيب رقم واتساب ثانوي\n\nأرسل كلمة السر التي أنشأها المطور من لوحة تيليجرام.' }, { quoted: m });
-        continue;
-      }
-      if (state?.step === 'password') {
-        if (!consumeInstallCode(text, installSender)) {
-          await sock.sendMessage(jid, { text: '❌ كلمة السر غير صحيحة أو سبق استخدامها. أرسل كلمة سر صالحة، أو اكتب .تنصيب للبدء من جديد.' }, { quoted: m });
+        if (!isDeveloper(installSender)) {
+          installSessions.delete(installSender);
+          await sock.sendMessage(jid, { text: '⛔ تنصيب الأرقام الثانوية متاح لحساب المطور المعتمد فقط.' }, { quoted: m });
           continue;
         }
         installSessions.set(installSender, { step: 'number' });
-        await sock.sendMessage(jid, { text: '✅ كلمة السر صحيحة.\n📱 أرسل رقم واتساب الثانوي الذي تريد ربطه مع مفتاح الدولة، أرقام فقط.\nمثال: 201234567890' }, { quoted: m });
+        await sock.sendMessage(jid, { text: '🛠️ تنصيب رقم واتساب ثانوي\n\n📱 أرسل رقم واتساب الثانوي مع مفتاح الدولة، أرقام فقط.\nمثال: 201234567890\n\nلن تُمنح صلاحيات المطور إلا بعد التحقق من ملكية الرقم الأساسي.' }, { quoted: m });
         continue;
       }
       if (state?.step === 'number') {
