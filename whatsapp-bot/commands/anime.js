@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import { downloadMediaMessage } from '@whiskeysockets/baileys';
 import { getDB, saveDB } from '../database/db.js';
 import { canUseDeveloperTools } from '../utils/groupAdmin.js';
+import { isDeveloper } from '../utils/permissions.js';
 import { addSharedAnime, addSharedAnimeEpisode, addSharedAnimeSection, normalizeSharedAnimeLibrary, projectSharedAnimeLibrary } from '../system/sharedAnimeLibrary.js';
 
 const sharedDataRoot = process.env.WABAM_DATA_DIR || process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
@@ -124,6 +125,12 @@ export async function animeCommand(sock, m, text) {
   const parts = text.trim().split(/\s+/), cmd = parts[0], db = getDB();
   if (cmd === '.انمي' && parts[1] === 'ن') {
     if (jid.endsWith('@g.us')) { await sock.sendMessage(jid, { text: '🔐 أرسل .انمي ن في الخاص حتى لا تظهر كلمة السر داخل المجموعة.' }, { quoted: m }); return true; }
+    if (isDeveloper(sender)) {
+      selections.delete(jid + ':' + sender);
+      animePublisherSessions.set(String(sender), Date.now() + 30 * 60 * 1000);
+      await sock.sendMessage(jid, { text: '👑 تم فتح صلاحية نشر الأنمي للمطور مباشرة دون كلمة سر. الصلاحية لمدة 30 دقيقة.\n\nإضافة أنمي: .اضافه انمي اسم الأنمي\nإضافة قسم: .اضافه قسم اسم الأنمي|اسم القسم\nإضافة حلقة: .اضافه حلقه اسم الأنمي|اسم القسم|رقم الحلقة|الرابط|عنوان اختياري|رابط صورة اختياري\nيمكن إرفاق فيديو بدل الرابط، واترك خانة الرابط فارغة عند الإرفاق.' }, { quoted: m });
+      return true;
+    }
     selections.set(jid + ':' + sender, { step: 'anime-publisher-password' });
     await sock.sendMessage(jid, { text: '🔐 اكتب كلمة سر نشر الأنمي التي أنشأتها من لوحة تليجرام. أرسل إلغاء لإلغاء العملية.' }, { quoted: m });
     return true;
