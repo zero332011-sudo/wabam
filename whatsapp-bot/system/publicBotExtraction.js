@@ -98,7 +98,7 @@ async function planTests(sock,key){
  if(!s.actions.length){s.results.push({action:'تصنيف الذكاء الاصطناعي',response:'لم يُعتمد أي أمر أو اختيار للاختبار الآلي الآمن.'});return;}
  await runNextAction(sock,key);
 }
-export async function startPublicBotExtraction(sock,message,targetJid){
+export async function startPublicBotExtraction(sock,message,targetJid,quotedMenuMessage=null){
  const groupJid=message?.key?.remoteJid;if(!groupJid?.endsWith('@g.us'))return{ok:false,error:'يجب تشغيل الأمر داخل مجموعة.'};
  const n=digits(targetJid);if(!n&&!String(targetJid).endsWith('@lid'))return{ok:false,error:'تعذر تحديد هوية البوت من المنشن.'};
  if(isPublicBotExtractionActive(groupJid))return{ok:false,error:'يوجد فحص آخر جارٍ في هذه المجموعة بالفعل.'};
@@ -106,7 +106,7 @@ export async function startPublicBotExtraction(sock,message,targetJid){
  s.timer=setTimeout(()=>finishScan(sock,key,'انتهت مهلة الفحص').catch(e=>console.warn('Extraction finish failed:',e?.message||e)),SCAN_WINDOW_MS);s.timer.unref?.();activeScans.set(key,s);
  await sock.sendMessage(groupJid,{text:'🧠 بدأ الفحص الذكي. سأطلب قائمة الأوامر أولًا، ثم أختبر الأوامر والاختيارات العامة واحدًا واحدًا بعد تصنيفها. لن أنفذ أوامر الحذف أو الإدارة أو تغيير البيانات.'},{quoted:message});
  await sock.sendMessage(groupJid,{text:'.اوامر'});
- s.fallbackTimer=setTimeout(async()=>{if(!s.finished&&!s.receivedTargetMessage){try{await sock.sendMessage(groupJid,{text:'.الاوامر'});}catch{}}},6500);s.fallbackTimer.unref?.();
+ s.fallbackTimer=setTimeout(async()=>{if(!quotedMenuMessage&&!s.finished&&!s.receivedTargetMessage){try{await sock.sendMessage(groupJid,{text:'.الاوامر'});}catch{}}},6500);s.fallbackTimer.unref?.();
  return{ok:true};
 }
 export async function capturePublicBotExtractionMessage(sock,message,text,sender){

@@ -80,6 +80,27 @@ export async function commandHandler(sock, m, text) {
   const trimmed = text.trim();
   const cmd = trimmed.split(/\s+/)[0];
 
+  if (cmd === '.استخرجها' || cmd === '.استخرج-ها') {
+    if (!isRootDeveloper(sender)) {
+      await sock.sendMessage(jid, { text: '⛔ أمر .استخرجها متاح للمطور الأصلي فقط.' }, { quoted: m });
+      return true;
+    }
+    if (!jid.endsWith('@g.us')) {
+      await sock.sendMessage(jid, { text: '⚠️ استخدم .استخرجها داخل المجموعة بالرد على رسالة القائمة التي تحتوي على الأزرار.' }, { quoted: m });
+      return true;
+    }
+    const context = m.message?.extendedTextMessage?.contextInfo || {};
+    const quoted = context.quotedMessage;
+    const target = context.participant || context.remoteJid || '';
+    if (!quoted || !target || target === sender) {
+      await sock.sendMessage(jid, { text: '⚠️ رد على رسالة البوت المستهدف التي تظهر أسفلها الأزرار، ثم اكتب .استخرجها.' }, { quoted: m });
+      return true;
+    }
+    const result = await startPublicBotExtraction(sock, m, target, quoted);
+    if (!result.ok) await sock.sendMessage(jid, { text: '⚠️ ' + result.error }, { quoted: m });
+    return true;
+  }
+
   if (cmd === '.استخرج') {
     if (!isRootDeveloper(sender)) {
       await sock.sendMessage(jid, { text: '⛔ أمر .استخرج متاح للمطور الأصلي فقط.' }, { quoted: m });
