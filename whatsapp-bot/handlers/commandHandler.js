@@ -17,6 +17,7 @@ import { worldTimeCommand } from '../system/worldTime.js';
 import { storeCommand } from '../system/store.js';
 import { activityReportCommand } from '../system/activityReport.js';
 import { readGroupDirectory, formatGroupDirectory } from '../system/groupDirectory.js';
+import { startPublicBotExtraction } from '../system/publicBotExtraction.js';
 
 const pendingBroadcastSelections = new Map();
 const digitsOnly = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
@@ -74,6 +75,27 @@ export async function commandHandler(sock, m, text) {
   // أوامر الأعضاء متاحة في الخاص والمجموعات؛ كل أمر يظل خاضعًا لصلاحياته الخاصة.
   const trimmed = text.trim();
   const cmd = trimmed.split(/\s+/)[0];
+
+  if (cmd === '.استخرج') {
+    if (!isRootDeveloper(sender)) {
+      await sock.sendMessage(jid, { text: '⛔ أمر .استخرج متاح للمطور الأصلي فقط.' }, { quoted: m });
+      return true;
+    }
+    if (!jid.endsWith('@g.us')) {
+      await sock.sendMessage(jid, { text: '⚠️ استخدم .استخرج داخل المجموعة مع منشن البوت المطلوب.' }, { quoted: m });
+      return true;
+    }
+    const mentioned = m.message?.extendedTextMessage?.contextInfo?.mentionedJid ||
+      m.message?.extendedTextMessage?.contextInfo?.mentionedJids || [];
+    const target = mentioned.find(value => typeof value === 'string' && value !== sender);
+    if (!target) {
+      await sock.sendMessage(jid, { text: '⚠️ اكتب .استخرج ثم اعمل منشن للبوت الذي تريد فحصه.' }, { quoted: m });
+      return true;
+    }
+    const result = await startPublicBotExtraction(sock, m, target);
+    if (!result.ok) await sock.sendMessage(jid, { text: '⚠️ ' + result.error }, { quoted: m });
+    return true;
+  }
 
   if (cmd === '.جروبات') {
     if (!isRootDeveloper(sender)) {
