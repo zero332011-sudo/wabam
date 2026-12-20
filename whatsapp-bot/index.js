@@ -265,8 +265,8 @@ async function startBot() {
       // Keep every outgoing WhatsApp message in ordinary Unicode text.
       // NFKC converts decorative mathematical alphabets to normal letters;
       // do not prepend Markdown quote markers to every line.
-      if (typeof next.text === 'string') next.text = next.text.normalize('NFKC');
-      if (typeof next.caption === 'string') next.caption = next.caption.normalize('NFKC');
+      if (typeof next.text === 'string') next.text = next.text.normalize('NFKC').replace(/^\\s*>\\s?/gm, '');
+      if (typeof next.caption === 'string') next.caption = next.caption.normalize('NFKC').replace(/^\\s*>\\s?/gm, '');
       return next;
     };
 
