@@ -563,10 +563,6 @@ export async function groupFeaturesCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '⛔ تنظيف ملفات الاستضافة مخصص للمطور فقط.' }, { quoted: m });
       return true;
     }
-    if (isGroup(jid)) {
-      await sock.sendMessage(jid, { text: '🧹 استخدم .تنظيف في الخاص حتى لا تختلط نتيجة تنظيف الاستضافة برسائل المجموعة.' }, { quoted: m });
-      return true;
-    }
     const result = await cleanHostingTempFiles();
     const mb = (result.removedBytes / (1024 * 1024)).toFixed(2);
     await sock.sendMessage(jid, {
