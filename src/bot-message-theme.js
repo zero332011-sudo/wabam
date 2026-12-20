@@ -34,11 +34,11 @@ export function isCommandReplyFormattingActive() {
 }
 
 function plainText(value, limit = 180) {
-  return String(value ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').slice(0, limit).trim();
+  return String(value ?? '').normalize('NFKC').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').slice(0, limit).trim();
 }
 
 export function formatTelegramMessage(value, theme = {}) {
-  const content = String(value ?? '').trim();
+  const content = String(value ?? '').normalize('NFKC').trim();
   if (!content || content.startsWith(TELEGRAM_BORDER)) return content;
   const applyLiveFormatting = theme.applyLiveFormatting !== false;
   const botName = plainText(theme.botName, 32);
@@ -59,7 +59,7 @@ export function formatWhatsAppCommandContent(content, theme = {}, active = isCom
   const next = { ...content };
   for (const key of ['text', 'caption']) {
     if (typeof next[key] !== 'string' || !next[key].trim()) continue;
-    const body = next[key].trim();
+    const body = next[key].normalize('NFKC').trim();
     const parts = [];
     if (header && !body.startsWith(header)) parts.push(header, '');
     parts.push(body);
