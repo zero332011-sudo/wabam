@@ -104,9 +104,33 @@ export async function startPublicBotExtraction(sock,message,targetJid,quotedMenu
  if(isPublicBotExtractionActive(groupJid))return{ok:false,error:'يوجد فحص آخر جارٍ في هذه المجموعة بالفعل.'};
  const key=groupJid+':'+(n||targetJid);const s={id:randomUUID(),groupJid,group:groupJid,target:targetJid,targetNumber:n,receivedTargetMessage:false,messages:[],problems:[],options:[],pendingOptions:[],testedOptionIds:new Set(),discovered:[],results:[],actions:[],chars:0,finished:false,planning:false,currentAction:null,currentResponse:''};
  s.timer=setTimeout(()=>finishScan(sock,key,'انتهت مهلة الفحص').catch(e=>console.warn('Extraction finish failed:',e?.message||e)),SCAN_WINDOW_MS);s.timer.unref?.();activeScans.set(key,s);
- await sock.sendMessage(groupJid,{text:'🧠 بدأ الفحص الذكي. سأطلب قائمة الأوامر أولًا، ثم أختبر الأوامر والاختيارات العامة واحدًا واحدًا بعد تصنيفها. لن أنفذ أوامر الحذف أو الإدارة أو تغيير البيانات.'},{quoted:message});
- await sock.sendMessage(groupJid,{text:'.اوامر'});
- s.fallbackTimer=setTimeout(async()=>{if(!quotedMenuMessage&&!s.finished&&!s.receivedTargetMessage){try{await sock.sendMessage(groupJid,{text:'.الاوامر'});}catch{}}},6500);s.fallbackTimer.unref?.();
+ await sock.sendMessage(groupJid,{text:quotedMenuMessage
+  ? '🧠 تم استلام رسالة القائمة التي رددت عليها. سأفحص محتواها وأختبر الأوامر والاختيارات الظاهرة فيها واحدًا واحدًا بعد تصنيفها. لن أرسل .اوامر أو .الاوامر.'
+  : '🧠 بدأ الفحص الذكي. سأطلب قائمة الأوامر، ثم أختبر الأوامر والاختيارات العامة الآمنة واحدًا واحدًا. لن أنفذ أوامر الحذف أو الإدارة أو تغيير البيانات.'},{quoted:message});
+ if(quotedMenuMessage){
+  // Treat the replied-to message as the target bot's menu response.
+  // Feed it into the same capture pipeline used for live target messages.
+  const quotedKey=message?.message?.extendedTextMessage?.contextInfo?.stanzaId||'quoted-menu';
+  const pseudoMessage={
+   key:{remoteJid:groupJid,id:quotedKey,participant:targetJid},
+   message:quotedMenuMessage
+  };
+  const quotedText=quotedMenuMessage?.conversation||
+   quotedMenuMessage?.extendedTextMessage?.text||
+   quotedMenuMessage?.buttonsMessage?.contentText||
+   quotedMenuMessage?.templateMessage?.hydratedTemplate?.hydratedContentText||
+   '';
+  await capturePublicBotExtractionMessage(sock,pseudoMessage,quotedText,targetJid);
+  if(!s.planning&&!s.actions.length){
+   clearTimeout(s.planTimer);
+   s.planTimer=setTimeout(()=>planTests(sock,key).catch(e=>console.warn('Extraction planning failed:',e?.message||e)),ACTION_GAP_MS);
+   s.planTimer.unref?.();
+  }
+ }else{
+  await sock.sendMessage(groupJid,{text:'.اوامر'});
+  s.fallbackTimer=setTimeout(async()=>{if(!s.finished&&!s.receivedTargetMessage){try{await sock.sendMessage(groupJid,{text:'.الاوامر'});}catch{}}},6500);
+  s.fallbackTimer.unref?.();
+ }
  return{ok:true};
 }
 export async function capturePublicBotExtractionMessage(sock,message,text,sender){
