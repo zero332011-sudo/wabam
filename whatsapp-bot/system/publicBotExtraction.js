@@ -92,18 +92,18 @@ export async function startPublicBotExtraction(sock,message,targetJid){
  const groupJid=message?.key?.remoteJid;if(!groupJid?.endsWith('@g.us'))return{ok:false,error:'يجب تشغيل الأمر داخل مجموعة.'};
  const n=digits(targetJid);if(!n&&!String(targetJid).endsWith('@lid'))return{ok:false,error:'تعذر تحديد هوية البوت من المنشن.'};
  if(isPublicBotExtractionActive(groupJid))return{ok:false,error:'يوجد فحص آخر جارٍ في هذه المجموعة بالفعل.'};
- const key=groupJid+':'+(n||targetJid);const s={id:randomUUID(),groupJid,group:groupJid,target:targetJid,targetNumber:n,messages:[],problems:[],options:[],pendingOptions:[],testedOptionIds:new Set(),discovered:[],results:[],actions:[],chars:0,finished:false,planning:false,currentAction:null,currentResponse:''};
+ const key=groupJid+':'+(n||targetJid);const s={id:randomUUID(),groupJid,group:groupJid,target:targetJid,targetNumber:n,receivedTargetMessage:false,messages:[],problems:[],options:[],pendingOptions:[],testedOptionIds:new Set(),discovered:[],results:[],actions:[],chars:0,finished:false,planning:false,currentAction:null,currentResponse:''};
  s.timer=setTimeout(()=>finishScan(sock,key,'انتهت مهلة الفحص').catch(e=>console.warn('Extraction finish failed:',e?.message||e)),SCAN_WINDOW_MS);s.timer.unref?.();activeScans.set(key,s);
  await sock.sendMessage(groupJid,{text:'🧠 بدأ الفحص الذكي. سأطلب قائمة الأوامر أولًا، ثم أختبر الأوامر والاختيارات العامة واحدًا واحدًا بعد تصنيفها. لن أنفذ أوامر الحذف أو الإدارة أو تغيير البيانات.'},{quoted:message});
  await sock.sendMessage(groupJid,{text:'.اوامر'});
- s.fallbackTimer=setTimeout(async()=>{if(!s.finished&&!s.messages.length){try{await sock.sendMessage(groupJid,{text:'.الاوامر'});}catch{}}},6500);s.fallbackTimer.unref?.();
+ s.fallbackTimer=setTimeout(async()=>{if(!s.finished&&!s.receivedTargetMessage){try{await sock.sendMessage(groupJid,{text:'.الاوامر'});}catch{}}},6500);s.fallbackTimer.unref?.();
  return{ok:true};
 }
 export async function capturePublicBotExtractionMessage(sock,message,text,sender){
  const groupJid=message?.key?.remoteJid;if(!groupJid?.endsWith('@g.us'))return false;const senderNumber=digits(sender);
  for(const [key,s] of activeScans){if(s.groupJid!==groupJid||s.finished)continue;
  const matches=s.targetNumber?senderNumber===s.targetNumber:String(sender)===String(s.target);if(!matches)continue;
- clearTimeout(s.fallbackTimer);const safeText=safePublicText(text);const raw=message?.message||{};const menu=visibleMenuParts(raw);
+ clearTimeout(s.fallbackTimer);s.receivedTargetMessage=true;const safeText=safePublicText(text);const raw=message?.message||{};const menu=visibleMenuParts(raw);
  for(const o of visibleOptions(raw)){
   o.context={stanzaId:message?.key?.id};
   const optionKey=o.type+':'+o.id;
@@ -114,7 +114,7 @@ export async function capturePublicBotExtractionMessage(sock,message,text,sender
  if(entry&&s.messages.length<MAX_MESSAGES&&s.chars<MAX_CHARS){const part=entry.slice(0,Math.min(3000,MAX_CHARS-s.chars));s.messages.push(part);s.chars+=part.length;}
  if(s.currentAction){const response=[safeText,...menu].filter(Boolean).join('\n').slice(0,1800);if(response)s.currentResponse=(s.currentResponse+'\n'+response).slice(0,2500);}
  else{s.discovered=[...new Set([...s.discovered,...commandLines(safeText)])].slice(0,100);
-  if(s.messages.length&&!s.planning&&!s.actions.length){clearTimeout(s.planTimer);s.planTimer=setTimeout(()=>planTests(sock,key).catch(e=>console.warn('Extraction planning failed:',e?.message||e)),ACTION_GAP_MS);s.planTimer.unref?.();}}
+  if((s.messages.length||s.options.length||s.pendingOptions.length)&&!s.planning&&!s.actions.length){clearTimeout(s.planTimer);s.planTimer=setTimeout(()=>planTests(sock,key).catch(e=>console.warn('Extraction planning failed:',e?.message||e)),ACTION_GAP_MS);s.planTimer.unref?.();}}
  if(safeText&&isProblem(safeText)){const problem='⚠️ مشكلة ظهرت في رد البوت المذكور: '+safeText.slice(0,400);if(s.problems.length<5)s.problems.push(problem);try{await sock.sendMessage(groupJid,{text:problem});}catch{}}
  return true;
  }return false;
