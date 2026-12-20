@@ -1,9 +1,9 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
 
-// A persistent per-number cooldown prevents reconnects/restarts from repeatedly
-// asking WhatsApp for new pairing codes. It is a safety backoff, not a ban bypass.
-export const PAIRING_COOLDOWN_MS = 60 * 60 * 1000;
+// A persistent per-number five-minute cooldown prevents rapid repeated pairing-code requests.
+// It is a safety backoff, not a ban bypass.
+export const PAIRING_COOLDOWN_MS = 5 * 60 * 1000;
 
 export function pairingGuardPath(dataRoot, number) {
   const digits = String(number || '').replace(/\D/g, '');
