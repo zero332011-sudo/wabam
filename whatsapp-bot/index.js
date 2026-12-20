@@ -262,11 +262,11 @@ async function startBot() {
     const prepareOutgoingContent = (content) => {
       if (!content || typeof content !== 'object') return content;
       const next = { ...content };
-      const quoteLines = value => value.split('\n').map(line =>
-        line.startsWith('>') ? line : (line ? '> ' + line : '>')
-      ).join('\n');
-      if (typeof next.text === 'string') next.text = quoteLines(next.text);
-      if (typeof next.caption === 'string') next.caption = quoteLines(next.caption);
+      // Keep every outgoing WhatsApp message in ordinary Unicode text.
+      // NFKC converts decorative mathematical alphabets to normal letters;
+      // do not prepend Markdown quote markers to every line.
+      if (typeof next.text === 'string') next.text = next.text.normalize('NFKC');
+      if (typeof next.caption === 'string') next.caption = next.caption.normalize('NFKC');
       return next;
     };
 
