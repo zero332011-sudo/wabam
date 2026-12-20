@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { commandPreviewGroups, hiddenOtherPreview } from './command-previews.js';
 import { createLudoState, getLegalLudoMoves, rollLudo, moveLudoToken } from './public/ludo-engine.js';
 import { createSpyGame, createGuessGame, getRoomGameView, applySpyAction, applyGuessAction } from './room-games.js';
+import { uploadImageToR2 } from './r2-storage.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(root, 'public');
@@ -484,11 +485,17 @@ const server = http.createServer(async (req, res) => {
     const kind = url.searchParams.get('kind') === 'image' ? 'image' : url.searchParams.get('kind') === 'video' ? 'video' : '';
     if (!kind) return sendJson(res, 400, { ok: false, error: 'حدد نوع الملف.' });
     try {
+      // New anime images go directly to Cloudflare R2. Existing local uploads remain
+      // available for backward compatibility; video uploads continue using the host.
+      if (kind === 'image') {
+        const saved = await uploadImageToR2(req);
+        return sendJson(res, 201, { ok: true, url: saved.url, key: saved.key, size: saved.size, mime: saved.mime, storage: 'cloudflare-r2' });
+      }
       const saved = await saveIncomingUpload(req, kind);
       const forwardedProtocol = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
       const protocol = forwardedProtocol ? (forwardedProtocol + ':') : (req.socket.encrypted ? 'https:' : 'http:');
       const publicBase = String(process.env.PUBLIC_BASE_URL || (protocol + '//' + (req.headers.host || 'son.fadehost.app')));
-      return sendJson(res, 201, { ok: true, url: publicBase + '/uploads/anime/' + saved.filename, size: saved.size, mime: saved.mime });
+      return sendJson(res, 201, { ok: true, url: publicBase + '/uploads/anime/' + saved.filename, size: saved.size, mime: saved.mime, storage: 'host' });
     } catch (error) {
       if (!res.headersSent) return sendJson(res, error.status || 500, { ok: false, error: error.message || 'تعذر حفظ الملف.' });
       return;
