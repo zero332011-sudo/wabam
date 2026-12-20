@@ -46,19 +46,6 @@ const whatsappDbFile = () => {
 };
 const telegramSettingsFile = path.resolve(config.dataDir, 'shared', 'telegram-settings.json');
 const infoAccessFile = path.resolve(config.dataDir, 'shared', 'info-access.json');
-const installCodesFile = path.resolve(config.dataDir, 'shared', 'install-codes.json');
-function readInstallCodes() {
-  try {
-    const value = JSON.parse(fs.readFileSync(installCodesFile, 'utf8'));
-    return value && typeof value === 'object' && value.codes ? value : { codes: {} };
-  } catch { return { codes: {} }; }
-}
-function writeInstallCodes(value) {
-  fs.mkdirSync(path.dirname(installCodesFile), { recursive: true });
-  const temp = installCodesFile + '.tmp';
-  fs.writeFileSync(temp, JSON.stringify(value, null, 2));
-  fs.renameSync(temp, installCodesFile);
-}
 function readInfoAccess() {
   try { const value = JSON.parse(fs.readFileSync(infoAccessFile, 'utf8')); return { codes: value?.codes || {}, users: value?.users || {} }; }
   catch { return { codes: {}, users: {} }; }
@@ -381,7 +368,7 @@ const mainKeyboard = (isOwner = false) => {
 };
 const whatsappKeyboard = () => new InlineKeyboard()
   .text('✏️ تغيير الاسم', 'admin:rename-bot').text('➕ ربط رقم', 'wa:pair').row()
-  .text('🔑 كلمة سر التنصيب', 'admin:install-codes').text('🔐 كود المعلومات', 'admin:info-codes').row()
+  .text('🖥️ كلمة سر الأنمي', 'admin:anime-password').text('🔐 كود المعلومات', 'admin:info-codes').row()
   .text('📱 الأرقام المرتبطة', 'wa:list').text('🔓 إلغاء ربط', 'wa:unlink').row()
   .text('⭐ اختيار الأساسي', 'wa:primary:choose').row()
   .text('📊 الحالة', 'wa:status').text('📜 السجلات', 'wa:logs').row()
@@ -389,7 +376,7 @@ const whatsappKeyboard = () => new InlineKeyboard()
   .text('🧹 مسح كل الجلسات', 'wa:reset').row()
   .text('↩️ لوحة الإدارة', 'admin:home');
 const adminKeyboard = () => new InlineKeyboard()
-  .text('🔑 كلمة سر التنصيب', 'admin:install-codes').text('🔐 كود معلومات', 'admin:info-codes').row()
+  .text('🔐 كود معلومات', 'admin:info-codes').row()
   .text('🖥️ كلمة سر الأنمي', 'admin:anime-password').text('📱 الأرقام المرتبطة', 'wa:list').row()
   .text('➕ ربط رقم', 'wa:pair').text('🔓 إلغاء ربط رقم', 'wa:unlink').row()
   .text('✏️ تغير اسم', 'admin:rename-bot').text('⭐ اختيار الأساسي', 'wa:primary:choose').row()
@@ -636,27 +623,10 @@ async function handleAdminInput(ctx, value) {
     }
     return ctx.reply('✅ تم حفظ اسم WABAM الجديد: ' + name + (telegramRenamed ? '\n✅ وتم تحديث اسم بوت تليجرام أيضًا.' : '\nℹ️ تم تحديث اسم WABAM في واتساب، وتعذر تحديث اسم تليجرام من الواجهة الحالية.'));
   }
-  if (state.step === 'anime-password') {
-    const password = value.replace(/\\s+/g, '');
-    if (!/^[A-Za-z0-9]{4,32}$/.test(password)) return ctx.reply('⚠️ كلمة السر يجب أن تكون من 4 إلى 32 حرفًا أو رقمًا إنجليزيًا.');
-    const settings = readTelegramSettings();
-    settings.animePassword = password;
-    writeTelegramSettings(settings);
-    pendingInput.delete(ctx.from.id);
-    return ctx.reply('✅ تم حفظ كلمة سر إضافة الأنمي. استخدمها مع الأمر .انمي ن في واتساب.', { reply_markup: adminKeyboard() });
-  }
-
-  if (state.step === 'install-code' || state.step === 'info-code') {
+  if (state.step === 'info-code') {
     const code = value.replace(/\s+/g, '').toUpperCase();
     if (!/^[A-Z0-9]{4,16}$/.test(code)) {
       return ctx.reply('⚠️ الكود لازم يكون من 4 إلى 16 حرفًا أو رقمًا إنجليزيًا، بدون مسافات أو رموز.');
-    }
-    if (state.step === 'install-code') {
-      const store = readInstallCodes();
-      store.codes = { [code]: { createdAt: Date.now(), usedBy: null, usedAt: null } };
-      writeInstallCodes(store);
-      pendingInput.delete(ctx.from.id);
-      return ctx.reply('✅ تم حفظ كلمة سر .تنصيب التي اخترتها.\n🔑 كلمة السر:\n<pre><code>' + code + '</code></pre>\n📌 تلغي كلمة السر السابقة وتُستخدم مرة واحدة فقط.', { parse_mode: 'HTML', reply_markup: whatsappKeyboard() });
     }
     const store = readInfoAccess();
     store.codes = { [code]: { createdAt: Date.now(), usedBy: null } };
@@ -1145,20 +1115,17 @@ bot.callbackQuery('sub:verify', async ctx => {
 bot.callbackQuery('admin:anime-password', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
-  pendingInput.set(ctx.from.id, { step: 'anime-password' });
-  await ctx.reply('🖥️ اكتب كلمة سر .انمي ن بنفسك. من 4 إلى 32 حرفًا أو رقمًا إنجليزيًا. هذه الكلمة تسمح بإضافة بيانات الأنمي من واتساب. أرسل /cancel للإلغاء.');
+  const password = crypto.randomBytes(8).toString('hex');
+  const settings = readTelegramSettings();
+  settings.animePassword = password;
+  writeTelegramSettings(settings);
+  await ctx.reply('🔐 تم إنشاء كلمة سر جديدة لأمر .انمي ن.\n\nانسخ الكلمة من المربع التالي، ثم أرسلها في الخاص بعد تنفيذ .انمي ن في واتساب:\n\n<pre><code>' + password + '</code></pre>\n\n⚠️ إنشاء كلمة جديدة يُلغي الكلمة السابقة فورًا.', { parse_mode: 'HTML', reply_markup: adminKeyboard() });
 });
 bot.callbackQuery('wa:clear-logs', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   clearLogs();
   await ctx.answerCallbackQuery({ text: 'تم مسح السجلات.' });
   await ctx.reply('🧹 تم مسح سجلات التشغيل لجميع أرقام واتساب.', { reply_markup: adminKeyboard() });
-});
-bot.callbackQuery('admin:install-codes', async ctx => {
-  if (!ownerOnly(ctx)) return ownerDeny(ctx);
-  await ctx.answerCallbackQuery();
-  pendingInput.set(ctx.from.id, { step: 'install-code' });
-  await ctx.reply('🔑 اكتب بنفسك كلمة سر .تنصيب الجديدة.\n\n• من 4 إلى 16 حرفًا أو رقمًا إنجليزيًا.\n• تغييرها يلغي كلمة السر السابقة فورًا.\n• تُستخدم مرة واحدة فقط.\n\nأرسل الكلمة الجديدة الآن أو /cancel للإلغاء.');
 });
 bot.callbackQuery('admin:info-codes', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);

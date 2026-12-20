@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { commandPreviewGroups, hiddenOtherPreview } from './command-previews.js';
 import { createLudoState, getLegalLudoMoves, rollLudo, moveLudoToken } from './public/ludo-engine.js';
 import { createSpyGame, createGuessGame, getRoomGameView, applySpyAction, applyGuessAction } from './room-games.js';
+import { uploadImageToR2 } from './r2-storage.js';
+import { OAuth2Client } from 'google-auth-library';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(root, 'public');
@@ -26,6 +28,7 @@ let users = {};
 const sessions = new Map();
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const authAttempts = new Map();
+const googleOAuthClient = new OAuth2Client();
 const rooms = new Map();
 const ROOM_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_ROOM_MEMBERS = 8;
@@ -484,11 +487,17 @@ const server = http.createServer(async (req, res) => {
     const kind = url.searchParams.get('kind') === 'image' ? 'image' : url.searchParams.get('kind') === 'video' ? 'video' : '';
     if (!kind) return sendJson(res, 400, { ok: false, error: 'حدد نوع الملف.' });
     try {
+      // New anime images go directly to Cloudflare R2. Existing local uploads remain
+      // available for backward compatibility; video uploads continue using the host.
+      if (kind === 'image') {
+        const saved = await uploadImageToR2(req);
+        return sendJson(res, 201, { ok: true, url: saved.url, key: saved.key, size: saved.size, mime: saved.mime, storage: 'cloudflare-r2' });
+      }
       const saved = await saveIncomingUpload(req, kind);
       const forwardedProtocol = String(req.headers['x-forwarded-proto'] || '').split(',')[0].trim();
       const protocol = forwardedProtocol ? (forwardedProtocol + ':') : (req.socket.encrypted ? 'https:' : 'http:');
       const publicBase = String(process.env.PUBLIC_BASE_URL || (protocol + '//' + (req.headers.host || 'son.fadehost.app')));
-      return sendJson(res, 201, { ok: true, url: publicBase + '/uploads/anime/' + saved.filename, size: saved.size, mime: saved.mime });
+      return sendJson(res, 201, { ok: true, url: publicBase + '/uploads/anime/' + saved.filename, size: saved.size, mime: saved.mime, storage: 'host' });
     } catch (error) {
       if (!res.headersSent) return sendJson(res, error.status || 500, { ok: false, error: error.message || 'تعذر حفظ الملف.' });
       return;
@@ -883,16 +892,50 @@ const server = http.createServer(async (req, res) => {
       if (authRateLimited(ip + ':' + normalized)) return sendJson(res, 429, { ok: false, error: 'محاولات كثيرة. انتظر 15 دقيقة ثم حاول مجددًا.' });
       if (url.pathname.endsWith('/register')) {
         if (users[normalized]) return sendJson(res, 409, { ok: false, error: 'الاسم مستخدم بالفعل. اختر اسمًا آخر أو سجّل الدخول.' });
-        users[normalized] = { name, ...passwordRecord(password), createdAt: new Date().toISOString() };
+        users[normalized] = { name, ...passwordRecord(password), friends: [], friendRequests: [], createdAt: new Date().toISOString() };
         persistUsers();
-        const user = { name: users[normalized].name, role: 'player' }; createSession(res, user);
+        const user = { name: users[normalized].name, role: 'player', accountId: normalized }; createSession(res, user);
         return sendJson(res, 201, { ok: true, user });
       }
       const account = users[normalized];
       if (!account || !verifyPassword(password, account)) return sendJson(res, 401, { ok: false, error: 'الاسم أو كلمة السر غير صحيحة.' });
-      const user = { name: account.name, role: 'player' }; createSession(res, user);
+      const user = { name: account.name, role: 'player', accountId: normalized }; createSession(res, user);
       return sendJson(res, 200, { ok: true, user });
     } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر تنفيذ الطلب.' }); }
+  }
+
+  if (url.pathname === '/api/auth/google/config' && req.method === 'GET') {
+    const clientId = String(process.env.GOOGLE_CLIENT_ID || '').trim();
+    return sendJson(res, clientId ? 200 : 503, clientId ? { ok: true, clientId } : { ok: false, error: 'تسجيل Google يحتاج إعداد GOOGLE_CLIENT_ID في الاستضافة.' });
+  }
+  if (url.pathname === '/api/auth/google' && req.method === 'POST') {
+    try {
+      const body = await readBody(req, 16_000);
+      const credential = typeof body.credential === 'string' ? body.credential : '';
+      const clientId = String(process.env.GOOGLE_CLIENT_ID || '').trim();
+      if (!clientId) return sendJson(res, 503, { ok: false, error: 'تسجيل Google غير مُعد بعد.' });
+      if (!credential || credential.length > 12_000) return sendJson(res, 400, { ok: false, error: 'بيانات تسجيل Google غير صالحة.' });
+      const ip = clientAddress(req);
+      if (authRateLimited(ip + ':google')) return sendJson(res, 429, { ok: false, error: 'محاولات كثيرة. انتظر قليلًا ثم حاول مجددًا.' });
+      const ticket = await googleOAuthClient.verifyIdToken({ idToken: credential, audience: clientId });
+      const profile = ticket.getPayload();
+      if (!profile?.sub || !profile.email_verified || !profile.email) return sendJson(res, 401, { ok: false, error: 'تعذر التحقق من حساب Google.' });
+      let accountId = Object.keys(users).find(key => users[key]?.googleSub === profile.sub);
+      if (!accountId) {
+        const base = normalizeAccountName(profile.name || profile.email.split('@')[0]).replace(/[^a-z0-9\u0600-\u06ff._-]/gi, '').slice(0, 24) || 'google-user';
+        accountId = base;
+        let suffix = 2;
+        while (users[accountId]) accountId = base.slice(0, 27) + '-' + suffix++;
+        users[accountId] = { name: safeName(profile.name || profile.email.split('@')[0]), googleSub: profile.sub, friends: [], friendRequests: [], createdAt: new Date().toISOString() };
+        persistUsers();
+      }
+      const user = { name: users[accountId].name, role: 'player', accountId };
+      createSession(res, user);
+      return sendJson(res, 200, { ok: true, user });
+    } catch (error) {
+      console.error('Google sign-in verification failed:', error.message);
+      return sendJson(res, 401, { ok: false, error: 'فشل التحقق من حساب Google. حاول مرة أخرى.' });
+    }
   }
 
   if (url.pathname === '/api/auth/guest' && req.method === 'POST') {
@@ -910,6 +953,64 @@ const server = http.createServer(async (req, res) => {
     clearSession(req, res);
     return sendJson(res, 200, { ok: true });
   }
+  if (url.pathname.startsWith('/api/friends')) {
+    const current = currentSession(req);
+    const accountId = String(current?.session?.user?.accountId || '');
+    if (!current || !accountId || !users[accountId]) return sendJson(res, 401, { ok: false, error: 'سجّل الدخول بحساب SON عادي لاستخدام قائمة الأصدقاء.' });
+    const account = users[accountId];
+    account.friends ||= [];
+    account.friendRequests ||= [];
+    const publicUser = id => users[id] ? { accountId: id, name: safeName(users[id].name) } : null;
+    if (url.pathname === '/api/friends' && req.method === 'GET') {
+      const friends = account.friends.map(publicUser).filter(Boolean);
+      const requests = account.friendRequests.map(request => ({ accountId: request.from, name: publicUser(request.from)?.name || 'حساب غير متاح', createdAt: request.createdAt })).filter(request => users[request.accountId]);
+      return sendJson(res, 200, { ok: true, friends, requests });
+    }
+    if (url.pathname === '/api/friends/search' && req.method === 'GET') {
+      const query = safeName(url.searchParams.get('q') || '').toLocaleLowerCase('ar');
+      if (query.length < 2) return sendJson(res, 200, { ok: true, results: [] });
+      const existing = new Set([...account.friends, ...account.friendRequests.map(item => item.from)]);
+      const results = Object.entries(users).filter(([id, item]) => id !== accountId && !existing.has(id) && safeName(item.name).toLocaleLowerCase('ar').includes(query)).slice(0, 12).map(([id, item]) => ({ accountId: id, name: safeName(item.name) }));
+      return sendJson(res, 200, { ok: true, results });
+    }
+    if (req.method === 'POST') {
+      const body = await readBody(req, 4_000);
+      const targetId = String(body.accountId || body.fromAccountId || '').slice(0, 64);
+      if (!targetId || targetId === accountId || !users[targetId]) return sendJson(res, 400, { ok: false, error: 'الحساب المحدد غير موجود.' });
+      const target = users[targetId];
+      target.friends ||= []; target.friendRequests ||= [];
+      if (url.pathname === '/api/friends/request') {
+        if (authRateLimited('friend-request:' + accountId)) return sendJson(res, 429, { ok: false, error: 'أرسلت طلبات كثيرة. انتظر قليلًا ثم حاول مجددًا.' });
+        if (account.friends.length >= 200 || target.friendRequests.length >= 50) return sendJson(res, 429, { ok: false, error: 'وصلت قائمة الأصدقاء أو الطلبات إلى الحد المسموح.' });
+        if (account.friends.includes(targetId)) return sendJson(res, 409, { ok: false, error: 'هذا الحساب موجود بالفعل في قائمة أصدقائك.' });
+        if (target.friendRequests.some(item => item.from === accountId)) return sendJson(res, 409, { ok: false, error: 'أرسلت طلب صداقة بالفعل.' });
+        if (account.friendRequests.some(item => item.from === targetId)) {
+          account.friendRequests = account.friendRequests.filter(item => item.from !== targetId);
+          account.friends.push(targetId); target.friends.push(accountId);
+        } else target.friendRequests.push({ from: accountId, createdAt: new Date().toISOString() });
+        persistUsers();
+        return sendJson(res, 200, { ok: true, message: 'تم إرسال طلب الصداقة.' });
+      }
+      if (url.pathname === '/api/friends/accept') {
+        if (!account.friendRequests.some(item => item.from === targetId)) return sendJson(res, 404, { ok: false, error: 'طلب الصداقة غير موجود.' });
+        account.friendRequests = account.friendRequests.filter(item => item.from !== targetId);
+        if (!account.friends.includes(targetId)) account.friends.push(targetId);
+        if (!target.friends.includes(accountId)) target.friends.push(accountId);
+        persistUsers();
+        return sendJson(res, 200, { ok: true, message: 'أصبحتم أصدقاء الآن.' });
+      }
+      if (url.pathname === '/api/friends/remove') {
+        account.friends = account.friends.filter(id => id !== targetId);
+        target.friends = target.friends.filter(id => id !== accountId);
+        account.friendRequests = account.friendRequests.filter(item => item.from !== targetId);
+        target.friendRequests = target.friendRequests.filter(item => item.from !== accountId);
+        persistUsers();
+        return sendJson(res, 200, { ok: true, message: 'تم تحديث قائمة الأصدقاء.' });
+      }
+    }
+    return sendJson(res, 404, { ok: false, error: 'طلب الأصدقاء غير معروف.' });
+  }
+
   if (url.pathname === '/api/bot/simulator' && req.method === 'GET') {
     return sendJson(res, 200, { ok: true, groups: commandPreviewGroups, hiddenOtherPreview });
   }

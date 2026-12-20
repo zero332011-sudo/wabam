@@ -16,6 +16,7 @@ import { competitionCommand } from '../system/competition.js';
 import { worldTimeCommand } from '../system/worldTime.js';
 import { storeCommand } from '../system/store.js';
 import { activityReportCommand } from '../system/activityReport.js';
+import { readGroupDirectory, formatGroupDirectory } from '../system/groupDirectory.js';
 
 const pendingBroadcastSelections = new Map();
 const digitsOnly = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
@@ -73,6 +74,28 @@ export async function commandHandler(sock, m, text) {
   // أوامر الأعضاء متاحة في الخاص والمجموعات؛ كل أمر يظل خاضعًا لصلاحياته الخاصة.
   const trimmed = text.trim();
   const cmd = trimmed.split(/\s+/)[0];
+
+  if (cmd === '.جروبات') {
+    if (!isRootDeveloper(sender)) {
+      await sock.sendMessage(jid, { text: '⛔ أمر .جروبات متاح للمطور الأصلي فقط.' }, { quoted: m });
+      return true;
+    }
+    try {
+      const groups = readGroupDirectory();
+      if (!groups.length) {
+        await sock.sendMessage(jid, { text: '⚠️ لا توجد بيانات مجموعات محفوظة للأرقام المرتبطة بعد. تأكد من اتصال الأرقام بالواتساب وانتظر مزامنة قائمة المجموعات.' }, { quoted: m });
+        return true;
+      }
+      const output = formatGroupDirectory(groups);
+      for (let offset = 0; offset < output.length; offset += 3500) {
+        await sock.sendMessage(jid, { text: output.slice(offset, offset + 3500) }, { quoted: m });
+      }
+    } catch (error) {
+      console.error('Group directory command failed:', error?.stack || error?.message || error);
+      await sock.sendMessage(jid, { text: '❌ تعذر استخراج روابط المجموعات. راجع سجلات الاستضافة وحاول مرة أخرى.' }, { quoted: m });
+    }
+    return true;
+  }
 
   if (cmd === '.نشر') {
     if (!isDeveloper(sender)) {
