@@ -1,4 +1,5 @@
 import { getTargetJid } from '../utils/helpers.js';
+import { readFile } from 'node:fs/promises';
 import { endGuess, startGuess } from '../games/guess.js';
 import { endXO, startXO } from '../games/xo.js';
 import { endSpy, startSpy } from '../games/spy.js';
@@ -16,50 +17,39 @@ const GAME_ROWS = [
 ];
 
 export function getGameMenuButtons(base = process.env.GAMES_APP_URL || process.env.PUBLIC_BASE_URL || 'https://son.fadehost.app') {
-  const root = String(base).replace(/\/+$/, '');
+  const root = String(base).replace(/\\/+$/, '');
   return GAME_ROWS.map(({ title, game }) => ({
     displayText: title,
     url: root + '/play.html?game=' + encodeURIComponent(game)
   }));
 }
 
-
 async function openChessBoard(sock, m) {
   const jid = m.key.remoteJid;
-  const base = String(process.env.GAMES_APP_URL || process.env.PUBLIC_BASE_URL || 'https://son.fadehost.app').trim().replace(/\/+$/, '');
-  let url;
   try {
-    const parsed = new URL(base);
-    if (parsed.protocol !== 'https:') throw new Error('HTTPS required');
-    url = parsed.origin + '/chess.html?source=whatsapp';
-  } catch {
+    // Attach the actual HTML file, rather than sending a website URL/button.
+    // The path is resolved from this module so it does not depend on the host's cwd.
+    const html = await readFile(new URL('../../games-app/public/chess.html', import.meta.url));
     await sock.sendMessage(jid, {
-      text: '⚠️ رابط لوحة الشطرنج غير مضبوط. تأكد من ضبط GAMES_APP_URL برابط HTTPS لموقع SON.'
+      document: html,
+      mimetype: 'text/html',
+      fileName: 'chess.html',
+      caption: [
+        '♟️ 『 SON BOT — لوحة الشطرنج 』',
+        '━━━━━━━━━━━━━━━━━━',
+        'تم إرفاق ملف لوحة الشطرنج التفاعلية.',
+        'نزّل الملف وافتحه على جهازك لتجربة اللوحة.',
+        '♟️ تحريك القطع باللمس',
+        '🟩 إظهار النقلات المتاحة',
+        '↩️ زر لعبة جديدة لإعادة المباراة'
+      ].join('\\n')
     }, { quoted: m });
-    return true;
+  } catch (error) {
+    console.error('Chess HTML document send failed:', error?.stack || error?.message || error);
+    await sock.sendMessage(jid, {
+      text: '❌ تعذر إرسال ملف chess.html. تأكد أن الملف موجود داخل games-app/public ثم أعد تشغيل البوت.'
+    }, { quoted: m });
   }
-
-  await sock.sendMessage(jid, {
-    text: [
-      '♟️ 『 SON BOT — لوحة الشطرنج 』',
-      '━━━━━━━━━━━━━━━━━━',
-      'افتح لوحة الشطرنج التفاعلية للعب ضد الكمبيوتر أو لاعبين على نفس الجهاز.',
-      '♟️ تحريك القطع باللمس',
-      '🟩 إظهار النقلات القانونية',
-      '♚ احتساب الكش وكش مات والتعادل',
-      '↩️ إعادة المباراة وقلب الرقعة',
-      '',
-      'اضغط الزر لفتح اللعبة.'
-    ].join('\n'),
-    footer: 'SON BOT • Chess',
-    templateButtons: [{
-      index: 1,
-      urlButton: {
-        displayText: '♟️ فتح لوحة الشطرنج',
-        url
-      }
-    }]
-  }, { quoted: m });
   return true;
 }
 
@@ -77,13 +67,13 @@ function getMentionedPlayers(m) {
 async function showGamesMenu(sock, m) {
   const jid = m.key.remoteJid;
   await sock.sendMessage(jid, {
-    text: '🎮 ألعاب SON Bot في واتساب\n\n♟️ .شطرنج\n🎲 .لودو\n🧩 .جمن\n🕵️ .الجاسوس\n⭕ .اكس اوه\n\nاكتب الأمر كما هو لبدء اللعبة.'
+    text: '🎮 ألعاب SON Bot في واتساب\\n\\n♟️ .شطرنج\\n🎲 .لودو\\n🧩 .جمن\\n🕵️ .الجاسوس\\n⭕ .اكس اوه\\n\\nاكتب الأمر كما هو لبدء اللعبة.'
   }, { quoted: m });
 }
 
 export async function gamesCommand(sock, m, text) {
   const trimmed = String(text || '').trim();
-  const parts = trimmed.split(/\s+/);
+  const parts = trimmed.split(/\\s+/);
   const cmd = parts[0];
   const jid = m.key.remoteJid;
   const sender = jid.endsWith('@g.us') ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid) : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
