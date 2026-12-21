@@ -7,7 +7,6 @@ import { filterMessage } from '../system/filter.js';
 import { guessMessage } from '../games/guess.js';
 import { xoMessage } from '../games/xo.js';
 import { spyMessage } from '../games/spy.js';
-import { chessMessage } from '../games/chess.js';
 import { ludoMessage } from '../games/ludo.js';
 import { duelMessage } from '../games/duel.js';
 import { getDB, getUser, saveDB } from '../database/db.js';
@@ -453,7 +452,6 @@ ${developerContactMessage}` });
       // cannot be swallowed by a game session or another message-specific handler.
       if (text && await runWithCommandReplyFormatting(() => commandHandler(sock, m, text), text.trim().startsWith('.'))) continue;
       if (await filterMessage(sock, m, text)) continue;
-      if (text && await chessMessage(sock, m, text)) continue;
       if (text && await ludoMessage(sock, m, text)) continue;
       if (text && await duelMessage(sock, m, text)) continue;
       if (text && await spyMessage(sock, m, text)) continue;
