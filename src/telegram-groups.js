@@ -194,11 +194,21 @@ export async function handleTelegramGroupMessage(ctx, config, showLibrary) {
   }
   if(command==='.كتم الجروب' || command==='.فك الجروب') {
     if(!await needAdmin() || !await needBotAdmin())return true;
-    const permissions=command==='.كتم الجروب'
-      ? {can_send_messages:false,can_send_audios:false,can_send_documents:false,can_send_photos:false,can_send_videos:false,can_send_video_notes:false,can_send_voice_notes:false,can_send_polls:false,can_send_other_messages:false,can_add_web_page_previews:false}
-      : allPermissions;
-    try { await ctx.api.setChatPermissions(ctx.chat.id,permissions); await send(command==='.كتم الجروب'?'🔒 تم تقييد إرسال الرسائل في المجموعة.':'🔓 تم فتح إرسال الرسائل في المجموعة.'); }
-    catch { await send('❌ تعذر تغيير صلاحيات الرسائل الافتراضية للمجموعة.'); }
+    try {
+      if(command==='.كتم الجروب') {
+        const chat=await ctx.api.getChat(ctx.chat.id);
+        group.previousPermissions=chat.permissions || allPermissions;
+        const muted={...group.previousPermissions,can_send_messages:false,can_send_audios:false,can_send_documents:false,can_send_photos:false,can_send_videos:false,can_send_video_notes:false,can_send_voice_notes:false,can_send_polls:false,can_send_other_messages:false,can_add_web_page_previews:false};
+        await ctx.api.setChatPermissions(ctx.chat.id,muted);
+        writeStore(config,data);
+        await send('🔒 تم تقييد إرسال الرسائل في المجموعة. استخدم .فك الجروب لاستعادة الصلاحيات السابقة.');
+      } else {
+        await ctx.api.setChatPermissions(ctx.chat.id,group.previousPermissions || allPermissions);
+        delete group.previousPermissions;
+        writeStore(config,data);
+        await send('🔓 تم استعادة صلاحيات الرسائل السابقة للمجموعة.');
+      }
+    } catch { await send('❌ تعذر تغيير صلاحيات الرسائل الافتراضية للمجموعة.'); }
     return true;
   }
   if(['.طرد','.كتم','.فك كتم','.رفع مشرف','.تنزيل مشرف','.الغاء مشرف','.إلغاء مشرف','.مشرف'].includes(command)) {
@@ -208,8 +218,8 @@ export async function handleTelegramGroupMessage(ctx, config, showLibrary) {
     if(!await needBotAdmin())return true;
     try {
       if(command==='.طرد'){await ctx.api.banChatMember(ctx.chat.id,targetId);await send('🚪 تم طرد العضو.');}
-      else if(command==='.كتم'){await ctx.api.restrictChatMember(ctx.chat.id,targetId,{permissions:{can_send_messages:false,can_send_audios:false,can_send_documents:false,can_send_photos:false,can_send_videos:false,can_send_video_notes:false,can_send_voice_notes:false,can_send_polls:false,can_send_other_messages:false,can_add_web_page_previews:false}});await send('🔇 تم كتم العضو.');}
-      else if(command==='.فك كتم'){await ctx.api.restrictChatMember(ctx.chat.id,targetId,{permissions:allPermissions});await send('🔊 تم فك كتم العضو.');}
+      else if(command==='.كتم'){const chat=await ctx.api.getChat(ctx.chat.id);const base={...allPermissions,...(chat.permissions || {})};const muted={...base,can_send_messages:false,can_send_audios:false,can_send_documents:false,can_send_photos:false,can_send_videos:false,can_send_video_notes:false,can_send_voice_notes:false,can_send_polls:false,can_send_other_messages:false,can_add_web_page_previews:false};await ctx.api.restrictChatMember(ctx.chat.id,targetId,{permissions:muted});await send('🔇 تم كتم العضو.');}
+      else if(command==='.فك كتم'){const chat=await ctx.api.getChat(ctx.chat.id);await ctx.api.restrictChatMember(ctx.chat.id,targetId,{permissions:chat.permissions || allPermissions});await send('🔊 تم فك كتم العضو وإعادته لصلاحيات المجموعة.');}
       else if(['.رفع مشرف','.مشرف'].includes(command)){await ctx.api.promoteChatMember(ctx.chat.id,targetId,{can_manage_chat:true,can_delete_messages:true,can_restrict_members:true,can_invite_users:true,can_pin_messages:true});await send('🛡️ تم إرسال ترقية العضو إلى مشرف.');}
       else{await ctx.api.promoteChatMember(ctx.chat.id,targetId,{can_change_info:false,can_delete_messages:false,can_invite_users:false,can_restrict_members:false,can_pin_messages:false,can_promote_members:false,can_manage_video_chats:false});await send('⬇️ تم تنزيل صلاحيات المشرف.');}
     } catch { await send('❌ فشلت العملية. تأكد أن البوت مشرف ويملك الصلاحية المطلوبة.'); }
