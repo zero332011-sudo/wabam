@@ -27,7 +27,7 @@ export function getGameMenuButtons(base = process.env.GAMES_APP_URL || process.e
 
 async function openChessBoard(sock, m) {
   const jid = m.key.remoteJid;
-  const base = String(process.env.GAMES_APP_URL || process.env.PUBLIC_BASE_URL || 'https://son.fadehost.app').trim().replace(/\\/+$/, '');
+  const base = String(process.env.GAMES_APP_URL || process.env.PUBLIC_BASE_URL || 'https://son.fadehost.app').trim().replace(/\/+$/, '');
   let url;
   try {
     const parsed = new URL(base);
@@ -51,7 +51,7 @@ async function openChessBoard(sock, m) {
       '↩️ إعادة المباراة وقلب الرقعة',
       '',
       'اضغط الزر لفتح اللعبة.'
-    ].join('\\n'),
+    ].join('\n'),
     footer: 'SON BOT • Chess',
     templateButtons: [{
       index: 1,
