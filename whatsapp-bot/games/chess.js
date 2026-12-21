@@ -24,7 +24,7 @@ async function sendChessBoard(sock, groupJid, ownerJid, quoted) {
       'افتح لوحة الشطرنج HTML التفاعلية الجديدة والعب على نفس الجهاز.',
       mention ? '👑 طلب فتح اللوحة بواسطة ' + mention : '',
       '━━━━━━━━━━━━━━━━━━'
-    ].filter(Boolean).join('\\n'),
+    ].filter(Boolean).join('\n'),
     footer: 'SON BOT • Chess',
     templateButtons: [{
       index: 1,
