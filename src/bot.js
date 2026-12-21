@@ -1,4 +1,5 @@
 import { Bot, InlineKeyboard } from 'grammy';
+import { handleTelegramGroupMessage } from './telegram-groups.js';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -1456,6 +1457,16 @@ bot.callbackQuery('wa:reset:confirm', async ctx => {
   }
 });
 
+bot.on('message:text', async (ctx, next) => {
+  if (!['group', 'supergroup'].includes(ctx.chat?.type)) return next();
+  try {
+    await handleTelegramGroupMessage(ctx, config, showLibrary);
+  } catch (error) {
+    console.error('Telegram group command failed:', error?.stack || error?.message || error);
+    await ctx.reply('❌ حدث خطأ أثناء تنفيذ أمر المجموعة. لم يتم تأكيد أي تغيير غير مكتمل.');
+  }
+});
+
 bot.on('message', async ctx => {
   if (!ownerOnly(ctx)) {
     if (pendingInput.has(ctx.from.id) || waitingForNumber.has(ctx.from.id)) return ownerDeny(ctx);
@@ -1465,7 +1476,7 @@ bot.on('message', async ctx => {
     waitingForNumber.delete(ctx.from.id);
     return ctx.reply('⛔ أرسل رقم الربط في المحادثة الخاصة مع البوت فقط.');
   }
-  if (pendingInput.has(ctx.from.id)) {
+  if (pendingInput.has(ctx.from.id) && ctx.chat?.type === 'private') {
     const state = pendingInput.get(ctx.from.id);
     if (['anime-photo', 'anime-image-only', 'section-photo', 'section-image-only', 'episode-media'].includes(state.step) || (state.step === 'episode-upload' && extractTelegramMedia(ctx.message))) return handleAdminMedia(ctx);
     if (ctx.message.text) return handleAdminInput(ctx, ctx.message.text.trim());
