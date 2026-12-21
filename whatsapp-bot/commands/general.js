@@ -91,13 +91,11 @@ const gamesMenu = botName => menuFrame('Son Game', 'ألعاب واتساب — 
 
 
 const SON_COMMAND_SECTIONS = [
- {id:'general',title:'🏠 الرئيسية والخدمات',commands:['.رئيسيه','.حاله','.رابط وب','.معلومات']},
+ {id:'general',title:'🏠 الرئيسية والملف الشخصي',commands:['.رئيسيه','.حاله','.رابط وب','.معلومات','.لقب','.لقبي','.بروفايل','.تعديل بروفايل','.توقيت','.وقتي']},
  {id:'games',title:'🎮 الألعاب',commands:['.الالعاب','.شطرنج','.لودو','.احزر شخصية','.الجاسوس','.اكس اوه','.يوغي','.انهاء','.انسحب']},
- {id:'profile',title:'👤 الملف الشخصي',commands:['.لقب','.لقبي','.بروفايل','.تعديل بروفايل','.معلومات','.حاله','.توقيت','.وقتي']},
  {id:'economy',title:'💰 البنك والمتجر',commands:['.بنك','.محفظه','.تحويل','.متجر','.ممتلكاتي']},
  {id:'anime',title:'🎌 الأنمي',commands:['.انمي','.حلقات','.حلقه','.سؤال','.اجابة']},
- {id:'media',title:'📥 التحميلات والوسائط',commands:['.ملصق','.ملصق صوت','.استخراج صوت','.وسائط','.صوت','.فيديو']},
- {id:'ai',title:'🤖 الذكاء الاصطناعي والبحث',commands:['.ذكاء','.استرا تشغيل','.استرا إيقاف','.بحث']},
+ {id:'media',title:'📥 الوسائط والذكاء الاصطناعي',commands:['.ملصق','.ملصق صوت','.استخراج صوت','.وسائط','.صوت','.فيديو','.ذكاء','.استرا تشغيل','.استرا إيقاف','.بحث']},
  {id:'prayer',title:'🕌 الصلاة والخدمات الإسلامية',commands:['.قرآن','.تفسير','.صلاه','.سوره','.حديث','.دعاء','.دعاء عشوائي','.تذكير الصلاة تشغيل','.تذكير الصلاة إيقاف']},
  {id:'ranks',title:'⭐ الرتب والإنجازات',commands:['.نقاطي','.متصدرين','.انجازاتي','.رتب','.مكافأة']},
  {id:'group',title:'📜 قوانين المجموعة',commands:['.قوانين']},
@@ -143,15 +141,15 @@ export async function generalCommand(sock, m, text) {
   const savedBotName = String(db.botName || '').trim();
   const botName = !savedBotName || ['WABAM', 'SON Malek', '𝕬𝖓𝖎𝖒𝖊'].includes(savedBotName) ? 'SON Bot' : savedBotName;
 
-  const hubAccess = { canAdmin: jid.endsWith('@g.us') && await canUseDeveloperTools(sock, m, sender), isDeveloper: isDeveloper(sender) };
+  const hubAccess = async () => ({ canAdmin: jid.endsWith('@g.us') && await canUseDeveloperTools(sock, m, sender), isDeveloper: isDeveloper(sender) });
   if (['.اوامر', '.الأوامر', '.الاوامر'].includes(trimmed)) { await sendSonHub(sock,jid,botName,m); return true; }
-  if (trimmed === '.sonmenu:commands') { await sendSonSections(sock,jid,hubAccess,m); return true; }
+  if (trimmed === '.sonmenu:commands') { await sendSonSections(sock,jid,await hubAccess(),m); return true; }
   if (trimmed === '.sonmenu:developer') {
-    if(!hubAccess.isDeveloper){await sock.sendMessage(jid,{text:'⛔ لوحة المطور للمطورين المعتمدين فقط.'},{quoted:m});return true;}
+    if(!isDeveloper(sender)){await sock.sendMessage(jid,{text:'⛔ لوحة المطور للمطورين المعتمدين فقط.'},{quoted:m});return true;}
     await sock.sendMessage(jid,{text:menuFrame('لوحة المطور','أوامر المطور فقط',[{icon:'👑',title:'إدارة المطور',lines:['👨‍💻 .اضافه مطور @عضو','📞 .تغير الرقم الرقم | رسالة','👥 .جروبات','🖼️ .عرض','🕌 .تفعيل الصلاة | .ايقاف الصلاة','🛒 .متجر اضافة السعر | السلعة | الإيموجي','🖥️ .اضافه انمي | .اضافه قسم | .اضافه حلقه','🗑️ .حذف قسم | .حذف انمي','✏️ .تغير الاسم الاسم','🧹 .تنظيف','📢 .نشر نص الإعلان','🤖 .ذكاء تشغيل | .ذكاء إيقاف','🌒 .استرا تشغيل | .استرا إيقاف','📊 .تقرير']}],botName)},{quoted:m});return true;
   }
   if (trimmed === '.sonmenu:info') { await sendSonInfo(sock,jid,m); return true; }
-  if (trimmed.startsWith('.sonsection:')) { await sendSonSection(sock,jid,trimmed.slice('.sonsection:'.length),hubAccess,m); return true; }
+  if (trimmed.startsWith('.sonsection:')) { await sendSonSection(sock,jid,trimmed.slice('.sonsection:'.length),await hubAccess(),m); return true; }
   if (['.رئيسية', '.رئيسيه'].includes(trimmed)) {
     await sock.sendMessage(jid, { text: mainMenu(botName) });
     return true;
