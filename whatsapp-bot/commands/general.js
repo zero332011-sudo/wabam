@@ -127,8 +127,19 @@ async function sendSonSection(sock,jid,id,access,quoted) {
  await sock.sendMessage(jid,{text:lines.join('\n'),footer:'SON BOT • '+section.commands.length+' أمرًا',buttons:[{buttonId:'.sonmenu:commands',buttonText:{displayText:'↩️ رجوع للأقسام'},type:1}]},{quoted});
 }
 async function sendSonInfo(sock,jid,quoted) {
- const telegramUrl=String(process.env.TELEGRAM_BOT_URL||'').trim();
- const lines=['🌙 『 معلومات SON BOT 』','━━━━━━━━━━━━━━━━━━','🌐 الموقع الرسمي:','https://son.fadehost.app','','📲 Telegram:',telegramUrl&&!telegramUrl.includes('your_bot_username')?telegramUrl:'رابط البوت غير مضبوط في إعدادات الاستضافة.','','🎮 الألعاب: ألعاب SON على الموقع وداخل واتساب.','🎌 الأنمي: مكتبة SON Anime وروابط الحلقات.','🤖 Telegram: إدارة مجموعات، أوامر، أنمي وألعاب بحسب إعدادات البوت.','📱 WhatsApp: قوائم الأوامر والألعاب وإدارة المجموعات.','','ℹ️ قد تختلف الخدمات المتاحة حسب صلاحيات الحساب وإعدادات التشغيل.','━━━━━━━━━━━━━━━━━━','🌀 SON BOT'];
+ let telegramUrl=String(process.env.TELEGRAM_BOT_URL||'').trim();
+ if(!telegramUrl||telegramUrl.includes('your_bot_username')) {
+  const token=String(process.env.BOT_TOKEN||'').trim();
+  if(token) {
+   try {
+    const response=await fetch('https://api.telegram.org/bot'+token+'/getMe');
+    const payload=await response.json();
+    const username=String(payload?.result?.username||'').replace(/^@/,'');
+    if(response.ok&&payload?.ok&&username) telegramUrl='https://t.me/'+username;
+   } catch {}
+  }
+ }
+ const lines=['🌙 『 معلومات SON BOT 』','━━━━━━━━━━━━━━━━━━','🌐 الموقع الرسمي:','https://son.fadehost.app','','📲 Telegram:',telegramUrl&&!telegramUrl.includes('your_bot_username')?telegramUrl:'تعذر تحديد رابط البوت تلقائيًا؛ راجع BOT_TOKEN في إعدادات الاستضافة.','','🎮 الألعاب: ألعاب SON على الموقع وداخل واتساب.','🎌 الأنمي: مكتبة SON Anime وروابط الحلقات.','🤖 Telegram: إدارة مجموعات، أوامر، أنمي وألعاب بحسب إعدادات البوت.','📱 WhatsApp: قوائم الأوامر والألعاب وإدارة المجموعات.','','ℹ️ قد تختلف الخدمات المتاحة حسب صلاحيات الحساب وإعدادات التشغيل.','━━━━━━━━━━━━━━━━━━','🌀 SON BOT'];
  await sock.sendMessage(jid,{text:lines.join('\n'),footer:'روابط SON الرسمية',buttons:[{buttonId:'.sonmenu:commands',buttonText:{displayText:'📜 أقسام الأوامر'},type:1}]},{quoted});
 }
 
