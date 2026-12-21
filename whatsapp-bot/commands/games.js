@@ -24,6 +24,46 @@ export function getGameMenuButtons(base = process.env.GAMES_APP_URL || process.e
   }));
 }
 
+
+async function openChessBoard(sock, m) {
+  const jid = m.key.remoteJid;
+  const base = String(process.env.GAMES_APP_URL || process.env.PUBLIC_BASE_URL || 'https://son.fadehost.app').trim().replace(/\\/+$/, '');
+  let url;
+  try {
+    const parsed = new URL(base);
+    if (parsed.protocol !== 'https:') throw new Error('HTTPS required');
+    url = parsed.origin + '/chess.html?source=whatsapp';
+  } catch {
+    await sock.sendMessage(jid, {
+      text: '⚠️ رابط لوحة الشطرنج غير مضبوط. تأكد من ضبط GAMES_APP_URL برابط HTTPS لموقع SON.'
+    }, { quoted: m });
+    return true;
+  }
+
+  await sock.sendMessage(jid, {
+    text: [
+      '♟️ 『 SON BOT — لوحة الشطرنج 』',
+      '━━━━━━━━━━━━━━━━━━',
+      'افتح لوحة الشطرنج التفاعلية للعب ضد الكمبيوتر أو لاعبين على نفس الجهاز.',
+      '♟️ تحريك القطع باللمس',
+      '🟩 إظهار النقلات القانونية',
+      '♚ احتساب الكش وكش مات والتعادل',
+      '↩️ إعادة المباراة وقلب الرقعة',
+      '',
+      'اضغط الزر لفتح اللعبة.'
+    ].join('\\n'),
+    footer: 'SON BOT • Chess',
+    templateButtons: [{
+      index: 1,
+      urlButton: {
+        displayText: '♟️ فتح لوحة الشطرنج',
+        url
+      }
+    }]
+  }, { quoted: m });
+  return true;
+}
+
 function getMentionedPlayers(m) {
   const context = m.message?.extendedTextMessage?.contextInfo
     || m.message?.imageMessage?.contextInfo
@@ -61,7 +101,10 @@ export async function gamesCommand(sock, m, text) {
     return startXO(sock, m, opponent);
   }
   if (cmd === '.بكاسا' || cmd === '.الجاسوس') return startSpy(sock, m);
-  if (cmd === '.شطرنج') return startChess(sock, m, opponent);
+  if (cmd === '.شطرنج') {
+    if (parts[1] === 'لوحة' || parts[1] === 'كمبيوتر' || !opponent) return openChessBoard(sock, m);
+    return startChess(sock, m, opponent);
+  }
   if (cmd === '.لودو') return startLudo(sock, m, targets);
   if (cmd === '.يوغي' || cmd === '.مبارزة') return startDuel(sock, m, opponent);
   if (cmd === '.تصويت' || cmd === '.كلمه') return false;
