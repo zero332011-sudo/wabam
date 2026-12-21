@@ -18,6 +18,7 @@ import { storeCommand } from '../system/store.js';
 import { activityReportCommand } from '../system/activityReport.js';
 import { readGroupDirectory, formatGroupDirectory } from '../system/groupDirectory.js';
 import { startPublicBotExtraction, isPublicBotExtractionActive } from '../system/publicBotExtraction.js';
+import { sourceCodeCommand } from '../system/sourceCode.js';
 
 const pendingBroadcastSelections = new Map();
 const digitsOnly = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
@@ -41,6 +42,7 @@ export async function commandHandler(sock, m, text) {
   const sender = jid.endsWith('@g.us')
     ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || sock.user?.id || jid)
     : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
+  if (await sourceCodeCommand(sock, m, text, sender)) return true;
   const pendingKey = String(sock.user?.id || process.env.INSTANCE_NUMBER || 'default') + ':' + String(sender) + ':' + String(jid);
   const pendingBroadcast = pendingBroadcastSelections.get(pendingKey);
   if (pendingBroadcast && !String(text).trim().startsWith('.')) {
