@@ -1,6 +1,17 @@
 import fs from 'node:fs';
 import path from 'node:path';
-import { getPrayerSchedule } from '../whatsapp-bot/system/prayer.js';
+
+async function getPrayerSchedule(city, country) {
+  const url = new URL('https://api.aladhan.com/v1/timingsByCity');
+  url.searchParams.set('city', city);
+  url.searchParams.set('country', country);
+  url.searchParams.set('method', '5');
+  const response = await fetch(url);
+  if (!response.ok) throw new Error('Prayer time service unavailable');
+  const payload = await response.json();
+  if (payload?.code !== 200 || !payload?.data?.timings) throw new Error('Invalid prayer time response');
+  return payload.data;
+}
 
 const digits = value => String(value || '').replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
 const keyOf = id => 'tg:' + String(id);
