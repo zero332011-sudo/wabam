@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { handleTelegramGroupMessage } from '../src/telegram-groups.js';
+import { handleTelegramGroupMessage, handleTelegramGroupNewMembers } from '../src/telegram-groups.js';
 
 function setup(text, options = {}) {
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'wabam-tg-group-'));
@@ -78,5 +78,18 @@ test('group-wide mute updates default group permissions',async()=>{
     await handleTelegramGroupMessage(x.ctx,x.config);
     assert.equal(x.calls.permissions.length,1);
     assert.equal(x.calls.permissions[0].can_send_messages,false);
+  }finally{x.cleanup();}
+});
+
+test('Telegram group welcome can be disabled by an administrator',async()=>{
+  const x=setup('.ترحيب إيقاف');
+  try{
+    await handleTelegramGroupMessage(x.ctx,x.config);
+    const file=path.join(x.root,'shared','telegram-groups.json');
+    const data=JSON.parse(fs.readFileSync(file,'utf8'));
+    assert.equal(data.groups[String(x.ctx.chat.id)].welcomeEnabled,false);
+    x.ctx.message={message_id:8,new_chat_members:[{id:303,first_name:'New'}]};
+    await handleTelegramGroupNewMembers(x.ctx,x.config);
+    assert.equal(x.calls.replies.length,1);
   }finally{x.cleanup();}
 });
