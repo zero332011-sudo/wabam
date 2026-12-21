@@ -132,7 +132,8 @@ body.offline-room #onlineGameBoard{pointer-events:none;opacity:.72}body.offline-
     </section>
     <section class="tournament">
       <h3>🏆 نظام المواجهات</h3>
-      <p class="muted">اضغط بدء المباراة لاختيار لاعبين عشوائيًا. بعد كل مواجهة يحدد صاحب الغرفة الفائز ليلعب مع اللاعب التالي.</p>
+      <p class="muted">اختر مواجهة ثنائية أو ثلاثية. في المواجهة الثلاثية يتنافس ثلاثة لاعبين معًا، ويمر الدور بينهم بالتتابع. بعد كل جولة يحدد صاحب الغرفة الفائز.</p>
+      <label class="room-role">عدد اللاعبين في المواجهة <select id="matchPlayerCount"><option value="2">👥 لاعبان</option><option value="3">👥 ثلاثة لاعبين</option></select></label>
       <button id="startMatch" class="primary">▶️ بدء المباراة</button>
       <div id="tournamentState" aria-live="polite"></div>
     </section>
@@ -489,14 +490,16 @@ window.WABAM_GAME = 'all';
   function renderTournament(){
     tournamentState.replaceChildren();
     const match=activeRoom?.match;
-    if(!match){startMatchButton.disabled=activeRoom.ownerId!==roomPeerId;tournamentState.append(el('p',{class:'muted'},'لم تبدأ أي مباراة بعد.'));return;}
-    (match.history||[]).forEach((item,index)=>tournamentState.append(el('div',{class:'tournament-line'},'الجولة '+(index+1)+': '+(peerNames.get(item.winnerId)||'الفائز')+' فاز على '+(peerNames.get(item.loserId)||'المنافس'))));
+    const matchCountSelect=document.getElementById('matchPlayerCount');
+    if(matchCountSelect){matchCountSelect.value=String(match?.playersPerMatch||2);matchCountSelect.disabled=Boolean(match&&match.status==='playing');const threeOption=matchCountSelect.querySelector('option[value="3"]');if(threeOption)threeOption.disabled=activeRoom?.game==='chess';}
+    if(!match){startMatchButton.disabled=activeRoom.ownerId!==roomPeerId;tournamentState.append(el('p',{class:'muted'},activeRoom?.game==='chess'?'الشطرنج يدعم لاعبين فقط؛ اختر اللودو أو لعبة جماعية للمواجهة الثلاثية.':'لم تبدأ أي مباراة بعد.'));return;}
+    (match.history||[]).forEach((item,index)=>{const losers=item.loserIds||[item.loserId].filter(Boolean);tournamentState.append(el('div',{class:'tournament-line'},'الجولة '+(index+1)+': '+(peerNames.get(item.winnerId)||'الفائز')+' فاز على '+losers.map(id=>peerNames.get(id)||'منافس').join(' و ')));});
     if(match.status==='finished')tournamentState.append(el('div',{class:'big'},'🏆 الفائز النهائي: '+(peerNames.get(match.championId)||'الفائز')));
-    else if(match.current?.length===2){
-      tournamentState.append(el('div',{class:'tournament-line'},'المواجهة الحالية: '+match.current.map(id=>peerNames.get(id)||'لاعب').join(' ضد ')));
+    else if(match.current?.length>=2){
+      tournamentState.append(el('div',{class:'tournament-line'},(match.current.length===3?'المواجهة الثلاثية: ':'المواجهة الحالية: ')+match.current.map(id=>peerNames.get(id)||'لاعب').join(' ضد ')));
       tournamentState.append(el('div',{class:'tournament-line'},'الدور الآن: '+(peerNames.get(match.turnId)||'اللاعب الأول')));
       if(roomRole==='player'&&match.turnId===roomPeerId){
-        tournamentState.append(button('تمرير الدور للاعب الآخر',async()=>{try{const result=await roomApi('/api/rooms/'+activeRoom.code+'/match',{peerId:roomPeerId,action:'pass-turn'});activeRoom.match=result.match;renderTournament();drawRoomMembers(currentMembers);}catch(error){roomNotice.textContent=error.message;}}));
+        tournamentState.append(button('تمرير الدور للاعب التالي',async()=>{try{const result=await roomApi('/api/rooms/'+activeRoom.code+'/match',{peerId:roomPeerId,action:'pass-turn'});activeRoom.match=result.match;renderTournament();drawRoomMembers(currentMembers);}catch(error){roomNotice.textContent=error.message;}}));
       }
       if(activeRoom.ownerId===roomPeerId){
         const row=el('div',{class:'row'});
@@ -622,7 +625,7 @@ window.WABAM_GAME = 'all';
   document.getElementById('createRoom').onclick=()=>{const name=checkedName();if(name)enterRoom('',name,true,'player');};
   document.getElementById('joinRoom').onclick=()=>{const name=checkedName();if(name)enterRoom(roomCodeInput.value.trim().toUpperCase(),name,false,document.getElementById('roomRole').value);};
   viewerToggle.onclick=()=>viewerList.classList.toggle('open');
-  startMatchButton.onclick=async()=>{if(!activeRoom)return;try{const result=await roomApi('/api/rooms/'+activeRoom.code+'/match',{peerId:roomPeerId,action:'start'});activeRoom.match=result.match;renderTournament();drawRoomMembers(currentMembers);}catch(error){roomNotice.textContent=error.message;}};
+  startMatchButton.onclick=async()=>{if(!activeRoom)return;try{const result=await roomApi('/api/rooms/'+activeRoom.code+'/match',{peerId:roomPeerId,action:'start',playersPerMatch:Number(document.getElementById('matchPlayerCount')?.value||2)});activeRoom.match=result.match;renderTournament();drawRoomMembers(currentMembers);}catch(error){roomNotice.textContent=error.message;}};
   document.getElementById('emojiToggle').onclick=()=>emojiPicker.classList.toggle('open');
   ['😀','😂','😍','🔥','👏','🎉','❤️','👍','😎','🤝','🏆','⚔️'].forEach(emoji=>emojiPicker.append(button(emoji,()=>{roomMessageInput.value+=emoji;roomMessageInput.focus();emojiPicker.classList.remove('open');})));
   const reactionPicker=document.getElementById('reactionPicker');
