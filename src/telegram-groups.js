@@ -73,7 +73,7 @@ const menu = [
   '🏠 .رئيسيه | .اوامر | .الاوامر',
   '🛡️ .اداره | .معلومات | .رابط | .تغير الاسم الاسم الجديد | .تعديل الوصف النص',
   '🔨 .طرد (بالرد) | .كتم (بالرد) | .فك كتم (بالرد) | .كتم الجروب | .فك الجروب | .رفع مشرف (بالرد) | .تنزيل مشرف (بالرد)',
-  '📜 .قوانين | .تعديل القوانين نص القوانين',
+  '📜 .قوانين | .تعديل القوانين نص القوانين | .ترحيب تشغيل/إيقاف',
   '👤 .بروفايل | .رتبتي | .رتب | .لقبي الاسم',
   '💰 .محفظة | .تحويل المبلغ (بالرد)',
   '🎮 .الالعاب | 🖥️ .انمي | 🌅 .صلاه | 📊 .احصائيات',
@@ -134,6 +134,15 @@ export async function handleTelegramGroupMessage(ctx, config, showLibrary) {
     return true;
   }
   if (command==='.قوانين') { await send('📜 قوانين المجموعة\n'+(group.laws || 'لم تُضف قوانين مخصصة بعد.')); return true; }
+  if(command==='.ترحيب') {
+    if(!await needAdmin())return true;
+    const value=args.trim();
+    if(!['تشغيل','إيقاف','ايقاف','إلغاء'].includes(value)){await send('استخدم: .ترحيب تشغيل أو .ترحيب إيقاف');return true;}
+    group.welcomeEnabled=!['إيقاف','ايقاف','إلغاء'].includes(value);
+    writeStore(config,data);
+    await send(group.welcomeEnabled?'✅ تم تشغيل الترحيب بالأعضاء الجدد.':'🔕 تم إيقاف الترحيب بالأعضاء الجدد.');
+    return true;
+  }
   if ((command==='.تعديل' && args.startsWith('القوانين')) || command==='.تعديل_القوانين') {
     if(!await needAdmin())return true;
     const laws=args.replace(/^القوانين\s*/,'').trim();
@@ -233,4 +242,29 @@ export async function handleTelegramGroupMessage(ctx, config, showLibrary) {
   }
   if(command==='.استخرج' || command==='.استخرجها' || command==='.تنصيب'){await send('🔒 هذا الأمر خاص بربط أرقام واتساب، ويُستخدم في الخاص مع البوت فقط.');return true;}
   return false;
+}
+
+export async function handleTelegramGroupNewMembers(ctx, config) {
+  if (!groupChat(ctx) || !Array.isArray(ctx.message?.new_chat_members)) return false;
+  let data;
+  try { data=readStore(config); }
+  catch (error) {
+    console.error('Telegram welcome database read failed:',error?.message || error);
+    return false;
+  }
+  const chatId=String(ctx.chat.id);
+  data.groups[chatId] ||= { title:ctx.chat.title || '', laws:'', messages:0, members:{} };
+  const group=data.groups[chatId];
+  if (group.welcomeEnabled === false) return true;
+  group.members ||= {};
+  const names=[];
+  for (const member of ctx.message.new_chat_members) {
+    if (member.is_bot) continue;
+    const user=getUser(data,member);
+    group.members[user.id] ||= 0;
+    names.push(nameOf(member));
+  }
+  writeStore(config,data);
+  if (names.length) await ctx.reply('🌟 أهلاً وسهلاً بالأعضاء الجدد:\n'+names.join('\n')+'\n\nاكتب .لقبي لتسجيل لقبك، واكتب .اوامر لعرض أوامر المجموعة.');
+  return true;
 }
