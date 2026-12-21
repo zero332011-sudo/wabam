@@ -89,6 +89,49 @@ const gamesMenu = botName => menuFrame('Son Game', 'ألعاب واتساب — 
   ] }
 ], botName);
 
+
+const SON_COMMAND_SECTIONS = [
+ {id:'general',title:'🏠 الرئيسية والملف الشخصي',commands:['.رئيسيه','.حاله','.رابط وب','.معلومات','.لقب','.لقبي','.بروفايل','.تعديل بروفايل','.توقيت','.وقتي']},
+ {id:'games',title:'🎮 الألعاب',commands:['.الالعاب','.شطرنج','.لودو','.احزر شخصية','.الجاسوس','.اكس اوه','.يوغي','.انهاء','.انسحب']},
+ {id:'economy',title:'💰 البنك والمتجر',commands:['.بنك','.محفظه','.تحويل','.متجر','.ممتلكاتي']},
+ {id:'anime',title:'🎌 الأنمي',commands:['.انمي','.حلقات','.حلقه','.سؤال','.اجابة']},
+ {id:'media',title:'📥 الوسائط والذكاء الاصطناعي',commands:['.ملصق','.ملصق صوت','.استخراج صوت','.وسائط','.صوت','.فيديو','.ذكاء','.استرا تشغيل','.استرا إيقاف','.بحث']},
+ {id:'prayer',title:'🕌 الصلاة والخدمات الإسلامية',commands:['.قرآن','.تفسير','.صلاه','.سوره','.حديث','.دعاء','.دعاء عشوائي','.تذكير الصلاة تشغيل','.تذكير الصلاة إيقاف']},
+ {id:'ranks',title:'⭐ الرتب والإنجازات',commands:['.نقاطي','.متصدرين','.انجازاتي','.رتب','.مكافأة']},
+ {id:'group',title:'📜 قوانين المجموعة',commands:['.قوانين']},
+ {id:'admin',title:'🛡️ الإدارة',adminOnly:true,commands:['.اداره','.كتم','.فك كتم','.طرد','.تنزيل مشرف','.مشرف','.منشن','.كتم الجروب','.فك الجروب','.رابط','.تحديد الأساسي','.تحديد الاستقبال','.تحقق','.تعديل الوصف','.تعديل القوانين','.ترحيب تشغيل','.احصائيات','.ممنوعات','.تغير الرقم','.دول','.جروبات','.نشر','.اضافه كلمه','.حذف كلمه','.اضافه ايموجي','.حذف ايموجي','.تغير الصلاحيات','.ترقيه','.انهاء مسابقة']},
+ {id:'developer',title:'👑 المطور',developerOnly:true,commands:['.المطور','.اضافه مطور','.تغير الرقم','.جروبات','.عرض','.تفعيل الصلاة','.ايقاف الصلاة','.متجر اضافة','.اضافه انمي','.اضافه قسم','.اضافه حلقه','.حذف قسم','.حذف انمي','.تغير الاسم','.تنظيف','.نشر','.تعديل بيانات','.ذكاء تشغيل','.ذكاء إيقاف','.استرا تشغيل','.استرا إيقاف','.تقرير']}
+];
+const countHubCommands = sections => new Set(sections.flatMap(section => section.commands)).size;
+const sonHubButtons = [
+ {buttonId:'.sonmenu:commands',buttonText:{displayText:'📜 الأوامر'},type:1},
+ {buttonId:'.sonmenu:developer',buttonText:{displayText:'🔮 المطور'},type:1},
+ {buttonId:'.sonmenu:info',buttonText:{displayText:'🌙 معلومات'},type:1}
+];
+function sonHubHeader(botName,count) {
+ const uptime=Math.floor(process.uptime()), h=String(Math.floor(uptime/3600)).padStart(2,'0'), m=String(Math.floor(uptime%3600/60)).padStart(2,'0'), s=String(uptime%60).padStart(2,'0');
+ return ['🌀 『 '+botName+' 』','━━━━━━━━━━━━━━━━━━','✨ أهلاً بك في عالم SON BOT','','🟢 الحالة: يعمل','📜 عدد الأوامر في دليل الأقسام: '+count,'👑 المطور: المطور الرسمي','⏱️ مدة التشغيل: '+h+':'+m+':'+s,'','━━━━━━━━━━━━━━━━━━','🌐 الموقع: son.fadehost.app','📲 خدمات Telegram متاحة','','اختر من الأزرار بالأسفل:','📜 الأوامر  |  🔮 المطور  |  🌙 معلومات','━━━━━━━━━━━━━━━━━━','『 SON BOT • Smart Anime & Games 』'].join('\n');
+}
+async function sendSonHub(sock,jid,botName,quoted) {
+ await sock.sendMessage(jid,{text:sonHubHeader(botName,countHubCommands(SON_COMMAND_SECTIONS)),footer:'SON BOT • Command Center',buttons:sonHubButtons,headerType:1},{quoted});
+}
+async function sendSonSections(sock,jid,access,quoted) {
+ const sections=SON_COMMAND_SECTIONS.filter(x=>(!x.adminOnly||access.canAdmin)&&(!x.developerOnly||access.isDeveloper));
+ const rows=sections.map(x=>({title:x.title,rowId:'.sonsection:'+x.id,description:x.commands.length+' أمرًا'}));
+ await sock.sendMessage(jid,{text:'📜 『 SON BOT — أقسام الأوامر 』\nاختر القسم لعرض أوامره الحالية.\nعدد الأوامر المعروضة: '+countHubCommands(sections),footer:'الأقسام تظهر حسب صلاحياتك',title:'قائمة أقسام SON BOT',buttonText:'عرض الأقسام',sections:[{title:'الأقسام المتاحة',rows}]},{quoted});
+}
+async function sendSonSection(sock,jid,id,access,quoted) {
+ const section=SON_COMMAND_SECTIONS.find(x=>x.id===id);
+ if(!section||(section.adminOnly&&!access.canAdmin)||(section.developerOnly&&!access.isDeveloper)){await sock.sendMessage(jid,{text:'⛔ هذا القسم غير متاح لحسابك أو أن القسم غير موجود.'},{quoted});return;}
+ const lines=['🌀 『 SON BOT 』',section.title,'━━━━━━━━━━━━━━━━━━',...section.commands.map((x,i)=>(i+1)+'. '+x),'','اكتب الأمر كما هو لتنفيذه.','━━━━━━━━━━━━━━━━━━'];
+ await sock.sendMessage(jid,{text:lines.join('\n'),footer:'SON BOT • '+section.commands.length+' أمرًا',buttons:[{buttonId:'.sonmenu:commands',buttonText:{displayText:'↩️ رجوع للأقسام'},type:1}]},{quoted});
+}
+async function sendSonInfo(sock,jid,quoted) {
+ const telegramUrl=String(process.env.TELEGRAM_BOT_URL||'').trim();
+ const lines=['🌙 『 معلومات SON BOT 』','━━━━━━━━━━━━━━━━━━','🌐 الموقع الرسمي:','https://son.fadehost.app','','📲 Telegram:',telegramUrl&&!telegramUrl.includes('your_bot_username')?telegramUrl:'رابط البوت غير مضبوط في إعدادات الاستضافة.','','🎮 الألعاب: ألعاب SON على الموقع وداخل واتساب.','🎌 الأنمي: مكتبة SON Anime وروابط الحلقات.','🤖 Telegram: إدارة مجموعات، أوامر، أنمي وألعاب بحسب إعدادات البوت.','📱 WhatsApp: قوائم الأوامر والألعاب وإدارة المجموعات.','','ℹ️ قد تختلف الخدمات المتاحة حسب صلاحيات الحساب وإعدادات التشغيل.','━━━━━━━━━━━━━━━━━━','🌀 SON BOT'];
+ await sock.sendMessage(jid,{text:lines.join('\n'),footer:'روابط SON الرسمية',buttons:[{buttonId:'.sonmenu:commands',buttonText:{displayText:'📜 أقسام الأوامر'},type:1}]},{quoted});
+}
+
 export async function generalCommand(sock, m, text) {
   const jid = m.key.remoteJid;
   const sender = m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid;
@@ -98,11 +141,15 @@ export async function generalCommand(sock, m, text) {
   const savedBotName = String(db.botName || '').trim();
   const botName = !savedBotName || ['WABAM', 'SON Malek', '𝕬𝖓𝖎𝖒𝖊'].includes(savedBotName) ? 'SON Bot' : savedBotName;
 
-  if (['.اوامر', '.الأوامر', '.الاوامر'].includes(trimmed)) {
-    const canAdmin = jid.endsWith('@g.us') && await canUseDeveloperTools(sock, m, sender);
-    await sock.sendMessage(jid, { text: commandHub(botName, { canAdmin, isDeveloper: isDeveloper(sender) }) });
-    return true;
+  const hubAccess = async () => ({ canAdmin: jid.endsWith('@g.us') && await canUseDeveloperTools(sock, m, sender), isDeveloper: isDeveloper(sender) });
+  if (['.اوامر', '.الأوامر', '.الاوامر'].includes(trimmed)) { await sendSonHub(sock,jid,botName,m); return true; }
+  if (trimmed === '.sonmenu:commands') { await sendSonSections(sock,jid,await hubAccess(),m); return true; }
+  if (trimmed === '.sonmenu:developer') {
+    if(!isDeveloper(sender)){await sock.sendMessage(jid,{text:'⛔ لوحة المطور للمطورين المعتمدين فقط.'},{quoted:m});return true;}
+    await sock.sendMessage(jid,{text:menuFrame('لوحة المطور','أوامر المطور فقط',[{icon:'👑',title:'إدارة المطور',lines:['👨‍💻 .اضافه مطور @عضو','📞 .تغير الرقم الرقم | رسالة','👥 .جروبات','🖼️ .عرض','🕌 .تفعيل الصلاة | .ايقاف الصلاة','🛒 .متجر اضافة السعر | السلعة | الإيموجي','🖥️ .اضافه انمي | .اضافه قسم | .اضافه حلقه','🗑️ .حذف قسم | .حذف انمي','✏️ .تغير الاسم الاسم','🧹 .تنظيف','📢 .نشر نص الإعلان','🤖 .ذكاء تشغيل | .ذكاء إيقاف','🌒 .استرا تشغيل | .استرا إيقاف','📊 .تقرير']}],botName)},{quoted:m});return true;
   }
+  if (trimmed === '.sonmenu:info') { await sendSonInfo(sock,jid,m); return true; }
+  if (trimmed.startsWith('.sonsection:')) { await sendSonSection(sock,jid,trimmed.slice('.sonsection:'.length),await hubAccess(),m); return true; }
   if (['.رئيسية', '.رئيسيه'].includes(trimmed)) {
     await sock.sendMessage(jid, { text: mainMenu(botName) });
     return true;
