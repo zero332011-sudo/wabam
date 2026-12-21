@@ -2,7 +2,6 @@ import { getTargetJid } from '../utils/helpers.js';
 import { endGuess, startGuess } from '../games/guess.js';
 import { endXO, startXO } from '../games/xo.js';
 import { endSpy, startSpy } from '../games/spy.js';
-import { endChess, startChess } from '../games/chess.js';
 import { endLudo, startLudo } from '../games/ludo.js';
 import { endDuel, startDuel } from '../games/duel.js';
 
@@ -101,10 +100,7 @@ export async function gamesCommand(sock, m, text) {
     return startXO(sock, m, opponent);
   }
   if (cmd === '.بكاسا' || cmd === '.الجاسوس') return startSpy(sock, m);
-  if (cmd === '.شطرنج') {
-    if (parts[1] === 'لوحة' || parts[1] === 'كمبيوتر' || !opponent) return openChessBoard(sock, m);
-    return startChess(sock, m, opponent);
-  }
+  if (cmd === '.شطرنج') return openChessBoard(sock, m);
   if (cmd === '.لودو') return startLudo(sock, m, targets);
   if (cmd === '.يوغي' || cmd === '.مبارزة') return startDuel(sock, m, opponent);
   if (cmd === '.تصويت' || cmd === '.كلمه') return false;
@@ -113,7 +109,7 @@ export async function gamesCommand(sock, m, text) {
   if (cmd === '.نهاء' || cmd === '.انهاء') {
     const results = [
       endGuess(jid, sender), endXO(jid, sender), endSpy(jid, sender),
-      endChess(jid, sender), endLudo(jid, sender), endDuel(jid, sender)
+      endLudo(jid, sender), endDuel(jid, sender)
     ];
     const ended = results.filter(result => result === 'ended').length;
     const denied = results.includes('denied');
