@@ -225,7 +225,7 @@ export async function handleTelegramGroupMessage(ctx, config, showLibrary) {
     } catch { await send('❌ فشلت العملية. تأكد أن البوت مشرف ويملك الصلاحية المطلوبة.'); }
     return true;
   }
-  if(command==='.منشن'){await send('ℹ️ تليجرام لا يتيح للبوت استخراج قائمة جميع أعضاء المجموعة تلقائيًا. استخدم الرد على عضو أو منشن مباشر.');return true;}
+  if(command==='.منشن'){await send('ℹ️ تليجرام لا يتيح للبوت استخراج قائمة جميع أعضاء المجموعة تلقائيًا. استخدم الرد على رسالة العضو لتنفيذ أمر عليه.');return true;}
   if(command==='.صلاه' || (command==='.مواقيت' && args==='الصلاة')) {
     try{const schedule=await getPrayerSchedule('Sohag','Egypt');const t=schedule.timings;await send('🌅 مواقيت الصلاة — سوهاج\n📅 '+schedule.date+'\n🌄 الفجر: '+t.Fajr+'\n☀️ الظهر: '+t.Dhuhr+'\n🌤️ العصر: '+t.Asr+'\n🌇 المغرب: '+t.Maghrib+'\n🌙 العشاء: '+t.Isha);}
     catch{await send('❌ تعذر جلب مواقيت الصلاة الآن.');}
