@@ -61,7 +61,7 @@ const menu = [
   '🌀 WABAM — أوامر مجموعات Telegram','',
   '🏠 .رئيسيه | .اوامر | .الاوامر',
   '🛡️ .اداره | .معلومات | .رابط | .تغير الاسم الاسم الجديد | .تعديل الوصف النص',
-  '🔨 .طرد (بالرد) | .كتم (بالرد) | .فك كتم (بالرد) | .رفع مشرف (بالرد) | .تنزيل مشرف (بالرد)',
+  '🔨 .طرد (بالرد) | .كتم (بالرد) | .فك كتم (بالرد) | .كتم الجروب | .فك الجروب | .رفع مشرف (بالرد) | .تنزيل مشرف (بالرد)',
   '📜 .قوانين | .تعديل القوانين نص القوانين',
   '👤 .بروفايل | .رتبتي | .رتب | .لقبي الاسم',
   '💰 .محفظة | .تحويل المبلغ (بالرد)',
@@ -95,7 +95,10 @@ export async function handleTelegramGroupMessage(ctx, config, showLibrary) {
   if (!isCommand) return false;
 
   const normalized=text.replace(/^\/([^\s@]+)(?:@\w+)?/,'.$1').replace(/\s+/g,' ').trim();
-  const command=normalized.split(' ')[0];
+  let command=normalized.split(' ')[0];
+  for (const multi of ['.فك كتم','.كتم الجروب','.فك الجروب','.رفع مشرف','.تنزيل مشرف','.الغاء مشرف','.إلغاء مشرف','.مشرف']) {
+    if (normalized===multi || normalized.startsWith(multi+' ')) { command=multi; break; }
+  }
   const args=normalized.slice(command.length).trim();
   const send=message=>ctx.reply(message,{reply_to_message_id:ctx.message.message_id});
   const needAdmin=async()=>{if(await admin(ctx))return true;await send('⛔ الأمر متاح لمشرفي المجموعة فقط.');return false;};
@@ -178,7 +181,16 @@ export async function handleTelegramGroupMessage(ctx, config, showLibrary) {
     data.transfers.push({from:user.id,to:recipient,amount,at:Date.now(),platform:'telegram'});writeStore(config,data);
     await send('✅ تم تحويل '+amount+' ج إلى '+nameOf(targetChat)+'.');return true;
   }
-  if(['.طرد','.كتم','.فك كتم','.رفع مشرف','.تنزيل مشرف'].includes(command)) {
+  if(command==='.كتم الجروب' || command==='.فك الجروب') {
+    if(!await needAdmin() || !await needBotAdmin())return true;
+    const permissions=command==='.كتم الجروب'
+      ? {can_send_messages:false,can_send_audios:false,can_send_documents:false,can_send_photos:false,can_send_videos:false,can_send_video_notes:false,can_send_voice_notes:false,can_send_polls:false,can_send_other_messages:false,can_add_web_page_previews:false}
+      : allPermissions;
+    try { await ctx.api.setChatPermissions(ctx.chat.id,permissions); await send(command==='.كتم الجروب'?'🔒 تم تقييد إرسال الرسائل في المجموعة.':'🔓 تم فتح إرسال الرسائل في المجموعة.'); }
+    catch { await send('❌ تعذر تغيير صلاحيات الرسائل الافتراضية للمجموعة.'); }
+    return true;
+  }
+  if(['.طرد','.كتم','.فك كتم','.رفع مشرف','.تنزيل مشرف','.الغاء مشرف','.إلغاء مشرف','.مشرف'].includes(command)) {
     if(!await needAdmin())return true;
     if(!targetId){await send('👤 استخدم الأمر بالرد على رسالة العضو.');return true;}
     if(targetId===ctx.from.id || targetId===(await ctx.api.getMe()).id){await send('⛔ لا يمكن تنفيذ الأمر على نفسك أو على البوت.');return true;}
@@ -187,7 +199,7 @@ export async function handleTelegramGroupMessage(ctx, config, showLibrary) {
       if(command==='.طرد'){await ctx.api.banChatMember(ctx.chat.id,targetId);await send('🚪 تم طرد العضو.');}
       else if(command==='.كتم'){await ctx.api.restrictChatMember(ctx.chat.id,targetId,{permissions:{can_send_messages:false,can_send_audios:false,can_send_documents:false,can_send_photos:false,can_send_videos:false,can_send_video_notes:false,can_send_voice_notes:false,can_send_polls:false,can_send_other_messages:false,can_add_web_page_previews:false}});await send('🔇 تم كتم العضو.');}
       else if(command==='.فك كتم'){await ctx.api.restrictChatMember(ctx.chat.id,targetId,{permissions:allPermissions});await send('🔊 تم فك كتم العضو.');}
-      else if(command==='.رفع مشرف'){await ctx.api.promoteChatMember(ctx.chat.id,targetId,{can_manage_chat:true,can_delete_messages:true,can_restrict_members:true,can_invite_users:true,can_pin_messages:true});await send('🛡️ تم إرسال ترقية العضو إلى مشرف.');}
+      else if(['.رفع مشرف','.مشرف'].includes(command)){await ctx.api.promoteChatMember(ctx.chat.id,targetId,{can_manage_chat:true,can_delete_messages:true,can_restrict_members:true,can_invite_users:true,can_pin_messages:true});await send('🛡️ تم إرسال ترقية العضو إلى مشرف.');}
       else{await ctx.api.promoteChatMember(ctx.chat.id,targetId,{can_change_info:false,can_delete_messages:false,can_invite_users:false,can_restrict_members:false,can_pin_messages:false,can_promote_members:false,can_manage_video_chats:false});await send('⬇️ تم تنزيل صلاحيات المشرف.');}
     } catch { await send('❌ فشلت العملية. تأكد أن البوت مشرف ويملك الصلاحية المطلوبة.'); }
     return true;
