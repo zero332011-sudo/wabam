@@ -1,5 +1,5 @@
 import { Bot, InlineKeyboard } from 'grammy';
-import { handleTelegramGroupMessage } from './telegram-groups.js';
+import { handleTelegramGroupMessage, handleTelegramGroupNewMembers } from './telegram-groups.js';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -1454,6 +1454,14 @@ bot.callbackQuery('wa:reset:confirm', async ctx => {
     await ctx.reply('✅ اكتملت إعادة ضبط جلسات واتساب. تم مسح بيانات الجلسات وسجل الأرقام (' + count + ' رقم). اربط الأرقام من جديد من زر «ربط رقم واتساب».', { reply_markup: whatsappKeyboard() });
   } catch (error) {
     await ctx.reply('❌ تعذر إكمال مسح الجلسات: ' + (error?.message || error), { reply_markup: whatsappKeyboard() });
+  }
+});
+
+bot.on('message:new_chat_members', async ctx => {
+  try {
+    await handleTelegramGroupNewMembers(ctx, config);
+  } catch (error) {
+    console.error('Telegram group welcome failed:', error?.stack || error?.message || error);
   }
 });
 
