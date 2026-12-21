@@ -5,6 +5,7 @@ import { getPrayerSchedule } from '../whatsapp-bot/system/prayer.js';
 const digits = value => String(value || '').replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
 const keyOf = id => 'tg:' + String(id);
 const groupChat = ctx => ['group', 'supergroup'].includes(ctx.chat?.type);
+let lastFlushAt = 0;
 const allPermissions = { can_send_messages:true, can_send_audios:true, can_send_documents:true, can_send_photos:true, can_send_videos:true, can_send_video_notes:true, can_send_voice_notes:true, can_send_polls:true, can_send_other_messages:true, can_add_web_page_previews:true };
 
 function fileOf(config) { return path.resolve(config.dataDir, 'shared', 'telegram-groups.json'); }
@@ -90,7 +91,7 @@ export async function handleTelegramGroupMessage(ctx, config, showLibrary) {
   group.members[user.id]=Number(group.members[user.id] || 0)+1;
   user.messages=Number(user.messages || 0)+1;
   if (Date.now()-Number(user.lastXpAt || 0)>=60000) { user.xp=Number(user.xp || 0)+1; user.lastXpAt=Date.now(); }
-  writeStore(config,data);
+  if (isCommand || Date.now()-lastFlushAt>=30000) { writeStore(config,data); lastFlushAt=Date.now(); }
   if (!isCommand) return false;
 
   const normalized=text.replace(/^\/([^\s@]+)(?:@\w+)?/,'.$1').replace(/\s+/g,' ').trim();
