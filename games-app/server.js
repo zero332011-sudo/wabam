@@ -1082,21 +1082,25 @@ const server = http.createServer(async (req, res) => {
           if (body.peerId !== room.ownerId) return sendJson(res, 403, { ok: false, error: 'صاحب الغرفة فقط يستطيع بدء البطولة.' });
           if (room.match?.status === 'playing') return sendJson(res, 409, { ok: false, error: 'هناك مواجهة جارية بالفعل.' });
           const players = [...room.members.values()].filter(member => member.online && (member.role || 'player') === 'player').map(member => member.peerId);
-          if (players.length < 2) return sendJson(res, 400, { ok: false, error: 'تحتاج الغرفة إلى لاعبين اثنين على الأقل؛ المشاهدون لا يدخلون المباراة.' });
+          const playersPerMatch = Number(body.playersPerMatch) === 3 ? 3 : 2;
+          if (playersPerMatch === 3 && room.game === 'chess') return sendJson(res, 400, { ok: false, error: 'الشطرنج التقليدي يدعم لاعبين فقط. اختر اللودو أو لعبة جماعية للمواجهة الثلاثية.' });
+          if (players.length < playersPerMatch) return sendJson(res, 400, { ok: false, error: playersPerMatch === 3 ? 'المواجهة الثلاثية تحتاج ثلاثة لاعبين على الأقل؛ المشاهدون لا يدخلون المباراة.' : 'تحتاج الغرفة إلى لاعبين اثنين على الأقل؛ المشاهدون لا يدخلون المباراة.' });
           for (let i = players.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [players[i], players[j]] = [players[j], players[i]]; }
-          room.match = { status: 'playing', current: players.slice(0, 2), queue: players.slice(2), history: [], round: 1, championId: null, turnId: players[0] };
+          room.match = { status: 'playing', playersPerMatch, current: players.slice(0, playersPerMatch), queue: players.slice(playersPerMatch), history: [], round: 1, championId: null, turnId: players[0] };
         } else if (body.action === 'pass-turn') {
           const match = room.match;
           if (!match || match.status !== 'playing' || !match.current?.includes(body.peerId)) return sendJson(res, 409, { ok: false, error: 'لا توجد مباراة نشطة لك.' });
           if (match.turnId !== body.peerId) return sendJson(res, 403, { ok: false, error: 'ليس دورك الآن.' });
-          match.turnId = match.current.find(id => id !== body.peerId);
+          const currentIndex = match.current.indexOf(body.peerId);
+          match.turnId = match.current[(currentIndex + 1) % match.current.length];
         } else if (body.action === 'winner') {
           if (body.peerId !== room.ownerId) return sendJson(res, 403, { ok: false, error: 'صاحب الغرفة فقط يستطيع تسجيل الفائز.' });
           const match = room.match;
           if (!match || match.status !== 'playing' || !match.current?.includes(body.winnerId)) return sendJson(res, 409, { ok: false, error: 'لا توجد مواجهة نشطة بهذا اللاعب.' });
-          const loserId = match.current.find(id => id !== body.winnerId);
-          match.history.push({ winnerId: body.winnerId, loserId, round: match.round });
-          if (match.queue.length) { match.current = [body.winnerId, match.queue.shift()]; match.round += 1; match.turnId = match.current[0]; }
+          const loserIds = match.current.filter(id => id !== body.winnerId);
+          match.history.push({ winnerId: body.winnerId, loserId: loserIds[0] || null, loserIds, round: match.round });
+          const nextOpponents = match.queue.splice(0, Math.max(1, (match.playersPerMatch || 2) - 1));
+          if (nextOpponents.length) { match.current = [body.winnerId, ...nextOpponents]; match.round += 1; match.turnId = match.current[0]; }
           else { match.current = []; match.status = 'finished'; match.championId = body.winnerId; match.turnId = null; }
         } else return sendJson(res, 400, { ok: false, error: 'إجراء بطولة غير صالح.' });
         touch(room); persistRooms(); emit(room, { type: 'tournament', match: room.match });
