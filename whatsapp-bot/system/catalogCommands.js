@@ -1,5 +1,5 @@
 import { getDB, getUser, saveDB } from '../database/db.js';
-import { isDeveloper } from '../utils/permissions.js';
+import { isDeveloper, isOwner } from '../utils/permissions.js';
 import { findSonCommand } from '../commands/commandCatalog.js';
 
 const DAY=86400000;
@@ -75,7 +75,7 @@ export async function catalogCommand(sock,message,rawText){
    await send('🏆 لوحة صدارة الخبرة\n'+(rows.length?rows.map((x,i)=>(i+1)+'. '+x.name+' — '+x.xp+' XP').join('\n'):'لا توجد بيانات كافية.')+(cmd==='.ترتيبي'?'\nترتيبك التقريبي: '+(Object.values(db.users||{}).filter(u=>Number(u.xp||0)>xp).length+1):''));return true;
   }
   if(cmd==='.إضافة خبرة'||cmd==='.خصم خبرة'||cmd==='.تصفير خبرة'){
-   if(!isAdmin){await send('⛔ هذا الأمر للمطور المعتمد فقط.');return true;}
+   if(!isAdmin||(cmd==='.تصفير خبرة'&&!isOwner(sender))){await send(cmd==='.تصفير خبرة'?'⛔ تصفير الخبرة للمطور الأصلي فقط.':'⛔ هذا الأمر للمطور المعتمد فقط.');return true;}
    const target=targetOf(message)||sender,amount=cmd==='.تصفير خبرة'?0:parseAmount(text,cmd);
    if(cmd!=='.تصفير خبرة'&&!amount){await send('حدد مبلغ خبرة صحيحًا.');return true;}
    const targetUser=ensure(getUser(target)),before=Number(targetUser.xp||0);
