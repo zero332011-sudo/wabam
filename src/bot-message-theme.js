@@ -4,7 +4,8 @@ import path from 'node:path';
 
 const commandReplyContext = new AsyncLocalStorage();
 const TELEGRAM_BORDER = '╭━━━━━━━━━━━━━━━━━━━━━━╮';
-const TELEGRAM_FOOTER = '━━━━━━━━━━━━━━━━━━━━━━━━';
+const TELEGRAM_FOOTER = '🐉═══════ كرات التنين ═══════🐉';
+const DRAGON_BALL_HEADER = '🐉═══════ DRAGON BALL • SON BOT ═══════🐉';
 
 function resolveThemePaths(rootOrShared) {
   const base = path.resolve(rootOrShared || process.env.WABAM_DATA_DIR || './data');
@@ -43,8 +44,8 @@ export function formatTelegramMessage(value, theme = {}) {
   const applyLiveFormatting = theme.applyLiveFormatting !== false;
   const botName = plainText(theme.botName, 32);
   const configuredHeader = applyLiveFormatting ? plainText(theme.messageHeader, 180) : '';
-  const customName = botName && botName !== 'SON Bot' ? `🌀 ${botName}` : '';
-  const header = configuredHeader || (applyLiveFormatting ? customName : '') || '        🌀 SON Bot';
+  const customName = botName ? `🐉 ${botName}` : '';
+  const header = configuredHeader || (applyLiveFormatting ? customName : '') || DRAGON_BALL_HEADER;
   const configuredFooter = applyLiveFormatting ? plainText(theme.messageFooter, 180) : '';
   const footer = configuredFooter || TELEGRAM_FOOTER;
   return [TELEGRAM_BORDER, header, '╰━━━━━━━━━━━━━━━━━━━━━━╯', '', content, '', footer].join('\n');
@@ -53,8 +54,8 @@ export function formatTelegramMessage(value, theme = {}) {
 export function formatWhatsAppCommandContent(content, theme = {}, active = isCommandReplyFormattingActive()) {
   if (!active || theme.applyLiveFormatting === false || !content || typeof content !== 'object') return content;
   const botName = plainText(theme.botName, 32);
-  const header = plainText(theme.messageHeader, 180) || (botName && botName !== 'SON Bot' ? `🌀 ${botName}` : '');
-  const footer = plainText(theme.messageFooter, 180);
+  const header = plainText(theme.messageHeader, 180) || (botName ? `🐉 ${botName}` : DRAGON_BALL_HEADER);
+  const footer = plainText(theme.messageFooter, 180) || TELEGRAM_FOOTER;
   if (!header && !footer) return content;
   const next = { ...content };
   for (const key of ['text', 'caption']) {

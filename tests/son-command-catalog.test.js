@@ -61,7 +61,7 @@ test('SON command menu keeps admin and developer-only controls hidden from regul
   assert.match(menuSource, /adminOnly: index === 9 \|\| index === 10/);
   assert.match(menuSource, /developerOnly: index === 18/);
   assert.match(menuSource, /developerCommands: index === 19/);
-  assert.match(menuSource, /visibleCommands=section\.commands\.filter/);
+  assert.ok(menuSource.includes('visibleCommands=sectionCommands.filter'));
   assert.doesNotMatch(menuSource, /أوامر متوافقة مع الإصدارات القديمة/);
   assert.ok(SON_RETIRED_LEGACY_COMMANDS.has('.محفظه'));
 });
@@ -155,4 +155,37 @@ test('retired legacy command names are no longer exposed as a compatibility sect
   assert.doesNotMatch(menuSource, /id: 'legacy'/);
   assert.match(handlerSource, /isRetiredSonLegacyCommand\(sonText\)/);
   assert.match(handlerSource, /تم إيقافه/);
+});
+
+
+test('Dragon Ball theme is used by SON menus and removes the Z suffix', () => {
+  assert.match(menuSource, /DRAGON BALL/);
+  assert.match(menuSource, /7 كرات تنين/);
+  assert.match(menuSource, /غرفة شينرون/);
+  assert.match(menuSource, /بطولة العالم للقتال/);
+  assert.match(menuSource, /dragonBallNames/);
+  assert.match(menuSource, /id==='section-8'.*\.المهام/);
+  assert.doesNotMatch(menuSource, /DRAGON BALL Z/);
+});
+
+test('Dragon Ball daily missions have command routing and persisted progress tracking', () => {
+  const missionSource = fs.readFileSync(path.join(root, 'whatsapp-bot/system/dragonBallMissions.js'), 'utf8');
+  const messageSource = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/messageHandler.js'), 'utf8');
+  assert.match(handlerSource, /dragonBallMissionsCommand\(sock, m, text\)/);
+  assert.match(missionSource, /\.المهام/);
+  assert.match(missionSource, /\.استلام مهمة/);
+  assert.match(missionSource, /state\.claimed\.includes/);
+  assert.match(missionSource, /user\.wallet/);
+  assert.match(messageSource, /recordDragonBallMissionProgress\(xpUser, 'message'\)/);
+  assert.match(messageSource, /recordDragonBallMissionProgress\(xpUser, 'command'\)/);
+  assert.match(messageSource, /recordDragonBallMissionProgress\(xpUser, 'game'\)/);
+});
+
+
+test('Dragon Ball theme is the fallback for all formatted bot replies', () => {
+  const themeSource = fs.readFileSync(path.join(root, 'src/bot-message-theme.js'), 'utf8');
+  assert.match(themeSource, /DRAGON_BALL_HEADER/);
+  assert.match(themeSource, /كرات التنين/);
+  assert.match(themeSource, /formatWhatsAppCommandContent/);
+  assert.match(themeSource, /formatTelegramMessage/);
 });

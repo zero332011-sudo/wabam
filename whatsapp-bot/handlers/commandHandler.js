@@ -32,6 +32,7 @@ import { farmCommand } from '../system/farm.js';
 import { first100Command } from '../commands/first100.js';
 import { catalogGamesCommand } from '../system/catalogGames.js';
 import { sonMissingCommand } from '../system/sonMissingCommands.js';
+import { dragonBallMissionsCommand } from '../system/dragonBallMissions.js';
 
 const pendingBroadcastSelections = new Map();
 const sonMenuOrigins = new Map();
@@ -243,6 +244,7 @@ export async function commandHandler(sock, m, text) {
   }
   // أوامر الأعضاء متاحة في الخاص والمجموعات؛ كل أمر يظل خاضعًا لصلاحياته الخاصة.
   const cmd = trimmed.split(/\s+/)[0];
+  if (await dragonBallMissionsCommand(sock, m, text)) return true;
 
   if (cmd === '.استخرجها' || cmd === '.استخرج-ها') {
     if (!isRootDeveloper(sender)) {

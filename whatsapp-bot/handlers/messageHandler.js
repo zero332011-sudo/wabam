@@ -22,6 +22,7 @@ import { recordGroupMessageProgress } from '../system/rankProgression.js';
 import { ranks } from '../config/settings.js';
 import { runWithCommandReplyFormatting } from '../../src/bot-message-theme.js';
 import { captureSonDeveloperMedia } from '../system/sonMissingCommands.js';
+import { recordDragonBallMissionProgress } from '../system/dragonBallMissions.js';
 
 const installSessions = new Map();
 const greetingCooldowns = new Map();
@@ -427,6 +428,9 @@ ${developerContactMessage}` });
       if (jid.endsWith('@g.us') && !m.key.fromMe) {
         const sender = m.key.participant || jid;
         const xpUser = getUser(sender);
+        recordDragonBallMissionProgress(xpUser, 'message');
+        if (String(text || '').trim().startsWith('.')) recordDragonBallMissionProgress(xpUser, 'command');
+        if (/^\.(?:شطرنج|لودو|اكس اوه|اكس|يوغي|احزر شخصية|الجاسوس)(?:\s|$)/.test(String(text || '').trim())) recordDragonBallMissionProgress(xpUser, 'game');
         const progression = recordGroupMessageProgress(xpUser, { allowAutomaticRank: !isDeveloper(sender) });
         const previousRank = progression.previousRank;
         db.users[sender] = xpUser;
