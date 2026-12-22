@@ -251,8 +251,62 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
     assert.equal(savedAnimeLibrary.sections[0].animes[0].episodes[0].number, '1', 'pre-existing root episode was not lost');
     assert.equal(savedAnimeLibrary.sections[0].animes[0].sections[0].episodes[0].number, '2', 'pre-existing nested episode was not lost');
 
-    const unsupportedGame = await create('unsupported-xo-owner', 'لاعب محلي', 'xo');
-    assert.equal(unsupportedGame.game, 'ludo', 'unsupported room games fall back to a supported game');
+    const unsupportedGame = await create('unsupported-game-owner', 'لاعب محلي', 'not-a-game');
+    assert.equal(unsupportedGame.game, 'ludo', 'unknown room games safely fall back to Ludo');
+
+    const xo = await create('xo-owner-0001', 'لاعب إكس ١', 'xo');
+    assert.equal(xo.game, 'xo', 'XO is a supported synchronized room game');
+    await join(xo, 'xo-player-0002', 'لاعب إكس ٢');
+    const startedXO = await game(xo, xo.members[0], 'start');
+    assert.equal(startedXO.status, 200);
+    assert.equal(startedXO.data.gameState.gameType, 'xo');
+    assert.equal((await game(xo, xo.members[1], 'xo', { xoAction: { type: 'move', cell: 0 } })).status, 400, 'XO rejects a move outside the active turn');
+    const lateViewerJoin = await jsonRequest(`/api/rooms/${xo.code}/join`, { peerId: 'xo-viewer-0003', name: 'مشاهد جديد' });
+    assert.equal(lateViewerJoin.status, 200);
+    assert.equal((await lateViewerJoin.json()).room.members.find(item => item.peerId === 'xo-viewer-0003').role, 'viewer', 'new arrivals during a match become spectators');
+    assert.equal((await game({ ...xo, tokens: { ...xo.tokens, 'xo-viewer-0003': (await lateViewerJoin.clone().json()).memberToken } }, 'xo-viewer-0003', 'xo', { xoAction: { type: 'move', cell: 0 } })).status, 400, 'spectators cannot submit XO moves');
+    for (const [peerId, cell] of [[xo.members[0],0],[xo.members[1],3],[xo.members[0],1],[xo.members[1],4],[xo.members[0],2]]) {
+      const moved = await game(xo, peerId, 'xo', { xoAction: { type: 'move', cell } });
+      assert.equal(moved.status, 200, JSON.stringify(moved.data));
+    }
+    const xoFinished = await snapshot(xo, xo.members[1]);
+    assert.equal(xoFinished.data.room.gameState.status, 'finished');
+    assert.equal(xoFinished.data.room.gameState.winnerPeerId, xo.members[0]);
+
+    const duel = await create('duel-owner-0001', 'مبارز ١', 'duel');
+    await join(duel, 'duel-player-0002', 'مبارز ٢');
+    const startedDuel = await game(duel, duel.members[0], 'start');
+    assert.equal(startedDuel.status, 200);
+    assert.equal(startedDuel.data.gameState.gameType, 'duel');
+    assert.equal((await game(duel, duel.members[1], 'duel', { duelAction: { type: 'attack' } })).status, 400, 'Duel enforces turn order');
+    const firstAttack = await game(duel, duel.members[0], 'duel', { duelAction: { type: 'attack' } });
+    assert.equal(firstAttack.status, 200);
+    assert.equal(firstAttack.data.gameState.players[1].hp, 80);
+    const specialAttack = await game(duel, duel.members[1], 'duel', { duelAction: { type: 'special' } });
+    assert.equal(specialAttack.status, 200);
+    assert.equal(specialAttack.data.gameState.players[0].hp, 65);
+
+    const yugioh = await create('yugioh-owner-0001', 'مبارز بطاقات ١', 'yugioh');
+    await join(yugioh, 'yugioh-player-0002', 'مبارز بطاقات ٢');
+    const startedYugioh = await game(yugioh, yugioh.members[0], 'start');
+    assert.equal(startedYugioh.status, 200);
+    assert.equal(startedYugioh.data.gameState.gameType, 'yugioh');
+    assert.equal(startedYugioh.data.gameState.players[0].hand.length, 5);
+    assert.equal(startedYugioh.data.gameState.players[1].hand.length, 0, 'the opponent hand is private');
+    assert.equal(startedYugioh.data.gameState.players[1].handCount, 5);
+    assert.equal(Object.hasOwn(startedYugioh.data.gameState.players[0], 'deck'), false, 'deck order is never exposed');
+    const summoned = await game(yugioh, yugioh.members[0], 'yugioh', { yugiohAction: { type: 'summon', cardIndex: 0 } });
+    assert.equal(summoned.status, 200);
+    assert.equal(summoned.data.gameState.players[0].field.length, 1);
+    const directAttack = await game(yugioh, yugioh.members[0], 'yugioh', { yugiohAction: { type: 'attack', attackerIndex: 0 } });
+    assert.equal(directAttack.status, 200);
+    assert.equal(directAttack.data.gameState.players[1].lifePoints, 5600);
+    assert.equal((await game(yugioh, yugioh.members[0], 'yugioh', { yugiohAction: { type: 'end-turn' } })).status, 200);
+    const opponentHandView = await snapshot(yugioh, yugioh.members[1]);
+    assert.equal(opponentHandView.data.room.gameState.players[0].hand.length, 0);
+    assert.equal(opponentHandView.data.room.gameState.players[0].handCount, 4);
+    assert.equal((await game(yugioh, yugioh.members[1], 'yugioh', { yugiohAction: { type: 'summon', cardIndex: 0 } })).status, 200);
+
 
     const spy = await create('spy-owner-0001', 'صاحب الغرفة', 'spy');
     await join(spy, 'spy-player-0002', 'لاعب ٢');
