@@ -43,7 +43,7 @@ function formatTop(entries, empty='لا توجد بيانات نشاط مسجل�
 function logRows(db, keys, jid) {
   for (const key of keys) {
     const value = db[key];
-    if (Array.isArray(value)) return value.filter(row => !row?.group || row.group === jid).slice(-20).reverse();
+    if (Array.isArray(value)) return value.filter(row => row && (!row.group || row.group === jid)).slice(-20).reverse();
     if (value && typeof value === 'object' && Array.isArray(value[jid])) return value[jid].slice(-20).reverse();
   }
   return [];
