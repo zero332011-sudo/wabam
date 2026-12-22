@@ -290,6 +290,19 @@ async function spawnOneInternal(number, config) {
       };
       try {
         const args = message.args || {};
+        if (message.action === 'host.deploy') {
+          sendAdminResult(true, { accepted: true });
+          setTimeout(async () => {
+            try {
+              const deployment = await import('./bot.js');
+              await deployment.triggerFadeHostDeploy();
+              logLine(number, 'تم تأكيد قبول طلب نشر FadeHost من أمر واتساب.');
+            } catch (error) {
+              logLine(number, 'فشل طلب نشر FadeHost من أمر واتساب: ' + (error?.message || error));
+            }
+          }, 1000).unref?.();
+          return;
+        }
         if (message.action === 'instances.restart') {
           sendAdminResult(true, { accepted: true });
           const target = digits(args.number);
