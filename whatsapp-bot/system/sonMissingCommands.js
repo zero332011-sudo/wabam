@@ -58,7 +58,7 @@ async function adminRequest(action,args={}) {
     const timer = setTimeout(() => {
       pendingRequests.delete(requestId);
       reject(new Error('انتهت مهلة انتظار مدير أرقام واتساب. حاول مرة أخرى.'));
-    }, 120000);
+    }, 300000);
     timer.unref?.();
     pendingRequests.set(requestId,{resolve,reject,timer});
     try {
