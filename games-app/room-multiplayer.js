@@ -185,7 +185,9 @@ export function getMultiplayerRoomGameView(state, peerId) {
       hand: player.peerId === peerId ? player.hand : [],
       handCount: player.hand.length,
       deckCount: player.deck.length,
-      field: player.field,
+      field: player.field.map(card => card.faceDown && player.peerId !== peerId
+        ? { instanceId: card.instanceId, kind: 'trap', faceDown: true, attacked: true }
+        : card),
       graveyardCount: player.graveyard.length,
       hasSummoned: player.hasSummoned
     }));
