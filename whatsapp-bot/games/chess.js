@@ -1,4 +1,9 @@
 import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+
+const CHESS_HTML_URL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../games-app/public/chess.html');
+const CHESS_THUMBNAIL_URL = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../games-app/public/board.jpg');
 
 export async function sendChessHtmlDocument(sock, jid, quoted) {
   if (!jid) throw new Error('المحادثة المستهدفة غير محددة.');
