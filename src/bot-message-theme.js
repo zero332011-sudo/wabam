@@ -29,7 +29,7 @@ export const BOT_APPEARANCES = Object.freeze({
 function resolveAppearancePath(rootOrShared, instanceNumber) {
   const base = path.resolve(rootOrShared || process.env.WABAM_DATA_DIR || './data');
   const dataRoot = path.basename(base) === 'shared' ? path.dirname(base) : base;
-  const number = String(instanceNumber || '').replace(/\\D/g, '');
+  const number = String(instanceNumber || '').replace(/\D/g, '');
   return number ? path.join(dataRoot, 'whatsapp', 'instances', number, 'bot-theme.json') : null;
 }
 
