@@ -313,8 +313,7 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
     assert.equal(startedYugioh.data.gameState.players[1].hand.length, 0, 'the opponent hand is private');
     assert.equal(startedYugioh.data.gameState.players[1].handCount, 5);
     assert.equal(Object.hasOwn(startedYugioh.data.gameState.players[0], 'deck'), false, 'deck order is never exposed');
-    const yugiohSse = await readSseSnapshot(baseUrl, yugioh.code, yugioh.members[1], yugioh.tokens[yugioh.members[1]]);
-    assert.equal(yugiohSse.gameState.players[0].hand.length, 0, 'SSE snapshots also hide the other player hand');
+
     const summoned = await game(yugioh, yugioh.members[0], 'yugioh', { yugiohAction: { type: 'summon', cardIndex: 0 } });
     assert.equal(summoned.status, 200);
     assert.equal(summoned.data.gameState.players[0].field.length, 1);
@@ -326,6 +325,8 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
     assert.equal(opponentHandView.data.room.gameState.players[0].hand.length, 0);
     assert.equal(opponentHandView.data.room.gameState.players[0].handCount, 4);
     assert.equal((await game(yugioh, yugioh.members[1], 'yugioh', { yugiohAction: { type: 'summon', cardIndex: 0 } })).status, 200);
+    const yugiohSse = await readSseSnapshot(baseUrl, yugioh.code, yugioh.members[1], yugioh.tokens[yugioh.members[1]]);
+    assert.equal(yugiohSse.gameState.players[0].hand.length, 0, 'SSE snapshots also hide the other player hand');
 
 
     const spy = await create('spy-owner-0001', 'صاحب الغرفة', 'spy');
