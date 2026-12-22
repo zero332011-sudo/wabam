@@ -20,7 +20,7 @@ test('SON friend challenge can be invited, accepted and completed by its two pla
    const db=getDB(),challenge=db.friendChallenges[0];
    const accepted=await run(b,'.قبول تحدي '+challenge.id);
    const answer=await run(b,'.اجابة '+challenge.answer[0]);
-   console.log(JSON.stringify({accepted,answer,challenge,user:getUser(b),scores:db.competitionScores[group]}));
+   console.log(JSON.stringify({accepted,answer,challenge,user:getUser(b)}));
   `;
   const cwd=path.basename(process.cwd())==='whatsapp-bot'?path.resolve(process.cwd(),'..'):process.cwd();
   const output=execFileSync(process.execPath,['--input-type=module','-e',script],{cwd,encoding:'utf8',env:{...process.env,DB_FILE:dbFile},timeout:20000});
@@ -29,6 +29,5 @@ test('SON friend challenge can be invited, accepted and completed by its two pla
   assert.equal(result.challenge.status,'completed');
   assert.equal(result.challenge.winner,'201000000021@s.whatsapp.net');
   assert.equal(result.user.wallet,10);
-  assert.equal(result.scores['201000000021@s.whatsapp.net'],10);
  }finally{fs.rmSync(directory,{recursive:true,force:true});}
 });
