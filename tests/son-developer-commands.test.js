@@ -6,10 +6,10 @@ import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/
 const source=fs.readFileSync(new URL('../whatsapp-bot/system/sonDeveloperCommands.js',import.meta.url),'utf8');
 const router=fs.readFileSync(new URL('../whatsapp-bot/handlers/commandHandler.js',import.meta.url),'utf8');
 
-test('SON BOT developer section exposes 15 implemented commands behind developer access',()=>{
+test('SON BOT developer section exposes 25 implemented commands behind developer access',()=>{
   const section=SON_COMMAND_SECTIONS.find(item=>item.id==='section-19');
   assert.ok(section);
-  assert.equal(section.commands.length,15);
+  assert.equal(section.commands.length,25);
   assert.ok(section.commands.every(command=>SON_IMPLEMENTED_COMMANDS.has(command)));
   assert.equal(section.developerOnly,true);
 });
