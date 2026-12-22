@@ -5,6 +5,7 @@ const random=(max)=>Math.floor(Math.random()*max);
 const WORDS=['مدرسة','مغامرة','مجرة','مكتبة','برمجة','بطولة','صداقة','مزرعة'];
 const RIDDLES=[{q:'شيء له أسنان ولا يعض، ما هو؟',a:['المشط']},{q:'ما الشيء الذي كلما أخذت منه كبر؟',a:['الحفرة']},{q:'ما الذي يكتب ولا يقرأ؟',a:['القلم']}];
 const QUIZ=[{q:'ما أكبر كوكب في المجموعة الشمسية؟',a:['المشتري','jupiter']},{q:'كم عدد قارات العالم؟',a:['7','سبع','سبعة']},{q:'ما عاصمة اليابان؟',a:['طوكيو','tokyo']}];
+const TRUE_FALSE=[{q:'الشمس نجم. (صح أم خطأ؟)',a:['صح','صحيح']},{q:'عدد أيام الأسبوع ثمانية. (صح أم خطأ؟)',a:['خطأ','خطا','غلط']},{q:'الماء يتكون من الهيدروجين والأكسجين. (صح أم خطأ؟)',a:['صح','صحيح']}];
 function ensure(user){user.gameStats||={played:0,wins:0,losses:0,points:0};user.gameHistory||=[];return user;}
 function start(user,type,question,answers,prompt){user.activeMiniGame={type,question,answers:answers.map(normalize),startedAt:Date.now(),expiresAt:Date.now()+120000};return prompt;}
 export async function catalogGamesCommand(sock,message,rawText){
@@ -51,20 +52,23 @@ export async function catalogGamesCommand(sock,message,rawText){
   saveDB(db);await sendText('🔤 رتّب الحروف لتكوين كلمة صحيحة:\n'+scrambled+'\nأرسل الكلمة كاملة.');return true;
  }
  if(cmd==='.صح خطأ'||cmd==='.معلومات عامة'){
-  const question=QUIZ[random(QUIZ.length)];
+  const question=cmd==='.صح خطأ'?TRUE_FALSE[random(TRUE_FALSE.length)]:QUIZ[random(QUIZ.length)];
   start(user,cmd.slice(1),question.q,question.a,'❓ '+question.q+'\nأرسل إجابتك.');
   saveDB(db);await sendText('❓ '+question.q+'\nأرسل إجابتك.');return true;
  }
- if(cmd==='.ألغاز'||cmd==='.حل لغز'){
+ if(cmd==='.ألغاز'){
   const riddle=RIDDLES[random(RIDDLES.length)];
-  if(cmd==='.حل لغز'&&text.length>cmd.length){
-   const answer=normalize(text.slice(cmd.length));
-   if(riddle.a.map(normalize).includes(answer)){user.gameStats.played++;user.gameStats.wins++;user.gameStats.points+=10;user.wallet=Number(user.wallet||0)+10;saveDB(db);await sendText('🏆 إجابة صحيحة! +10 ج.');}
-   else await sendText('❌ ليست الإجابة الصحيحة. اللغز: '+riddle.q);
-   return true;
-  }
-  start(user,'لغز',riddle.q,riddle.a,'🧩 '+riddle.q+'\nأرسل إجابتك.');
-  saveDB(db);await sendText('🧩 '+riddle.q+'\nأرسل إجابتك.');return true;
+  start(user,'لغز',riddle.q,riddle.a,'🧩 '+riddle.q+'\nأرسل إجابتك أو استخدم .حل لغز إجابتك.');
+  saveDB(db);await sendText('🧩 '+riddle.q+'\nأرسل إجابتك أو استخدم .حل لغز إجابتك.');return true;
+ }
+ if(cmd==='.حل لغز'){
+  const game=user.activeMiniGame;
+  const answer=normalize(text.slice(cmd.length));
+  if(!game||game.type!=='لغز'){await sendText('ابدأ لغزًا أولًا باستخدام .ألغاز.');return true;}
+  if(!answer){await sendText('اكتب إجابتك بعد الأمر: .حل لغز إجابتك');return true;}
+  if(!game.answers.includes(answer)){await sendText('❌ إجابة غير صحيحة. حاول مرة أخرى.');return true;}
+  delete user.activeMiniGame;user.gameStats.played++;user.gameStats.wins++;user.gameStats.points+=10;user.wallet=Number(user.wallet||0)+10;user.xp=Number(user.xp||0)+5;
+  user.gameHistory.push({type:'لغز',won:true,at:Date.now(),points:10});saveDB(db);await sendText('🏆 إجابة صحيحة! حصلت على 10 ج و5 XP.');return true;
  }
  if(cmd==='.نتيجة اللعبة'){await sendText('🎮 آخر نتيجة: '+(user.gameHistory.at(-1)?.won?'فوز 🏆':'لا توجد نتيجة فوز مسجلة')+'\nإجمالي المباريات: '+user.gameStats.played+'\nالفوز: '+user.gameStats.wins+'\nالخسارة: '+user.gameStats.losses);return true;}
  if(cmd==='.سجل الألعاب'){await sendText('📜 سجل الألعاب\n'+(user.gameHistory.slice(-12).reverse().map(x=>'• '+x.type+' — '+(x.won?'فوز':'خسارة')+' — '+new Date(x.at).toLocaleDateString('ar-EG')).join('\n')||'لا توجد مباريات مسجلة.'));return true;}
