@@ -222,7 +222,7 @@ export const SON_IMPLEMENTED_COMMANDS = new Set([
 ]);
 const SON_COMMAND_NAMES = new Set([...SON_COMMAND_CATALOG.flatMap(section => section.commands), ...SON_COMPETITION_COMMANDS, ...SON_GROUP_COMMANDS, ...SON_SECURITY_COMMANDS, ...SON_MEDIA_COMMANDS, ...SON_DOWNLOAD_COMMANDS, ...SON_ANIME_COMMANDS, ...SON_AI_COMMANDS, ...SON_PRAYER_COMMANDS, ...SON_QURAN_COMMANDS, ...SON_DEVELOPER_COMMANDS, ...SON_PAIRING_COMMANDS]);
 const LEGACY_COMMANDS = [...new Set(LEGACY_COMMAND_SECTIONS.filter(section => !section.adminOnly && !section.developerOnly).flatMap(section => section.commands))]
-  .filter(command => !SON_COMMAND_NAMES.has(command) && SON_IMPLEMENTED_COMMANDS.has(command));
+  .filter(command => !SON_COMMAND_NAMES.has(command) && SON_IMPLEMENTED_COMMANDS.has(command) && command !== '.محفظه');
 export const SON_COMMAND_SECTIONS = [
   ...SON_COMMAND_CATALOG.map((section,index) => ({
     ...section,
