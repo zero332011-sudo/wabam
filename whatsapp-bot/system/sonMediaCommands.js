@@ -103,7 +103,11 @@ export async function sonMediaCommand(sock,m,rawText){
    await reply('✅ تم حفظ الملصق برقم '+db.users[sender].stickers.length+'.');
    return true;
   }
-  if(command==='.ملصقات'){\n   await reply('🧩 قسم الملصقات\nاستخدم .ملصقاتي لعرض المحفوظ، .إضافة ملصق لحفظ ملصق من رسالة مقتبسة، و.حزمة ملصقات لإرسال آخر 10 ملصقات.');\n   return true;\n  }\n  if(command==='.ملصقاتي'){
+  if(command==='.ملصقات'){
+   await reply('🧩 قسم الملصقات\nاستخدم .ملصقاتي لعرض المحفوظ، .إضافة ملصق لحفظ ملصق من رسالة مقتبسة، و.حزمة ملصقات لإرسال آخر 10 ملصقات.');
+   return true;
+  }
+  if(command==='.ملصقاتي'){
    const list=db.users?.[sender]?.stickers||[];
    await reply('🧩 ملصقاتك المحفوظة ('+list.length+')\n'+(list.length?list.map((item,i)=>(i+1)+'. '+item.id).join('\n'):'لم تحفظ ملصقات بعد.'));
    return true;
