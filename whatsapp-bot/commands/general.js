@@ -374,13 +374,7 @@ export async function sonLegacySectionMenuCommand(sock,m,text) {
   return true;
 }
 
-async function sendSonHub(sock,jid,botName,quoted) {
-  const sender = quoted?.key?.participantPn || quoted?.key?.participant || quoted?.key?.remoteJid || jid;
-  const access = {
-    canAdmin: jid.endsWith('@g.us') && await canUseDeveloperTools(sock,quoted,sender),
-    isDeveloper: isDeveloper(sender),
-    isOwner: isOwner(sender)
-  };
+async function sendSonHub(sock,jid,botName,quoted,access) {
   await sendSonSections(sock,jid,access,quoted);
 }
 
