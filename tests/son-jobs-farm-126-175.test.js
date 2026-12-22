@@ -12,9 +12,9 @@ test('SON jobs and farm commands persist interviews, tools and daily task reward
     const script=[
       "import {jobsCommand} from './whatsapp-bot/system/jobs.js';",
       "import {farmCommand} from './whatsapp-bot/system/farm.js';",
-      "import {getUser} from './whatsapp-bot/database/db.js';",
+      "import {getUser,getDB,saveDB} from './whatsapp-bot/database/db.js';",
       "const jid='201000000050@s.whatsapp.net',message={key:{remoteJid:jid,id:'jobs-farm-test'}},sock={sendMessage:async()=>({})};",
-      "const job=text=>jobsCommand(sock,message,text); const farm=text=>farmCommand(sock,message,text);",
+      "const job=text=>jobsCommand(sock,message,text); const farm=text=>farmCommand(sock,message,text); getUser(jid).wallet=1000; saveDB(getDB());",
       "await job('.مقابلة عمل موظف مكتبي'); await job('1'); await job('.قبول وظيفة');",
       "await farm('.أدوات المزرعة'); await farm('.شراء أداة مرش ماء'); await farm('.طقس المزرعة'); await farm('.مهام المزرعة'); await farm('.إحصائيات المزرعة');",
       "console.log(JSON.stringify(getUser(jid)));"
