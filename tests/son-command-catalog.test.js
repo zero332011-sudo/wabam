@@ -156,3 +156,26 @@ test('retired legacy command names are no longer exposed as a compatibility sect
   assert.match(handlerSource, /isRetiredSonLegacyCommand\(sonText\)/);
   assert.match(handlerSource, /تم إيقافه/);
 });
+
+
+test('Dragon Ball theme is used by SON menus and removes the Z suffix', () => {
+  assert.match(menuSource, /DRAGON BALL/);
+  assert.match(menuSource, /7 كرات تنين/);
+  assert.match(menuSource, /غرفة شينرون/);
+  assert.match(menuSource, /بطولة العالم للقتال/);
+  assert.match(menuSource, /dragonBallNames/);
+  assert.doesNotMatch(menuSource, /DRAGON BALL Z/);
+});
+
+test('Dragon Ball daily missions have command routing and persisted progress tracking', () => {
+  const missionSource = fs.readFileSync(path.join(root, 'whatsapp-bot/system/dragonBallMissions.js'), 'utf8');
+  const messageSource = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/messageHandler.js'), 'utf8');
+  assert.match(handlerSource, /dragonBallMissionsCommand\(sock, m, text\)/);
+  assert.match(missionSource, /\.المهام/);
+  assert.match(missionSource, /\.استلام مهمة/);
+  assert.match(missionSource, /state\.claimed\.includes/);
+  assert.match(missionSource, /user\.wallet/);
+  assert.match(messageSource, /recordDragonBallMissionProgress\(xpUser, 'message'\)/);
+  assert.match(messageSource, /recordDragonBallMissionProgress\(xpUser, 'command'\)/);
+  assert.match(messageSource, /recordDragonBallMissionProgress\(xpUser, 'game'\)/);
+});
