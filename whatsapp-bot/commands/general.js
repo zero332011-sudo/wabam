@@ -319,7 +319,7 @@ async function sendSonSections(sock,jid,access,quoted,page=0) {
 async function sendSonSection(sock,jid,id,access,quoted,page=0) {
  const section=SON_COMMAND_SECTIONS.find(x=>x.id===id);
  if(!section||(section.adminOnly&&!access.canAdmin)||(section.developerOnly&&!access.isDeveloper)){await sock.sendMessage(jid,{text:'⛔ هذا القسم غير متاح لحسابك أو أن القسم غير موجود.'},{quoted});return;}
- const sectionCommands=[...section.commands,...(id==='section-8'&&!section.commands.includes('.المهام')?['.المهام']:[])];
+ const sectionCommands=[...section.commands,...(id==='section-8'&&!section.commands.includes('.المهام')?['.المهام']:[]),...(id==='section-19'&&(access.isDeveloper||access.isOwner)?['.مظهر']:[])];
  const visibleCommands=sectionCommands.filter(command=>(!(section.developerCommands||[]).includes(command)||access.isDeveloper)&&(!(section.ownerCommands||[]).includes(command)||access.isOwner));
  const pageSize=7,pages=Math.max(1,Math.ceil(visibleCommands.length/pageSize)),current=Math.max(0,Math.min(pages-1,Number(page)||0));
  const rows=visibleCommands.slice(current*pageSize,(current+1)*pageSize).map((command,index)=>({
