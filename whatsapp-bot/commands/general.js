@@ -181,9 +181,17 @@ async function sendSonHub(sock,jid,botName,quoted) {
   buttons:[
    {id:'.sonmenu:commands',displayText:'📜 الأوامر'},
    {id:'.sonmenu:developer',displayText:'🔮 المطور'},
-   {id:'.sonmenu:info',displayText:'🌙 معلومات'},
-   {id:'.تنصيب',displayText:'📱 تنصيب'}
+   {id:'.sonmenu:info',displayText:'🌙 معلومات'}
   ],
+  quoted,
+  ai:false
+ });
+ // baileys-buttons supports at most three buttons per message.
+ // Keep the install action as the final, separate button message.
+ await sendButtons(sock,jid,{
+  text:'📱 للتنصيب وربط رقم واتساب:',
+  footer:'SON BOT • Install',
+  buttons:[{id:'.تنصيب',displayText:'📱 تنصيب'}],
   quoted,
   ai:false
  });
