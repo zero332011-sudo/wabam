@@ -8,6 +8,10 @@ const sections = [
  ['economy','💰 الاقتصاد والبنك',['.محفظة','.بنك','.إيداع','.سحب','.تحويل','.رصيدي','.نقاطي المالية','.يومي','.أسبوعي','.شهري','.مكافآتي','.سجل المعاملات','.آخر تحويل','.أعلى رصيد','.ثروتي','.قرض','.طلب قرض','.سداد قرض','.قروضي','.فوائد البنك','.استلام الفوائد','.ميزانيتي','.مصروفاتي','.دخلي','.كشف حساب']]
 ];
 export const SON_FIRST_100 = sections.flatMap(s=>s[2]);
+export function resolveSonFirst100Command(value) {
+ const text=String(value||'').trim();
+ return [...SON_FIRST_100].sort((a,b)=>b.length-a.length).find(x=>text===x||text.startsWith(x+' '))||text.split(/\\s+/)[0];
+}
 const n = v => Math.max(0,Math.floor(Number(v)||0));
 const fmt = v => n(v).toLocaleString('en-US');
 const digits = v => String(v||'').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
@@ -19,8 +23,7 @@ const targetOf = (m,sender) => { const info=m.message?.extendedTextMessage?.cont
 export async function first100Command(sock,m,raw) {
  const jid=m.key.remoteJid, sender=senderOf(m), text=String(raw||'').trim();
  if(!text.startsWith('.')) return false;
- const first=text.split(/\s+/)[0];
- const cmd=[...SON_FIRST_100].sort((a,b)=>b.length-a.length).find(x=>text===x||text.startsWith(x+' '))||first;
+ const cmd=resolveSonFirst100Command(text);
  const arg=text.slice(cmd.length).trim();
  if(['.اوامر','.الاوامر'].includes(cmd)) return false;
  const db=getDB(), user=getUser(sender), dev=isDeveloper(sender), now=Date.now();
