@@ -25,7 +25,8 @@ test('SON menus expose only commands connected to implemented handlers', () => {
   assert.ok(visible.includes('.مسابقة'));
   assert.ok(visible.includes('.تحدي صديق'));
   assert.ok(visible.includes('.تنصيب'));
-  assert.ok(!visible.includes('.تحميل'));
+  assert.ok(visible.includes('.تحميل'));
+  assert.ok(visible.includes('.بحث صور'));
   assert.ok(visible.includes('.ملصقات'));
   assert.ok(visible.includes('.ملصق متحرك'));
 });
