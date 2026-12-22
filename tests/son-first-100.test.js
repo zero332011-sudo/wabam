@@ -20,4 +20,5 @@ test('SON command resolver matches multiword commands before parsing arguments',
   assert.equal(resolveSonFirst100Command('.طلب قرض 1500'), '.طلب قرض');
   assert.equal(resolveSonFirst100Command('.معلومات الحساب'), '.معلومات الحساب');
   assert.equal(resolveSonFirst100Command('.تصفير خبرة'), '.تصفير خبرة');
+  assert.equal(resolveSonFirst100Command('.تأكيد حذف بياناتي'), '.تأكيد حذف بياناتي');
 });
