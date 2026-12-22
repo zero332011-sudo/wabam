@@ -23,6 +23,7 @@ import { jobsCommand } from '../system/jobs.js';
 import { projectsCommand } from '../system/projects.js';
 import { farmCommand } from '../system/farm.js';
 import { first100Command } from '../commands/first100.js';
+import { catalogGamesCommand } from '../system/catalogGames.js';
 
 const pendingBroadcastSelections = new Map();
 const sonMenuOrigins = new Map();
@@ -152,6 +153,7 @@ export async function commandHandler(sock, m, text) {
     return true;
   }
   if (await first100Command(sock, m, text)) return true;
+  if (await catalogGamesCommand(sock, m, text)) return true;
   if (await sourceCodeCommand(sock, m, text, sender)) return true;
   const pendingKey = String(sock.user?.id || process.env.INSTANCE_NUMBER || 'default') + ':' + String(sender) + ':' + String(jid);
   const pendingBroadcast = pendingBroadcastSelections.get(pendingKey);
