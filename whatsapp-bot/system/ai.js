@@ -224,6 +224,8 @@ export async function aiCommand(sock, m, text) {
     return true;
   }
 
+  if (trimmed.startsWith('.بحث انمي') || trimmed.startsWith('.بحث شخصية')) return false;
+
   if (trimmed.startsWith('.بحث')) {
     const query = trimmed.slice('.بحث'.length).trim();
     if (!isSearchAllowed(query)) {
