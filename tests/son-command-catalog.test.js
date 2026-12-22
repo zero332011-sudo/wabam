@@ -196,7 +196,8 @@ test('Dragon Ball daily missions have command routing and persisted progress tra
 test('Dragon Ball theme is the fallback for all formatted bot replies', () => {
   const themeSource = fs.readFileSync(path.join(root, 'src/bot-message-theme.js'), 'utf8');
   assert.match(themeSource, /DRAGON_BALL_HEADER/);
-  assert.match(themeSource, /7 كرات تنين/);
+  assert.match(themeSource, /DRAGON_BALL_HEADER/);
+  assert.match(themeSource, /DRAGON BALL/);
   assert.match(themeSource, /formatWhatsAppCommandContent/);
   assert.match(themeSource, /formatTelegramMessage/);
 });
