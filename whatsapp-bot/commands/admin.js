@@ -126,7 +126,7 @@ export async function adminCommand(sock,m,text) {
   try {
     const { sendButtons } = await import('baileys-buttons');
     await sendButtons(sock, jid, {
-      title: 'تأكيد إضافة مطور', text: prompt, footer: 'SON Malek',
+      title: 'تأكيد إضافة مطور', text: prompt, footer: 'SON BOT',
       buttons: [{ id: 'developer:add:confirm', displayText: '✅ تأكيد الإضافة' }, { id: 'developer:add:cancel', displayText: '❌ إلغاء' }],
       mentions: [phoneJid], ai: false
     });
