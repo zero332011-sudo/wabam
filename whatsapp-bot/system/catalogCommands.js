@@ -1,5 +1,6 @@
 import { getDB, getUser, saveDB } from '../database/db.js';
-import { isDeveloper, isOwner } from '../utils/permissions.js';
+import { isDeveloper } from '../utils/permissions.js';
+import { findSonCommand } from '../commands/commandCatalog.js';
 
 const DAY=86400000;
 const money=value=>Math.max(0,Math.floor(Number(value)||0)).toLocaleString('en-US')+' ج';
@@ -18,7 +19,7 @@ export async function catalogCommand(sock,message,rawText){
  const jid=message.key.remoteJid;
  const sender=jid.endsWith('@g.us')?(message.key.participantPn||message.key.participantAlt||message.key.senderPn||message.key.participant||jid):(message.key.remoteJidAlt||message.key.senderPn||message.key.participantPn||message.key.participantAlt||message.key.participant||jid);
  const text=String(rawText||'').trim().replace(/\\s+/g,' ');
- const cmd=commandOf(text);
+ const matched=findSonCommand(text);\n const cmd=matched?.command||commandOf(text);
  const db=getDB(),user=ensure(getUser(sender));
  const send=body=>reply(sock,jid,message,body);
  const isAdmin=isDeveloper(sender);
