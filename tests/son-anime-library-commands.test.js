@@ -6,6 +6,7 @@ import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/
 const anime=fs.readFileSync(new URL('../whatsapp-bot/commands/anime.js',import.meta.url),'utf8');
 const library=fs.readFileSync(new URL('../whatsapp-bot/system/sharedAnimeLibrary.js',import.meta.url),'utf8');
 const router=fs.readFileSync(new URL('../whatsapp-bot/handlers/commandHandler.js',import.meta.url),'utf8');
+const ai=fs.readFileSync(new URL('../whatsapp-bot/system/ai.js',import.meta.url),'utf8');
 
 test('SON BOT anime section exposes all 25 unique commands',()=>{
   const section=SON_COMMAND_SECTIONS.find(item=>item.id==='section-15');
@@ -22,4 +23,6 @@ test('anime library commands use the shared library and persist user features',(
   assert.match(anime,/animeProgress/);
   assert.match(anime,/animeRequests/);
   assert.match(library,/createdAt: Date\.now\(\)/);
+  assert.match(anime,/filter\(item=>item\.createdAt>0\)/);
+  assert.match(ai,/trimmed\.startsWith\('\.بحث انمي'\)/);
 });
