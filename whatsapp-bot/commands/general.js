@@ -14,6 +14,30 @@ import { consumeInfoAccess } from '../system/infoAccess.js';
 import { getUserTimeZone } from '../system/worldTime.js';
 import { canUseDeveloperTools } from '../utils/groupAdmin.js';
 import { sendSonConfiguredImage, withSonMessageLinks } from '../system/sonMissingCommands.js';
+import { BOT_APPEARANCES, readBotMessageTheme, saveBotMessageAppearance } from '../../src/bot-message-theme.js';
+const currentBotAppearance = () => readBotMessageTheme(process.env.SHARED_DATA_DIR || process.env.DATA_DIR || '.', process.env.INSTANCE_NUMBER);
+const appearanceAuthorized = sender => isDeveloper(sender) || isOwner(sender);
+async function sendAppearanceMenu(sock, jid, sender, quoted) {
+  if (!appearanceAuthorized(sender)) {
+    await sock.sendMessage(jid, { text: '⛔ أمر .مظهر متاح للمطور أو لصاحب الرقم الذي تم ربطه كجهة صلاحية لهذا الرقم الفرعي فقط.' }, { quoted });
+    return;
+  }
+  const active = currentBotAppearance();
+  const rows = Object.values(BOT_APPEARANCES).map(item => ({
+    title: (item.id === active.appearanceId ? '✅ ' : '🎨 ') + item.name,
+    rowId: '.sonappearance:' + item.id,
+    description: item.id === active.appearanceId ? 'المظهر المستخدم حاليًا' : 'تطبيق مظهر ' + item.name
+  }));
+  await sendList(sock, jid, {
+    text: active.header + '\\n🎨 『 اختيار مظهر البوت 』\\nالمظهر الحالي: ' + (active.appearanceName || active.name) + '\\nاختر الأنمي الذي تريد تطبيق تصميمه على رسائل وقوائم هذا الرقم.',
+    footer: active.footer,
+    buttonText: 'اختيار المظهر',
+    sections: [{ title: 'مظاهر الأنمي المتاحة', rows }],
+    quoted,
+    ai: false
+  });
+}
+
 function formatPrayerTime(value) {
   const [h, m] = String(value).slice(0, 5).split(':').map(Number);
   const suffix = h >= 12 ? 'مساءً' : 'صباحًا';
@@ -29,23 +53,25 @@ function cairoDateKey(date = new Date()) {
   return `${p.year}-${p.month}-${p.day}`;
 }
 
-const menuFrame = (title, subtitle, sections, botName = 'SON BOT') => [
-  '🐉═══════ DRAGON BALL ═══════🐉',
-  '        𝘿𝙍𝘼𝙂𝙊𝙉 𝘽𝘼𝙇𝙇',
-  '  ⭐⭐⭐⭐⭐⭐⭐  7 كرات تنين  ⭐⭐⭐⭐⭐⭐⭐',
-  '',
-  `🐲 『 ${botName} 』`,
-  `| ${title}`,
-  subtitle ? `└ ${subtitle}` : '',
-  '',
-  ...sections.flatMap((section, index) => [
-    `${section.icon} ${section.title}`,
-    ...section.lines.map(line => `• ${line}`),
-    ...(index < sections.length - 1 ? [''] : [])
-  ]),
-  '',
-  '🐉═══════ كرات التنين ═══════🐉'
-].filter(Boolean).join('\n');
+const menuFrame = (title, subtitle, sections, botName = 'SON BOT') => {
+  const appearance = currentBotAppearance();
+  return [
+    appearance.header,
+    `        ${appearance.name}`,
+    '',
+    ` ${appearance.emblem} 『 ${botName} 』`,
+    `| ${title}`,
+    subtitle ? `└ ${subtitle}` : '',
+    '',
+    ...sections.flatMap((section, index) => [
+      `${section.icon} ${section.title}`,
+      ...section.lines.map(line => `• ${line}`),
+      ...(index < sections.length - 1 ? [''] : [])
+    ]),
+    '',
+    appearance.footer
+  ].filter(Boolean).join('\\n');
+};
 
 const commandHub = (botName, access = {}) => {
   const lines = ['🏠 .رئيسيه', '🎮 .الالعاب', '🖥️ .انمي', '🌐 .رابط وب', '🏦 .بنك', '📖 .قرآن'];
@@ -248,15 +274,16 @@ const countHubCommands = sections => new Set(sections.flatMap(section => section
 
 function sonHubHeader(botName,count) {
  const uptime=Math.floor(process.uptime()), h=String(Math.floor(uptime/3600)).padStart(2,'0'), m=String(Math.floor(uptime%3600/60)).padStart(2,'0'), s=String(uptime%60).padStart(2,'0');
- return ['🐉═══════ DRAGON BALL ═══════🐉','        𝘿𝙍𝘼𝙂𝙊𝙉 𝘽𝘼𝙇𝙇','  ⭐⭐⭐⭐⭐⭐⭐  7 كرات تنين  ⭐⭐⭐⭐⭐⭐⭐','','🐲 ••• كرات التنين ••• 🐲','','🔮 『 الأوامر 』','👑 『 المطور - شينرون 』','🌙 『 معلومات - كايوشين 』','','🟢 الحالة: يعمل','📜 عدد الأوامر المتاحة: '+count,'⏱️ مدة التشغيل: '+h+':'+m+':'+s,'','🌐 الموقع: son.fadehost.app','🐉═══════ استعد للمغامرة ═══════🐉'].join('\n');
+ const appearance=currentBotAppearance();
+ return [appearance.header,'        '+appearance.name,'','🔮 『 الأوامر 』','👑 『 المطور 』','🌙 『 المعلومات 』','','🟢 الحالة: يعمل','📜 عدد الأوامر المتاحة: '+count,'⏱️ مدة التشغيل: '+h+':'+m+':'+s,'','🌐 الموقع: son.fadehost.app',appearance.footer].join('\\n');
 }
 async function sendSonHub(sock,jid,botName,quoted) {
  const hubText=withSonMessageLinks(sonHubHeader(botName,countHubCommands(SON_COMMAND_SECTIONS)),'menu');
  await sendSonConfiguredImage(sock,jid,quoted,'menu',hubText);
  await sendButtons(sock,jid,{
-  title:'🐉 『 DRAGON BALL • '+botName+' 』',
+  title:'🎨 『 '+currentBotAppearance().name+' • '+botName+' 』',
   text:hubText,
-  footer:'🐲 عالم كرات التنين',
+  footer:currentBotAppearance().footer,
   buttons:[
    {id:'.sonmenu:commands',displayText:'🔮 الأوامر'},
    {id:'.sonmenu:developer',displayText:'👑 المطور - شينرون'},
@@ -278,10 +305,11 @@ async function sendSonSections(sock,jid,access,quoted,page=0) {
  if(current>0)rows.push({title:'⬅️ الصفحة السابقة',rowId:'.sonmenu:sections:'+(current-1),description:'العودة إلى الأقسام السابقة'});
  if(current<pages-1)rows.push({title:'➡️ الصفحة التالية',rowId:'.sonmenu:sections:'+(current+1),description:'عرض المزيد من الأقسام'});
  rows.push({title:'📱 تنصيب رقم',rowId:'.تنصيب',description:'ربط رقم واتساب إضافي'});
- const sectionsText=withSonMessageLinks('🐉═══════ DRAGON BALL ═══════🐉\n        𝘿𝙍𝘼𝙂𝙊𝙉 𝘽𝘼𝙇𝙇\n  ⭐⭐⭐⭐⭐⭐⭐  7 كرات تنين  ⭐⭐⭐⭐⭐⭐⭐\n\n🐲 ••• اختر عالمك ••• 🐲\nاختر القسم لعرض أوامره.\nصفحة '+(current+1)+' من '+pages,'commands');
+ const appearance=currentBotAppearance();
+  const sectionsText=withSonMessageLinks(appearance.header+'\n        '+appearance.name+'\n\n🎨 اختر القسم لعرض أوامره.\nصفحة '+(current+1)+' من '+pages,'commands');
  await sendList(sock,jid,{
   text:sectionsText,
-  footer:'🐉 عالم دراغون بول • الأقسام والتنقل والتنصيب',
+  footer:currentBotAppearance().footer,
   buttonText:'الأقسام',
   sections:[{title:'الأقسام والخدمات',rows}],
   quoted,
@@ -302,10 +330,11 @@ async function sendSonSection(sock,jid,id,access,quoted,page=0) {
  rows.push({title:'↩️ رجوع للأقسام',rowId:'.sonmenu:commands',description:'العودة إلى قائمة الأقسام'});
  if(current>0)rows.push({title:'⬅️ الصفحة السابقة',rowId:'.sonsection:'+id+':'+(current-1),description:'عرض الأوامر السابقة'});
  if(current<pages-1)rows.push({title:'➡️ الصفحة التالية',rowId:'.sonsection:'+id+':'+(current+1),description:'عرض المزيد من الأوامر'});
- const sectionText=withSonMessageLinks('🐉 『 DRAGON BALL 』\n'+(dragonBallNames[id]?.[0] || section.title)+'\n'+(dragonBallNames[id]?.[1] || 'مغامرات SON BOT')+'\nصفحة '+(current+1)+' من '+pages+'\nاختر الأمر المطلوب لتنفيذه.','commands');
+ const appearance=currentBotAppearance();
+  const sectionText=withSonMessageLinks(appearance.header+'\n'+appearance.name+'\n'+section.title+'\nصفحة '+(current+1)+' من '+pages+'\nاختر الأمر المطلوب لتنفيذه.','commands');
  await sendList(sock,jid,{
   text:sectionText,
-  footer:'🐲 دراغون بول • '+visibleCommands.length+' أمرًا',
+  footer:currentBotAppearance().footer+' • '+visibleCommands.length+' أمرًا',
   buttonText:'اختيار الأمر',
   sections:[{title:'أوامر القسم والتنقل',rows}],
   quoted,
@@ -341,6 +370,22 @@ export async function generalCommand(sock, m, text) {
 
   const originMessage = m._sonOriginMessage || null;
   const hubAccess = async () => ({ canAdmin: originMessage ? await canUseDeveloperTools(sock, originMessage, sender) : (jid.endsWith('@g.us') && await canUseDeveloperTools(sock, m, sender)), isDeveloper: isDeveloper(sender), isOwner: isOwner(sender) });
+  if (trimmed === '.مظهر') { await sendAppearanceMenu(sock,jid,sender,m); return true; }
+  if (trimmed.startsWith('.sonappearance:')) {
+    if (!appearanceAuthorized(sender)) {
+      await sock.sendMessage(jid, { text: '⛔ تغيير المظهر متاح للمطور أو لصاحب صلاحية الرقم الفرعي فقط.' }, { quoted: m });
+      return true;
+    }
+    const appearanceId = trimmed.slice('.sonappearance:'.length).trim();
+    try {
+      const selected = saveBotMessageAppearance(process.env.SHARED_DATA_DIR || process.env.DATA_DIR || '.', process.env.INSTANCE_NUMBER, appearanceId);
+      await sock.sendMessage(jid, { text: selected.header + '\\n✅ تم تغيير مظهر هذا الرقم إلى ' + selected.name + '.\\nسيظهر التصميم الجديد في قوائم وردود البوت.' }, { quoted: m });
+      await sendSonHub(sock,jid,botName,m);
+    } catch (error) {
+      await sock.sendMessage(jid, { text: '❌ تعذر حفظ المظهر: ' + String(error?.message || error) }, { quoted: m });
+    }
+    return true;
+  }
   if (['.اوامر', '.الأوامر', '.الاوامر'].includes(trimmed)) { await sendSonHub(sock,jid,botName,m); return true; }
   if (trimmed === '.sonmenu:commands') { await sendSonSections(sock,jid,await hubAccess(),m,0); return true; }
   if (trimmed.startsWith('.sonmenu:sections:')) { await sendSonSections(sock,jid,await hubAccess(),m,Number(trimmed.split(':').at(-1))); return true; }
