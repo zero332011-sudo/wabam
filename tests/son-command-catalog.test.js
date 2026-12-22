@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const menuSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/general.js'), 'utf8');
+const handlerSource = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/commandHandler.js'), 'utf8');
 const sectionMatch = menuSource.match(/const SON_COMMAND_SECTIONS = \[([\s\S]*?)\n\];/);
 const routeFiles = {
   jobs: 'whatsapp-bot/system/jobs.js',
@@ -41,6 +42,15 @@ test('each SON catalog section points to a command handler that recognizes its c
       assert.ok(source.includes(prefix), command + ' must exist in ' + file);
     }
   }
+});
+
+
+test('private group commands retain their originating group and expire stale menu context', () => {
+  assert.match(handlerSource, /SON_MENU_ORIGIN_TTL/);
+  assert.match(handlerSource, /SON_MENU_ORIGIN_MAX/);
+  assert.match(handlerSource, /function getSonMenuOrigin/);
+  assert.match(handlerSource, /isGroupScopedSonCommand\(sonText\)/);
+  assert.match(handlerSource, /return commandHandler\(sock, groupMessage, text\)/);
 });
 
 test('SON command catalog keeps public member tools separate from admin tools', () => {
