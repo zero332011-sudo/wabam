@@ -13,6 +13,7 @@ import { sendProfile } from '../system/profile.js';
 import { consumeInfoAccess } from '../system/infoAccess.js';
 import { getUserTimeZone } from '../system/worldTime.js';
 import { canUseDeveloperTools } from '../utils/groupAdmin.js';
+import { sendSonConfiguredImage, withSonMessageLinks } from '../system/sonMissingCommands.js';
 function formatPrayerTime(value) {
   const [h, m] = String(value).slice(0, 5).split(':').map(Number);
   const suffix = h >= 12 ? 'مساءً' : 'صباحًا';
@@ -182,9 +183,19 @@ const SON_QURAN_COMMANDS = [
 const SON_DEVELOPER_COMMANDS = [
   '.نشر','.جروبات','.استخرج','.استخرجها','.مطور','.لوحة المطور',
   '.إحصائيات المطور','.إعدادات البوت','.حالة الاستضافة','.فحص البوت',
-  '.فحص الأوامر','.قائمة المطورين','.إضافة مطور','.حذف مطور','.عرض'
+  '.فحص الأوامر','.قائمة المطورين','.إضافة مطور','.حذف مطور','.عرض',
+  '.تحديث البوت','.إعادة تشغيل','.سجل الأخطاء','.تغير الصلاحيات','.ترقيه',
+  '.تنظيف ملفات مؤقتة','.صوره رساله','.اضافه روابط','.امر','.رابط رساله'
 ];
-const SON_PAIRING_COMMANDS = ['.تنصيب', '.تنصيب رقم'];
+const SON_PAIRING_COMMANDS = [
+  '.تنصيب','.تنصيب رقم','.ارقام البوت','.تفاصيل رقم','.تحديد الرقم الأساسي',
+  '.تحديد لقب الرقم','.حالة الرقم','.مجموعات الرقم','.صلاحيات الرقم',
+  '.تعديل صلاحيات الرقم','.إيقاف الرقم','.تشغيل الرقم','.فصل الرقم',
+  '.إعادة ربط الرقم','.سجل التنصيب','.معلومات التنصيب','.إلغاء التنصيب',
+  '.تأكيد التنصيب','.اختبار الرقم','.تحديث بيانات الرقم',
+  '.تعيين مجموعة الرقم','.تعيين استقبال الرقم','.مزامنة الأرقام',
+  '.تقرير الأرقام','.مساعدة التنصيب'
+];
 const SON_STATS_COMMANDS = [
   '.الأعضاء','.عضو','.المشرفين','.المالك','.المطورين','.إحصائيات',
   '.نشاط المجموعة','.أكثر الأعضاء نشاطًا','.أقل الأعضاء نشاطًا','.نشاطي في المجموعة',
@@ -219,7 +230,7 @@ export const SON_COMMAND_SECTIONS = [
     commands: [...new Set([...section.commands.filter(command => SON_IMPLEMENTED_COMMANDS.has(command)), ...(index === 8 ? SON_COMPETITION_COMMANDS : []), ...(index === 9 ? SON_GROUP_COMMANDS : []), ...(index === 10 ? SON_SECURITY_COMMANDS : []), ...(index === 12 ? SON_DOWNLOAD_COMMANDS : []), ...(index === 13 ? SON_MEDIA_COMMANDS : []), ...(index === 14 ? SON_ANIME_COMMANDS : []), ...(index === 15 ? SON_AI_COMMANDS : []), ...(index === 16 ? SON_PRAYER_COMMANDS : []), ...(index === 17 ? SON_QURAN_COMMANDS : []), ...(index === 11 ? SON_STATS_COMMANDS : []), ...(index === 18 ? SON_DEVELOPER_COMMANDS : []), ...(index === 19 ? SON_PAIRING_COMMANDS : [])])],
     adminOnly: index === 9 || index === 10,
     developerOnly: index === 18,
-    developerCommands: index === 19 ? ['.ارقام البوت','.تفاصيل رقم','.تحديد الرقم الأساسي','.تحديد لقب الرقم','.حالة الرقم','.مجموعات الرقم','.صلاحيات الرقم','.تعديل صلاحيات الرقم','.إيقاف الرقم','.تشغيل الرقم','.فصل الرقم','.إعادة ربط الرقم','.سجل التنصيب','.معلومات التنصيب','.إلغاء التنصيب','.تأكيد التنصيب','.اختبار الرقم','.تحديث بيانات الرقم','.تعيين مجموعة الرقم','.تعيين استقبال الرقم','.مزامنة الأرقام','.تقرير الأرقام'] : []
+    developerCommands: index === 19 ? ['.ارقام البوت','.تفاصيل رقم','.تحديد الرقم الأساسي','.تحديد لقب الرقم','.حالة الرقم','.مجموعات الرقم','.صلاحيات الرقم','.تعديل صلاحيات الرقم','.إيقاف الرقم','.تشغيل الرقم','.فصل الرقم','.إعادة ربط الرقم','.سجل التنصيب','.معلومات التنصيب','.إلغاء التنصيب','.تأكيد التنصيب','.اختبار الرقم','.تحديث بيانات الرقم','.تعيين مجموعة الرقم','.تعيين استقبال الرقم','.مزامنة الأرقام','.تقرير الأرقام','.مساعدة التنصيب'] : []
   })),
   ...(LEGACY_COMMANDS.length ? [{
     id: 'legacy',
@@ -234,9 +245,11 @@ function sonHubHeader(botName,count) {
  return ['✨ أهلاً بك في عالم SON BOT','','🟢 الحالة: يعمل','📜 عدد الأوامر المتاحة حاليًا: '+count,'👑 المطور: المطور الرسمي','⏱️ مدة التشغيل: '+h+':'+m+':'+s,'','━━━━━━━━━━━━━━━━━━','🌐 الموقع: son.fadehost.app','📲 خدمات Telegram متاحة','━━━━━━━━━━━━━━━━━━','『 SON BOT • Smart Anime & Games 』'].join('\n');
 }
 async function sendSonHub(sock,jid,botName,quoted) {
+ const hubText=withSonMessageLinks(sonHubHeader(botName,countHubCommands(SON_COMMAND_SECTIONS)),'menu');
+ await sendSonConfiguredImage(sock,jid,quoted,'menu',hubText);
  await sendButtons(sock,jid,{
   title:'🌀 『 '+botName+' 』',
-  text:sonHubHeader(botName,countHubCommands(SON_COMMAND_SECTIONS)),
+  text:hubText,
   footer:'SON BOT • Command Center',
   buttons:[
    {id:'.sonmenu:commands',displayText:'📜 الأوامر'},
@@ -258,8 +271,10 @@ async function sendSonSections(sock,jid,access,quoted,page=0) {
  if(current>0)rows.push({title:'⬅️ الصفحة السابقة',rowId:'.sonmenu:sections:'+(current-1),description:'العودة إلى الأقسام السابقة'});
  if(current<pages-1)rows.push({title:'➡️ الصفحة التالية',rowId:'.sonmenu:sections:'+(current+1),description:'عرض المزيد من الأقسام'});
  rows.push({title:'📱 تنصيب رقم',rowId:'.تنصيب',description:'ربط رقم واتساب إضافي'});
+ const sectionsText=withSonMessageLinks('📜 『 SON BOT — أقسام الأوامر 』\nاختر القسم لعرض أوامره.\nالأقسام المتاحة: '+sections.length+'\nصفحة '+(current+1)+' من '+pages,'commands');
+ await sendSonConfiguredImage(sock,jid,quoted,'commands',sectionsText);
  await sendList(sock,jid,{
-  text:'📜 『 SON BOT — أقسام الأوامر 』\nاختر القسم لعرض أوامره.\nالأقسام المتاحة: '+sections.length+'\nصفحة '+(current+1)+' من '+pages,
+  text:sectionsText,
   footer:'SON BOT • الأقسام والتنقل والتنصيب',
   buttonText:'عرض الأقسام',
   sections:[{title:'الأقسام والخدمات',rows}],
@@ -280,8 +295,10 @@ async function sendSonSection(sock,jid,id,access,quoted,page=0) {
  rows.push({title:'↩️ رجوع للأقسام',rowId:'.sonmenu:commands',description:'العودة إلى قائمة الأقسام'});
  if(current>0)rows.push({title:'⬅️ الصفحة السابقة',rowId:'.sonsection:'+id+':'+(current-1),description:'عرض الأوامر السابقة'});
  if(current<pages-1)rows.push({title:'➡️ الصفحة التالية',rowId:'.sonsection:'+id+':'+(current+1),description:'عرض المزيد من الأوامر'});
+ const sectionText=withSonMessageLinks('🌀 『 SON BOT 』\n'+section.title+'\nصفحة '+(current+1)+' من '+pages+'\nاختر الأمر المطلوب لتنفيذه.','commands');
+ await sendSonConfiguredImage(sock,jid,quoted,'commands',sectionText);
  await sendList(sock,jid,{
-  text:'🌀 『 SON BOT 』\n'+section.title+'\nصفحة '+(current+1)+' من '+pages+'\nاختر الأمر المطلوب لتنفيذه.',
+  text:sectionText,
   footer:'SON BOT • '+visibleCommands.length+' أمرًا',
   buttonText:'اختيار الأمر',
   sections:[{title:'أوامر القسم والتنقل',rows}],
