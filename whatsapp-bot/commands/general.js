@@ -57,15 +57,14 @@ const menuFrame = (title, subtitle, sections, botName = 'SON BOT') => {
   const appearance = currentBotAppearance();
   return [
     appearance.header,
-    `        ${appearance.name}`,
+    `${appearance.emblem} ${botName}`,
     '',
-    ` ${appearance.emblem} 『 ${botName} 』`,
-    `| ${title}`,
-    subtitle ? `└ ${subtitle}` : '',
-    '',
+    `📌 ${title}`,
+    subtitle ? `💬 ${subtitle}` : '',
+    '━━━━━━━━━━━━',
     ...sections.flatMap((section, index) => [
       `${section.icon} ${section.title}`,
-      ...section.lines.map(line => `• ${line}`),
+      ...section.lines.map(line => line.startsWith('• ') ? line : `  ${line}`),
       ...(index < sections.length - 1 ? [''] : [])
     ]),
     '',
@@ -275,7 +274,7 @@ const countHubCommands = sections => new Set(sections.flatMap(section => section
 function sonHubHeader(botName,count) {
  const uptime=Math.floor(process.uptime()), h=String(Math.floor(uptime/3600)).padStart(2,'0'), m=String(Math.floor(uptime%3600/60)).padStart(2,'0'), s=String(uptime%60).padStart(2,'0');
  const appearance=currentBotAppearance();
- return [appearance.header,'        '+appearance.name,'','🔮 『 الأوامر 』','👑 『 المطور 』','🌙 『 المعلومات 』','','🟢 الحالة: يعمل','📜 عدد الأوامر المتاحة: '+count,'⏱️ مدة التشغيل: '+h+':'+m+':'+s,'','🌐 الموقع: son.fadehost.app',appearance.footer].join('\n');
+ return [appearance.header,appearance.emblem+' '+appearance.name,'','📋 اختر الصفحة من الأزرار بالأسفل','🟢 الحالة: يعمل','📜 الأوامر المتاحة: '+count,'⏱️ التشغيل: '+h+':'+m+':'+s,'🌐 son.fadehost.app',appearance.footer].join('\n');
 }
 async function sendSonHub(sock,jid,botName,quoted) {
  const hubText=withSonMessageLinks(sonHubHeader(botName,countHubCommands(SON_COMMAND_SECTIONS)),'menu');
