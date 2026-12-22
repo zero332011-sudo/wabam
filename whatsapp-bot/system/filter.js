@@ -10,6 +10,7 @@ const DEFAULT_BLOCKED_WORDS = [
   'منيوك','منيوكه','طيز','زب','كس','نيك','احا','خرا','وسخ',
   'يا غبي','غبي','حمار','حقير','تافه','قذر','يا فاشل','فاشل','اهبل','متخلف','يا كذاب','كذاب'
 ];
+const spamWindows = new Map();
 const LINK_PATTERN = /(?:https?:\/\/|www\.|(?:wa\.me|chat\.whatsapp\.com|whatsapp\.com\/(?:channel|invite)|t\.me|telegram\.me|discord\.gg|discord\.com\/invite|bit\.ly|tinyurl\.com)\b|\b[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.(?:com|net|org|info|biz|io|gg|me|co|app|dev|xyz|site|online|store|link|ly|eg|uk|us|tv|tech|ai)(?:[/:?#][^\s]*)?)/i;
 
 const normalize = value => String(value || '').toLowerCase().normalize('NFKC')
@@ -84,15 +85,49 @@ export async function filterMessage(sock, m, text) {
   if (!jid.endsWith('@g.us') || isDeveloper(sender)) return false;
   if (isMuted(sender, jid, [m.key.participant, m.key.participantPn, m.key.participantAlt, m.key.senderPn, m.key.senderLid].filter(Boolean))) return true;
 
-  const hasLink = LINK_PATTERN.test(String(text || ''));
-  const db = getDB(), tokens = normalizedTokens(text), compact = tokens.join('');
+  const db = getDB();
+  const group = db.groups?.[jid] || {};
+  if (group.protectionEnabled === false) return false;
+  const messageTypes = Object.keys(m.message || {});
+  const isSticker = messageTypes.includes('stickerMessage');
+  const isMedia = messageTypes.some(type => ['imageMessage','videoMessage','audioMessage','documentMessage'].includes(type));
+  if ((group.mediaLocked && isMedia) || (group.stickersLocked && isSticker)) {
+    if (await isGroupAdmin(sock, jid, sender)) return false;
+    try { await sock.sendMessage(jid, { delete: m.key }); }
+    catch (error) { console.error('تعذر حذف الوسائط المقفولة؛ تأكد أن البوت مشرف:', error?.message || error); }
+    await sock.sendMessage(jid, { text: group.stickersLocked && isSticker ? '🚫 الملصقات مقفولة في هذه المجموعة.' : '🚫 إرسال الوسائط مقفول في هذه المجموعة.', mentions: [sender] }, { quoted: m });
+    return true;
+  }
+  const hasLink = group.linkProtectionEnabled !== false && LINK_PATTERN.test(String(text || ''));
+  const tokens = normalizedTokens(text), compact = tokens.join('');
   const blocked = [...DEFAULT_BLOCKED_WORDS, ...(db.blockedWords || [])].map(normalize).filter(Boolean);
   const badWord = blocked.some(word => word.length <= 3 ? tokens.includes(word) : compact.includes(word));
   const badEmoji = (db.blockedEmojis || []).some(e => e && String(text || '').includes(e));
-  if (!hasLink && !badWord && !badEmoji) return false;
+  let spam = false;
+  if (group.spamProtectionEnabled && String(text || '').trim()) {
+    const key = jid + ':' + sender;
+    const now = Date.now(), value = normalize(text);
+    const previous = spamWindows.get(key);
+    const record = previous && previous.value === value && now - previous.firstAt <= 10000
+      ? { value, firstAt: previous.firstAt, count: previous.count + 1 }
+      : { value, firstAt: now, count: 1 };
+    spamWindows.set(key, record);
+    if (spamWindows.size > 3000) spamWindows.clear();
+    spam = record.count >= 4;
+  }
+  if (!hasLink && !badWord && !badEmoji && !spam) return false;
   // افحص صلاحية المشرف فقط عند وجود مخالفة محتملة لتجنب طلب بيانات المجموعة مع كل رسالة.
   if (await isGroupAdmin(sock, jid, sender)) return false;
   if (hasLink) return handleLink(sock, m, jid, sender);
+  if (spam) {
+    try { await sock.sendMessage(jid, { delete: m.key }); }
+    catch (error) { console.error('تعذر حذف السبام؛ تأكد أن البوت مشرف:', error?.message || error); }
+    const result = addWarning(jid, sender);
+    await sock.sendMessage(jid, { text: result.muted
+      ? '🔇 @'+sender.split('@')[0] تم كتمه 30 دقيقة بعد تكرار الرسائل.'
+      : '⚠️ @'+sender.split('@')[0] توقف عن تكرار الرسائل. الإنذار '+result.warnings+'/3.', mentions:[sender] }, { quoted:m });
+    return true;
+  }
 
   // احذف رسالة الشتيمة أولًا، ثم طبّق نظام الإنذارات والكتم الحالي.
   try {

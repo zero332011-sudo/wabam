@@ -1,6 +1,7 @@
 import { generalCommand } from '../commands/general.js';
 import { catalogCommand } from '../system/catalogCommands.js';
 import { sonCommunityCommand } from '../system/sonCommunityCommands.js';
+import { sonGroupSecurityCommand } from '../system/sonGroupSecurityCommands.js';
 import { groupFeaturesCommand } from '../commands/groupFeatures.js';
 import { adminCommand } from '../commands/admin.js';
 import { moderationCommand } from '../commands/moderation.js';
@@ -340,6 +341,7 @@ export async function commandHandler(sock, m, text) {
   const handlers = [
     () => adminCommand(sock, m, text),
     () => moderationCommand(sock, m, text),
+    () => sonGroupSecurityCommand(sock, m, text),
     () => groupFeaturesCommand(sock, m, text),
     () => ownerTools(sock, m, text),
     () => economyCommand(sock, m, text),
