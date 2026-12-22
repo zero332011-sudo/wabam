@@ -322,8 +322,27 @@ export async function generalCommand(sock, m, text) {
   if (trimmed === '.sonmenu:commands') { await sendSonSections(sock,jid,await hubAccess(),m,0); return true; }
   if (trimmed.startsWith('.sonmenu:sections:')) { await sendSonSections(sock,jid,await hubAccess(),m,Number(trimmed.split(':').at(-1))); return true; }
   if (trimmed === '.sonmenu:developer') {
-    if(!isDeveloper(sender)){await sock.sendMessage(jid,{text:'⛔ لوحة المطور للمطورين المعتمدين فقط.'},{quoted:m});return true;}
-    await sock.sendMessage(jid,{text:menuFrame('لوحة المطور','أوامر المطور فقط',[{icon:'👑',title:'إدارة المطور',lines:['👨‍💻 .اضافه مطور @عضو','📞 .تغير الرقم الرقم | رسالة','👥 .جروبات','🖼️ .عرض','🕌 .تفعيل الصلاة | .ايقاف الصلاة','🛒 .متجر اضافة السعر | السلعة | الإيموجي','🖥️ .اضافه انمي | .اضافه قسم | .اضافه حلقه','🗑️ .حذف قسم | .حذف انمي','✏️ .تغير الاسم الاسم','🧹 .تنظيف','📢 .نشر نص الإعلان','🤖 .ذكاء تشغيل | .ذكاء إيقاف','🌒 .استرا تشغيل | .استرا إيقاف','📊 .تقرير']}],botName)},{quoted:m});return true;
+    if (!isDeveloper(sender)) {
+      await sock.sendMessage(jid, { text: '⛔ معلومات المطور متاحة للمطورين المعتمدين فقط.' }, { quoted: m });
+      return true;
+    }
+    const developerName = String(process.env.DEVELOPER_NAME || 'المطور الرسمي لـ SON BOT').trim();
+    const lines = [
+      '👤 اسم المطور: ' + developerName,
+      '🌀 المشروع: SON BOT',
+      '📱 المنصة: WhatsApp',
+      '🧩 الأنظمة: SON GAME • SON ANIME • إدارة المجموعات',
+      '🔐 الصلاحية: مطور معتمد',
+      '🌐 الموقع: https://son.fadehost.app',
+      '',
+      'هذه بطاقة معلومات فقط؛ أوامر المطور موجودة داخل أقسامها المخصصة.'
+    ];
+    await sock.sendMessage(jid, {
+      text: menuFrame('معلومات المطور', 'بطاقة تعريف المطور الرسمي', [
+        { icon: '👑', title: 'المطور', lines }
+      ], botName)
+    }, { quoted: m });
+    return true;
   }
   if (trimmed === '.sonmenu:info') { await sendSonInfo(sock,jid,m); return true; }
   if (trimmed.startsWith('.sonsection:')) { const [,id,page='0']=trimmed.split(':'); await sendSonSection(sock,jid,id,await hubAccess(),m,Number(page)); return true; }
