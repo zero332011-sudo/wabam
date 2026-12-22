@@ -1,4 +1,4 @@
-import { sendButtons } from 'baileys-buttons';
+import { sendButtons, sendList } from 'baileys-buttons';
 import { getDB, getUser, saveDB } from '../database/db.js';
 import { getTargetJid } from '../utils/helpers.js';
 import { ranks, config } from '../config/settings.js';
@@ -125,13 +125,15 @@ async function sendSonHub(sock,jid,botName,quoted) {
 }
 async function sendSonSections(sock,jid,access,quoted) {
  const sections=SON_COMMAND_SECTIONS.filter(x=>(!x.adminOnly||access.canAdmin)&&(!x.developerOnly||access.isDeveloper));
- const lines=['📜 『 SON BOT — دليل الأوامر 』','━━━━━━━━━━━━━━━━━━'];
- for (const section of sections) {
-  lines.push('',section.title,'━━━━━━━━━━━━━━━━━━');
-  for (const command of section.commands) lines.push('• '+command);
- }
- lines.push('','━━━━━━━━━━━━━━━━━━','عدد الأوامر المدرجة: '+countHubCommands(sections),'اكتب أي أمر كما هو لتنفيذه.','『 SON BOT 』');
- await sock.sendMessage(jid,{text:lines.join('\n')},{quoted});
+ const rows=sections.map(x=>({title:x.title,rowId:'.sonsection:'+x.id,description:x.commands.length+' أمرًا'}));
+ await sendList(sock,jid,{
+  text:'📜 『 SON BOT — أقسام الأوامر 』\\nاختر القسم لعرض أوامره.\\nعدد الأقسام المتاحة: '+sections.length,
+  footer:'الأقسام حسب صلاحيات حسابك',
+  buttonText:'عرض الأقسام',
+  sections:[{title:'الأقسام المتاحة',rows}],
+  quoted,
+  ai:false
+ });
 }
 async function sendSonSection(sock,jid,id,access,quoted) {
  const section=SON_COMMAND_SECTIONS.find(x=>x.id===id);
