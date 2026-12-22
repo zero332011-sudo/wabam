@@ -397,7 +397,7 @@ export async function generalCommand(sock, m, text) {
     await sendSonSection(sock,jid,id,await hubAccess(),m,0); return true;
   }
   if (trimmed.startsWith('.قائمة أوامر ')) {
-    const [, id, pageText] = trimmed.split(/\\s+/);
+    const [, id, pageText] = trimmed.split(/\s+/);
     const page = pageText === undefined ? 0 : Number(pageText);
     if (!id || !Number.isInteger(page) || page < 0) { await sock.sendMessage(jid,{text:'⚠️ صيغة التنقل غير صحيحة.'},{quoted:m}); return true; }
     await sendSonSection(sock,jid,id,await hubAccess(),m,page); return true;
