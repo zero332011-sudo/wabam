@@ -1,5 +1,6 @@
 import { generalCommand } from '../commands/general.js';
 import { catalogCommand } from '../system/catalogCommands.js';
+import { sonCommunityCommand } from '../system/sonCommunityCommands.js';
 import { groupFeaturesCommand } from '../commands/groupFeatures.js';
 import { adminCommand } from '../commands/admin.js';
 import { moderationCommand } from '../commands/moderation.js';
@@ -345,6 +346,7 @@ export async function commandHandler(sock, m, text) {
     () => rankCommand(sock, m, text.startsWith('.تغيير لقبي') ? '.لقبي' + text.slice('.تغيير لقبي'.length) : text.startsWith('.صورتي') ? '.بروفايل' : text.startsWith('.تغيير صورتي') ? '.تعديل بروفايل' + text.slice('.تغيير صورتي'.length) : text),
     () => animeCommand(sock, m, text),
     () => gamesCommand(sock, m, text),
+    () => sonCommunityCommand(sock, m, text),
     () => trimmed.startsWith('.') ? catalogCommand(sock, m, text) : false,
     () => marriageCommand(sock, m, ({ 'الزواج': 'زواج', 'الطلاق': 'طلاق' })[cmd.slice(1)] || cmd.slice(1)),
     () => generalCommand(sock, m, trimmed.startsWith('.ملصق صوت') ? '.ملصق' + trimmed.slice('.ملصق صوت'.length) : text)
