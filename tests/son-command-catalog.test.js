@@ -54,14 +54,14 @@ test('private group commands retain their originating group and expire stale men
   assert.match(handlerSource, /function getSonMenuOrigin/);
   assert.match(handlerSource, /isGroupScopedSonCommand\(sonText\)/);
   assert.match(handlerSource, /return commandHandler\(sock, groupMessage, text\)/);
-  assert.match(handlerSource, /privateReplySock/);
+  assert.match(handlerSource, /sonLegacySectionMenuCommand\\(sock, m, sonText\\)/);
 });
 
 test('SON command menu keeps admin and developer-only controls hidden from regular users', () => {
   assert.match(menuSource, /adminOnly: index === 9 \|\| index === 10/);
   assert.match(menuSource, /developerOnly: index === 18/);
   assert.match(menuSource, /developerCommands: index === 19/);
-  assert.ok(menuSource.includes('visibleCommands=sectionCommands.filter'));
+  assert.ok(menuSource.includes('const visibleCommands = sectionCommands.filter'));
   assert.doesNotMatch(menuSource, /أوامر متوافقة مع الإصدارات القديمة/);
   assert.ok(SON_RETIRED_LEGACY_COMMANDS.has('.محفظه'));
 });
@@ -149,7 +149,7 @@ test('Dragon Ball theme is used by SON menus and removes the Z suffix', () => {
   assert.match(themeSource, /DRAGON_BALL_HEADER/);
   assert.match(themeSource, /DRAGON BALL/);
   assert.ok(menuSource.includes("trimmed === '.مظهر'"));
-  assert.match(menuSource, /dragonBallNames/);
+  assert.ok(menuSource.includes('SON_LEGACY_SECTION_ALIASES'));
   assert.match(menuSource, /section-8/);
   assert.match(menuSource, /\.المهام/);
   assert.doesNotMatch(menuSource, /DRAGON BALL Z/);
