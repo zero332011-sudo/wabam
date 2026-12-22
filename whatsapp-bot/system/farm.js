@@ -35,7 +35,7 @@ export async function farmCommand(sock, message, rawText) {
     ? (message.key.participantPn || message.key.participantAlt || message.key.senderPn || message.key.participant || jid)
     : (message.key.remoteJidAlt || message.key.senderPn || message.key.participantPn || message.key.participantAlt || message.key.participant || jid);
   const text = String(rawText || '').trim().replace(/\\s+/g, ' ');
-  const recognized = ['.المزرعة','.أرضي','.مخزن المزرعة','.بذور','.سقي','.محصولي','.حصاد','.بيع المحصول','.حيوانات','.إطعام','.منتجات الحيوانات','.جمع المنتجات','.بيع منتجات الحيوانات','.تطوير المزرعة','.توسعة الأرض','.دخل المزرعة','.سجل المزرعة'].includes(text) || ['.شراء بذور ','.زراعة ','.شراء حيوان '].some(prefix => text.startsWith(prefix));
+  const recognized = ['.المزرعة','.أرضي','.مخزن المزرعة','.بذور','.سقي','.محصولي','.حصاد','.بيع المحصول','.حيوانات','.إطعام','.منتجات الحيوانات','.جمع المنتجات','.بيع منتجات الحيوانات','.تطوير المزرعة','.توسعة الأرض','.دخل المزرعة','.سجل المزرعة','.أدوات المزرعة','.طقس المزرعة','.مهام المزرعة','.مكافأة المزرعة','.إحصائيات المزرعة'].includes(text) || ['.شراء بذور ','.زراعة ','.شراء حيوان ','.شراء أداة '].some(prefix => text.startsWith(prefix));
   if (!recognized) return false;
   const db = getDB();
   const user = getUser(sender);
@@ -202,6 +202,58 @@ export async function farmCommand(sock, message, rawText) {
     return true;
   }
 
+  if (text === '.أدوات المزرعة') {
+    const tools=[{id:'watering-can',name:'مرش ماء',price:500,emoji:'💧'},{id:'fertilizer',name:'سماد عضوي',price:350,emoji:'🌿'},{id:'tractor',name:'جرار صغير',price:3000,emoji:'🚜'}];
+    farm.tools||={};
+    await reply('🧰 أدوات المزرعة\n'+tools.map(tool=>tool.emoji+' '+tool.name+' — '+money(tool.price)+(farm.tools[tool.id]?' — تمتلكها':'')).join('\n')+'\nللشراء: .شراء أداة اسم الأداة');
+    return true;
+  }
+
+  if (text.startsWith('.شراء أداة ')) {
+    const tools=[{id:'watering-can',name:'مرش ماء',price:500},{id:'fertilizer',name:'سماد عضوي',price:350},{id:'tractor',name:'جرار صغير',price:3000}];
+    const name=text.slice('.شراء أداة '.length).trim();
+    const tool=tools.find(item=>normalize(item.name)===normalize(name));
+    if(!tool){await reply('الأداة غير معروفة. استخدم .أدوات المزرعة.');return true;}
+    farm.tools||={};
+    if(farm.tools[tool.id]){await reply('أنت تمتلك هذه الأداة بالفعل.');return true;}
+    if(!debit(user,tool.price)){await reply('رصيدك غير كافٍ. التكلفة: '+money(tool.price));return true;}
+    farm.tools[tool.id]=true;farm.log.push({action:'buy-tool',tool:tool.id,cost:tool.price,at:Date.now()});saveDB(db);
+    await reply('✅ اشتريت '+tool.name+' مقابل '+money(tool.price)+'.');return true;
+  }
+
+  if (text === '.طقس المزرعة') {
+    const weather=['☀️ مشمس','⛅ غائم جزئيًا','🌧️ ممطر','🌬️ عاصف'];
+    const day=Math.floor(Date.now()/86400000),index=(day+String(sender).length)%weather.length;
+    await reply('🌦️ طقس المزرعة الافتراضي اليوم: '+weather[index]+'\nهذه حالة داخل اللعبة وليست نشرة طقس حقيقية.');
+    return true;
+  }
+
+  if (text === '.مهام المزرعة' || text === '.مكافأة المزرعة') {
+    const dayKey=new Date().toISOString().slice(0,10);
+    const today=farm.log.filter(entry=>new Date(entry.at).toISOString().slice(0,10)===dayKey);
+    const planted=today.some(entry=>entry.action==='plant');
+    const harvested=today.some(entry=>entry.action==='harvest');
+    const cared=today.some(entry=>entry.action==='feed'||entry.action==='water');
+    const completed=[planted,harvested,cared].filter(Boolean).length;
+    if(text==='.مهام المزرعة'){
+      await reply('📋 مهام المزرعة اليومية\n'+(planted?'✅':'⬜')+' زراعة محصول\n'+(harvested?'✅':'⬜')+' حصاد محصول\n'+(cared?'✅':'⬜')+' ري المحاصيل أو إطعام الحيوانات\nالتقدم: '+completed+'/3\nالمكافأة: 150 ج + 25 خبرة عند إكمال مهمتين على الأقل.');
+      return true;
+    }
+    farm.dailyTaskClaims||={};
+    if(farm.dailyTaskClaims[dayKey]){await reply('استلمت مكافأة مهام المزرعة اليوم بالفعل.');return true;}
+    if(completed<2){await reply('أكمل مهمتين على الأقل أولًا. تقدمك الحالي: '+completed+'/3.');return true;}
+    farm.dailyTaskClaims[dayKey]=Date.now();user.wallet=Number(user.wallet||0)+150;user.xp=Number(user.xp||0)+25;
+    farm.log.push({action:'daily-task-reward',amount:150,xp:25,at:Date.now()});saveDB(db);
+    await reply('🎁 استلمت مكافأة المزرعة: 150 ج و25 خبرة.');return true;
+  }
+
+  if (text === '.إحصائيات المزرعة') {
+    const counts={plant:0,harvest:0,'sell-crops':0,'buy-animal':0,'animal-products':0};
+    for(const entry of farm.log) if(Object.hasOwn(counts,entry.action)) counts[entry.action]+=Number(entry.count||1);
+    await reply('📊 إحصائيات المزرعة\n🌱 عمليات الزراعة: '+counts.plant+'\n🌾 المحاصيل المحصودة: '+counts.harvest+'\n💰 عمليات بيع المحاصيل: '+counts['sell-crops']+'\n🐾 الحيوانات المشتراة: '+counts['buy-animal']+'\n🥛 مرات جمع المنتجات: '+counts['animal-products']+'\n⭐ مستوى المزرعة: '+farm.level);
+    return true;
+  }
+
   if (text === '.دخل المزرعة') {
     const crops = farm.crops.length, animals = farm.animals.length;
     await reply('📊 دخل المزرعة الافتراضي\\n🌾 محاصيل قيد النمو: ' + crops + '\\n🐾 حيوانات منتجة: ' + animals + '\\n📦 قيمة المنتجات المخزنة: ' + money(CROPS.reduce((sum,c) => sum + c.price * Number(farm.products[c.id] || 0), 0)) + '\\n💡 استخدم .بيع المحصول لبيع المحاصيل المخزنة.');
@@ -213,6 +265,18 @@ export async function farmCommand(sock, message, rawText) {
     if (!farm.log.length) lines.push('لا توجد عمليات مسجلة.');
     else for (const entry of farm.log.slice(-12).reverse()) lines.push('• ' + entry.action + ' — ' + new Date(entry.at).toLocaleString('ar'));
     await reply(lines.join('\\n')); return true;
+  }
+
+
+  if (['.شراء بذور','.زراعة','.شراء حيوان','.شراء أداة'].includes(text)) {
+    const usage = {
+      '.شراء بذور': 'استخدم: .شراء بذور قمح 5',
+      '.زراعة': 'استخدم: .زراعة قمح',
+      '.شراء حيوان': 'استخدم: .شراء حيوان دجاجة',
+      '.شراء أداة': 'استخدم: .شراء أداة مرش ماء'
+    };
+    await reply(usage[text]);
+    return true;
   }
 
   return false;

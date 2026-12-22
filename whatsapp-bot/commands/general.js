@@ -1,4 +1,5 @@
 import { sendButtons, sendList } from 'baileys-buttons';
+import { SON_SECOND_100 } from './second100.js';
 import { getDB, getUser, saveDB } from '../database/db.js';
 import { getTargetJid } from '../utils/helpers.js';
 import { ranks, config } from '../config/settings.js';
@@ -109,6 +110,15 @@ const SON_COMMAND_SECTIONS = [
  {id:'community',title:'📜 خدمات الأعضاء',commands:['.قوانين','.متصدرين','.انجازاتي','.مكافأة']},
  {id:'admin',title:'🛡️ إدارة المجموعة',adminOnly:true,commands:['.الباقه','.تحقق','.تحديد الأساسي','.تحديد الاستقبال','.تعديل القوانين','.ترحيب تشغيل','.رابط','.ممنوعات']}
 ];
+
+const second100Groups = [
+ {id:'store-extended',title:'🛒 المتجر والمشتريات — أوامر إضافية',commands:SON_SECOND_100.slice(0,25)},
+ {id:'jobs-extended',title:'💼 الوظائف والعمل — أوامر إضافية',commands:SON_SECOND_100.slice(25,50)},
+ {id:'farm-extended',title:'🌴 المزرعة — أوامر إضافية',commands:SON_SECOND_100.slice(50,75)},
+ {id:'games-extended',title:'🎮 الألعاب — أوامر إضافية',commands:SON_SECOND_100.slice(75,100)}
+].map(section => ({...section,commands:section.commands.filter(command=>!SON_COMMAND_SECTIONS.some(existing=>existing.commands.includes(command)))}))
+ .filter(section=>section.commands.length);
+SON_COMMAND_SECTIONS.push(...second100Groups);
 const countHubCommands = sections => new Set(sections.flatMap(section => section.commands)).size;
 
 function sonHubHeader(botName,count) {
