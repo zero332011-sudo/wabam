@@ -19,6 +19,7 @@ import { activityReportCommand } from '../system/activityReport.js';
 import { readGroupDirectory, formatGroupDirectory } from '../system/groupDirectory.js';
 import { startPublicBotExtraction, isPublicBotExtractionActive } from '../system/publicBotExtraction.js';
 import { sourceCodeCommand } from '../system/sourceCode.js';
+import { jobsCommand } from '../system/jobs.js';
 
 const pendingBroadcastSelections = new Map();
 const digitsOnly = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
@@ -76,7 +77,8 @@ export async function commandHandler(sock, m, text) {
     if (await gamesCommand(sock, m, text)) return true;
   }
   if (!text.startsWith('.') && !['developer:add:confirm','developer:add:cancel'].includes(String(text || '').trim())) {
-    if (await competitionCommand(sock, m, text)) return true;
+    if (await jobsCommand(sock, m, text)) return true;
+  if (await competitionCommand(sock, m, text)) return true;
     if (await aiMessage(sock, m, text)) return true;
     if (await groupFeaturesCommand(sock, m, text)) return true;
     return false;
