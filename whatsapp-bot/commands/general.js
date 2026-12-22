@@ -107,7 +107,7 @@ const countHubCommands = sections => new Set(sections.flatMap(section => section
 
 function sonHubHeader(botName,count) {
  const uptime=Math.floor(process.uptime()), h=String(Math.floor(uptime/3600)).padStart(2,'0'), m=String(Math.floor(uptime%3600/60)).padStart(2,'0'), s=String(uptime%60).padStart(2,'0');
- return ['✨ أهلاً بك في عالم SON BOT','','🟢 الحالة: يعمل','📜 عدد الأوامر المدرجة: '+count,'👑 المطور: المطور الرسمي','⏱️ مدة التشغيل: '+h+':'+m+':'+s,'','━━━━━━━━━━━━━━━━━━','🌐 الموقع: son.fadehost.app','📲 خدمات Telegram متاحة','━━━━━━━━━━━━━━━━━━','『 SON BOT • Smart Anime & Games 』'].join('\\n');
+ return ['✨ أهلاً بك في عالم SON BOT','','🟢 الحالة: يعمل','📜 عدد الأوامر المدرجة: '+count,'👑 المطور: المطور الرسمي','⏱️ مدة التشغيل: '+h+':'+m+':'+s,'','━━━━━━━━━━━━━━━━━━','🌐 الموقع: son.fadehost.app','📲 خدمات Telegram متاحة','━━━━━━━━━━━━━━━━━━','『 SON BOT • Smart Anime & Games 』'].join('\n');
 }
 async function sendSonHub(sock,jid,botName,quoted) {
  await sendButtons(sock,jid,{
@@ -131,13 +131,13 @@ async function sendSonSections(sock,jid,access,quoted) {
   for (const command of section.commands) lines.push('• '+command);
  }
  lines.push('','━━━━━━━━━━━━━━━━━━','عدد الأوامر المدرجة: '+countHubCommands(sections),'اكتب أي أمر كما هو لتنفيذه.','『 SON BOT 』');
- await sock.sendMessage(jid,{text:lines.join('\\n')},{quoted});
+ await sock.sendMessage(jid,{text:lines.join('\n')},{quoted});
 }
 async function sendSonSections(sock,jid,access,quoted) {
  const sections=SON_COMMAND_SECTIONS.filter(x=>(!x.adminOnly||access.canAdmin)&&(!x.developerOnly||access.isDeveloper));
  const rows=sections.map(x=>({title:x.title,rowId:'.sonsection:'+x.id,description:x.commands.length+' أمرًا'}));
  await sendList(sock,jid,{
-  text:'📜 『 SON BOT — أقسام الأوامر 』\\nاختر القسم لعرض أوامره الحالية.\\nعدد الأوامر المعروضة: '+countHubCommands(sections),
+  text:'📜 『 SON BOT — أقسام الأوامر 』\nاختر القسم لعرض أوامره الحالية.\nعدد الأوامر المعروضة: '+countHubCommands(sections),
   footer:'الأقسام تظهر حسب صلاحياتك',
   buttonText:'عرض الأقسام',
   sections:[{title:'الأقسام المتاحة',rows}],
@@ -149,7 +149,7 @@ async function sendSonSection(sock,jid,id,access,quoted) {
  const section=SON_COMMAND_SECTIONS.find(x=>x.id===id);
  if(!section||(section.adminOnly&&!access.canAdmin)||(section.developerOnly&&!access.isDeveloper)){await sock.sendMessage(jid,{text:'⛔ هذا القسم غير متاح لحسابك أو أن القسم غير موجود.'},{quoted});return;}
  const lines=['🌀 『 SON BOT 』',section.title,'━━━━━━━━━━━━━━━━━━',...section.commands.map((x,i)=>(i+1)+'. '+x),'','اكتب الأمر كما هو لتنفيذه.','━━━━━━━━━━━━━━━━━━'];
- await sendButtons(sock,jid,{text:lines.join('\\n'),footer:'SON BOT • '+section.commands.length+' أمرًا',buttons:[{id:'.sonmenu:commands',displayText:'↩️ رجوع للأقسام'}],quoted,ai:false});
+ await sendButtons(sock,jid,{text:lines.join('\n'),footer:'SON BOT • '+section.commands.length+' أمرًا',buttons:[{id:'.sonmenu:commands',displayText:'↩️ رجوع للأقسام'}],quoted,ai:false});
 }
 async function sendSonInfo(sock,jid,quoted) {
  let telegramUrl=String(process.env.TELEGRAM_BOT_URL||'').trim();
@@ -165,7 +165,7 @@ async function sendSonInfo(sock,jid,quoted) {
   }
  }
  const lines=['🌙 『 معلومات SON BOT 』','━━━━━━━━━━━━━━━━━━','🌐 الموقع الرسمي:','https://son.fadehost.app','','📲 Telegram:',telegramUrl&&!telegramUrl.includes('your_bot_username')?telegramUrl:'تعذر تحديد رابط البوت تلقائيًا؛ راجع BOT_TOKEN في إعدادات الاستضافة.','','🎮 الألعاب: ألعاب SON على الموقع وداخل واتساب.','🎌 الأنمي: مكتبة SON Anime وروابط الحلقات.','🤖 Telegram: إدارة مجموعات، أوامر، أنمي وألعاب بحسب إعدادات البوت.','📱 WhatsApp: قوائم الأوامر والألعاب وإدارة المجموعات.','','ℹ️ قد تختلف الخدمات المتاحة حسب صلاحيات الحساب وإعدادات التشغيل.','━━━━━━━━━━━━━━━━━━','🌀 SON BOT'];
- await sendButtons(sock,jid,{text:lines.join('\\n'),footer:'روابط SON الرسمية',buttons:[{id:'.sonmenu:commands',displayText:'📜 أقسام الأوامر'}],quoted,ai:false});
+ await sendButtons(sock,jid,{text:lines.join('\n'),footer:'روابط SON الرسمية',buttons:[{id:'.sonmenu:commands',displayText:'📜 أقسام الأوامر'}],quoted,ai:false});
 }
 
 export async function generalCommand(sock, m, text) {
