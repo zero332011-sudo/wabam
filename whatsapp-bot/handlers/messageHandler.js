@@ -17,6 +17,7 @@ import { isMuted } from '../system/warnings.js';
 import { isBotManager, isDeveloper } from '../utils/permissions.js';
 import { redeemInfoCode } from '../system/infoAccess.js';
 import { islamicMessage } from '../system/islamic.js';
+import { sonIslamicCommand } from '../system/sonIslamicCommands.js';
 import { recordGroupMessageProgress } from '../system/rankProgression.js';
 import { ranks } from '../config/settings.js';
 import { runWithCommandReplyFormatting } from '../../src/bot-message-theme.js';
@@ -465,6 +466,7 @@ ${developerContactMessage}` });
       if (text && await replyToGreeting(sock, m, text, privateSender)) continue;
       // Handle an active publisher password prompt before other text/numeric flows and filters.
       if (text && await animeMessage(sock, m, text)) continue;
+      if (text && await runWithCommandReplyFormatting(() => sonIslamicCommand(sock, m, text), text.trim().startsWith('.'))) continue;
       if (text && await runWithCommandReplyFormatting(() => islamicMessage(sock, m, text), text.trim().startsWith('.'))) continue;
       // Route dot-commands before content filters and game input handlers so group commands
       // cannot be swallowed by a game session or another message-specific handler.
