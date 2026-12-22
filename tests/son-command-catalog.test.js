@@ -54,7 +54,7 @@ test('private group commands retain their originating group and expire stale men
   assert.match(handlerSource, /function getSonMenuOrigin/);
   assert.match(handlerSource, /isGroupScopedSonCommand\(sonText\)/);
   assert.match(handlerSource, /return commandHandler\(sock, groupMessage, text\)/);
-  assert.match(handlerSource, /sonLegacySectionMenuCommand\\(sock, m, sonText\\)/);
+  assert.ok(handlerSource.includes('sonLegacySectionMenuCommand(sock, m, sonText)'));
 });
 
 test('SON command menu keeps admin and developer-only controls hidden from regular users', () => {
