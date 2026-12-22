@@ -21,6 +21,7 @@ import { sonIslamicCommand } from '../system/sonIslamicCommands.js';
 import { recordGroupMessageProgress } from '../system/rankProgression.js';
 import { ranks } from '../config/settings.js';
 import { runWithCommandReplyFormatting } from '../../src/bot-message-theme.js';
+import { captureSonDeveloperMedia } from '../system/sonMissingCommands.js';
 
 const installSessions = new Map();
 const greetingCooldowns = new Map();
@@ -179,6 +180,7 @@ export async function messageHandler(sock, update) {
           : (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid))
       : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
     const resolvedSender = await resolveSenderJid(sock, rawSender);
+    if (await captureSonDeveloperMedia(sock, m)) continue;
     const lidIdentity = [
       m.key.participantAlt, m.key.participant, m.key.remoteJidAlt,
       m.key.senderLid, m.key.remoteJid
