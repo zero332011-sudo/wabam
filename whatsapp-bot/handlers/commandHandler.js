@@ -1,4 +1,4 @@
-import { generalCommand } from '../commands/general.js';
+import { generalCommand, isRetiredSonLegacyCommand } from '../commands/general.js';
 import { catalogCommand } from '../system/catalogCommands.js';
 import { sonCommunityCommand } from '../system/sonCommunityCommands.js';
 import { sonGroupSecurityCommand } from '../system/sonGroupSecurityCommands.js';
@@ -109,6 +109,10 @@ export async function commandHandler(sock, m, text) {
   // Keep the SON command center in the user's private chat. Group-specific
   // commands themselves remain bound to their original group context.
   const sonText = String(text || '').trim();
+  if (!sonText.startsWith('.soncommand:') && isRetiredSonLegacyCommand(sonText)) {
+    await sock.sendMessage(jid, { text: 'ℹ️ هذا اسم أمر قديم وتم إيقافه. افتح زر «الأوامر» واختر الوظيفة من أقسام SON BOT الجديدة.' }, { quoted: m });
+    return true;
+  }
   const sonMenuRequest = ['.اوامر', '.الأوامر', '.الاوامر'].includes(sonText);
   if (!jid.endsWith('@g.us') && sonText.startsWith('.soncommand:')) {
     let selectedCommand = '';
