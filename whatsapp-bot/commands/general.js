@@ -280,22 +280,17 @@ async function sendSonHub(sock,jid,botName,quoted) {
  const hubText=withSonMessageLinks(sonHubHeader(botName,countHubCommands(SON_COMMAND_SECTIONS)),'menu');
  await sendSonConfiguredImage(sock,jid,quoted,'menu',hubText);
  await sendList(sock,jid,{
-  title:'🎨 『 '+currentBotAppearance().name+' • '+botName+' 』',
+  title:'🔮 『 '+botName+' • الأوامر 』',
   text:hubText,
   footer:currentBotAppearance().footer,
-  buttonText:'📂 فتح الصفحات',
-  sections:[{title:'📌 الصفحات الرئيسية',rows:[
-   {title:'🔮 الأوامر 1',rowId:'.قائمة أقسام 0',description:'عرض أقسام الأوامر - الصفحة الأولى'},
-   {title:'🔮 الأوامر 2',rowId:'.قائمة أقسام 1',description:'عرض أقسام الأوامر - الصفحة الثانية'},
-   {title:'🔮 الأوامر 3',rowId:'.قائمة أقسام 2',description:'عرض أقسام الأوامر - الصفحة الثالثة'},
-   {title:'👑 المطور',rowId:'.sonmenu:developer',description:'معلومات وصفحة المطور'},
-   {title:'🌙 المعلومات',rowId:'.sonmenu:info',description:'معلومات SON BOT وروابطه'}
+  buttonText:'🔮 الأوامر',
+  sections:[{title:'📌 القائمة الرئيسية',rows:[
+   {title:'🔮 الأوامر',rowId:'.قائمة أقسام',description:'فتح أقسام الأوامر والتنقل بينها'}
   ]}],
   quoted,
   ai:false
  });
-}
- const dragonBallNames = {'section-1':['① 🌍 الرئيسية والخدمات','الخدمات الأساسية'],'section-2':['② 👤 الملف الشخصي','بياناتك وإعداداتك'],'section-3':['③ ⚡ الرتب والخبرة','تقدمك ومستوياتك'],'section-4':['④ 💰 الاقتصاد والبنك','أموالك ومعاملاتك'],'section-5':['⑤ 🛒 المتجر والمشتريات','المنتجات والمقتنيات'],'section-6':['⑥ 💼 الوظائف والعمل','مهامك ودخلك الوظيفي'],'section-7':['⑦ 🌾 المزرعة','زراعة وإنتاج وتطوير'],'section-8':['⑧ 🎮 الألعاب','ألعاب وتحديات متنوعة'],'section-9':['⑨ 🏆 المسابقات والتحديات','نافس واربح الجوائز'],'section-10':['⑩ 🛡️ إدارة المجموعة','أدوات المشرفين والإدارة'],'section-11':['⑪ ⚔️ الحماية والمخالفات','حماية المجموعة والأعضاء'],'section-12':['⑫ 👥 الأعضاء والإحصائيات','نشاط الأعضاء والتقارير'],'section-13':['⑬ 📥 التحميلات','تحميل الملفات والوسائط'],'section-14':['⑭ 🎨 الوسائط والملصقات','إنشاء وتعديل الوسائط'],'section-15':['⑮ 🎌 الأنمي','اكتشف أعمالك المفضلة'],'section-16':['⑯ 🤖 الذكاء الاصطناعي والبحث','مساعدك الذكي وأدوات البحث'],'section-17':['⑰ 🕌 الصلاة والخدمات الدينية','مواقيت وذكر ودعاء'],'section-18':['⑱ 📖 القرآن والحديث','القرآن الكريم والسنة'],'section-19':['⑲ 👑 المطور وإعدادات البوت','إعدادات وصلاحيات المطور'],'section-20':['⑳ 📱 تنصيب الأرقام','ربط وإدارة أرقام واتساب']};
+} const dragonBallNames = {'section-1':['① 🌍 الرئيسية والخدمات','الخدمات الأساسية'],'section-2':['② 👤 الملف الشخصي','بياناتك وإعداداتك'],'section-3':['③ ⚡ الرتب والخبرة','تقدمك ومستوياتك'],'section-4':['④ 💰 الاقتصاد والبنك','أموالك ومعاملاتك'],'section-5':['⑤ 🛒 المتجر والمشتريات','المنتجات والمقتنيات'],'section-6':['⑥ 💼 الوظائف والعمل','مهامك ودخلك الوظيفي'],'section-7':['⑦ 🌾 المزرعة','زراعة وإنتاج وتطوير'],'section-8':['⑧ 🎮 الألعاب','ألعاب وتحديات متنوعة'],'section-9':['⑨ 🏆 المسابقات والتحديات','نافس واربح الجوائز'],'section-10':['⑩ 🛡️ إدارة المجموعة','أدوات المشرفين والإدارة'],'section-11':['⑪ ⚔️ الحماية والمخالفات','حماية المجموعة والأعضاء'],'section-12':['⑫ 👥 الأعضاء والإحصائيات','نشاط الأعضاء والتقارير'],'section-13':['⑬ 📥 التحميلات','تحميل الملفات والوسائط'],'section-14':['⑭ 🎨 الوسائط والملصقات','إنشاء وتعديل الوسائط'],'section-15':['⑮ 🎌 الأنمي','اكتشف أعمالك المفضلة'],'section-16':['⑯ 🤖 الذكاء الاصطناعي والبحث','مساعدك الذكي وأدوات البحث'],'section-17':['⑰ 🕌 الصلاة والخدمات الدينية','مواقيت وذكر ودعاء'],'section-18':['⑱ 📖 القرآن والحديث','القرآن الكريم والسنة'],'section-19':['⑲ 👑 المطور وإعدادات البوت','إعدادات وصلاحيات المطور'],'section-20':['⑳ 📱 تنصيب الأرقام','ربط وإدارة أرقام واتساب']};
 async function sendSonSections(sock,jid,access,quoted,page=0) {
  const sections=SON_COMMAND_SECTIONS.filter(x=>x.commands.length>0&&(!x.adminOnly||access.canAdmin)&&(!x.developerOnly||access.isDeveloper));
  const pageSize=7,pages=Math.max(1,Math.ceil(sections.length/pageSize)),current=Math.max(0,Math.min(pages-1,Number(page)||0));
