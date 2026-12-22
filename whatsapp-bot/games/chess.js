@@ -1,4 +1,7 @@
+import { readFile } from 'node:fs/promises';
+
 const DEFAULT_GAMES_URL = 'https://son.fadehost.app';
+const CHESS_HTML_URL = new URL('../../games-app/public/chess.html', import.meta.url);
 
 function chessUrl() {
   const base = String(process.env.GAMES_APP_URL || process.env.PUBLIC_BASE_URL || DEFAULT_GAMES_URL).trim().replace(/\/+$/, '');
@@ -6,6 +9,18 @@ function chessUrl() {
   try { parsed = new URL(base); } catch { throw new Error('رابط لعبة الشطرنج غير مضبوط.'); }
   if (parsed.protocol !== 'https:') throw new Error('رابط لعبة الشطرنج يجب أن يبدأ بـ HTTPS.');
   return parsed.origin + '/chess.html?source=whatsapp';
+}
+
+export async function sendChessHtmlDocument(sock, jid, quoted) {
+  if (!jid) throw new Error('المحادثة المستهدفة غير محددة.');
+  const html = await readFile(CHESS_HTML_URL);
+  if (html.length > 100 * 1024) throw new Error('ملف الشطرنج أكبر من الحد المسموح (100KB).');
+  await sock.sendMessage(jid, {
+    document: html,
+    mimetype: 'text/html',
+    fileName: 'chess.html'
+  }, quoted ? { quoted } : {});
+  return { fileName: 'chess.html', size: html.length, mimetype: 'text/html' };
 }
 
 async function sendChessBoard(sock, groupJid, ownerJid, quoted) {
