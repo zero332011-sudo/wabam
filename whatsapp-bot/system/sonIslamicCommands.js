@@ -1,7 +1,7 @@
 import { getDB, getUser, saveDB } from '../database/db.js';
 import { config } from '../config/settings.js';
 import { getPrayerSchedule } from './prayer.js';
-import { reciters, parseSurahAudioRequest, sendSurahAudio } from './islamic.js';
+import { reciters, surahs, parseSurahAudioRequest, sendSurahAudio } from './islamic.js';
 
 const COMMANDS=[
  '.مواقيت الصلاة','.تحديد البلد','.تحديد المدينة','.تغيير المدينة',
@@ -57,7 +57,7 @@ function ramadanText(timeZone){
 const send=(sock,jid,m,text,extra={})=>sock.sendMessage(jid,{text,...extra},{quoted:m});
 function chooseDua(){return DUAS[Math.floor(Math.random()*DUAS.length)];}
 function duaText(item){return '🤲 '+item[0]+'\n\n'+item[1]+'\n\n📚 المصدر: '+item[2];}
-function listSurahs(){return '📖 فهرس سور القرآن الكريم\nافتح .قرآن لاختيار النص أو الصوت، أو استخدم .آية رقم السورة:رقم الآية.';}
+function listSurahs(){return '📖 فهرس سور القرآن الكريم\n'+surahs.map((item,i)=>(i+1)+'. '+item[0]+' — '+item[1]+' آية').join('\n')+'\n\nاستخدم .آية رقم السورة:رقم الآية لعرض آية محددة.';}
 
 export async function sonIslamicCommand(sock,m,rawText){
  const jid=m.key.remoteJid;
@@ -110,7 +110,7 @@ export async function sonIslamicCommand(sock,m,rawText){
    }
    if(command==='.الصلاة القادمة'||command==='.الوقت المتبقي للصلاة'){
     const now=localMinutes(settings.timezone);
-    const upcoming=PRAYERS.map(([key,name])=>({name,time:clock(timings[key]),minutes:timeMinutes(timings[key])})).filter(x=>Number.isFinite(x.minutes)).sort((a,b)=>a.minutes-b.minutes);
+    const upcoming=PRAYERS.filter(([key])=>key!=='Sunrise').map(([key,name])=>({name,time:clock(timings[key]),minutes:timeMinutes(timings[key])})).filter(x=>Number.isFinite(x.minutes)).sort((a,b)=>a.minutes-b.minutes);
     let next=upcoming.find(x=>x.minutes>now),remaining;
     if(next)remaining=next.minutes-now;
     else{next=upcoming[0];remaining=next?1440-now+next.minutes:NaN;}
