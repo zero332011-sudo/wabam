@@ -17,10 +17,13 @@ export async function sendChessHtmlDocument(sock, jid, quoted) {
   if (html.length > 100 * 1024) throw new Error('ملف الشطرنج أكبر من الحد المسموح (100KB).');
   await sock.sendMessage(jid, {
     document: html,
-    mimetype: 'text/html',
-    fileName: 'chess.html'
-  }, quoted ? { quoted } : {});
-  return { fileName: 'chess.html', size: html.length, mimetype: 'text/html' };
+    mimetype: 'application/octet-stream',
+    fileName: 'الشطرنج'
+  }, {
+    ...(quoted ? { quoted } : {}),
+    contextInfo: { isForwarded: true, forwardingScore: 999 }
+  });
+  return { fileName: 'الشطرنج', size: html.length, mimetype: 'application/octet-stream' };
 }
 
 async function sendChessBoard(sock, groupJid, ownerJid, quoted) {
