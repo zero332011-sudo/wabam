@@ -72,6 +72,40 @@ export async function competitionCommand(sock, m, text) {
   const scores = db.competitionScores?.[jid] || {};
   const ranked = Object.entries(scores).sort((a,b)=>Number(b[1])-Number(a[1]));
   const participantList = db.competitionParticipants[jid] ||= [];
+  db.friendChallenges ||= [];
+  if(trimmed==='.تحديات'||trimmed==='.تحدي'){
+    await sock.sendMessage(jid,{text:'🎯 تحديات SON BOT\n• .تحدي صديق مع منشن لاعب لإرسال تحدٍ.\n• .تحدياتي لعرض طلباتك.\n• .قبول تحدي رقم أو .رفض تحدي رقم.\n• .نتيجة تحدي رقم لعرض الحالة.\n• .إنهاء تحدي رقم لإلغاء التحدي.'},{quoted:m});return true;
+  }
+  if(trimmed.startsWith('.تحدي صديق')){
+    const context=m.message?.extendedTextMessage?.contextInfo||{};
+    const target=(context.mentionedJid||context.mentionedJids||[]).find(id=>id!==sender);
+    if(!target){await sock.sendMessage(jid,{text:'اعمل منشن للاعب بعد الأمر: .تحدي صديق @اللاعب'},{quoted:m});return true;}
+    const id='C'+Date.now().toString(36).toUpperCase();
+    const question=categories[Math.floor(Math.random()*categories.length)].questions[Math.floor(Math.random()*3)];
+    db.friendChallenges.push({id,from:sender,to:target,group:jid,status:'pending',question:question[0],answer:question[1],createdAt:Date.now()});
+    saveDB(db);await sock.sendMessage(jid,{text:'🤝 تم إرسال تحدٍ إلى @'+target.split('@')[0]+'\nرقم التحدي: '+id+'\nعلى اللاعب استخدام .قبول تحدي '+id+' أو .رفض تحدي '+id,mentions:[target]},{quoted:m});return true;
+  }
+  if(trimmed==='.تحدياتي'){
+    const rows=db.friendChallenges.filter(x=>x.group===jid&&(x.from===sender||x.to===sender)&&x.status==='pending').slice(-10);
+    await sock.sendMessage(jid,{text:'📋 تحدياتي\n'+(rows.length?rows.map(x=>x.id+' — '+(x.from===sender?'أرسلته إلى':'مرسل من')+' @'+(x.from===sender?x.to:x.from).split('@')[0]).join('\n'):'لا توجد تحديات معلقة.'),mentions:rows.flatMap(x=>[x.from,x.to])},{quoted:m});return true;
+  }
+  if(trimmed.startsWith('.قبول تحدي ')||trimmed.startsWith('.رفض تحدي ')||trimmed.startsWith('.إنهاء تحدي ')||trimmed.startsWith('.نتيجة تحدي ')){
+    const prefix=trimmed.startsWith('.قبول تحدي ')?'.قبول تحدي ':trimmed.startsWith('.رفض تحدي ')?'.رفض تحدي ':trimmed.startsWith('.إنهاء تحدي ')?'.إنهاء تحدي ':'.نتيجة تحدي ';
+    const id=trimmed.slice(prefix.length).trim(),challenge=db.friendChallenges.find(x=>x.id===id&&x.group===jid);
+    if(!challenge){await sock.sendMessage(jid,{text:'لم أجد تحديًا بهذا الرقم.'},{quoted:m});return true;}
+    if(prefix==='.نتيجة تحدي '){await sock.sendMessage(jid,{text:'🎯 حالة التحدي '+id+': '+(challenge.status==='pending'?'بانتظار الرد':challenge.status==='accepted'?'مقبول — التحدي جارٍ':challenge.status==='declined'?'مرفوض':'منتهٍ')+'\nالسؤال: '+challenge.question},{quoted:m});return true;}
+    if(prefix==='.قبول تحدي '){
+      if(challenge.to!==sender||challenge.status!=='pending'){await sock.sendMessage(jid,{text:'هذا التحدي ليس موجهًا لك أو لم يعد معلقًا.'},{quoted:m});return true;}
+      challenge.status='accepted';challenge.acceptedAt=Date.now();saveDB(db);
+      await sock.sendMessage(jid,{text:'✅ قبلت التحدي '+id+'. السؤال: '+challenge.question+'\nأجب في المجموعة باستخدام .اجابة إجابتك.'},{quoted:m});return true;
+    }
+    if(prefix==='.رفض تحدي '){
+      if(challenge.to!==sender||challenge.status!=='pending'){await sock.sendMessage(jid,{text:'لا يمكنك رفض هذا التحدي.'},{quoted:m});return true;}
+      challenge.status='declined';challenge.closedAt=Date.now();saveDB(db);await sock.sendMessage(jid,{text:'تم رفض التحدي '+id+'.'},{quoted:m});return true;
+    }
+    if(challenge.from!==sender&&challenge.to!==sender){await sock.sendMessage(jid,{text:'فقط طرفا التحدي يمكنهما إنهاؤه.'},{quoted:m});return true;}
+    challenge.status='cancelled';challenge.closedAt=Date.now();saveDB(db);await sock.sendMessage(jid,{text:'تم إنهاء التحدي '+id+'.'},{quoted:m});return true;
+  }
   if(trimmed==='.المسابقات'||trimmed==='.قوانين المسابقة'){
     const lines=trimmed==='.المسابقات'?['🏆 مسابقات SON BOT',...categories.map((x,i)=>(i+1)+'. '+x.name),'اكتب .مسابقة رقم لبدء جولة.']:['📜 قوانين المسابقة','• الإجابة الصحيحة تمنح 10 نقاط و10 ج.','• لكل سؤال 45 ثانية.','• لا يجوز إرسال إجابات آلية أو إزعاج المشاركين.','• للمشرف إنهاء الجولة باستخدام .انهاء مسابقة.'];
     await sock.sendMessage(jid,{text:lines.join('\n')},{quoted:m});return true;
