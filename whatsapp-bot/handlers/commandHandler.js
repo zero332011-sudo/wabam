@@ -20,6 +20,7 @@ import { readGroupDirectory, formatGroupDirectory } from '../system/groupDirecto
 import { startPublicBotExtraction, isPublicBotExtractionActive } from '../system/publicBotExtraction.js';
 import { sourceCodeCommand } from '../system/sourceCode.js';
 import { jobsCommand } from '../system/jobs.js';
+import { projectsCommand } from '../system/projects.js';
 
 const pendingBroadcastSelections = new Map();
 const digitsOnly = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
@@ -73,12 +74,13 @@ export async function commandHandler(sock, m, text) {
   if (await activityReportCommand(sock, m, text)) return true;
   if (await worldTimeCommand(sock, m, text)) return true;
   if (await storeCommand(sock, m, text)) return true;
+  if (await jobsCommand(sock, m, text)) return true;
+  if (await projectsCommand(sock, m, text)) return true;
   if (String(text || '').trim().startsWith('chess:')) {
     if (await gamesCommand(sock, m, text)) return true;
   }
   if (!text.startsWith('.') && !['developer:add:confirm','developer:add:cancel'].includes(String(text || '').trim())) {
-    if (await jobsCommand(sock, m, text)) return true;
-  if (await competitionCommand(sock, m, text)) return true;
+    if (await competitionCommand(sock, m, text)) return true;
     if (await aiMessage(sock, m, text)) return true;
     if (await groupFeaturesCommand(sock, m, text)) return true;
     return false;
