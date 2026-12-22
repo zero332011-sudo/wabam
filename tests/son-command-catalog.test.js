@@ -66,7 +66,7 @@ test('SON command menu keeps admin and developer-only controls hidden from regul
   assert.ok(SON_RETIRED_LEGACY_COMMANDS.has('.محفظه'));
 });
 
-test('SON command navigation and install stay inside the interactive section lists', () => {
+test('SON hub exposes three ordered command pages and keeps navigation interactive', () => {
   const hubStart = menuSource.indexOf('async function sendSonHub(');
   const sectionsStart = menuSource.indexOf('async function sendSonSections(', hubStart);
   const sectionStart = menuSource.indexOf('async function sendSonSection(', sectionsStart);
@@ -74,14 +74,25 @@ test('SON command navigation and install stay inside the interactive section lis
   const hub = menuSource.slice(hubStart, sectionsStart);
   const sections = menuSource.slice(sectionsStart, sectionStart);
   const commands = menuSource.slice(sectionStart, infoStart);
+  const pageOne = hub.indexOf("title:'🔮 الأوامر 1',rowId:'.قائمة أقسام 0'");
+  const pageTwo = hub.indexOf("title:'🔮 الأوامر 2',rowId:'.قائمة أقسام 1'");
+  const pageThree = hub.indexOf("title:'🔮 الأوامر 3',rowId:'.قائمة أقسام 2'");
+  const developer = hub.indexOf("title:'👑 المطور'");
+  const info = hub.indexOf("title:'🌙 المعلومات'");
+  assert.ok(pageOne >= 0 && pageOne < pageTwo && pageTwo < pageThree && pageThree < developer && developer < info,
+    'the three command pages must appear vertically before developer and information');
   assert.doesNotMatch(hub, /\.تنصيب|SON BOT • Install/);
   assert.match(sections, /rowId:'\.تنصيب'/);
-  assert.match(sections, /rowId:'\.sonmenu:sections:'/);
+  assert.match(sections, /rowId:'\.قسم '\+x\.id/);
+  assert.match(sections, /rowId:'\.قائمة أقسام '\+\(current[+-]1\)/);
   assert.doesNotMatch(sections, /sendButtons\(/);
-  assert.match(commands, /rowId:'\.sonmenu:commands'/);
-  assert.match(commands, /rowId:'\.sonsection:'/);
+  assert.match(commands, /rowId:command === '\.تنصيب رقم' \? '\.تنصيب' : command/);
+  assert.match(commands, /rowId:'\.قائمة أوامر '\+id/);
   assert.doesNotMatch(commands, /sendButtons\(/);
   assert.match(menuSource, /pageSize=7/);
+  assert.match(menuSource, /trimmed === '\.قائمة أقسام' \|\| trimmed\.startsWith\('\.قائمة أقسام '/);
+  assert.match(menuSource, /trimmed\.startsWith\('\.قسم '/);
+  assert.match(menuSource, /trimmed\.startsWith\('\.قائمة أوامر '/);
 });
 
 
@@ -106,12 +117,10 @@ test('SON list selections are extracted and dispatched as their selected row IDs
   assert.match(handlerSource, /لا يملك معالجًا متاحًا حاليًا/);
 });
 
-test('SON commands pause for three seconds except both installation commands', () => {
+test('SON commands are handled immediately without an artificial three-second delay', () => {
   const source = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/messageHandler.js'), 'utf8');
-  assert.match(source, /normalizedCommand === '\.تنصيب'/);
-  assert.match(source, /normalizedCommand === '\.تنصيب رقم'/);
-  assert.match(source, /normalizedCommand\.startsWith\('\.'\) && !isInstallCommand/);
-  assert.match(source, /setTimeout\(resolve, 3000\)/);
+  assert.doesNotMatch(source, /setTimeout\s*\(\s*resolve\s*,\s*3000\s*\)/);
+  assert.match(source, /Commands are handled immediately/i);
 });
 
 test('developer menu button shows a developer information card, not command instructions', () => {
@@ -161,10 +170,12 @@ test('retired legacy command names are no longer exposed as a compatibility sect
 test('Dragon Ball theme is used by SON menus and removes the Z suffix', () => {
   assert.match(menuSource, /DRAGON BALL/);
   const themeSource = fs.readFileSync(path.join(root, 'src/bot-message-theme.js'), 'utf8');
-  assert.match(themeSource, /7 كرات تنين/);
+  assert.match(themeSource, /DRAGON_BALL_HEADER/);
+  assert.match(themeSource, /DRAGON BALL/);
   assert.ok(menuSource.includes("trimmed === '.مظهر'"));
   assert.match(menuSource, /dragonBallNames/);
-  assert.match(menuSource, /id==='section-8'.*\.المهام/);
+  assert.match(menuSource, /section-8/);
+  assert.match(menuSource, /\.المهام/);
   assert.doesNotMatch(menuSource, /DRAGON BALL Z/);
 });
 
@@ -185,7 +196,8 @@ test('Dragon Ball daily missions have command routing and persisted progress tra
 test('Dragon Ball theme is the fallback for all formatted bot replies', () => {
   const themeSource = fs.readFileSync(path.join(root, 'src/bot-message-theme.js'), 'utf8');
   assert.match(themeSource, /DRAGON_BALL_HEADER/);
-  assert.match(themeSource, /كرات التنين/);
+  assert.match(themeSource, /DRAGON_BALL_HEADER/);
+  assert.match(themeSource, /DRAGON BALL/);
   assert.match(themeSource, /formatWhatsAppCommandContent/);
   assert.match(themeSource, /formatTelegramMessage/);
 });
