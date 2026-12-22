@@ -276,7 +276,8 @@ export async function storeCommand(sock, message, text) {
   if (command.startsWith('.شراء')) {
     const token = command.slice('.شراء'.length).trim();
     const index = Number(token) - 1;
-    if(token==='سيارة'||token==='عقار'){const filter=token==='سيارة'?'vehicles':'real-estate';const choices=items.filter(entry=>itemCategory(entry.name)===filter);await sock.sendMessage(jid,{text:'🛒 اختر '+token+'\\n'+choices.map((entry,i)=>(i+1)+'. '+entry.name+' — '+currency(entry.price)).join('\\n')+'\\nللشراء: .شراء اسم المنتج'},{quoted:message});return true;}\n    const item = items.find(entry => entry.id === token || entry.name === token) || items[index];
+    if(token==='سيارة'||token==='عقار'){const filter=token==='سيارة'?'vehicles':'real-estate';const choices=items.filter(entry=>itemCategory(entry.name)===filter);await sock.sendMessage(jid,{text:'🛒 اختر '+token+'\\n'+choices.map((entry,i)=>(i+1)+'. '+entry.name+' — '+currency(entry.price)).join('\\n')+'\\nللشراء: .شراء اسم المنتج'},{quoted:message});return true;}
+    const item = items.find(entry => entry.id === token || entry.name === token) || items[index];
     if (!item) {
       await sock.sendMessage(jid, { text: '⚠️ اختر رقمًا صحيحًا من قائمة .متجر.' }, { quoted: message });
       return true;
