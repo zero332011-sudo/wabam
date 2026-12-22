@@ -147,7 +147,7 @@ async function sendSonSection(sock,jid,id,access,quoted) {
  if(!section||(section.adminOnly&&!access.canAdmin)||(section.developerOnly&&!access.isDeveloper)){await sock.sendMessage(jid,{text:'⛔ هذا القسم غير متاح لحسابك أو أن القسم غير موجود.'},{quoted});return;}
  const visibleCommands=section.commands.filter(command=>!(section.developerCommands||[]).includes(command)||access.isDeveloper);
  const lines=['🌀 『 SON BOT 』',section.title,'━━━━━━━━━━━━━━━━━━',...visibleCommands.map((x,i)=>(i+1)+'. '+x),'','اكتب الأمر كما هو لتنفيذه.','━━━━━━━━━━━━━━━━━━'];
- await sendButtons(sock,jid,{text:lines.join('\n'),footer:'SON BOT • '+section.commands.length+' أمرًا',buttons:[{id:'.sonmenu:commands',displayText:'↩️ رجوع للأقسام'}],quoted,ai:false});
+ await sendButtons(sock,jid,{text:lines.join('\n'),footer:'SON BOT • '+visibleCommands.length+' أمرًا',buttons:[{id:'.sonmenu:commands',displayText:'↩️ رجوع للأقسام'}],quoted,ai:false});
 }
 async function sendSonInfo(sock,jid,quoted) {
  let telegramUrl=String(process.env.TELEGRAM_BOT_URL||'').trim();
