@@ -6,6 +6,7 @@ import { getDB, saveDB } from '../database/db.js';
 import { canUseDeveloperTools } from '../utils/groupAdmin.js';
 import { isDeveloper } from '../utils/permissions.js';
 import { addSharedAnime, addSharedAnimeEpisode, addSharedAnimeSection, normalizeSharedAnimeLibrary, projectSharedAnimeLibrary } from '../system/sharedAnimeLibrary.js';
+import { aiCommand } from '../system/ai.js';
 
 const sharedDataRoot = process.env.WABAM_DATA_DIR || process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
 const libraryFile = path.resolve(process.env.ANIME_LIBRARY_FILE || path.join(sharedDataRoot, 'shared', 'anime-library.json'));
@@ -55,6 +56,20 @@ const getTargetLibrary = () => {
   const projected = projectSharedAnimeLibrary(shared);
   return Object.keys(projected).length ? projected : getDB().anime;
 };
+function findAnime(query, library = getTargetLibrary()) {
+  const wanted = String(query || '').trim().toLocaleLowerCase('ar');
+  const entries = Object.entries(library || {});
+  return entries.find(([name]) => name.toLocaleLowerCase('ar') === wanted) ||
+    entries.find(([name]) => name.toLocaleLowerCase('ar').includes(wanted));
+}
+function episodeCount(anime) {
+  return Object.values(anime?.sections || {}).reduce((sum, section) => sum + getEpisodes(section).length, 0);
+}
+function getEpisodeRecord(anime, section, episodeNo) {
+  const record = anime?.sections?.[section];
+  if (!record) return null;
+  return getEpisodes(record).find(item => String(typeof item === 'string' ? path.parse(item).name : item.number) === String(episodeNo));
+}
 function getEpisodes(section) {
   if (Array.isArray(section)) return section;
   return Array.isArray(section?.episodes) ? section.episodes : [];
@@ -123,6 +138,141 @@ async function sendEpisode(sock, jid, anime, section, episode) {
 export async function animeCommand(sock, m, text) {
   const jid = m.key.remoteJid, sender = animeSenderId(m);
   const parts = text.trim().split(/\s+/), cmd = parts[0], db = getDB();
+  const trimmed = text.trim();
+  const extended = [
+    '.بحث انمي','.معلومات انمي','.قائمة الانمي','.أقسام الانمي','.مواسم','.أفلام الانمي',
+    '.اختيار حلقة','.جودات الحلقة','.رابط الحلقة','.بحث شخصية','.معلومات شخصية',
+    '.أفضل انمي','.أنميات جديدة','.أنمي عشوائي','.تقييم انمي','.تقييماتي',
+    '.مفضلة الانمي','.إضافة للمفضلة','.حذف من المفضلة','.تقدم المشاهدة',
+    '.استكمال المشاهدة','.معلومات الحلقة','.طلب انمي'
+  ].find(command => trimmed === command || trimmed.startsWith(command + ' '));
+  if (extended) {
+    const query = trimmed.slice(extended.length).trim();
+    const library = getTargetLibrary();
+    const names = Object.keys(library || {});
+    const user = db.users?.[sender] || {};
+    const reply = body => sock.sendMessage(jid, { text: body }, { quoted: m });
+    if (extended === '.بحث شخصية' || extended === '.معلومات شخصية') {
+      if (!query) { await reply('🔎 اكتب اسم الشخصية والأنمي.'); return true; }
+      return aiCommand(sock, m, '.بحث ويب معلومات موثوقة عن شخصية الأنمي ' + query);
+    }
+    if (extended === '.بحث انمي') {
+      const matches = names.filter(name => name.toLocaleLowerCase('ar').includes(query.toLocaleLowerCase('ar'))).slice(0,20);
+      await reply(matches.length ? '🔎 نتائج البحث في مكتبة SON BOT:\n' + matches.map((name,i)=>(i+1)+'. '+name).join('\n') : 'لم أجد أنمي بهذا الاسم داخل المكتبة الحالية.');
+      return true;
+    }
+    if (extended === '.قائمة الانمي') return animeCommand(sock, m, '.انمي');
+    if (extended === '.معلومات انمي' || extended === '.أقسام الانمي' || extended === '.مواسم' || extended === '.أفلام الانمي') {
+      const found = findAnime(query, library);
+      if (!found) { await reply('⚠️ اكتب اسم أنمي موجود في المكتبة. استخدم .قائمة الانمي أو .بحث انمي.'); return true; }
+      const [name, record] = found;
+      const sections = Object.entries(record.sections || {});
+      if (extended === '.أفلام الانمي') {
+        const films = sections.filter(([section]) => /فيلم|أفلام|movie|film/i.test(section));
+        await reply(films.length ? '🎞️ أفلام '+name+'\n'+films.map(([section,item])=>'• '+section+' — '+getEpisodes(item).length+' عنصر').join('\n') : 'لا توجد أقسام أفلام مسجلة لهذا الأنمي في المكتبة.');
+        return true;
+      }
+      if (extended === '.أقسام الانمي' || extended === '.مواسم') {
+        await reply('📁 أقسام '+name+'\n'+(sections.length?sections.map(([section,item],i)=>(i+1)+'. '+section+' — '+getEpisodes(item).length+' حلقة').join('\n'):'لا توجد أقسام مسجلة.'));
+        return true;
+      }
+      await reply('🎌 معلومات الأنمي: '+name+'\n📁 الأقسام: '+sections.length+'\n🎬 الحلقات المسجلة: '+episodeCount(record)+'\n🖼️ صورة الغلاف: '+(record.imageUrl?'متاحة':'غير متاحة')+'\nاستخدم .أقسام الانمي '+name+' لعرض الأقسام.');
+      return true;
+    }
+    if (extended === '.أفضل انمي') {
+      const top = names.map(name=>({name,count:episodeCount(library[name])})).sort((a,b)=>b.count-a.count).slice(0,10);
+      await reply('🏆 أكثر الأنميات اكتمالًا في مكتبة SON BOT:\n'+(top.length?top.map((item,i)=>(i+1)+'. '+item.name+' — '+item.count+' حلقة').join('\n'):'المكتبة فارغة.'));
+      return true;
+    }
+    if (extended === '.أنميات جديدة') {
+      const recent = names.map(name=>({name,createdAt:Number(library[name]?.createdAt||0)})).sort((a,b)=>b.createdAt-a.createdAt).slice(0,10);
+      await reply('🆕 آخر الأنميات المضافة للمكتبة:\n'+(recent.length?recent.map((item,i)=>(i+1)+'. '+item.name+(item.createdAt?' — '+new Date(item.createdAt).toLocaleDateString('ar-EG'):'')).join('\n'):'لا توجد أنميات مضافة.'));
+      return true;
+    }
+    if (extended === '.أنمي عشوائي') {
+      if (!names.length) { await reply('المكتبة فارغة حاليًا.'); return true; }
+      const name=names[Math.floor(Math.random()*names.length)];
+      const sections=Object.keys(library[name]?.sections||{});
+      await reply('🎲 اقتراح أنمي عشوائي: '+name+'\nالأقسام: '+(sections.join('، ')||'لا توجد أقسام مسجلة.'));
+      return true;
+    }
+    if (extended === '.تقييم انمي') {
+      const [rawName,rawRating]=query.split('|').map(value=>value.trim());
+      const found=findAnime(rawName,library);
+      const rating=Number(rawRating);
+      if(!found||!Number.isInteger(rating)||rating<1||rating>10){await reply('⭐ الصيغة: .تقييم انمي اسم الأنمي|التقييم من 1 إلى 10');return true;}
+      db.users[sender] ||= {jid:sender,nickname:'عضو جديد'};
+      db.users[sender].animeRatings ||= {};
+      db.users[sender].animeRatings[found[0]]={rating,at:Date.now()};
+      saveDB(db);
+      await reply('✅ تم حفظ تقييمك لـ '+found[0]+': '+rating+'/10.');
+      return true;
+    }
+    if (extended === '.تقييماتي') {
+      const ratings=Object.entries(user.animeRatings||{});
+      await reply('⭐ تقييماتك:\n'+(ratings.length?ratings.map(([name,value])=>'• '+name+' — '+value.rating+'/10').join('\n'):'لم تسجل أي تقييمات بعد.'));
+      return true;
+    }
+    if (extended === '.مفضلة الانمي') {
+      const favorites=Array.isArray(user.animeFavorites)?user.animeFavorites:[];
+      await reply('💖 قائمة الأنمي المفضلة:\n'+(favorites.length?favorites.map((name,i)=>(i+1)+'. '+name).join('\n'):'لا توجد أنميات في المفضلة.'));
+      return true;
+    }
+    if (extended === '.إضافة للمفضلة' || extended === '.حذف من المفضلة') {
+      const found=findAnime(query,library);
+      if(!found){await reply('⚠️ اكتب اسم أنمي موجود في المكتبة.');return true;}
+      db.users[sender] ||= {jid:sender,nickname:'عضو جديد'};
+      db.users[sender].animeFavorites=Array.isArray(db.users[sender].animeFavorites)?db.users[sender].animeFavorites:[];
+      const favorites=db.users[sender].animeFavorites;
+      if(extended === '.إضافة للمفضلة'){
+        if(!favorites.includes(found[0]))favorites.push(found[0]);
+        await reply('💖 تمت إضافة '+found[0]+' إلى المفضلة.');
+      }else{
+        db.users[sender].animeFavorites=favorites.filter(name=>name!==found[0]);
+        await reply('🗑️ تم حذف '+found[0]+' من المفضلة.');
+      }
+      saveDB(db);return true;
+    }
+    if (extended === '.تقدم المشاهدة' || extended === '.استكمال المشاهدة') {
+      db.users[sender] ||= {jid:sender,nickname:'عضو جديد'};
+      db.users[sender].animeProgress ||= {};
+      if(extended === '.استكمال المشاهدة'||!query){
+        const entries=Object.entries(db.users[sender].animeProgress);
+        await reply('📺 تقدم المشاهدة:\n'+(entries.length?entries.map(([key,value])=>'• '+key+' — الحلقة '+value.episode).join('\n'):'لا يوجد تقدم مشاهدة محفوظ.'));
+        return true;
+      }
+      const [animeName,section,episode]=query.split('|').map(value=>value.trim());
+      const found=findAnime(animeName,library);
+      if(!found||!section||!episode||!getEpisodeRecord(found[1],section,episode)){await reply('📌 الصيغة: .تقدم المشاهدة اسم الأنمي|اسم القسم|رقم الحلقة');return true;}
+      db.users[sender].animeProgress[found[0]+'|'+section]={episode,at:Date.now()};
+      saveDB(db);await reply('✅ تم حفظ تقدم المشاهدة: '+found[0]+' — '+section+' — الحلقة '+episode+'.');return true;
+    }
+    if (extended === '.طلب انمي') {
+      if(!query){await reply('✏️ اكتب اسم الأنمي الذي تريد إضافته.');return true;}
+      db.animeRequests ||= [];
+      db.animeRequests.push({name:query.slice(0,100),requester:sender,group:jid,at:Date.now(),status:'pending'});
+      if(db.animeRequests.length>1000)db.animeRequests=db.animeRequests.slice(-1000);
+      saveDB(db);await reply('📩 تم تسجيل طلب إضافة الأنمي: '+query.slice(0,100)+'.');return true;
+    }
+    if (extended === '.اختيار حلقة') return animeCommand(sock,m,'.حلقه '+query);
+    if (extended === '.جودات الحلقة' || extended === '.رابط الحلقة' || extended === '.معلومات الحلقة') {
+      const [animeName,section,episodeNo]=query.split('|').map(value=>value.trim());
+      const found=findAnime(animeName,library);
+      const episode=found&&getEpisodeRecord(found[1],section,episodeNo);
+      if(!episode){await reply('❌ الصيغة: '+extended+' اسم الأنمي|اسم القسم|رقم الحلقة');return true;}
+      const item=typeof episode==='string'?{number:episodeNo,file:episode}:episode;
+      if(extended==='.معلومات الحلقة'){
+        await reply('🎬 الحلقة '+episodeNo+'\nالأنمي: '+found[0]+'\nالقسم: '+section+'\nالعنوان: '+(item.title||'غير محدد')+'\nاللغات: '+Object.keys(item.languages||{}).join('، ')+'\nالجودات: '+[...new Set(Object.values(item.languages||{}).flatMap(v=>Object.keys(v.qualities||{})))].join('، '));
+      }else if(extended==='.جودات الحلقة'){
+        const qualities=[...new Set(Object.values(item.languages||{}).flatMap(v=>Object.keys(v.qualities||{})))];
+        await reply('🎞️ الجودات المتاحة للحلقة '+episodeNo+':\n'+(qualities.join('، ')||'لم يتم تسجيل جودات منفصلة.'));
+      }else{
+        const sent=await sendEpisode(sock,jid,found[0],section,item);
+        if(!sent)await reply('❌ لا يوجد رابط مباشر مسجل لهذه الحلقة.');
+      }
+      return true;
+    }
+  }
   if (cmd === '.انمي' && parts[1] === 'ن') {
     if (jid.endsWith('@g.us')) { await sock.sendMessage(jid, { text: '🔐 أرسل .انمي ن في الخاص حتى لا تظهر كلمة السر داخل المجموعة.' }, { quoted: m }); return true; }
     if (isDeveloper(sender)) {
