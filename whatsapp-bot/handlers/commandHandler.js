@@ -74,9 +74,21 @@ export async function commandHandler(sock, m, text) {
   if (sonText.startsWith('.soncommand:') && !jid.endsWith('@g.us')) {
     let selectedCommand='';
     try { selectedCommand=decodeURIComponent(sonText.slice('.soncommand:'.length)); } catch { selectedCommand=''; }
-    if (selectedCommand.startsWith('.')) return commandHandler(sock,m,selectedCommand);
-    await sock.sendMessage(jid,{text:'❌ الأمر المحدد غير صالح.'},{quoted:m});
-    return true;
+    if (!selectedCommand.startsWith('.')) {
+      await sock.sendMessage(jid,{text:'❌ الأمر المحدد غير صالح.'},{quoted:m});
+      return true;
+    }
+    const origin=sonMenuOrigins.get(sonMenuKey(sock,sender));
+    if(origin?.key?.remoteJid?.endsWith('@g.us')) {
+      const groupJid=origin.key.remoteJid;
+      const privateReplySock=new Proxy(sock,{get(target,property){
+        if(property==='sendMessage') return (targetJid,content,options)=>target.sendMessage(targetJid===groupJid?jid:targetJid,content,options);
+        const value=Reflect.get(target,property,target);
+        return typeof value==='function'?value.bind(target):value;
+      }});
+      return commandHandler(privateReplySock,origin,selectedCommand);
+    }
+    return commandHandler(sock,m,selectedCommand);
   }
   const isSonMenuCallback = sonText === '.sonmenu:commands' || sonText === '.sonmenu:developer' ||
     sonText === '.sonmenu:info' || sonText.startsWith('.sonsection:');
