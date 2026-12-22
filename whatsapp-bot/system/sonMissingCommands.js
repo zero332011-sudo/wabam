@@ -218,6 +218,7 @@ export async function sonMissingCommand(sock,m,rawText) {
       return true;
     }
     if(command==='.صوره رساله') {
+      if(!requireOwner(sender)){await reply(sock,jid,m,'⛔ إعداد صور رسائل البوت للمطور الأصلي فقط.');return true;}
       const type=safeImageType(args);
       if(!args) {
         await reply(sock,jid,m,'🖼️ أنواع الصور المتاحة:\n'+Object.entries(IMAGE_TYPES).map(([key,label])=>key+' — '+label).join('\n')+'\n\nالاستخدام: .صوره رساله menu\nبعدها أرسل الصورة في رسالة منفصلة.');
@@ -307,25 +308,30 @@ export async function sonMissingCommand(sock,m,rawText) {
       return true;
     }
     if(command==='.تحديد الرقم الأساسي') {
+      if(!requireOwner(sender)){await reply(sock,jid,m,'⛔ تغيير الرقم الأساسي من صلاحية المالك الأصلي فقط.');return true;}
       const number=numberArg();await adminRequest('instances.primary',{number});
       await reply(sock,jid,m,'⭐ تم تعيين الرقم +'+number+' أساسيًا. سيُعاد تشغيل الأرقام لتطبيق الأدوار الجديدة.');return true;
     }
     if(command==='.تحديد لقب الرقم') {
+      if(!requireOwner(sender)){await reply(sock,jid,m,'⛔ تغيير لقب رقم البوت من صلاحية المالك الأصلي فقط.');return true;}
       const [rawNumber,label]=parseParts(args);const number=normalizeNumber(rawNumber);
       if(!label) throw new Error('الصيغة: .تحديد لقب الرقم +201xxxxxxxxx | الاسم');
       await adminRequest('instances.label',{number,label});
       await reply(sock,jid,m,'✅ تم حفظ لقب الرقم +'+number+': '+label);return true;
     }
     if(command==='.إيقاف الرقم'||command==='.تشغيل الرقم') {
+      if(!requireOwner(sender)){await reply(sock,jid,m,'⛔ تشغيل وإيقاف أرقام البوت من صلاحية المالك الأصلي فقط.');return true;}
       const number=numberArg();const action=command==='.إيقاف الرقم'?'instances.stop':'instances.start';
       const result=await adminRequest(action,{number});
       await reply(sock,jid,m,(command==='.إيقاف الرقم'?'⏹️ تم إيقاف الرقم ':'▶️ تم تشغيل الرقم ')+'+'+number+'.\nحالة البيانات: '+(result.enabled?'مفعّل':'موقوف'));return true;
     }
     if(command==='.فصل الرقم') {
+      if(!requireOwner(sender)){await reply(sock,jid,m,'⛔ فصل أرقام البوت من صلاحية المالك الأصلي فقط.');return true;}
       const number=numberArg(),db=getDB();db.pendingDetachNumbers||={};db.pendingDetachNumbers[sender]=number;saveDB(db);
       await reply(sock,jid,m,'⚠️ تأكيد فصل الرقم +'+number+'؟\nلن تُحذف قاعدة بياناته أو ملفات جلسته؛ سيُفصل من قائمة الأرقام النشطة فقط.\nللتأكيد اكتب .تأكيد التنصيب، وللتراجع اكتب .إلغاء التنصيب.');return true;
     }
     if(command==='.تأكيد التنصيب') {
+      if(!requireOwner(sender)){await reply(sock,jid,m,'⛔ تأكيد فصل الرقم من صلاحية المالك الأصلي فقط.');return true;}
       const db=getDB(),number=db.pendingDetachNumbers?.[sender];
       if(!number){await reply(sock,jid,m,'ℹ️ لا يوجد طلب فصل معلق.');return true;}
       const result=await adminRequest('instances.detach',{number});
@@ -340,6 +346,7 @@ export async function sonMissingCommand(sock,m,rawText) {
       await reply(sock,jid,m,changed?'✅ تم إلغاء العملية المعلقة.':'ℹ️ لا توجد عملية تنصيب أو إعداد صورة معلقة.');return true;
     }
     if(command==='.إعادة ربط الرقم') {
+      if(!requireOwner(sender)){await reply(sock,jid,m,'⛔ إعادة ربط رقم واتساب من صلاحية المالك الأصلي فقط.');return true;}
       const number=numberArg();await adminRequest('instances.resend',{number});
       await reply(sock,jid,m,'🔄 تم طلب إعادة تشغيل جلسة الربط للرقم +'+number+'. راعِ مهلة حماية واتساب، وسيظهر رمز الربط في الخاص فقط إذا سمح واتساب بطلبه.');return true;
     }
