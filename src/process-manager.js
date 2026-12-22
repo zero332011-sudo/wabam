@@ -284,6 +284,32 @@ async function spawnOneInternal(number, config) {
       };
       try {
         const args = message.args || {};
+        if (message.action === 'instances.restart') {
+          sendAdminResult(true, { accepted: true });
+          const target = digits(args.number);
+          setTimeout(() => restartWhatsAppNumber(target, config).catch(error => logLine(target, 'تعذر إعادة التشغيل من أمر المطور: ' + (error?.message || error))), 1000).unref?.();
+          return;
+        }
+        if (message.action === 'instances.primary') {
+          sendAdminResult(true, { accepted: true });
+          setTimeout(() => setPrimaryWhatsApp(args.number, config).catch(error => logLine(number, 'تعذر تغيير الرقم الأساسي: ' + (error?.message || error))), 1000).unref?.();
+          return;
+        }
+        if (message.action === 'instances.restart-all') {
+          sendAdminResult(true, { accepted: true });
+          setTimeout(() => restartWhatsApp(config).catch(error => logLine(number, 'تعذر إعادة تشغيل الأرقام: ' + (error?.message || error))), 1000).unref?.();
+          return;
+        }
+        if (message.action === 'instances.stop' && digits(args.number) === number) {
+          sendAdminResult(true, { accepted: true });
+          setTimeout(() => stopWhatsAppNumber(args.number, config).catch(error => logLine(number, 'تعذر إيقاف الرقم: ' + (error?.message || error))), 1000).unref?.();
+          return;
+        }
+        if (message.action === 'instances.detach' && digits(args.number) === number) {
+          sendAdminResult(true, { accepted: true });
+          setTimeout(() => detachWhatsApp(args.number, config).catch(error => logLine(number, 'تعذر فصل الرقم: ' + (error?.message || error))), 1000).unref?.();
+          return;
+        }
         let result;
         switch (message.action) {
           case 'instances.list': result = listWhatsAppInstances(config); break;
@@ -418,7 +444,7 @@ export function setWhatsAppInstanceGroup(number, groupId, kind, config = activeC
   const value = digits(number);
   if (!['primary', 'welcome'].includes(kind)) throw new Error('نوع المجموعة يجب أن يكون primary أو welcome.');
   const details = getWhatsAppInstanceDetails(value, config);
-  const group = details.groups.find(item => item.id === groupId);
+  const group = details.groups.find(item => item.id === groupId || String(item.name || '').trim() === String(groupId || '').trim());
   if (!group) throw new Error('المجموعة غير موجودة في قائمة مجموعات هذا الرقم. حدّث بيانات الرقم أولًا.');
   updateInstanceDatabase(value, database => {
     database.communityGroups ||= {};
