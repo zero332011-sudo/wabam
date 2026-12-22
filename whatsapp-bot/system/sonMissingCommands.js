@@ -140,7 +140,7 @@ export async function sendSonConfiguredImage(sock,jid,quoted,type,caption) {
 export function withSonMessageLinks(text,type) {
   const links=getSonMessageLinks(type);
   if(!links.length)return text;
-  return String(text)+'\\n\\n🔗 روابط SON\\n'+links.map(item=>'• '+item.label+': '+item.url).join('\\n');
+  return String(text)+'\n\n🔗 روابط SON\n'+links.map(item=>'• '+item.label+': '+item.url).join('\n');
 }
 async function cleanOldSonTempFiles() {
   const directory=os.tmpdir();
@@ -206,7 +206,8 @@ export async function sonMissingCommand(sock,m,rawText) {
     }
     if(command==='.سجل الأخطاء') {
       const lines=await adminRequest('instances.logs',{number:args||currentNumber});
-      await reply(sock,jid,m,'📜 『 سجل تشغيل SON BOT 』\n'+(Array.isArray(lines)&&lines.length?lines.slice(-20).join('\n'):'لا توجد سجلات محفوظة لهذا الرقم.'));
+      const errors=(Array.isArray(lines)?lines:[]).filter(line=>/error|failed|فشل|تعذر|خطأ|warning|تحذير/i.test(line));
+      await reply(sock,jid,m,'📜 『 سجل الأخطاء — SON BOT 』\n'+(errors.length?errors.slice(-20).join('\n'):'لا توجد أخطاء واضحة في آخر السجلات المحفوظة.'));
       return true;
     }
     if(command==='.تنظيف ملفات مؤقتة') {
@@ -255,7 +256,7 @@ export async function sonMissingCommand(sock,m,rawText) {
       const [rawCommand,label,rawUrl]=parts;
       if(!rawCommand||!label||!rawUrl||!/^\\.[\p{L}\p{N}_-]{2,32}$/u.test(rawCommand)) throw new Error('الصيغة: .امر .اسم الأمر | اسم الرابط | https://example.com');
       const url=validHttps(rawUrl);
-      if(COMMANDS.includes(rawCommand)||rawCommand.startsWith('.son')) throw new Error('هذا الاسم محجوز لأمر داخلي.');
+      if(COMMANDS.includes(rawCommand)||['.ترقيه','.تغير الصلاحيات'].includes(rawCommand)||rawCommand.startsWith('.son')) throw new Error('هذا الاسم محجوز لأمر داخلي.');
       db.customCommandLinks=db.customCommandLinks.filter(x=>x.command!==rawCommand);
       db.customCommandLinks.push({command:rawCommand,label:label.slice(0,40),url,by:sender,createdAt:Date.now()});
       saveDB(db);await reply(sock,jid,m,'✅ تم ربط '+rawCommand+' بالرابط «'+label+'».\nيمكن استخدام الأمر الآن في الخاص أو المجموعة.');return true;
@@ -279,9 +280,11 @@ export async function sonMissingCommand(sock,m,rawText) {
     }
     const numberArg=()=>normalizeNumber(args.split('|')[0]);
     if(command==='.ارقام البوت'||command==='.تقرير الأرقام'||command==='.مزامنة الأرقام') {
+      const syncResult=command==='.مزامنة الأرقام'?await adminRequest('instances.refresh-all'):null;
       const items=await adminRequest('instances.list');
       const lines=items.map(formatInstance);
-      await reply(sock,jid,m,(command==='.ارقام البوت'?'📱 الأرقام المرتبطة بـ SON BOT':command==='.مزامنة الأرقام'?'🔄 حالة مزامنة الأرقام':'📊 تقرير أرقام SON BOT')+'\n\n'+(lines.join('\n')||'لا توجد أرقام مرتبطة.')+'\n\nالإجمالي: '+items.length);
+      const syncNote=syncResult?'\n\nنتيجة مزامنة المجموعات: '+syncResult.filter(x=>x.ok).length+' ناجحة، '+syncResult.filter(x=>!x.ok).length+' لم تكتمل.':'';
+      await reply(sock,jid,m,(command==='.ارقام البوت'?'📱 الأرقام المرتبطة بـ SON BOT':command==='.مزامنة الأرقام'?'🔄 نتيجة مزامنة الأرقام':'📊 تقرير أرقام SON BOT')+'\n\n'+(lines.join('\n')||'لا توجد أرقام مرتبطة.')+'\n\nالإجمالي: '+items.length+syncNote);
       return true;
     }
     if(command==='.تفاصيل رقم'||command==='.حالة الرقم'||command==='.مجموعات الرقم'||command==='.صلاحيات الرقم'||command==='.اختبار الرقم'||command==='.تحديث بيانات الرقم') {
@@ -294,7 +297,8 @@ export async function sonMissingCommand(sock,m,rawText) {
         const logs=await adminRequest('instances.logs',{number});
         await reply(sock,jid,m,'🧪 اختبار الرقم +'+number+'\nالعملية: '+(d.running?'تعمل':'متوقفة')+'\nالتفعيل الإداري: '+(d.enabled?'مفعل':'موقوف')+'\nالمجموعات المحفوظة: '+d.groups.length+'\nسجل التشغيل: '+(logs.length?'متاح':'لا توجد أسطر محفوظة')+'\nملاحظة: هذا فحص حالة العملية والبيانات، وليس اختبار إرسال رسالة حي.');
       } else if(command==='.تحديث بيانات الرقم') {
-        await reply(sock,jid,m,'🔄 تمت قراءة أحدث بيانات محفوظة للرقم +'+number+'.\nالمجموعات المسجلة: '+d.groups.length+'\nآخر إضافة: '+(d.addedAt||'غير معروف')+'\nإذا لم تظهر مجموعة جديدة، افتح الرقم واتركه متصلًا حتى تتم مزامنة دليل المجموعات.');
+        const refreshed=await adminRequest('instances.refresh',{number});
+        await reply(sock,jid,m,'🔄 تمت مزامنة دليل المجموعات للرقم +'+number+'.\nالمجموعات المسجلة الآن: '+refreshed.groups.length+'\nإذا لم تظهر مجموعة، تأكد أن الرقم عضو فيها وأن واتساب متصل.');
       } else {
         await reply(sock,jid,m,'📱 تفاصيل الرقم +'+number+'\nالدور: '+(d.primary?'أساسي':'إضافي')+'\nالحالة: '+(d.running?'🟢 يعمل':'⚪ متوقف')+'\nالتفعيل: '+(d.enabled?'مفعل':'موقوف')+'\nاللقب: '+(d.label||'غير محدد')+'\nالمجموعات: '+d.groups.length+'\nتاريخ الربط: '+(d.addedAt||'غير معروف'));
       }
