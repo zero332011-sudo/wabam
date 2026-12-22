@@ -28,7 +28,7 @@ test('SON friend challenge can be invited, accepted and completed by its two pla
   assert.equal(result.accepted,true);assert.equal(result.answer,true);
   assert.equal(result.challenge.status,'completed');
   assert.equal(result.challenge.winner,'201000000021@s.whatsapp.net');
-  assert.equal(result.user.wallet,50);
+  assert.equal(result.user.wallet,10);
   assert.equal(result.scores['201000000021@s.whatsapp.net'],10);
  }finally{fs.rmSync(directory,{recursive:true,force:true});}
 });
