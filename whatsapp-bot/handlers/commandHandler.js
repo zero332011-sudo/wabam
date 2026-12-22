@@ -91,7 +91,7 @@ export async function commandHandler(sock, m, text) {
     return commandHandler(sock,m,selectedCommand);
   }
   const isSonMenuCallback = sonText === '.sonmenu:commands' || sonText === '.sonmenu:developer' ||
-    sonText === '.sonmenu:info' || sonText.startsWith('.sonsection:');
+    sonText === '.sonmenu:info' || sonText.startsWith('.sonmenu:sections:') || sonText.startsWith('.sonsection:');
   if (isSonMenuCallback && !jid.endsWith('@g.us')) {
     const origin = sonMenuOrigins.get(sonMenuKey(sock, sender));
     const menuMessage = origin ? { ...m, _sonOriginMessage: origin } : m;
