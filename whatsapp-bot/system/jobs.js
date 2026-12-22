@@ -262,5 +262,12 @@ export async function jobsCommand(sock, message, rawText) {
     return true;
   }
 
+
+  if (['.وظيفة','.تقديم وظيفة','.مقابلة عمل'].includes(text)) {
+    const usage = text === '.وظيفة' ? 'استخدم: .وظيفة اسم الوظيفة' : text === '.تقديم وظيفة' ? 'استخدم: .تقديم وظيفة اسم الوظيفة' : 'استخدم: .مقابلة عمل اسم الوظيفة';
+    await sock.sendMessage(jid, { text: usage }, { quoted: message });
+    return true;
+  }
+
   return false;
 }
