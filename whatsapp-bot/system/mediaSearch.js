@@ -8,6 +8,7 @@ import os from 'node:os';
 import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { stripSearchUrls } from './webSearchFallback.js';
+import { getDB } from '../database/db.js';
 
 const execFileAsync = promisify(execFile);
 const API = 'https://commons.wikimedia.org/w/api.php';
@@ -15,6 +16,13 @@ const MAX_BYTES = { image: 8 * 1024 * 1024, audio: 12 * 1024 * 1024, video: 18 *
 const MEDIA_LICENSES = new Set(['by', 'by-sa', 'by-nc', 'by-nc-sa', 'by-nd', 'by-nc-nd', 'cc0', 'pdm']);
 const cooldowns = new Map();
 const COOLDOWN_MS = 10_000;
+const activeSearches = new Map();
+export function cancelMediaSearch(jid) {
+  const job = activeSearches.get(jid);
+  if (!job) return false;
+  job.cancelled = true;
+  return true;
+}
 const restrictedQuery = /(?:\b(?:gun|firearm|ammo|ammunition|explosive|grenade|bomb|knife|switchblade|taser|pepper spray|poison|toxin|pesticide|cocaine|heroin|meth|fentanyl|porn|pornography|xxx|nude|nudity|self[- ]?harm|suicide|steroid|anabolic|diet pills|laxative|dnp|marijuana|cannabis|weed|thc|vape|cigarette|alcohol|beer|vodka|casino|betting|sportsbook|slot machine)\b|سلاح|اسلحه|مسدس|بندقيه|بندقية|ذخيره|ذخيرة|متفجر|قنبله|قنبلة|سكين|مطواه|مطواة|صاعق|فلفل|سموم|مبيد|مخدر|اباحي|إباحي|عري|محتوى جنسي|إيذاء النفس|انتحار|ستيرويد|منشطات|حبوب تنحيف|ملينات|كوكايين|هيروين|حشيش|ماريجوانا|فيب|سجائر|خمور|كحول|مراهنات|قمار)/i;
 
 function safeFileKind(mime, requested) {
@@ -392,18 +400,27 @@ export async function mediaSearchCommand(sock, m, text) {
     return true;
   }
   cooldowns.set(jid, Date.now());
+  const job = { cancelled: false };
+  activeSearches.set(jid, job);
   await sock.sendMessage(jid, { text: '🔎 أبحث عن ' + kindLabel(kind) + ' مناسبة: ' + query }, { quoted: m });
   try {
     const results = await searchMediaProviders(query, kind);
+    if (job.cancelled) { activeSearches.delete(jid); await sock.sendMessage(jid, { text: '⏹️ تم إلغاء البحث قبل تنزيل الملف.' }, { quoted: m }); return true; }
     if (!results.length) {
+      activeSearches.delete(jid);
       await sock.sendMessage(jid, { text: 'لم أعثر على ملف مناسب قابل للإرسال من المصادر المتاحة. جرّب وصفًا أوضح، أو أعد المحاولة لاحقًا.' }, { quoted: m });
       return true;
     }
     let sent = false;
     let lastError;
-    for (const item of results.slice(0, 5)) {
+    const sender = m.key.participantPn || m.key.participantAlt || m.key.participant || m.key.remoteJidAlt || jid;
+    const quality = getDB().users?.[sender]?.downloadQuality || 'auto';
+    const ordered = [...results].sort((a, b) => quality === 'high' ? b.size - a.size : quality === 'low' ? a.size - b.size : 0);
+    for (const item of ordered.slice(0, 5)) {
+      if (job.cancelled) { activeSearches.delete(jid); await sock.sendMessage(jid, { text: '⏹️ تم إلغاء البحث/التحميل.' }, { quoted: m }); return true; }
       try {
         const buffer = await downloadMedia(item, kind);
+        if (job.cancelled) { activeSearches.delete(jid); await sock.sendMessage(jid, { text: '⏹️ تم إلغاء العملية قبل إرسال الملف.' }, { quoted: m }); return true; }
         const attribution = '📎 ' + item.title.slice(0, 180) + (item.creator ? '\n👤 المنشئ: ' + item.creator.slice(0, 120) : '') + (item.license ? '\n⚖️ الترخيص: ' + item.license.toUpperCase() : '') + '\n📚 المصدر: ' + (()=>{try{return new URL(item.pageUrl).hostname.replace(/^www\./,'')}catch{return 'مكتبة وسائط مفتوحة'}})() + '\n🪪 راجع اسم المصدر لمعرفة شروط الترخيص والإسناد.';
         if (kind === 'image') await sock.sendMessage(jid, { image: buffer, caption: attribution }, { quoted: m });
         else if (kind === 'audio') {
@@ -421,11 +438,13 @@ export async function mediaSearchCommand(sock, m, text) {
         console.warn('WABAM media candidate skipped:', item.source || 'media provider', error?.name || 'send failed');
       }
     }
+    activeSearches.delete(jid);
     if (!sent) {
       console.error('WABAM media search could not send a result:', lastError?.name || 'send failed');
       await sock.sendMessage(jid, { text: 'وجدت نتائج، لكن لم أتمكن من إرسالها بصيغة واتساب المدعومة. جرّب عبارة بحث أخرى.' }, { quoted: m });
     }
   } catch (error) {
+    activeSearches.delete(jid);
     console.error('WABAM media search:', error?.name || 'request failed');
     await sock.sendMessage(jid, { text: '❌ تعذر البحث في مكتبة الوسائط الآن. حاول مرة أخرى لاحقًا.' }, { quoted: m });
   }
