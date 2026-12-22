@@ -4,7 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SON_COMMAND_CATALOG, SON_COMMAND_COUNT, SON_COMMANDS } from '../whatsapp-bot/commands/commandCatalog.js';
-import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/commands/general.js';
+import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS, SON_RETIRED_LEGACY_COMMANDS } from '../whatsapp-bot/commands/general.js';
 import { getText } from '../whatsapp-bot/utils/helpers.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -62,7 +62,8 @@ test('SON command menu keeps admin and developer-only controls hidden from regul
   assert.match(menuSource, /developerOnly: index === 18/);
   assert.match(menuSource, /developerCommands: index === 19/);
   assert.match(menuSource, /visibleCommands=section\.commands\.filter/);
-  assert.match(menuSource, /LEGACY_COMMANDS/);
+  assert.doesNotMatch(menuSource, /أوامر متوافقة مع الإصدارات القديمة/);
+  assert.ok(SON_RETIRED_LEGACY_COMMANDS.has('.محفظه'));
 });
 
 test('SON command navigation and install stay inside the interactive section lists', () => {
@@ -144,8 +145,14 @@ test('all previously missing developer and linked-number commands have real rout
 
 });
 
-test('legacy .ترقيه command remains connected to the rank handler', () => {
-  const ranksSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/ranks.js'), 'utf8');
-  assert.match(ranksSource, /cmd === '\.لقبه' \|\| cmd === '\.ترقيه'/);
-  assert.ok(SON_IMPLEMENTED_COMMANDS.has('.ترقيه'));
+test('legacy wallet spelling is retired while canonical commands remain available', () => {
+  assert.ok(SON_RETIRED_LEGACY_COMMANDS.has('.محفظه'));
+  assert.ok(SON_COMMAND_SECTIONS.some(section => section.commands.includes('.محفظة')));
+});
+
+test('retired legacy command names are no longer exposed as a compatibility section', () => {
+  assert.ok(SON_RETIRED_LEGACY_COMMANDS instanceof Set);
+  assert.doesNotMatch(menuSource, /id: 'legacy'/);
+  assert.match(handlerSource, /isRetiredSonLegacyCommand\(sonText\)/);
+  assert.match(handlerSource, /تم إيقافه/);
 });

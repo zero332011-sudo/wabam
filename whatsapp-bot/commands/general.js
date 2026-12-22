@@ -221,24 +221,25 @@ export const SON_IMPLEMENTED_COMMANDS = new Set([
   ...SON_STATS_COMMANDS
 ]);
 const SON_COMMAND_NAMES = new Set([...SON_COMMAND_CATALOG.flatMap(section => section.commands), ...SON_COMPETITION_COMMANDS, ...SON_GROUP_COMMANDS, ...SON_SECURITY_COMMANDS, ...SON_MEDIA_COMMANDS, ...SON_DOWNLOAD_COMMANDS, ...SON_ANIME_COMMANDS, ...SON_AI_COMMANDS, ...SON_PRAYER_COMMANDS, ...SON_QURAN_COMMANDS, ...SON_DEVELOPER_COMMANDS, ...SON_PAIRING_COMMANDS]);
-const LEGACY_COMMANDS = [...new Set(LEGACY_COMMAND_SECTIONS.filter(section => !section.adminOnly && !section.developerOnly).flatMap(section => section.commands))]
-  .filter(command => !SON_COMMAND_NAMES.has(command) && SON_IMPLEMENTED_COMMANDS.has(command) && command !== '.محفظه');
-export const SON_COMMAND_SECTIONS = [
-  ...SON_COMMAND_CATALOG.map((section,index) => ({
-    ...section,
-    title: SON_COMMAND_ICONS[index] + ' ' + section.title,
-    commands: [...new Set([...section.commands.filter(command => SON_IMPLEMENTED_COMMANDS.has(command)), ...(index === 8 ? SON_COMPETITION_COMMANDS.filter(command => section.commands.includes(command)) : []), ...(index === 9 ? SON_GROUP_COMMANDS : []), ...(index === 10 ? SON_SECURITY_COMMANDS : []), ...(index === 12 ? SON_DOWNLOAD_COMMANDS : []), ...(index === 13 ? SON_MEDIA_COMMANDS : []), ...(index === 14 ? SON_ANIME_COMMANDS : []), ...(index === 15 ? SON_AI_COMMANDS : []), ...(index === 16 ? SON_PRAYER_COMMANDS : []), ...(index === 17 ? SON_QURAN_COMMANDS : []), ...(index === 11 ? SON_STATS_COMMANDS : []), ...(index === 18 ? SON_DEVELOPER_COMMANDS : []), ...(index === 19 ? SON_PAIRING_COMMANDS : [])])],
-    adminOnly: index === 9 || index === 10,
-    developerOnly: index === 18,
-    ownerCommands: index === 18 ? ['.تحديث البوت','.تغير الصلاحيات','.صوره رساله'] : index === 19 ? ['.تحديد الرقم الأساسي','.تحديد لقب الرقم','.تعديل صلاحيات الرقم','.إيقاف الرقم','.تشغيل الرقم','.فصل الرقم','.تأكيد التنصيب','.إعادة ربط الرقم'] : [],
-    developerCommands: index === 19 ? ['.ارقام البوت','.تفاصيل رقم','.تحديد الرقم الأساسي','.تحديد لقب الرقم','.حالة الرقم','.مجموعات الرقم','.صلاحيات الرقم','.تعديل صلاحيات الرقم','.إيقاف الرقم','.تشغيل الرقم','.فصل الرقم','.إعادة ربط الرقم','.سجل التنصيب','.معلومات التنصيب','.إلغاء التنصيب','.تأكيد التنصيب','.اختبار الرقم','.تحديث بيانات الرقم','.تعيين مجموعة الرقم','.تعيين استقبال الرقم','.مزامنة الأرقام','.تقرير الأرقام','.مساعدة التنصيب'] : []
-  })),
-  ...(LEGACY_COMMANDS.length ? [{
-    id: 'legacy',
-    title: '🧩 أوامر متوافقة مع الإصدارات القديمة',
-    commands: LEGACY_COMMANDS
-  }] : [])
-].filter(section => section.commands.length > 0);
+const canonicalCommandNames = new Set(SON_COMMAND_CATALOG.flatMap(section => section.commands));
+const canonicalCommandRoots = new Set([...canonicalCommandNames].map(command => command.split(/\s+/)[0]));
+export const SON_RETIRED_LEGACY_COMMANDS = new Set(
+  [...new Set(LEGACY_COMMAND_SECTIONS.filter(section => !section.adminOnly && !section.developerOnly).flatMap(section => section.commands))]
+    .filter(command => !canonicalCommandNames.has(command) && !canonicalCommandRoots.has(command.split(/\s+/)[0]))
+);
+export function isRetiredSonLegacyCommand(value) {
+  const command = String(value || '').trim().split(/\s+/).slice(0, 4).join(' ');
+  return SON_RETIRED_LEGACY_COMMANDS.has(command);
+}
+export const SON_COMMAND_SECTIONS = SON_COMMAND_CATALOG.map((section,index) => ({
+  ...section,
+  title: SON_COMMAND_ICONS[index] + ' ' + section.title,
+  commands: [...new Set([...section.commands.filter(command => SON_IMPLEMENTED_COMMANDS.has(command)), ...(index === 8 ? SON_COMPETITION_COMMANDS.filter(command => section.commands.includes(command)) : []), ...(index === 9 ? SON_GROUP_COMMANDS : []), ...(index === 10 ? SON_SECURITY_COMMANDS : []), ...(index === 12 ? SON_DOWNLOAD_COMMANDS : []), ...(index === 13 ? SON_MEDIA_COMMANDS : []), ...(index === 14 ? SON_ANIME_COMMANDS : []), ...(index === 15 ? SON_AI_COMMANDS : []), ...(index === 16 ? SON_PRAYER_COMMANDS : []), ...(index === 17 ? SON_QURAN_COMMANDS : []), ...(index === 11 ? SON_STATS_COMMANDS : []), ...(index === 18 ? SON_DEVELOPER_COMMANDS : []), ...(index === 19 ? SON_PAIRING_COMMANDS : [])])],
+  adminOnly: index === 9 || index === 10,
+  developerOnly: index === 18,
+  ownerCommands: index === 18 ? ['.تحديث البوت','.تغير الصلاحيات','.صوره رساله'] : index === 19 ? ['.تحديد الرقم الأساسي','.تحديد لقب الرقم','.تعديل صلاحيات الرقم','.إيقاف الرقم','.تشغيل الرقم','.فصل الرقم','.تأكيد التنصيب','.إعادة ربط الرقم'] : [],
+  developerCommands: index === 19 ? ['.ارقام البوت','.تفاصيل رقم','.تحديد الرقم الأساسي','.تحديد لقب الرقم','.حالة الرقم','.مجموعات الرقم','.صلاحيات الرقم','.تعديل صلاحيات الرقم','.إيقاف الرقم','.تشغيل الرقم','.فصل الرقم','.إعادة ربط الرقم','.سجل التنصيب','.معلومات التنصيب','.إلغاء التنصيب','.تأكيد التنصيب','.اختبار الرقم','.تحديث بيانات الرقم','.تعيين مجموعة الرقم','.تعيين استقبال الرقم','.مزامنة الأرقام','.تقرير الأرقام','.مساعدة التنصيب'] : []
+})).filter(section => section.commands.length > 0);
 const countHubCommands = sections => new Set(sections.flatMap(section => section.commands)).size;
 
 function sonHubHeader(botName,count) {
@@ -273,11 +274,10 @@ async function sendSonSections(sock,jid,access,quoted,page=0) {
  if(current<pages-1)rows.push({title:'➡️ الصفحة التالية',rowId:'.sonmenu:sections:'+(current+1),description:'عرض المزيد من الأقسام'});
  rows.push({title:'📱 تنصيب رقم',rowId:'.تنصيب',description:'ربط رقم واتساب إضافي'});
  const sectionsText=withSonMessageLinks('📜 『 SON BOT — أقسام الأوامر 』\nاختر القسم لعرض أوامره.\nالأقسام المتاحة: '+sections.length+'\nصفحة '+(current+1)+' من '+pages,'commands');
- await sendSonConfiguredImage(sock,jid,quoted,'commands',sectionsText);
  await sendList(sock,jid,{
   text:sectionsText,
   footer:'SON BOT • الأقسام والتنقل والتنصيب',
-  buttonText:'عرض الأقسام',
+  buttonText:'الأقسام',
   sections:[{title:'الأقسام والخدمات',rows}],
   quoted,
   ai:false
@@ -297,7 +297,6 @@ async function sendSonSection(sock,jid,id,access,quoted,page=0) {
  if(current>0)rows.push({title:'⬅️ الصفحة السابقة',rowId:'.sonsection:'+id+':'+(current-1),description:'عرض الأوامر السابقة'});
  if(current<pages-1)rows.push({title:'➡️ الصفحة التالية',rowId:'.sonsection:'+id+':'+(current+1),description:'عرض المزيد من الأوامر'});
  const sectionText=withSonMessageLinks('🌀 『 SON BOT 』\n'+section.title+'\nصفحة '+(current+1)+' من '+pages+'\nاختر الأمر المطلوب لتنفيذه.','commands');
- await sendSonConfiguredImage(sock,jid,quoted,'commands',sectionText);
  await sendList(sock,jid,{
   text:sectionText,
   footer:'SON BOT • '+visibleCommands.length+' أمرًا',
