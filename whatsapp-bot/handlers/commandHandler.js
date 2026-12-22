@@ -31,6 +31,7 @@ import { projectsCommand } from '../system/projects.js';
 import { farmCommand } from '../system/farm.js';
 import { first100Command } from '../commands/first100.js';
 import { catalogGamesCommand } from '../system/catalogGames.js';
+import { sonMissingCommand } from '../system/sonMissingCommands.js';
 
 const pendingBroadcastSelections = new Map();
 const sonMenuOrigins = new Map();
@@ -357,6 +358,7 @@ export async function commandHandler(sock, m, text) {
     () => sonGroupManagementCommand(sock, m, text),
     () => sonMediaCommand(sock, m, text),
     () => sonDownloadCommand(sock, m, text),
+    () => sonMissingCommand(sock, m, text),
     () => sonDeveloperCommand(sock, m, text),
     () => groupFeaturesCommand(sock, m, text),
     () => ownerTools(sock, m, text),
