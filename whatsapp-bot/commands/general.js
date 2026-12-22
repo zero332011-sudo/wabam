@@ -221,13 +221,13 @@ export const SON_IMPLEMENTED_COMMANDS = new Set([
   ...SON_STATS_COMMANDS
 ]);
 const SON_COMMAND_NAMES = new Set([...SON_COMMAND_CATALOG.flatMap(section => section.commands), ...SON_COMPETITION_COMMANDS, ...SON_GROUP_COMMANDS, ...SON_SECURITY_COMMANDS, ...SON_MEDIA_COMMANDS, ...SON_DOWNLOAD_COMMANDS, ...SON_ANIME_COMMANDS, ...SON_AI_COMMANDS, ...SON_PRAYER_COMMANDS, ...SON_QURAN_COMMANDS, ...SON_DEVELOPER_COMMANDS, ...SON_PAIRING_COMMANDS]);
-const canonicalCommandRoots = new Set([...SON_COMMAND_NAMES].map(command => command.split(/\\s+/)[0]));
+const canonicalCommandRoots = new Set([...SON_COMMAND_NAMES].map(command => command.split(/\s+/)[0]));
 export const SON_RETIRED_LEGACY_COMMANDS = new Set(
   [...new Set(LEGACY_COMMAND_SECTIONS.filter(section => !section.adminOnly && !section.developerOnly).flatMap(section => section.commands))]
-    .filter(command => !SON_COMMAND_NAMES.has(command) && !canonicalCommandRoots.has(command.split(/\\s+/)[0]) && SON_IMPLEMENTED_COMMANDS.has(command))
+    .filter(command => !SON_COMMAND_NAMES.has(command) && !canonicalCommandRoots.has(command.split(/\s+/)[0]) && SON_IMPLEMENTED_COMMANDS.has(command))
 );
 export function isRetiredSonLegacyCommand(value) {
-  const command = String(value || '').trim().split(/\\s+/).slice(0, 4).join(' ');
+  const command = String(value || '').trim().split(/\s+/).slice(0, 4).join(' ');
   return SON_RETIRED_LEGACY_COMMANDS.has(command);
 }
 export const SON_COMMAND_SECTIONS = SON_COMMAND_CATALOG.map((section,index) => ({
@@ -273,7 +273,6 @@ async function sendSonSections(sock,jid,access,quoted,page=0) {
  if(current<pages-1)rows.push({title:'➡️ الصفحة التالية',rowId:'.sonmenu:sections:'+(current+1),description:'عرض المزيد من الأقسام'});
  rows.push({title:'📱 تنصيب رقم',rowId:'.تنصيب',description:'ربط رقم واتساب إضافي'});
  const sectionsText=withSonMessageLinks('📜 『 SON BOT — أقسام الأوامر 』\nاختر القسم لعرض أوامره.\nالأقسام المتاحة: '+sections.length+'\nصفحة '+(current+1)+' من '+pages,'commands');
- await sendSonConfiguredImage(sock,jid,quoted,'commands',sectionsText);
  await sendList(sock,jid,{
   text:sectionsText,
   footer:'SON BOT • الأقسام والتنقل والتنصيب',
@@ -297,7 +296,6 @@ async function sendSonSection(sock,jid,id,access,quoted,page=0) {
  if(current>0)rows.push({title:'⬅️ الصفحة السابقة',rowId:'.sonsection:'+id+':'+(current-1),description:'عرض الأوامر السابقة'});
  if(current<pages-1)rows.push({title:'➡️ الصفحة التالية',rowId:'.sonsection:'+id+':'+(current+1),description:'عرض المزيد من الأوامر'});
  const sectionText=withSonMessageLinks('🌀 『 SON BOT 』\n'+section.title+'\nصفحة '+(current+1)+' من '+pages+'\nاختر الأمر المطلوب لتنفيذه.','commands');
- await sendSonConfiguredImage(sock,jid,quoted,'commands',sectionText);
  await sendList(sock,jid,{
   text:sectionText,
   footer:'SON BOT • '+visibleCommands.length+' أمرًا',
