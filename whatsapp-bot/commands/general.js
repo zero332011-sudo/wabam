@@ -29,7 +29,7 @@ async function sendAppearanceMenu(sock, jid, sender, quoted) {
     description: item.id === active.appearanceId ? 'المظهر المستخدم حاليًا' : 'تطبيق مظهر ' + item.name
   }));
   await sendList(sock, jid, {
-    text: active.header + '\\n🎨 『 اختيار مظهر البوت 』\\nالمظهر الحالي: ' + (active.appearanceName || active.name) + '\\nاختر الأنمي الذي تريد تطبيق تصميمه على رسائل وقوائم هذا الرقم.',
+    text: active.header + '\n🎨 『 اختيار مظهر البوت 』\nالمظهر الحالي: ' + (active.appearanceName || active.name) + '\nاختر الأنمي الذي تريد تطبيق تصميمه على رسائل وقوائم هذا الرقم.',
     footer: active.footer,
     buttonText: 'اختيار المظهر',
     sections: [{ title: 'مظاهر الأنمي المتاحة', rows }],
@@ -70,7 +70,7 @@ const menuFrame = (title, subtitle, sections, botName = 'SON BOT') => {
     ]),
     '',
     appearance.footer
-  ].filter(Boolean).join('\\n');
+  ].filter(Boolean).join('\n');
 };
 
 const commandHub = (botName, access = {}) => {
@@ -118,7 +118,7 @@ const mainMenu = botName => menuFrame('القائمة الرئيسية', 'أوا
   { icon: '📜', title: 'قوانين المجموعة', lines: ['📜 .قوانين'] }
 ], botName);
 
-const gamesMenu = botName => menuFrame('بطولة العالم للقتال', 'اختر تحديك وابدأ طريق المحارب', [
+const gamesMenu = botName => menuFrame('ألعاب وتحديات متنوعة', 'اختر تحديك وابدأ طريق المحارب', [
   { icon: '🎮', title: 'الألعاب المتاحة', lines: [
     '🐉 .المهام', '♟️ .شطرنج', '🎲 .لودو', '🧩 .احزر شخصية', '🕵️ .الجاسوس', '⭕ .اكس اوه', '🃏 .يوغي', '🛑 .انهاء', '↩️ .انسحب'
   ] }
@@ -275,7 +275,7 @@ const countHubCommands = sections => new Set(sections.flatMap(section => section
 function sonHubHeader(botName,count) {
  const uptime=Math.floor(process.uptime()), h=String(Math.floor(uptime/3600)).padStart(2,'0'), m=String(Math.floor(uptime%3600/60)).padStart(2,'0'), s=String(uptime%60).padStart(2,'0');
  const appearance=currentBotAppearance();
- return [appearance.header,'        '+appearance.name,'','🔮 『 الأوامر 』','👑 『 المطور 』','🌙 『 المعلومات 』','','🟢 الحالة: يعمل','📜 عدد الأوامر المتاحة: '+count,'⏱️ مدة التشغيل: '+h+':'+m+':'+s,'','🌐 الموقع: son.fadehost.app',appearance.footer].join('\\n');
+ return [appearance.header,'        '+appearance.name,'','🔮 『 الأوامر 』','👑 『 المطور 』','🌙 『 المعلومات 』','','🟢 الحالة: يعمل','📜 عدد الأوامر المتاحة: '+count,'⏱️ مدة التشغيل: '+h+':'+m+':'+s,'','🌐 الموقع: son.fadehost.app',appearance.footer].join('\n');
 }
 async function sendSonHub(sock,jid,botName,quoted) {
  const hubText=withSonMessageLinks(sonHubHeader(botName,countHubCommands(SON_COMMAND_SECTIONS)),'menu');
@@ -293,7 +293,7 @@ async function sendSonHub(sock,jid,botName,quoted) {
   ai:false
  });
 }
- const dragonBallNames = {'section-1':['① 🌍 الرئيسية والخدمات','كوكب الأرض - البداية'],'section-2':['② 👤 الملف الشخصي','بطاقة محاربك - قوة القتال'],'section-3':['③ ⚡ الرتب والخبرة','من سايان عادي إلى سوبر سايان'],'section-4':['④ 💰 الاقتصاد والبنك','كبسولات كورب - أموالك'],'section-5':['⑤ 🛒 المتجر والمشتريات','متجر بولما - الكبسولات'],'section-6':['⑥ 💼 الوظائف والعمل','تدرب مع السيد روشي'],'section-7':['⑦ 🌾 المزرعة','مزرعة جوكو - حبوب السينزو'],'section-8':['⑧ 🎮 الألعاب','بطولة العالم للقتال'],'section-9':['⑨ 🏆 المسابقات والتحديات','بطولة الكون - زينو'],'section-10':['⑩ 🛡️ إدارة المجموعة','مجلس الكايوشين'],'section-11':['⑪ ⚔️ الحماية والمخالفات','شرطة المجرة - جاكو'],'section-12':['⑫ 👥 الأعضاء والإحصائيات','مقاتلو Z'],'section-13':['⑬ 📥 التحميلات','تنقل فوري - الانتقال الآني'],'section-14':['⑭ 🎨 الوسائط والملصقات','كبسولات الصور'],'section-15':['⑮ 🎌 الأنمي','عالم الأنمي - أوتاكو'],'section-16':['⑯ 🤖 الذكاء الاصطناعي والبحث','أندرويد 18 - كمبيوتر بولما'],'section-17':['⑰ 🕌 الصلاة والخدمات الدينية','برج كورين - التأمل'],'section-18':['⑱ 📖 القرآن والحديث','نور الكاي'],'section-19':['⑲ 👑 المطور وإعدادات البوت','غرفة شينرون - للمطور فقط'],'section-20':['⑳ 📱 تنصيب الأرقام','استدعاء محارب جديد']};
+ const dragonBallNames = {'section-1':['① 🌍 الرئيسية والخدمات','الخدمات الأساسية'],'section-2':['② 👤 الملف الشخصي','بياناتك وإعداداتك'],'section-3':['③ ⚡ الرتب والخبرة','تقدمك ومستوياتك'],'section-4':['④ 💰 الاقتصاد والبنك','أموالك ومعاملاتك'],'section-5':['⑤ 🛒 المتجر والمشتريات','المنتجات والمقتنيات'],'section-6':['⑥ 💼 الوظائف والعمل','مهامك ودخلك الوظيفي'],'section-7':['⑦ 🌾 المزرعة','زراعة وإنتاج وتطوير'],'section-8':['⑧ 🎮 الألعاب','بطولة العالم للقتال'],'section-9':['⑨ 🏆 المسابقات والتحديات','نافس واربح الجوائز'],'section-10':['⑩ 🛡️ إدارة المجموعة','أدوات المشرفين والإدارة'],'section-11':['⑪ ⚔️ الحماية والمخالفات','حماية المجموعة والأعضاء'],'section-12':['⑫ 👥 الأعضاء والإحصائيات','نشاط الأعضاء والتقارير'],'section-13':['⑬ 📥 التحميلات','تحميل الملفات والوسائط'],'section-14':['⑭ 🎨 الوسائط والملصقات','إنشاء وتعديل الوسائط'],'section-15':['⑮ 🎌 الأنمي','اكتشف أعمالك المفضلة'],'section-16':['⑯ 🤖 الذكاء الاصطناعي والبحث','مساعدك الذكي وأدوات البحث'],'section-17':['⑰ 🕌 الصلاة والخدمات الدينية','مواقيت وذكر ودعاء'],'section-18':['⑱ 📖 القرآن والحديث','القرآن الكريم والسنة'],'section-19':['⑲ 👑 المطور وإعدادات البوت','إعدادات وصلاحيات المطور'],'section-20':['⑳ 📱 تنصيب الأرقام','ربط وإدارة أرقام واتساب']};
 async function sendSonSections(sock,jid,access,quoted,page=0) {
  const sections=SON_COMMAND_SECTIONS.filter(x=>x.commands.length>0&&(!x.adminOnly||access.canAdmin)&&(!x.developerOnly||access.isDeveloper));
  const pageSize=7,pages=Math.max(1,Math.ceil(sections.length/pageSize)),current=Math.max(0,Math.min(pages-1,Number(page)||0));
@@ -379,7 +379,7 @@ export async function generalCommand(sock, m, text) {
     const appearanceId = trimmed.slice('.sonappearance:'.length).trim();
     try {
       const selected = saveBotMessageAppearance(process.env.SHARED_DATA_DIR || process.env.DATA_DIR || '.', process.env.INSTANCE_NUMBER, appearanceId);
-      await sock.sendMessage(jid, { text: selected.header + '\\n✅ تم تغيير مظهر هذا الرقم إلى ' + selected.name + '.\\nسيظهر التصميم الجديد في قوائم وردود البوت.' }, { quoted: m });
+      await sock.sendMessage(jid, { text: selected.header + '\n✅ تم تغيير مظهر هذا الرقم إلى ' + selected.name + '.\nسيظهر التصميم الجديد في قوائم وردود البوت.' }, { quoted: m });
       await sendSonHub(sock,jid,botName,m);
     } catch (error) {
       await sock.sendMessage(jid, { text: '❌ تعذر حفظ المظهر: ' + String(error?.message || error) }, { quoted: m });
