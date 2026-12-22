@@ -61,7 +61,7 @@ test('SON command menu keeps admin and developer-only controls hidden from regul
   assert.match(menuSource, /adminOnly: index === 9 \|\| index === 10/);
   assert.match(menuSource, /developerOnly: index === 18/);
   assert.match(menuSource, /developerCommands: index === 19/);
-  assert.match(menuSource, /visibleCommands=sectionCommands\\.filter/);
+  assert.ok(menuSource.includes('visibleCommands=sectionCommands.filter'));
   assert.doesNotMatch(menuSource, /أوامر متوافقة مع الإصدارات القديمة/);
   assert.ok(SON_RETIRED_LEGACY_COMMANDS.has('.محفظه'));
 });
