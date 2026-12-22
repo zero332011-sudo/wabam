@@ -311,7 +311,7 @@ export async function commandHandler(sock, m, text) {
     () => groupFeaturesCommand(sock, m, text),
     () => ownerTools(sock, m, text),
     () => economyCommand(sock, m, text),
-    () => rankCommand(sock, m, text),
+    () => rankCommand(sock, m, text.startsWith('.تغيير لقبي') ? '.لقبي' + text.slice('.تغيير لقبي'.length) : text.startsWith('.صورتي') ? '.بروفايل' : text.startsWith('.تغيير صورتي') ? '.تعديل بروفايل' + text.slice('.تغيير صورتي'.length) : text),
     () => animeCommand(sock, m, text),
     () => gamesCommand(sock, m, text),
     () => marriageCommand(sock, m, ({ 'الزواج': 'زواج', 'الطلاق': 'طلاق' })[cmd.slice(1)] || cmd.slice(1)),
