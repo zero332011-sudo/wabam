@@ -267,5 +267,17 @@ export async function farmCommand(sock, message, rawText) {
     await reply(lines.join('\\n')); return true;
   }
 
+
+  if (['.شراء بذور','.زراعة','.شراء حيوان','.شراء أداة'].includes(text)) {
+    const usage = {
+      '.شراء بذور': 'استخدم: .شراء بذور قمح 5',
+      '.زراعة': 'استخدم: .زراعة قمح',
+      '.شراء حيوان': 'استخدم: .شراء حيوان دجاجة',
+      '.شراء أداة': 'استخدم: .شراء أداة مرش ماء'
+    };
+    await reply(usage[text]);
+    return true;
+  }
+
   return false;
 }
