@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SON_COMMAND_CATALOG, SON_COMMAND_COUNT, SON_COMMANDS } from '../whatsapp-bot/commands/commandCatalog.js';
+import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/commands/general.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const menuSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/general.js'), 'utf8');
@@ -15,6 +16,17 @@ test('SON BOT command center uses the canonical 500-command catalogue', () => {
   assert.equal(SON_COMMANDS.length, 500);
   for (const section of SON_COMMAND_CATALOG) assert.equal(section.commands.length, 25, section.title);
   assert.match(menuSource, /SON_COMMAND_CATALOG\.map/);
+});
+
+test('SON menus expose only commands connected to implemented handlers', () => {
+  const visible = SON_COMMAND_SECTIONS.flatMap(section => section.commands);
+  assert.ok(visible.length > 200 && visible.length < SON_COMMAND_COUNT);
+  assert.ok(visible.every(command => SON_IMPLEMENTED_COMMANDS.has(command)));
+  assert.ok(visible.includes('.مسابقة'));
+  assert.ok(visible.includes('.تحدي صديق'));
+  assert.ok(visible.includes('.تنصيب'));
+  assert.ok(!visible.includes('.تحميل'));
+  assert.ok(!visible.includes('.ملصقات'));
 });
 
 test('implemented SON feature families remain connected to their existing handlers', () => {
