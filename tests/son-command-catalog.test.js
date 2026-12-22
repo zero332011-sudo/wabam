@@ -162,7 +162,7 @@ test('Dragon Ball theme is used by SON menus and removes the Z suffix', () => {
   assert.match(menuSource, /DRAGON BALL/);
   const themeSource = fs.readFileSync(path.join(root, 'src/bot-message-theme.js'), 'utf8');
   assert.match(themeSource, /7 كرات تنين/);
-  assert.match(menuSource, /trimmed === '\\.مظهر'/);
+  assert.ok(menuSource.includes("trimmed === '.مظهر'"));
   assert.match(menuSource, /dragonBallNames/);
   assert.match(menuSource, /id==='section-8'.*\.المهام/);
   assert.doesNotMatch(menuSource, /DRAGON BALL Z/);
