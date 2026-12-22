@@ -64,6 +64,57 @@ export async function competitionCommand(sock, m, text) {
   if (!jid.endsWith('@g.us')) return false;
   const trimmed = String(text || '').trim();
   const cmd = trimmed.split(/\s+/)[0];
+  const db = getDB();
+  db.competitionParticipants ||= {};
+  db.competitionHistory ||= [];
+  db.challengeStats ||= {};
+  db.challengeClaims ||= {};
+  const scores = db.competitionScores?.[jid] || {};
+  const ranked = Object.entries(scores).sort((a,b)=>Number(b[1])-Number(a[1]));
+  const participantList = db.competitionParticipants[jid] ||= [];
+  if(trimmed==='.المسابقات'||trimmed==='.قوانين المسابقة'){
+    const lines=trimmed==='.المسابقات'?['🏆 مسابقات SON BOT',...categories.map((x,i)=>(i+1)+'. '+x.name),'اكتب .مسابقة رقم لبدء جولة.']:['📜 قوانين المسابقة','• الإجابة الصحيحة تمنح 10 نقاط و10 ج.','• لكل سؤال 45 ثانية.','• لا يجوز إرسال إجابات آلية أو إزعاج المشاركين.','• للمشرف إنهاء الجولة باستخدام .انهاء مسابقة.'];
+    await sock.sendMessage(jid,{text:lines.join('\n')},{quoted:m});return true;
+  }
+  if(trimmed==='.اشتراك مسابقة'){
+    if(participantList.includes(sender)){await sock.sendMessage(jid,{text:'أنت مشترك بالفعل في مسابقات هذه المجموعة.'},{quoted:m});return true;}
+    participantList.push(sender);saveDB(db);await sock.sendMessage(jid,{text:'✅ تم تسجيل اشتراكك في مسابقات المجموعة.'},{quoted:m});return true;
+  }
+  if(trimmed==='.انسحاب مسابقة'){
+    db.competitionParticipants[jid]=participantList.filter(id=>id!==sender);saveDB(db);
+    await sock.sendMessage(jid,{text:'تم تحديث قائمة المشاركين. إذا كانت هناك جولة نشطة، فلن يؤثر الانسحاب على نتيجتها.'},{quoted:m});return true;
+  }
+  if(['.نتائج المسابقات','.الفائزون','.ترتيب المسابقة','.مشاركة النتيجة','.إحصائيات التحديات'].includes(trimmed)){
+    const rows=ranked.slice(0,10).map(([id,score],i)=>(i+1)+'. @'+id.split('@')[0]+' — '+score+' نقطة');
+    const title=trimmed==='.الفائزون'?'🏅 الفائزون':trimmed==='.إحصائيات التحديات'?'📊 إحصائيات التحديات':'🏆 نتائج مسابقات المجموعة';
+    await sock.sendMessage(jid,{text:title+'\n'+(rows.length?rows.join('\n'):'لا توجد نتائج مسجلة بعد.')+'\n👥 المشتركون: '+participantList.length,mentions:ranked.slice(0,10).map(([id])=>id)},{quoted:m});return true;
+  }
+  if(trimmed==='.جوائز المسابقة'){
+    await sock.sendMessage(jid,{text:'🎁 جوائز SON BOT الافتراضية\n🥇 المركز الأول: 500 ج + 100 XP\n🥈 المركز الثاني: 250 ج + 50 XP\n🥉 المركز الثالث: 100 ج + 25 XP\nالمكافآت تُصرف وفق لوحة النتائج عند اعتماد المسابقة.'},{quoted:m});return true;
+  }
+  if(trimmed==='.سجل المسابقات'){
+    const rows=db.competitionHistory.filter(x=>x.group===jid).slice(-15).reverse();
+    await sock.sendMessage(jid,{text:'📜 سجل المسابقات\n'+(rows.length?rows.map(x=>'• '+x.category+' — '+x.winner.split('@')[0]+' — '+new Date(x.at).toLocaleDateString('ar-EG')).join('\n'):'لا توجد جولات مكتملة مسجلة.')},{quoted:m});return true;
+  }
+  if(trimmed==='.تحديات المجموعة'){
+    await sock.sendMessage(jid,{text:'👥 المشاركون في مسابقات المجموعة\n'+(participantList.length?participantList.map((id,i)=>(i+1)+'. @'+id.split('@')[0]).join('\n'):'لا يوجد مشتركون بعد.'),mentions:participantList},{quoted:m});return true;
+  }
+  if(trimmed==='.تحدي يومي'||trimmed==='.تحدي أسبوعي'||trimmed==='.تحديات'||trimmed==='.تقدم التحدي'||trimmed==='.مكافأة التحدي'){
+    const period=trimmed==='.تحدي أسبوعي'?'weekly':'daily';
+    const key=period==='weekly'?new Date().toISOString().slice(0,7)+'-W'+Math.ceil(new Date().getUTCDate()/7):new Date().toISOString().slice(0,10);
+    const stats=db.challengeStats[jid]?.[sender]||{daily:{},weekly:{}};
+    const progress=Number(stats[period]?.[key]||0),target=period==='weekly'?10:3,reward=period==='weekly'?500:100;
+    if(trimmed==='.مكافأة التحدي'){
+      db.challengeClaims[sender]||={};
+      const claimKey=jid+':'+key+':'+period;
+      if(db.challengeClaims[sender][claimKey]){await sock.sendMessage(jid,{text:'استلمت مكافأة هذا التحدي بالفعل.'},{quoted:m});return true;}
+      if(progress<target){await sock.sendMessage(jid,{text:'لم تكمل التحدي بعد: '+progress+'/'+target+' إجابة صحيحة.'},{quoted:m});return true;}
+      const user=getUser(sender);user.wallet=Number(user.wallet||0)+reward;user.xp=Number(user.xp||0)+(period==='weekly'?50:10);db.challengeClaims[sender][claimKey]=Date.now();saveDB(db);
+      await sock.sendMessage(jid,{text:'🎁 استلمت '+reward+' ج و'+(period==='weekly'?50:10)+' XP.'},{quoted:m});return true;
+    }
+    await sock.sendMessage(jid,{text:'🎯 التحدي '+(period==='weekly'?'الأسبوعي':'اليومي')+'\nالتقدم: '+progress+'/'+target+' إجابات صحيحة\nالمكافأة: '+reward+' ج\nابدأ من .مسابقة ثم أجب بشكل صحيح.'},{quoted:m});return true;
+  }
+
 
   if (cmd === '.مسابقة' || cmd === '.مسابقه') {
     const selection = trimmed.split(/\s+/)[1];
@@ -121,6 +172,14 @@ export async function competitionCommand(sock, m, text) {
     db.competitionScores ||= {};
     db.competitionScores[jid] ||= {};
     db.competitionScores[jid][sender] = Number(db.competitionScores[jid][sender] || 0) + 10;
+    db.challengeStats[jid] ||= {};
+    db.challengeStats[jid][sender] ||= { daily:{}, weekly:{} };
+    const challengeStats=db.challengeStats[jid][sender], now=new Date();
+    const dayKey=now.toISOString().slice(0,10), weekKey=now.toISOString().slice(0,7)+'-W'+Math.ceil(now.getUTCDate()/7);
+    challengeStats.daily[dayKey]=Number(challengeStats.daily[dayKey]||0)+1;
+    challengeStats.weekly[weekKey]=Number(challengeStats.weekly[weekKey]||0)+1;
+    db.competitionHistory.push({group:jid,category:round.category,winner:sender,at:Date.now()});
+    if(db.competitionHistory.length>500)db.competitionHistory=db.competitionHistory.slice(-500);
     saveDB(db);
     const scoreLines = Object.entries(db.competitionScores[jid]).sort((a,b)=>b[1]-a[1]).slice(0,5)
       .map(([id, score], i) => (i+1)+'. @'+id.split('@')[0]+' — '+score+' نقطة');
