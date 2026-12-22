@@ -29,7 +29,7 @@ test('SON profile and virtual wallet commands persist safely without resetting b
     const output=execFileSync(process.execPath,['--input-type=module','-e',script],{
       cwd:(path.basename(process.cwd())==='whatsapp-bot'?path.resolve(process.cwd(),'..'):process.cwd()),encoding:'utf8',env:{...process.env,DB_FILE:dbFile}
     });
-    const result=JSON.parse(output.trim().split('\\n').at(-1));
+    const result=JSON.parse(output.trim().split('\n').at(-1));
     assert.equal(result.deposit,true);
     assert.equal(result.daily,true);
     assert.equal(result.country,true);
