@@ -95,6 +95,35 @@ export async function jobsCommand(sock, message, rawText) {
     return true;
   }
 
+  if(text.startsWith('.مقابلة عمل ')){
+    const job=jobByName(splitAt('.مقابلة عمل'));
+    if(!job){await sock.sendMessage(jid,{text:'اسم الوظيفة غير صحيح. استخدم .وظائف.'},{quoted:message});return true;}
+    if(profile){await sock.sendMessage(jid,{text:'لديك وظيفة حالية بالفعل. استخدم .تغيير الوظيفة لمعرفة الخطوات.'},{quoted:message});return true;}
+    if(Number(user.rank||1)<job.level){await sock.sendMessage(jid,{text:'تحتاج رتبة '+job.level+' قبل دخول مقابلة '+job.name+'.'},{quoted:message});return true;}
+    user.jobInterview={jobId:job.id,question:'ما أول خطوة قبل تنفيذ مهمة العمل؟',options:['مراجعة المتطلبات','تجاهل التعليمات','إنهاء المهمة دون فحص'],correct:1,expiresAt:Date.now()+5*60*1000,passed:false};
+    saveDB(db);
+    await sock.sendMessage(jid,{text:'🧑‍💼 مقابلة عمل: '+job.name+'\nالسؤال: '+user.jobInterview.question+'\n1. '+user.jobInterview.options[0]+'\n2. '+user.jobInterview.options[1]+'\n3. '+user.jobInterview.options[2]+'\nأرسل رقم الإجابة خلال 5 دقائق.'},{quoted:message});return true;
+  }
+  if(/^[1-3]$/.test(text)&&user.jobInterview){
+    const interview=user.jobInterview;
+    if(Date.now()>Number(interview.expiresAt||0)){delete user.jobInterview;saveDB(db);await sock.sendMessage(jid,{text:'انتهت مهلة المقابلة. ابدأ من .مقابلة عمل اسم الوظيفة.'},{quoted:message});return true;}
+    if(Number(text)!==Number(interview.correct)){delete user.jobInterview;saveDB(db);await sock.sendMessage(jid,{text:'لم تجتز المقابلة هذه المرة. يمكنك المحاولة لاحقًا.'},{quoted:message});return true;}
+    interview.passed=true;interview.passedAt=Date.now();saveDB(db);
+    await sock.sendMessage(jid,{text:'✅ إجابة صحيحة! اجتزت المقابلة. اكتب .قبول وظيفة لتأكيد التعيين أو .رفض وظيفة للإلغاء.'},{quoted:message});return true;
+  }
+  if(text==='.قبول وظيفة'){
+    const interview=user.jobInterview,job=interview&&JOBS.find(item=>item.id===interview.jobId);
+    if(!interview||!interview.passed||!job||Date.now()>Number(interview.expiresAt||0)){await sock.sendMessage(jid,{text:'لا يوجد عرض وظيفة جاهز للقبول. ابدأ من .مقابلة عمل اسم الوظيفة.'},{quoted:message});return true;}
+    if(profile){delete user.jobInterview;saveDB(db);await sock.sendMessage(jid,{text:'لديك وظيفة حالية بالفعل.'},{quoted:message});return true;}
+    user.jobApplication={jobId:job.id,createdAt:Date.now(),status:'accepted',interviewPassed:true};
+    user.jobProfile={jobId:job.id,name:job.name,salary:job.salary,xp:0,level:1,taskIndex:0,taskProgress:0,completedTasks:0,hiredAt:Date.now(),nextSalaryAt:Date.now()+WEEK,trainingDays:0,attendanceDays:[]};
+    delete user.jobInterview;saveDB(db);
+    await sock.sendMessage(jid,{text:'🎉 تم تعيينك في '+job.name+'.\nابدأ مهامك باستخدام .مهام العمل. أول راتب افتراضي بعد 7 أيام.'},{quoted:message});return true;
+  }
+  if(text==='.تغيير الوظيفة'){
+    await sock.sendMessage(jid,{text:profile?'للتغيير بأمان: استخدم .ترك الوظيفة أولًا، ثم .وظائف واختر وظيفة جديدة وأكمل .مقابلة عمل.':'ليس لديك وظيفة حالية. استخدم .وظائف للتقديم.'},{quoted:message});return true;
+  }
+
   if (text === '.وظيفتي' || text === '.تقدم العمل' || text === '.خبرة العمل' || text === '.تقييم العمل') {
     await sock.sendMessage(jid, { text: '📊 『 ملف العمل 』\n' + statusLine(profile) + (profile ? '\n✅ مهام مكتملة: ' + Number(profile.completedTasks || 0) : '') }, { quoted: message });
     return true;
