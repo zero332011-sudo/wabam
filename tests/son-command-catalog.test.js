@@ -164,6 +164,7 @@ test('Dragon Ball theme is used by SON menus and removes the Z suffix', () => {
   assert.match(menuSource, /غرفة شينرون/);
   assert.match(menuSource, /بطولة العالم للقتال/);
   assert.match(menuSource, /dragonBallNames/);
+  assert.match(menuSource, /id==='section-8'.*\.المهام/);
   assert.doesNotMatch(menuSource, /DRAGON BALL Z/);
 });
 
