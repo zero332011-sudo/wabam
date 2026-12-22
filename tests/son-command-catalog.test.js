@@ -170,7 +170,8 @@ test('retired legacy command names are no longer exposed as a compatibility sect
 test('Dragon Ball theme is used by SON menus and removes the Z suffix', () => {
   assert.match(menuSource, /DRAGON BALL/);
   const themeSource = fs.readFileSync(path.join(root, 'src/bot-message-theme.js'), 'utf8');
-  assert.match(themeSource, /7 كرات تنين/);
+  assert.match(themeSource, /DRAGON_BALL_HEADER/);
+  assert.match(themeSource, /DRAGON BALL/);
   assert.ok(menuSource.includes("trimmed === '.مظهر'"));
   assert.match(menuSource, /dragonBallNames/);
   assert.match(menuSource, /section-8/);
