@@ -248,7 +248,7 @@ const countHubCommands = sections => new Set(sections.flatMap(section => section
 
 function sonHubHeader(botName,count) {
  const uptime=Math.floor(process.uptime()), h=String(Math.floor(uptime/3600)).padStart(2,'0'), m=String(Math.floor(uptime%3600/60)).padStart(2,'0'), s=String(uptime%60).padStart(2,'0');
- return ['🐉═══════ DRAGON BALL ═══════🐉','        𝘿𝘼𝙂𝙊𝙉 𝘽𝘼𝙇𝙇','  ⭐⭐⭐⭐⭐⭐⭐  7 كرات تنين  ⭐⭐⭐⭐⭐⭐⭐','','🐲 ••• كرات التنين ••• 🐲','','🔮 『 الأوامر 』','👑 『 المطور - شينرون 』','🌙 『 معلومات - كايوشين 』','','🟢 الحالة: يعمل','📜 عدد الأوامر المتاحة: '+count,'⏱️ مدة التشغيل: '+h+':'+m+':'+s,'','🌐 الموقع: son.fadehost.app','🐉═══════ استعد للمغامرة ═══════🐉'].join('\n');
+ return ['🐉═══════ DRAGON BALL ═══════🐉','        𝘿𝙍𝘼𝙂𝙊𝙉 𝘽𝘼𝙇𝙇','  ⭐⭐⭐⭐⭐⭐⭐  7 كرات تنين  ⭐⭐⭐⭐⭐⭐⭐','','🐲 ••• كرات التنين ••• 🐲','','🔮 『 الأوامر 』','👑 『 المطور - شينرون 』','🌙 『 معلومات - كايوشين 』','','🟢 الحالة: يعمل','📜 عدد الأوامر المتاحة: '+count,'⏱️ مدة التشغيل: '+h+':'+m+':'+s,'','🌐 الموقع: son.fadehost.app','🐉═══════ استعد للمغامرة ═══════🐉'].join('\n');
 }
 async function sendSonHub(sock,jid,botName,quoted) {
  const hubText=withSonMessageLinks(sonHubHeader(botName,countHubCommands(SON_COMMAND_SECTIONS)),'menu');
@@ -268,6 +268,7 @@ async function sendSonHub(sock,jid,botName,quoted) {
 }
 async function sendSonSections(sock,jid,access,quoted,page=0) {
  const sections=SON_COMMAND_SECTIONS.filter(x=>x.commands.length>0&&(!x.adminOnly||access.canAdmin)&&(!x.developerOnly||access.isDeveloper));
+ const dragonBallNames = {'section-1':['① 🌍 الرئيسية والخدمات','كوكب الأرض - البداية'],'section-2':['② 👤 الملف الشخصي','بطاقة محاربك - قوة القتال'],'section-3':['③ ⚡ الرتب والخبرة','من سايان عادي إلى سوبر سايان'],'section-4':['④ 💰 الاقتصاد والبنك','كبسولات كورب - أموالك'],'section-5':['⑤ 🛒 المتجر والمشتريات','متجر بولما - الكبسولات'],'section-6':['⑥ 💼 الوظائف والعمل','تدرب مع السيد روشي'],'section-7':['⑦ 🌾 المزرعة','مزرعة جوكو - حبوب السينزو'],'section-8':['⑧ 🎮 الألعاب','بطولة العالم للقتال'],'section-9':['⑨ 🏆 المسابقات والتحديات','بطولة الكون - زينو'],'section-10':['⑩ 🛡️ إدارة المجموعة','مجلس الكايوشين'],'section-11':['⑪ ⚔️ الحماية والمخالفات','شرطة المجرة - جاكو'],'section-12':['⑫ 👥 الأعضاء والإحصائيات','مقاتلو Z'],'section-13':['⑬ 📥 التحميلات','تنقل فوري - الانتقال الآني'],'section-14':['⑭ 🎨 الوسائط والملصقات','كبسولات الصور'],'section-15':['⑮ 🎌 الأنمي','عالم الأنمي - أوتاكو'],'section-16':['⑯ 🤖 الذكاء الاصطناعي والبحث','أندرويد 18 - كمبيوتر بولما'],'section-17':['⑰ 🕌 الصلاة والخدمات الدينية','برج كورين - التأمل'],'section-18':['⑱ 📖 القرآن والحديث','نور الكاي'],'section-19':['⑲ 👑 المطور وإعدادات البوت','غرفة شينرون - للمطور فقط'],'section-20':['⑳ 📱 تنصيب الأرقام','استدعاء محارب جديد']};
  const pageSize=7,pages=Math.max(1,Math.ceil(sections.length/pageSize)),current=Math.max(0,Math.min(pages-1,Number(page)||0));
  const rows=sections.slice(current*pageSize,(current+1)*pageSize).map(x=>({
   title:String(dragonBallNames[x.id]?.[0] || x.title).slice(0,24),
