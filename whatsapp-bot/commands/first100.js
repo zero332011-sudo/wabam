@@ -43,7 +43,7 @@ export async function first100Command(sock,m,raw) {
  if(cmd==='.حاله'){await send(sock,jid,m,'🟢 SON BOT يعمل\n⏱️ '+Math.floor(process.uptime())+' ثانية\n💾 الذاكرة: '+Math.round(process.memoryUsage().rss/1048576)+' MB');return true;}
  if(['.اوامر','.الاوامر'].includes(cmd)) return false;
  if(cmd==='.نسخة الأوامر'){const lines=SON_FIRST_100.map((x,i)=>(i+1)+'. '+x);for(let i=0;i<lines.length;i+=35) await send(sock,jid,m,'📜 SON BOT — نسخة الأوامر\n'+lines.slice(i,i+35).join('\n'));return true;}
- if(['.القائمة','.رجوع','.تحديث القائمة'].includes(cmd)){await send(sock,jid,m,'🌀 SON BOT\nأرسل .اوامر لفتح القائمة التفاعلية، أو .رئيسيه للخدمات الأساسية.');return true;}
+ if(cmd==='.القائمة'||cmd==='.رجوع'||cmd==='.تحديث القائمة') return false;
  if(cmd==='.الغاء'){delete user.pendingProfileDelete;saveDB(db);await send(sock,jid,m,'✅ تم إلغاء العملية المعلقة.');return true;}
  if(cmd==='.بلاغ'||cmd==='.اقتراح'){
   if(!arg){await send(sock,jid,m,'اكتب التفاصيل بعد الأمر. مثال: '+cmd+' وصف مختصر');return true;}
