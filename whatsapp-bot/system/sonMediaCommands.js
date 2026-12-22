@@ -14,7 +14,7 @@ const execFileAsync=promisify(execFile);
 const dataRoot=process.env.WABAM_DATA_DIR||process.env.DATA_DIR||path.resolve(process.cwd(),'data');
 const COMMANDS=[
  '.ملصق','.ملصق متحرك','.ملصق نص','.ملصق دائري','.ملصق مربع',
- '.إضافة ملصق','.حذف ملصق','.ملصقاتي','.حزمة ملصقات',
+ '.إضافة ملصق','.حذف ملصق','.ملصقات','.ملصقاتي','.حزمة ملصقات',
  '.إيموجي','.إيموجي صورة','.تحويل صورة','.ضغط صورة','.معلومات صورة',
  '.قص صورة','.تدوير صورة','.دمج صور','.إطار صورة','.كتابة صورة',
  '.صورة عشوائية','.صورة شخصية','.تحويل صوت','.معلومات صوت','.تنسيق وسائط'
@@ -103,7 +103,7 @@ export async function sonMediaCommand(sock,m,rawText){
    await reply('✅ تم حفظ الملصق برقم '+db.users[sender].stickers.length+'.');
    return true;
   }
-  if(command==='.ملصقاتي'){
+  if(command==='.ملصقات'){\n   await reply('🧩 قسم الملصقات\nاستخدم .ملصقاتي لعرض المحفوظ، .إضافة ملصق لحفظ ملصق من رسالة مقتبسة، و.حزمة ملصقات لإرسال آخر 10 ملصقات.');\n   return true;\n  }\n  if(command==='.ملصقاتي'){
    const list=db.users?.[sender]?.stickers||[];
    await reply('🧩 ملصقاتك المحفوظة ('+list.length+')\n'+(list.length?list.map((item,i)=>(i+1)+'. '+item.id).join('\n'):'لم تحفظ ملصقات بعد.'));
    return true;
@@ -136,7 +136,7 @@ export async function sonMediaCommand(sock,m,rawText){
    await sendSticker(sock,jid,m,await image.webp({quality:88}).toBuffer());
    return true;
   }
-  if(command==='.تحويل صورة'||command==='.ضغط صورة'||command==='.معلومات صورة'||command==='.قص صورة'||command==='.تدوير صورة'||command==='.إطار صورة'||command==='.كتابة صورة'||command==='.دمج صور'){
+  if(command==='.تحويل صورة'||command==='.ضغط صورة'||command==='.معلومات صورة'||command==='.قص صورة'||command==='.تدوير صورة'||command==='.إطار صورة'||command==='.كتابة صورة'){
    const input=await imageFromMessage(m);
    if(command==='.معلومات صورة'){
     const meta=await sharp(input).metadata();
@@ -164,10 +164,11 @@ export async function sonMediaCommand(sock,m,rawText){
    return true;
   }
   if(command==='.دمج صور'){
+   const first=await imageFromMessage(m);
    const quoted=quotedMessage(m);
    const second=quoted&&mediaNode(quoted)?.key==='imageMessage'?await downloadMediaMessage(quoted,'buffer',{},{}):null;
    if(!second){await reply('🖼️ أرسل صورة كرد على صورة أخرى ثم استخدم .دمج صور.');return true;}
-   const left=await sharp(input).resize(512,512,{fit:'contain',background:'#fff'}).png().toBuffer();
+   const left=await sharp(first).resize(512,512,{fit:'contain',background:'#fff'}).png().toBuffer();
    const right=await sharp(second).resize(512,512,{fit:'contain',background:'#fff'}).png().toBuffer();
    const merged=await sharp({create:{width:1024,height:512,channels:3,background:'#fff'}}).composite([{input:left,left:0,top:0},{input:right,left:512,top:0}]).png().toBuffer();
    await sendImage(sock,jid,m,merged);
