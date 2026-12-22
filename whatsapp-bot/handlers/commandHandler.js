@@ -2,6 +2,7 @@ import { generalCommand } from '../commands/general.js';
 import { catalogCommand } from '../system/catalogCommands.js';
 import { sonCommunityCommand } from '../system/sonCommunityCommands.js';
 import { sonGroupSecurityCommand } from '../system/sonGroupSecurityCommands.js';
+import { sonGroupManagementCommand } from '../system/sonGroupManagementCommands.js';
 import { groupFeaturesCommand } from '../commands/groupFeatures.js';
 import { adminCommand } from '../commands/admin.js';
 import { moderationCommand } from '../commands/moderation.js';
@@ -342,6 +343,7 @@ export async function commandHandler(sock, m, text) {
     () => adminCommand(sock, m, text),
     () => moderationCommand(sock, m, text),
     () => sonGroupSecurityCommand(sock, m, text),
+    () => sonGroupManagementCommand(sock, m, text),
     () => groupFeaturesCommand(sock, m, text),
     () => ownerTools(sock, m, text),
     () => economyCommand(sock, m, text),

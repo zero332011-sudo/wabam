@@ -458,7 +458,9 @@ async function startBot() {
         const receptionId = db.communityGroups?.welcome?.id;
         const isPrimary = primaryId === groupJid;
         const isReception = receptionId === groupJid;
-        // Send a basic welcome in every group; primary/reception groups keep their onboarding extras.
+        if (db.groups?.[groupJid]?.welcomeEnabled === false) return;
+        const groupSettings = db.groups?.[groupJid] || {};
+        // Send a basic welcome in every enabled group; primary/reception groups keep their onboarding extras.
 
         const botIds = new Set([sock.user?.id, sock.user?.lid].filter(Boolean));
         const botNumbers = new Set([sock.user?.id, sock.user?.lid].map(value =>
@@ -502,7 +504,7 @@ async function startBot() {
             id === newcomer || id === resolved || (number && numberOf(id) === number)
           );
           const saved = savedEntry?.[1] || {};
-          const nickname = String(saved.nickname || '').trim();
+          const nickname = String(groupSettings.nicknames?.[resolved] || groupSettings.nicknames?.[newcomer] || saved.nickname || '').trim();
           const registered = nickname && nickname !== 'عضو جديد';
           let picture = saved.profilePhotoPath || null;
           if (picture) {
@@ -529,7 +531,7 @@ async function startBot() {
             isReception ? '📝 سجّل لقبك بالأمر: .لقبي لقبك' :
               (!registered ? '📝 سجّل لقبك بالأمر: .لقبي لقبك' : ''),
             isReception && receptionLink ? '🔗 رابط جروب الاستقبال: ' + receptionLink : '',
-            '🤝 نتمنى لك وقتًا ممتعًا معنا في ' + subject + '.'
+            (groupSettings.welcomeMessage ? String(groupSettings.welcomeMessage).replaceAll('{name}', '@' + number).replaceAll('{nickname}', nickname || 'عضو جديد').replaceAll('{group}', subject) : '🤝 نتمنى لك وقتًا ممتعًا معنا في ' + subject + '.')
           ].filter(Boolean);
           const caption = lines.join('\n');
           const payload = picture
