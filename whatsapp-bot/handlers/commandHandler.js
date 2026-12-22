@@ -147,6 +147,10 @@ export async function commandHandler(sock, m, text) {
     const menuMessage = origin ? { ...m, _sonOriginMessage: origin } : m;
     if (await generalCommand(sock, menuMessage, sonText)) return true;
   }
+  if (['.القائمة','.رجوع','.تحديث القائمة'].includes(String(text||'').trim())) {
+    await generalCommand(sock,m,'.sonmenu:commands');
+    return true;
+  }
   if (await first100Command(sock, m, text)) return true;
   if (await sourceCodeCommand(sock, m, text, sender)) return true;
   const pendingKey = String(sock.user?.id || process.env.INSTANCE_NUMBER || 'default') + ':' + String(sender) + ':' + String(jid);
