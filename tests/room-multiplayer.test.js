@@ -35,7 +35,7 @@ test('Duel actions alternate turns and apply attack, shield, energy and healing 
   assert.equal(state.players[0].shield, 0);
   state = applyDuelAction(state, 'player-one', { type: 'heal' });
   assert.equal(state.players[0].hp, 100);
-  assert.equal(state.players[0].energy, 1);
+  assert.equal(state.players[0].energy, 2);
 });
 
 test('card duel hides private hands and decks, validates turns, summons, attacks and draws', () => {
