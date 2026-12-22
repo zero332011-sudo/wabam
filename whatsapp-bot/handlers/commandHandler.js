@@ -1,3 +1,4 @@
+import { catalogCommand } from '../system/catalogCommands.js';
 import { generalCommand } from '../commands/general.js';
 import { groupFeaturesCommand } from '../commands/groupFeatures.js';
 import { adminCommand } from '../commands/admin.js';
@@ -117,6 +118,7 @@ export async function commandHandler(sock, m, text) {
   if (await jobsCommand(sock, m, text)) return true;
   if (await projectsCommand(sock, m, text)) return true;
   if (await farmCommand(sock, m, text)) return true;
+  if (await catalogCommand(sock, m, text)) return true;
   if (String(text || '').trim().startsWith('chess:')) {
     if (await gamesCommand(sock, m, text)) return true;
   }
