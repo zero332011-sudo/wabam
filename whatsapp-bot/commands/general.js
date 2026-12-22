@@ -110,7 +110,7 @@ async function sendSonHub(sock,jid,botName,quoted) {
   buttons:[
    {id:'.sonmenu:commands',displayText:'📜 الأوامر'},
    {id:'.sonmenu:developer',displayText:'🔮 المطور'},
-   {id:'.sonmenu:info',displayText:'🌙 معلومات'}
+   {id:'.تنصيب',displayText:'📱 تنصيب'}
   ],
   quoted,
   ai:false
