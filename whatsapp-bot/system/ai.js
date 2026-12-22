@@ -125,6 +125,30 @@ async function sendAI(sock, jid, prompt, useSearch, quoted) {
   }
 }
 
+const AI_TASKS = [
+  ['.بحث ويب', 'ابحث في الويب عن الموضوع التالي وقدّم خلاصة موثوقة مع أسماء المصادر: ', true],
+  ['.لخص رابط', 'حاول الوصول إلى محتوى الرابط التالي وتلخيصه، واذكر بوضوح إن تعذر الوصول: ', true],
+  ['.مصادر', 'ابحث عن مصادر موثوقة حول الموضوع التالي، واشرح باختصار ما يدعمه كل مصدر: ', true],
+  ['.مساعد برمجة', 'ساعدني في فهم أو تنفيذ المهمة البرمجية التالية مع مراعاة الأمان: ', false],
+  ['.اقتراح كود', 'اقترح تحسينات واضحة للكود التالي واشرح سبب كل تحسين: ', false],
+  ['.شرح كود', 'اشرح الكود التالي خطوة بخطوة بلغة مبسطة: ', false],
+  ['.فحص كود', 'افحص الكود التالي بحثًا عن أخطاء منطقية أو نحوية ومشكلات أمان، ولا تنفذ الكود: ', false],
+  ['.سؤال وجواب', 'أنشئ جلسة سؤال وجواب قصيرة حول الموضوع التالي، مع إجابات واضحة: ', false],
+  ['.إعادة صياغة', 'أعد صياغة النص التالي مع الحفاظ على المعنى: ', false],
+  ['.ترجمة', 'ترجم النص التالي إلى العربية الواضحة، ما لم يحدد المستخدم لغة أخرى: ', false],
+  ['.تلخيص', 'لخّص النص التالي في نقاط مركزة: ', false],
+  ['.تصحيح', 'صحح النص التالي إملائيًا ونحويًا مع الحفاظ على أسلوبه: ', false],
+  ['.مقارنة', 'قارن بين العناصر التالية وفق معايير واضحة، واذكر حدود المقارنة: ', false],
+  ['.حلل نص', 'حلل النص التالي من حيث الفكرة والأسلوب والحجج: ', false],
+  ['.شخصية', 'صمم وصفًا أصليًا لشخصية خيالية يتضمن الخلفية والصفات والدوافع: ', false],
+  ['.اسماء', 'اقترح مجموعة أسماء مناسبة للطلب التالي: ', false],
+  ['.كتابة', 'اكتب نصًا مناسبًا للطلب التالي: ', false],
+  ['.فكرة', 'اقترح أفكارًا عملية ومبتكرة للطلب التالي: ', false],
+  ['.قصة', 'اكتب قصة أصلية مناسبة للمراهقين والعائلات حول الفكرة التالية: ', false],
+  ['.شرح', 'اشرح الموضوع التالي بوضوح مع مثال مناسب: ', false],
+  ['.اسأل', 'أجب عن السؤال التالي بدقة ووضوح: ', false]
+];
+
 export async function aiCommand(sock, m, text) {
   const jid = m.key.remoteJid;
   const sender = m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid;
@@ -167,6 +191,28 @@ export async function aiCommand(sock, m, text) {
       text: '🤖 حالة SON Malek AI: ' + (db.groups[jid].aiEnabled ? '🟢 يعمل عند كتابة «بوت» قبل السؤال' : '🔴 متوقف') +
         '\nلتشغيله: .ذكاء تشغيل\nلإيقافه: .ذكاء إيقاف\nللبحث المباشر: .بحث سؤالك'
     }, { quoted: m });
+    return true;
+  }
+
+  if (trimmed === '.إيقاف الذكاء') return aiCommand(sock, m, '.ذكاء إيقاف');
+  if (trimmed === '.حالة الذكاء') return aiCommand(sock, m, '.ذكاء');
+  const task = AI_TASKS.find(([command]) => trimmed === command || trimmed.startsWith(command + ' '));
+  if (task) {
+    const [command, instruction, useSearch] = task;
+    const prompt = trimmed.slice(command.length).trim();
+    if (!prompt) {
+      await sock.sendMessage(jid, { text: '✏️ اكتب النص أو السؤال بعد الأمر. مثال: ' + command + ' اشرح لي الفكرة ببساطة.' }, { quoted: m });
+      return true;
+    }
+    if (prompt.length > 1500) {
+      await sock.sendMessage(jid, { text: '⚠️ اجعل الطلب أقل من 1500 حرف.' }, { quoted: m });
+      return true;
+    }
+    if (useSearch && !isSearchAllowed(prompt)) {
+      await sock.sendMessage(jid, { text: '⛔ لا أستطيع المساعدة في البحث عن هذا النوع من المحتوى.' }, { quoted: m });
+      return true;
+    }
+    await sendAI(sock, jid, instruction + prompt, useSearch, m);
     return true;
   }
 
