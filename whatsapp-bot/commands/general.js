@@ -279,15 +279,16 @@ function sonHubHeader(botName,count) {
 async function sendSonHub(sock,jid,botName,quoted) {
  const hubText=withSonMessageLinks(sonHubHeader(botName,countHubCommands(SON_COMMAND_SECTIONS)),'menu');
  await sendSonConfiguredImage(sock,jid,quoted,'menu',hubText);
- await sendButtons(sock,jid,{
+ await sendList(sock,jid,{
   title:'🎨 『 '+currentBotAppearance().name+' • '+botName+' 』',
   text:hubText,
   footer:currentBotAppearance().footer,
-  buttons:[
-   {id:'.sonmenu:commands',displayText:'🔮 الأوامر'},
-   {id:'.sonmenu:developer',displayText:'👑 المطور'},
-   {id:'.sonmenu:info',displayText:'🌙 المعلومات'}
-  ],
+  buttonText:'📂 فتح الصفحات',
+  sections:[{title:'📌 الصفحات الرئيسية',rows:[
+   {title:'🔮 الأوامر',rowId:'.sonmenu:commands',description:'عرض أقسام وأوامر البوت'},
+   {title:'👑 المطور',rowId:'.sonmenu:developer',description:'معلومات وصفحة المطور'},
+   {title:'🌙 المعلومات',rowId:'.sonmenu:info',description:'معلومات SON BOT وروابطه'}
+  ]}],
   quoted,
   ai:false
  });
