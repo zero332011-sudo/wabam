@@ -64,7 +64,7 @@ body.offline-room #onlineGameBoard{pointer-events:none;opacity:.72}body.offline-
 @media(max-width:430px){.card-results{grid-template-columns:1fr}}
 .game-frame{display:block;width:100%;height:min(76vh,760px);border:1px solid #52617b;border-radius:14px;background:#101522}
 @media(max-width:390px){.grid{grid-template-columns:1fr}.room-tools{grid-template-columns:1fr}}
-</style>
+.online-xo-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px;width:min(100%,330px);margin:14px auto;direction:ltr}.online-xo-cell{aspect-ratio:1;min-height:76px;border:1px solid #71819b;border-radius:12px;background:#172338;color:#f8fafc;font-size:clamp(34px,10vw,58px);font-weight:900}.online-xo-cell.mark-x{color:#60a5fa}.online-xo-cell.mark-o{color:#fbbf24}.online-duel-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;margin:12px 0}.online-duel-player{min-width:0;background:#111d2d;border:1px solid #52617b;border-radius:12px;padding:12px;text-align:center}.online-duel-hp{font-size:23px;font-weight:900;color:#fda4af;margin:8px 0}.online-yugioh-field,.online-yugioh-hand{display:flex;flex-wrap:wrap;gap:7px;margin:8px 0}.online-yugioh-card{flex:1 1 125px;min-width:0;padding:9px;border:1px solid #52617b;border-radius:10px;background:#172338;text-align:center;font-size:12px}.online-yugioh-hand button{flex:1 1 135px;min-width:0}.online-yugioh-zones{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.online-yugioh-zone{min-width:0;padding:9px;border:1px solid #52617b;border-radius:12px;background:#101b2a}.online-yugioh-zone>b{display:block;margin-bottom:7px}</style>
 </head>
 <body>
 <main>
@@ -101,7 +101,7 @@ body.offline-room #onlineGameBoard{pointer-events:none;opacity:.72}body.offline-
   <div id="roomLobby">
     <div id="roomSetupFields" class="hidden"><button id="backRoomLanding" type="button">⬅️ رجوع</button>
     <input id="roomName" maxlength="32" placeholder="اسمك داخل الغرفة">
-    <label class="room-role">اللعبة التي ستلعبها الغرفة <select id="roomGameSelect"><option value="ludo">🎲 لودو كلاسيكية (2–4 لاعبين)</option><option value="chess">♟️ الشطرنج</option><option value="guess">🧩 خمن</option><option value="spy">🕵️ الجاسوس (4 لاعبين على الأقل)</option></select></label>
+    <label class="room-role">اللعبة التي ستلعبها الغرفة <select id="roomGameSelect"><option value="ludo">🎲 لودو كلاسيكية (2–4 لاعبين)</option><option value="chess">♟️ الشطرنج (لاعبان)</option><option value="xo">⭕ إكس أو (لاعبان)</option><option value="duel">⚔️ المبارزة (لاعبان)</option><option value="yugioh">🃏 مبارزة البطاقات (لاعبان)</option><option value="guess">🧩 خمن (حتى 8)</option><option value="spy">🕵️ الجاسوس (4–8 لاعبين)</option></select></label>
     <label class="room-role">طريقة الدخول <select id="roomRole"><option value="player">🎮 دخول كلاعب</option><option value="viewer">👁️ دخول كمشاهد</option></select></label>
     <div class="room-tools"><button id="createRoom" class="primary">➕ إنشاء غرفة</button><input id="roomCodeInput" maxlength="6" placeholder="رمز الغرفة" autocomplete="off"><button id="joinRoom">🔑 انضمام بالرمز</button></div></div>
   </div>
@@ -127,7 +127,7 @@ body.offline-room #onlineGameBoard{pointer-events:none;opacity:.72}body.offline-
     <div id="roomMembers" class="room-members"></div>
     <div id="roomPlayerSlots" class="room-player-slots" aria-live="polite"></div>
     <section id="onlineGame" class="tournament">
-      <h3>🎲 اللعبة المشتركة</h3><label class="room-role">اختيار اللعبة <select id="roomGameActive"><option value="ludo">🎲 لودو كلاسيكية</option><option value="chess">♟️ الشطرنج</option><option value="guess">🧩 خمن</option><option value="spy">🕵️ الجاسوس</option></select></label><p id="onlineGameStatus" class="muted">صاحب الغرفة يختار لعبة متزامنة ثم يبدأها. يوغي وإكس أو متاحتان محليًا فقط حاليًا.</p><div id="onlineGameBoard"></div>
+      <h3>🎲 اللعبة المشتركة</h3><label class="room-role">اختيار اللعبة <select id="roomGameActive"><option value="ludo">🎲 لودو كلاسيكية</option><option value="chess">♟️ الشطرنج</option><option value="xo">⭕ إكس أو</option><option value="duel">⚔️ المبارزة</option><option value="yugioh">🃏 مبارزة البطاقات</option><option value="guess">🧩 خمن</option><option value="spy">🕵️ الجاسوس</option></select></label><p id="onlineGameStatus" class="muted">صاحب الغرفة يختار اللعبة ثم يبدأها. كل الألعاب هنا متزامنة، واللاعبون الجدد أثناء المباراة يدخلون كمشاهدين.</p><div id="onlineGameBoard"></div>
       <div class="row"><button id="startOnlineGame" class="primary">▶️ بدء اللعبة</button><button id="rollOnlineGame">🎲 رمي النرد</button></div>
     </section>
     <section class="tournament">
@@ -237,7 +237,7 @@ window.WABAM_GAME = 'all';
     ludo:{title:'🎲 لودو كلاسيكية',start:ludo},
     duel:{title:'⚔️ المبارزة',start:duel},
     yugioh:{title:'🃏 SON Yu-Gi-Oh!',start:()=>{location.href='yugioh.html';}},
-    chess:{title:'♟️ الشطرنج',start:()=>{const frame=el('iframe',{class:'game-frame',src:'chess.html?embedded=1',title:'لعبة الشطرنج'});frame.setAttribute('allow','microphone; autoplay');area.append(frame);}}
+    chess:{title:'♟️ الشطرنج',start:()=>{const frame=el('iframe',{class:'game-frame',src:'chess-ai.html?embedded=1',title:'الشطرنج ضد الكمبيوتر'});frame.setAttribute('allow','microphone; autoplay');area.append(frame);}}
   };
   function el(tag,attrs={},text=''){
     const node=document.createElement(tag);
@@ -433,7 +433,7 @@ window.WABAM_GAME = 'all';
     const owner=activeRoom.ownerId===roomPeerId,game=activeRoom.game||'ludo',state=activeRoom.gameState,chooser=document.getElementById('roomGameActive');
     const playing=Boolean(state&&(state.status==='playing'||(state.phase&&state.phase!=='finished')||(game==='ludo'&&!state.gameOver)));
     if(chooser){chooser.value=game;chooser.disabled=!owner||playing;}
-    const names={ludo:'لودو كلاسيكية',chess:'الشطرنج',xo:'إكس أو',guess:'خمن',spy:'الجاسوس',yugioh:'يوغي'};
+    const names={ludo:'لودو كلاسيكية',chess:'الشطرنج',xo:'إكس أو',duel:'المبارزة',guess:'خمن',spy:'الجاسوس',yugioh:'مبارزة البطاقات'};
     status.textContent='اللعبة المختارة: '+(names[game]||game);board.replaceChildren();
     start.disabled=!navigator.onLine||!owner||playing;start.textContent=playing?'اللعبة جارية':'▶️ بدء اللعبة';
     roll.textContent='🎲 رمي النرد';roll.classList.toggle('hidden',game!=='ludo');
@@ -482,7 +482,99 @@ window.WABAM_GAME = 'all';
       board.append(el('p',{class:'muted'},'الأبيض: '+state.players[0].name+'  •  الأسود: '+state.players[1].name));const wrap=el('div',{class:'online-chess-board'}),flipped=me?.color==='black';if(flipped)wrap.classList.add('flipped');const glyphs={r:'♜',n:'♞',b:'♝',q:'♛',k:'♚',p:'♟',R:'♖',N:'♘',B:'♗',Q:'♕',K:'♔',P:'♙'};let selected=onlineChessSelected;const boardRows=flipped?[...state.board].reverse().map(row=>[...row].reverse()):state.board.map(row=>[...row]);
       boardRows.forEach((row,displayR)=>row.forEach((piece,displayC)=>{const r=flipped?7-displayR:displayR,c=flipped?7-displayC:displayC;const cell=button(piece==='.'?'':glyphs[piece],async()=>{if(!myTurn||state.status!=='playing')return;const pos=r*8+c;if(selected===null){if(piece!=='.'&&((piece===piece.toUpperCase())===(state.turn==='white')))onlineChessSelected=pos;return renderOnlineGame();}if(selected===pos){onlineChessSelected=null;return renderOnlineGame();}const legalTargets=onlineChessTargets(state.board,selected);if(!legalTargets.includes(pos)){if(piece!=='.'&&((piece===piece.toUpperCase())===(state.turn==='white')))onlineChessSelected=pos;else onlineChessSelected=null;return renderOnlineGame();}try{const result=await roomApi('/api/rooms/'+activeRoom.code+'/game',{peerId:roomPeerId,action:'move',from:selected,to:pos});onlineChessSelected=null;activeRoom.gameState=result.gameState;renderOnlineGame();}catch(error){roomNotice.textContent=error.message;onlineChessSelected=null;renderOnlineGame();}});cell.className='online-chess-square '+(((r+c)%2)?'dark':'light');if(piece!=='.')cell.classList.add(piece===piece.toUpperCase()?'white-piece':'black-piece');if(selected===r*8+c)cell.classList.add('selected');const legalTargets=selected!==null&&myTurn?onlineChessTargets(state.board,selected):[];if(legalTargets.includes(r*8+c)){cell.classList.add('legal-target');if(piece!=='.')cell.classList.add('capture-target');}cell.disabled=!navigator.onLine||!myTurn||state.status!=='playing';if(state.lastMove&&(state.lastMove.from===r*8+c||state.lastMove.to===r*8+c))cell.classList.add('last-move');wrap.append(cell);}));board.append(wrap);return;
     }
-    roll.disabled=true;start.disabled=true;board.append(el('p',{class:'muted'},'المزامنة الجماعية لهذه اللعبة غير مفعّلة بعد.'));
+    if(game==='xo'){
+      roll.disabled=true;
+      if(!state){status.textContent='إكس أو تحتاج لاعبين اثنين. صاحب الغرفة يبدأ المباراة بعد دخول اللاعب الثاني.';return;}
+      const current=state.players[state.turnIndex],myTurn=current?.peerId===roomPeerId&&roomRole==='player';
+      status.textContent=state.status==='finished'?(state.draw?'🤝 انتهت المباراة بالتعادل.':'🏆 الفائز: '+(state.players.find(player=>player.peerId===state.winnerPeerId)?.name||'لاعب')):('الدور: '+(current?.name||'—')+(myTurn?' — دورك':' — انتظر دورك'));
+      const grid=el('div',{class:'online-xo-grid'});
+      state.board.forEach((mark,index)=>{
+        const cell=button(mark||' ',()=>updateRoomGame('xo',{xoAction:{type:'move',cell:index}}));
+        cell.disabled=!myTurn||Boolean(mark)||state.status!=='playing';
+        cell.className='online-xo-cell '+(mark==='X'?'mark-x':mark==='O'?'mark-o':'');
+        grid.append(cell);
+      });
+      board.append(grid);
+      board.append(el('p',{class:'muted'},state.players.map(player=>player.mark+': '+player.name).join(' • ')));
+      return;
+    }
+    if(game==='duel'){
+      roll.disabled=true;
+      if(!state){status.textContent='المبارزة تحتاج لاعبين اثنين. كل لاعب يتخذ إجراءً واحدًا في دوره.';return;}
+      const current=state.players[state.turnIndex],myTurn=current?.peerId===roomPeerId&&roomRole==='player';
+      status.textContent=state.status==='finished'?'🏆 الفائز: '+(state.players.find(player=>player.peerId===state.winnerPeerId)?.name||'لاعب'):('الدور: '+(current?.name||'—')+(myTurn?' — دورك':' — انتظر'));
+      const wrap=el('div',{class:'online-duel-grid'});
+      state.players.forEach(player=>{
+        const panel=el('div',{class:'online-duel-player'});
+        panel.append(el('b',{},player.name),el('div',{class:'online-duel-hp'},'❤️ '+player.hp+' / 100'),el('div',{class:'muted'},'⚡ الطاقة: '+player.energy),el('div',{class:'muted'},'🛡️ الدرع: '+player.shield));
+        wrap.append(panel);
+      });
+      board.append(wrap);
+      if(myTurn&&state.status==='playing'){
+        board.append(button('⚔️ هجوم (20)',()=>updateRoomGame('duel',{duelAction:{type:'attack'}})));
+        board.append(button('🛡️ دفاع (+15)',()=>updateRoomGame('duel',{duelAction:{type:'defend'}})));
+        const heal=button('💚 علاج (18)',()=>updateRoomGame('duel',{duelAction:{type:'heal'}}));heal.disabled=current.energy<1;board.append(heal);
+        const special=button('🔥 ضربة خاصة (35)',()=>updateRoomGame('duel',{duelAction:{type:'special'}}));special.disabled=current.energy<2;board.append(special);
+        board.append(button('⏭️ تخطي الدور',()=>updateRoomGame('duel',{duelAction:{type:'pass'}})));
+      }
+      (state.history||[]).slice(-12).forEach(item=>board.append(el('div',{class:'trackrow'},item.actor+': '+({attack:'هجوم',defend:'دفاع',heal:'علاج',special:'ضربة خاصة',pass:'تخطي'}[item.type]||item.type)+(item.damage?' — ضرر '+item.damage:''))));
+      return;
+    }
+    if(game==='yugioh'){
+      roll.disabled=true;
+      if(!state){status.textContent='مبارزة البطاقات تحتاج لاعبين اثنين. كل لاعب يبدأ بخمس بطاقات ونقاط حياة 8000.';return;}
+      const me=state.players.find(player=>player.peerId===roomPeerId);
+      const enemy=me?state.players.find(player=>player.peerId!==roomPeerId):null;
+      const current=state.players[state.turnIndex],myTurn=Boolean(me&&current?.peerId===roomPeerId&&roomRole==='player');
+      status.textContent=state.status==='finished'?'🏆 الفائز: '+(state.players.find(player=>player.peerId===state.winnerPeerId)?.name||'لاعب'):(myTurn?'دورك في مبارزة البطاقات':me?'الدور: '+(current?.name||'—')+' — انتظر':'👁️ أنت تشاهد المباراة');
+      const scores=el('div',{class:'online-duel-grid'});
+      state.players.forEach(player=>{const panel=el('div',{class:'online-duel-player'});panel.append(el('b',{},player.name),el('div',{class:'online-duel-hp'},'❤️ '+player.lifePoints),el('div',{class:'muted'},'🃏 اليد: '+player.handCount+' • المجموعة: '+player.deckCount));scores.append(panel);});
+      board.append(scores);
+      board.append(el('h4',{},'🛡️ الملعب'));
+      const fields=el('div',{class:'online-yugioh-zones'});
+      state.players.forEach(player=>{
+        const zone=el('section',{class:'online-yugioh-zone'});
+        zone.append(el('b',{},player.name));
+        const field=el('div',{class:'online-yugioh-field'});
+        player.field.forEach(card=>field.append(el('div',{class:'online-yugioh-card'},card.faceDown?'🂠 بطاقة مخفية':card.name+' • ATK '+card.attack)));
+        if(!player.field.length)field.append(el('span',{class:'muted'},'لا توجد بطاقات على الملعب'));
+        zone.append(field);
+        fields.append(zone);
+      });
+      board.append(fields);
+      if(me&&myTurn&&state.status==='playing'){
+        board.append(el('h4',{},'🃏 يدك'));
+        const hand=el('div',{class:'online-yugioh-hand'});
+        (me.hand||[]).forEach((card,cardIndex)=>{
+          if(card.kind==='monster'){
+            const control=button('استدعاء '+card.name,()=>updateRoomGame('yugioh',{yugiohAction:{type:'summon',cardIndex}}));
+            control.disabled=me.hasSummoned||me.field.length>=5;hand.append(control);
+          }else if(card.kind==='spell'&&card.effect==='boost'){
+            me.field.forEach((monster,monsterIndex)=>hand.append(button('✨ '+card.name+' ← '+monster.name,()=>updateRoomGame('yugioh',{yugiohAction:{type:'spell',cardIndex,monsterIndex}}))));
+          }else if(card.kind==='spell'){
+            hand.append(button('✨ استخدم '+card.name,()=>updateRoomGame('yugioh',{yugiohAction:{type:'spell',cardIndex}})));
+          }else if(card.kind==='trap'){
+            const control=button('🂠 ضع بطاقة مقلوبة',()=>updateRoomGame('yugioh',{yugiohAction:{type:'set',cardIndex}}));
+            control.disabled=me.field.length>=5;hand.append(control);
+          }
+        });
+        board.append(hand);
+        if(enemy){
+          me.field.forEach((attacker,attackerIndex)=>{
+            if(attacker.faceDown||attacker.attacked)return;
+            if(enemy.field.length){
+              enemy.field.forEach((target,targetIndex)=>board.append(button('⚔️ '+attacker.name+' يهاجم '+(target.faceDown?'بطاقة مخفية':target.name),()=>updateRoomGame('yugioh',{yugiohAction:{type:'attack',attackerIndex,targetIndex}}))));
+            }else{
+              board.append(button('⚔️ هجوم مباشر بـ '+attacker.name,()=>updateRoomGame('yugioh',{yugiohAction:{type:'attack',attackerIndex}})));
+            }
+          });
+        }
+        board.append(button('⏭️ إنهاء الدور',()=>updateRoomGame('yugioh',{yugiohAction:{type:'end-turn'}})));
+      }
+      (state.history||[]).slice(-12).forEach(item=>board.append(el('div',{class:'trackrow'},item.cardName||item.type)));
+      return;
+    }
+    roll.disabled=true;start.disabled=true;board.append(el('p',{class:'muted'},'اللعبة المختارة غير متاحة في هذا الإصدار من الواجهة.'));
   }
   document.getElementById('startOnlineGame').onclick=()=>updateRoomGame('start');document.getElementById('rollOnlineGame').onclick=()=>updateRoomGame('roll');
   document.getElementById('roomGameActive').addEventListener('change',()=>{if(activeRoom&&activeRoom.ownerId===roomPeerId)updateRoomGame('select');});
@@ -491,7 +583,7 @@ window.WABAM_GAME = 'all';
     tournamentState.replaceChildren();
     const match=activeRoom?.match;
     const matchCountSelect=document.getElementById('matchPlayerCount');
-    if(matchCountSelect){matchCountSelect.value=String(match?.playersPerMatch||2);matchCountSelect.disabled=Boolean(match&&match.status==='playing');const threeOption=matchCountSelect.querySelector('option[value="3"]');if(threeOption)threeOption.disabled=activeRoom?.game==='chess';}
+    if(matchCountSelect){matchCountSelect.value=String(match?.playersPerMatch||2);matchCountSelect.disabled=Boolean(match&&match.status==='playing');const threeOption=matchCountSelect.querySelector('option[value="3"]');if(threeOption)threeOption.disabled=['chess','xo','duel','yugioh'].includes(activeRoom?.game);}
     if(!match){startMatchButton.disabled=activeRoom.ownerId!==roomPeerId;tournamentState.append(el('p',{class:'muted'},activeRoom?.game==='chess'?'الشطرنج يدعم لاعبين فقط؛ اختر اللودو أو لعبة جماعية للمواجهة الثلاثية.':'لم تبدأ أي مباراة بعد.'));return;}
     (match.history||[]).forEach((item,index)=>{const losers=item.loserIds||[item.loserId].filter(Boolean);tournamentState.append(el('div',{class:'tournament-line'},'الجولة '+(index+1)+': '+(peerNames.get(item.winnerId)||'الفائز')+' فاز على '+losers.map(id=>peerNames.get(id)||'منافس').join(' و ')));});
     if(match.status==='finished')tournamentState.append(el('div',{class:'big'},'🏆 الفائز النهائي: '+(peerNames.get(match.championId)||'الفائز')));
