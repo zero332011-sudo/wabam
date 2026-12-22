@@ -6,6 +6,7 @@ import { downloadMediaMessage } from '@whiskeysockets/baileys';
 import { getDB, saveDB } from '../database/db.js';
 import { isDeveloper, isOwner } from '../utils/permissions.js';
 import { getTargetJid, jidNumber } from '../utils/helpers.js';
+import { SON_COMMANDS } from '../commands/commandCatalog.js';
 
 const COMMANDS = [
   '.تحديث البوت','.إعادة تشغيل','.سجل الأخطاء','.تغير الصلاحيات','.تنظيف ملفات مؤقتة',
@@ -84,7 +85,7 @@ function validHttps(value) {
 }
 function safeImageType(value) {
   const key=String(value||'').trim().toLowerCase().replace(/\s+/g,'_');
-  const aliases={ترحيب:'welcome',الترحيب:'welcome','قائمة الأوامر':'menu',القائمة:'menu',تنصيب:'install','نجاح التنصيب':'install_success',إنذار:'warning',الإنذارات:'warning',طرد:'kick','معلومات العضو':'member_info',ألعاب:'game',الألعاب:'game',المتجر:'store',الوظائف:'jobs',التحميلات:'download',الأنمي:'anime',الأوامر:'commands'};
+  const aliases={ترحيب:'welcome',الترحيب:'welcome','قائمة الأوامر':'menu','قائمة_الأوامر':'menu',القائمة:'menu',تنصيب:'install','نجاح التنصيب':'install_success',إنذار:'warning',الإنذارات:'warning',طرد:'kick','معلومات العضو':'member_info',ألعاب:'game',الألعاب:'game',المتجر:'store',الوظائف:'jobs',التحميلات:'download',الأنمي:'anime',الأوامر:'commands'};
   return aliases[key] || key;
 }
 
@@ -259,7 +260,7 @@ export async function sonMissingCommand(sock,m,rawText) {
       const [rawCommand,label,rawUrl]=parts;
       if(!rawCommand||!label||!rawUrl||!/^\\.[\p{L}\p{N}_-]{2,32}$/u.test(rawCommand)) throw new Error('الصيغة: .امر .اسم الأمر | اسم الرابط | https://example.com');
       const url=validHttps(rawUrl);
-      if(COMMANDS.includes(rawCommand)||['.ترقيه','.تغير الصلاحيات'].includes(rawCommand)||rawCommand.startsWith('.son')) throw new Error('هذا الاسم محجوز لأمر داخلي.');
+      if(COMMANDS.includes(rawCommand)||SON_COMMANDS.includes(rawCommand)||['.ترقيه','.تغير الصلاحيات','.محفظه'].includes(rawCommand)||rawCommand.startsWith('.son')) throw new Error('هذا الاسم محجوز لأمر داخلي.');
       db.customCommandLinks=db.customCommandLinks.filter(x=>x.command!==rawCommand);
       db.customCommandLinks.push({command:rawCommand,label:label.slice(0,40),url,by:sender,createdAt:Date.now()});
       saveDB(db);await reply(sock,jid,m,'✅ تم ربط '+rawCommand+' بالرابط «'+label+'».\nيمكن استخدام الأمر الآن في الخاص أو المجموعة.');return true;
