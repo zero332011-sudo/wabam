@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SON_FIRST_100 } from '../whatsapp-bot/commands/first100.js';
+import { SON_FIRST_100, resolveSonFirst100Command } from '../whatsapp-bot/commands/first100.js';
 
 test('SON BOT first command batch contains exactly the requested first 100 unique commands', () => {
   assert.equal(SON_FIRST_100.length, 100);
@@ -14,4 +14,11 @@ test('SON BOT first command batch contains exactly the requested first 100 uniqu
   assert.equal(SON_FIRST_100[75], '.محفظة');
   assert.equal(SON_FIRST_100[99], '.كشف حساب');
   assert.ok(SON_FIRST_100.every(command => command.startsWith('.')));
+});
+
+test('SON command resolver matches multiword commands before parsing arguments', () => {
+  assert.equal(resolveSonFirst100Command('.طلب قرض 1500'), '.طلب قرض');
+  assert.equal(resolveSonFirst100Command('.معلومات الحساب'), '.معلومات الحساب');
+  assert.equal(resolveSonFirst100Command('.تصفير خبرة'), '.تصفير خبرة');
+  assert.equal(resolveSonFirst100Command('.تأكيد حذف بياناتي'), '.تأكيد حذف بياناتي');
 });

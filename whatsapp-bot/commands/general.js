@@ -95,7 +95,7 @@ const SON_COMMAND_SECTIONS = [
 
  {id:'home',title:'🌀 الرئيسية والخدمات',commands:['.اوامر','.الاوامر','.رئيسيه','.مساعدة','.عن البوت','.حاله','.وقت','.تاريخ','.اصدار','.معلومات البوت','.الخدمات','.القائمة','.رجوع','.الغاء','.تحديث القائمة','.بلاغ','.اقتراح','.ملاحظات','.الدعم','.اللغة','.عربي','.انجليزي','.معلومات الحساب','.سياسة البوت','.نسخة الأوامر']},
  {id:'profile',title:'👤 الملف الشخصي',commands:['.بروفايل','.معلوماتي','.لقبي','.لقب','.تغيير لقبي','.رتبتي','.عمري','.بلدي','.مدينتي','.نبذة','.تعديل النبذة','.حذف النبذة','.صورتي','.تغيير صورتي','.حسابي','.تاريخ انضمامي','.نشاطي','.إنجازاتي','.أوسمتي','.بطاقتي','.تقييم حسابي','.خصوصيتي','.إخفاء ملفي','.إظهار ملفي','.حذف بياناتي']},
- {id:'ranks',title:'⭐ الرتب والخبرة',commands:['.رتب','.الخبرة','.مستواي','.ترتيبي','.لوحة الصدارة','.المتصدرين','.نقاطي','.إضافة خبرة','.خصم خبرة','.تصفير خبرة','.مكافأة مستوى','.استلام مكافأة مستوى','.سجل الخبرة','.إنجازات الرتب','.ترقية رتبتي','.رتبة العضو','.مقارنة الرتب','.مكافآت الرتب','.تحدي خبرة','.مهام الخبرة','.إنجاز يومي','.استلام إنجاز','.سجل الإنجازات','.أوسمة الرتب','.إحصائيات الرتب']},
+ {id:'ranks',title:'⭐ الرتب والخبرة',developerCommands:['.إضافة خبرة','.خصم خبرة','.تصفير خبرة'],commands:['.رتب','.الخبرة','.مستواي','.ترتيبي','.لوحة الصدارة','.المتصدرين','.نقاطي','.إضافة خبرة','.خصم خبرة','.تصفير خبرة','.مكافأة مستوى','.استلام مكافأة مستوى','.سجل الخبرة','.إنجازات الرتب','.ترقية رتبتي','.رتبة العضو','.مقارنة الرتب','.مكافآت الرتب','.تحدي خبرة','.مهام الخبرة','.إنجاز يومي','.استلام إنجاز','.سجل الإنجازات','.أوسمة الرتب','.إحصائيات الرتب']},
  {id:'economy',title:'💰 الاقتصاد والبنك',commands:['.محفظة','.بنك','.إيداع','.سحب','.تحويل','.رصيدي','.نقاطي المالية','.يومي','.أسبوعي','.شهري','.مكافآتي','.سجل المعاملات','.آخر تحويل','.أعلى رصيد','.ثروتي','.قرض','.طلب قرض','.سداد قرض','.قروضي','.فوائد البنك','.استلام الفوائد','.ميزانيتي','.مصروفاتي','.دخلي','.كشف حساب']},
 
  {id:'jobs',title:'💼 الوظائف والعمل',commands:['.وظائف','.فرص العمل','.وظيفة اسم الوظيفة','.تقديم وظيفة اسم الوظيفة','.وظيفتي','.تقدم العمل','.خبرة العمل','.تقييم العمل','.مهام العمل','.مهمة العمل','.تنفيذ المهمة','.راتبي','.موعد الراتب','.استلام الراتب','.ترقية وظيفية','.تدريب','.دورات','.ترك الوظيفة','.رفض وظيفة','.سجل العمل','.طلبات التوظيف','.شهادة']},
@@ -132,7 +132,7 @@ async function sendSonHub(sock,jid,botName,quoted) {
 }
 async function sendSonSections(sock,jid,access,quoted) {
  const sections=SON_COMMAND_SECTIONS.filter(x=>(!x.adminOnly||access.canAdmin)&&(!x.developerOnly||access.isDeveloper));
- const rows=sections.map(x=>({title:x.title,rowId:'.sonsection:'+x.id,description:x.commands.length+' أمرًا'}));
+ const rows=sections.map(x=>({title:x.title,rowId:'.sonsection:'+x.id,description:x.commands.filter(command=>!(x.developerCommands||[]).includes(command)||access.isDeveloper).length+' أمرًا'}));
  await sendList(sock,jid,{
   text:'📜 『 SON BOT — أقسام الأوامر 』\nاختر القسم لعرض أوامره.\nعدد الأقسام المتاحة: '+sections.length,
   footer:'الأقسام حسب صلاحيات حسابك',
@@ -145,8 +145,9 @@ async function sendSonSections(sock,jid,access,quoted) {
 async function sendSonSection(sock,jid,id,access,quoted) {
  const section=SON_COMMAND_SECTIONS.find(x=>x.id===id);
  if(!section||(section.adminOnly&&!access.canAdmin)||(section.developerOnly&&!access.isDeveloper)){await sock.sendMessage(jid,{text:'⛔ هذا القسم غير متاح لحسابك أو أن القسم غير موجود.'},{quoted});return;}
- const lines=['🌀 『 SON BOT 』',section.title,'━━━━━━━━━━━━━━━━━━',...section.commands.map((x,i)=>(i+1)+'. '+x),'','اكتب الأمر كما هو لتنفيذه.','━━━━━━━━━━━━━━━━━━'];
- await sendButtons(sock,jid,{text:lines.join('\n'),footer:'SON BOT • '+section.commands.length+' أمرًا',buttons:[{id:'.sonmenu:commands',displayText:'↩️ رجوع للأقسام'}],quoted,ai:false});
+ const visibleCommands=section.commands.filter(command=>!(section.developerCommands||[]).includes(command)||access.isDeveloper);
+ const lines=['🌀 『 SON BOT 』',section.title,'━━━━━━━━━━━━━━━━━━',...visibleCommands.map((x,i)=>(i+1)+'. '+x),'','اكتب الأمر كما هو لتنفيذه.','━━━━━━━━━━━━━━━━━━'];
+ await sendButtons(sock,jid,{text:lines.join('\n'),footer:'SON BOT • '+visibleCommands.length+' أمرًا',buttons:[{id:'.sonmenu:commands',displayText:'↩️ رجوع للأقسام'}],quoted,ai:false});
 }
 async function sendSonInfo(sock,jid,quoted) {
  let telegramUrl=String(process.env.TELEGRAM_BOT_URL||'').trim();
