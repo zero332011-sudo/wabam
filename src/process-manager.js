@@ -53,7 +53,9 @@ function readStore(config = activeConfig) {
   const file = storePath(config);
   try {
     const value = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return { primaryNumber: digits(value.primaryNumber), authorityNumber: digits(value.authorityNumber), authorityJid: String(value.authorityJid || ''), instances: value.instances && typeof value.instances === 'object' ? value.instances : {}, history: Array.isArray(value.history) ? value.history.slice(-100) : [] };
+    const instances = value.instances && typeof value.instances === 'object' ? value.instances : {};
+    const savedHistory = Array.isArray(value.history) && value.history.length ? value.history.slice(-100) : Object.entries(instances).map(([number, item]) => ({ type: 'linked', number, at: item?.addedAt || null }));
+    return { primaryNumber: digits(value.primaryNumber), authorityNumber: digits(value.authorityNumber), authorityJid: String(value.authorityJid || ''), instances, history: savedHistory };
   } catch { return { primaryNumber: '', authorityNumber: '', instances: {}, history: [] }; }
 }
 function clearRememberedOwnerIdentities(config) {
@@ -459,7 +461,7 @@ export async function refreshWhatsAppInstanceGroups(number, config = activeConfi
   if (!isRunning(child) || !child.connected) throw new Error('الرقم غير متصل؛ لا يمكن مزامنة مجموعاته الآن.');
   const requestId = 'sync-' + value + '-' + Date.now() + '-' + Math.random().toString(36).slice(2,7);
   return await new Promise((resolve,reject) => {
-    const timer = setTimeout(() => { instanceSyncWaiters.delete(requestId); reject(new Error('انتهت مهلة مزامنة مجموعات الرقم.')); }, 20000);
+    const timer = setTimeout(() => { instanceSyncWaiters.delete(requestId); reject(new Error('انتهت مهلة مزامنة مجموعات الرقم.')); }, 45000);
     timer.unref?.();
     instanceSyncWaiters.set(requestId,result => { clearTimeout(timer); result?.ok ? resolve(getWhatsAppInstanceDetails(value,config)) : reject(new Error(result?.error || 'فشلت مزامنة المجموعات.')); });
     try { child.send({type:'sync-group-directory-now',requestId}); }
@@ -493,7 +495,7 @@ export function getWhatsAppInstanceDetails(number, config = activeConfig) {
     running: isRunning(children.get(value)), enabled: instance.enabled !== false,
     label: String(instance.label || ''), addedAt: instance.addedAt || null,
     authorityNumber: String(instance.authorityNumber || store.authorityNumber || ''),
-    authorityJid: String(instance.authorityJid || ''),
+    authorityJid: String(instance.authorityJid || store.authorityJid || ''),
     groups: groups.map(group => ({ id: group.id, name: group.name, inviteUrl: group.inviteUrl || '' })),
     developers: Array.isArray(database.developers) ? database.developers : [],
     communityGroups: database.communityGroups || {}
