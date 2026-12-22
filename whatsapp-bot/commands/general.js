@@ -285,9 +285,9 @@ async function sendSonHub(sock,jid,botName,quoted) {
   text:hubText,
   footer:currentBotAppearance().footer,
   buttons:[
-   {id:'.اوامر',displayText:'🔮 الأوامر'},
-   {id:'.المطور',displayText:'👑 المطور'},
-   {id:'.معلومات البوت',displayText:'🌙 المعلومات'}
+   {id:'.sonmenu:commands',displayText:'🔮 الأوامر'},
+   {id:'.sonmenu:developer',displayText:'👑 المطور'},
+   {id:'.sonmenu:info',displayText:'🌙 المعلومات'}
   ],
   quoted,
   ai:false
@@ -386,6 +386,34 @@ export async function generalCommand(sock, m, text) {
     }
     return true;
   }
+  // WhatsApp may return the visible button label instead of its internal ID.
+  if (trimmed === '🔮 الأوامر' || trimmed === '📜 أقسام الأوامر') {
+    await sendSonSections(sock,jid,await hubAccess(),m,0); return true;
+  }
+  if (trimmed === '👑 المطور' || trimmed === '.المطور') {
+    if (!isDeveloper(sender)) {
+      await sock.sendMessage(jid, { text: '⛔ معلومات المطور متاحة للمطورين المعتمدين فقط.' }, { quoted: m });
+      return true;
+    }
+    const developerName = String(process.env.DEVELOPER_NAME || 'المطور الرسمي لـ SON BOT').trim();
+    const lines = [
+      '👤 اسم المطور: ' + developerName,
+      '🌀 المشروع: SON BOT',
+      '📱 المنصة: WhatsApp',
+      '🐉 العالم: DRAGON BALL • SON GAME • SON ANIME',
+      '🔐 الصلاحية: مطور معتمد',
+      '🌐 الموقع: https://son.fadehost.app',
+      '',
+      'هذه بطاقة معلومات فقط؛ أوامر المطور موجودة داخل أقسامها المخصصة.'
+    ];
+    await sock.sendMessage(jid, {
+      text: menuFrame('معلومات المطور', 'بطاقة تعريف المطور الرسمي', [
+        { icon: '👑', title: 'المطور', lines }
+      ], botName)
+    }, { quoted: m });
+    return true;
+  }
+  if (trimmed === '🌙 المعلومات') { await sendSonInfo(sock,jid,m); return true; }
   if (trimmed === '.معلومات البوت') { await sendSonInfo(sock,jid,m); return true; }
   if (trimmed === '.قائمة أقسام' || trimmed.startsWith('.قائمة أقسام ')) {
     const page = trimmed === '.قائمة أقسام' ? 0 : Number(trimmed.slice('.قائمة أقسام '.length).trim());
