@@ -124,8 +124,8 @@ export async function filterMessage(sock, m, text) {
     catch (error) { console.error('تعذر حذف السبام؛ تأكد أن البوت مشرف:', error?.message || error); }
     const result = addWarning(jid, sender);
     await sock.sendMessage(jid, { text: result.muted
-      ? '🔇 @'+sender.split('@')[0] تم كتمه 30 دقيقة بعد تكرار الرسائل.'
-      : '⚠️ @'+sender.split('@')[0] توقف عن تكرار الرسائل. الإنذار '+result.warnings+'/3.', mentions:[sender] }, { quoted:m });
+      ? '🔇 @' + sender.split('@')[0] + ' تم كتمه 30 دقيقة بعد تكرار الرسائل.'
+      : '⚠️ @' + sender.split('@')[0] + ' توقف عن تكرار الرسائل. الإنذار ' + result.warnings + '/3.', mentions:[sender] }, { quoted:m });
     return true;
   }
 
