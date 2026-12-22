@@ -306,6 +306,25 @@ async function spawnOneInternal(number, config) {
           setTimeout(() => restartWhatsApp(config).catch(error => logLine(number, 'تعذر إعادة تشغيل الأرقام: ' + (error?.message || error))), 1000).unref?.();
           return;
         }
+        if (message.action === 'instances.resend' && digits(args.number) === number) {
+          sendAdminResult(true, { accepted: true });
+          setTimeout(() => resendPairingCode(args.number, config).catch(error => logLine(number, 'تعذر إعادة طلب رمز الربط: ' + (error?.message || error))), 1000).unref?.();
+          return;
+        }
+        if (message.action === 'instances.set-developer') {
+          const result = setWhatsAppInstanceDeveloper(args.number, args.developerJid, args.enabled, config);
+          sendAdminResult(true, result);
+          if (result.enabled !== false) {
+            setTimeout(() => restartWhatsAppNumber(args.number, config).catch(error => logLine(digits(args.number), 'تعذر إعادة تشغيل الرقم لتطبيق الصلاحيات: ' + (error?.message || error))), 1000).unref?.();
+          }
+          return;
+        }
+        if (message.action === 'instances.set-group') {
+          const result = setWhatsAppInstanceGroup(args.number, args.groupId, args.kind, config);
+          sendAdminResult(true, result);
+          setTimeout(() => restartWhatsAppNumber(args.number, config).catch(error => logLine(digits(args.number), 'تعذر إعادة تشغيل الرقم لتطبيق المجموعة: ' + (error?.message || error))), 1000).unref?.();
+          return;
+        }
         if (message.action === 'instances.stop' && digits(args.number) === number) {
           sendAdminResult(true, { accepted: true });
           setTimeout(() => stopWhatsAppNumber(args.number, config).catch(error => logLine(number, 'تعذر إيقاف الرقم: ' + (error?.message || error))), 1000).unref?.();
