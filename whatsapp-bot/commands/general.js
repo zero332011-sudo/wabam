@@ -1,3 +1,4 @@
+import { sendButtons, sendList } from 'baileys-buttons';
 import { getDB, getUser, saveDB } from '../database/db.js';
 import { getTargetJid } from '../utils/helpers.js';
 import { ranks, config } from '../config/settings.js';
@@ -103,28 +104,42 @@ const SON_COMMAND_SECTIONS = [
  {id:'developer',title:'👑 المطور',developerOnly:true,commands:['.المطور','.اضافه مطور','.تغير الرقم','.جروبات','.عرض','.تفعيل الصلاة','.ايقاف الصلاة','.متجر اضافة','.اضافه انمي','.اضافه قسم','.اضافه حلقه','.حذف قسم','.حذف انمي','.تغير الاسم','.تنظيف','.نشر','.تعديل بيانات','.ذكاء تشغيل','.ذكاء إيقاف','.استرا تشغيل','.استرا إيقاف','.تقرير']}
 ];
 const countHubCommands = sections => new Set(sections.flatMap(section => section.commands)).size;
-const sonHubButtons = [
- {buttonId:'.sonmenu:commands',buttonText:{displayText:'📜 الأوامر'},type:1},
- {buttonId:'.sonmenu:developer',buttonText:{displayText:'🔮 المطور'},type:1},
- {buttonId:'.sonmenu:info',buttonText:{displayText:'🌙 معلومات'},type:1}
-];
+
 function sonHubHeader(botName,count) {
  const uptime=Math.floor(process.uptime()), h=String(Math.floor(uptime/3600)).padStart(2,'0'), m=String(Math.floor(uptime%3600/60)).padStart(2,'0'), s=String(uptime%60).padStart(2,'0');
- return ['🌀 『 '+botName+' 』','━━━━━━━━━━━━━━━━━━','✨ أهلاً بك في عالم SON BOT','','🟢 الحالة: يعمل','📜 عدد الأوامر في دليل الأقسام: '+count,'👑 المطور: المطور الرسمي','⏱️ مدة التشغيل: '+h+':'+m+':'+s,'','━━━━━━━━━━━━━━━━━━','🌐 الموقع: son.fadehost.app','📲 خدمات Telegram متاحة','','اختر من الأزرار بالأسفل:','📜 الأوامر  |  🔮 المطور  |  🌙 معلومات','━━━━━━━━━━━━━━━━━━','『 SON BOT • Smart Anime & Games 』'].join('\n');
+ return ['✨ أهلاً بك في عالم SON BOT','','🟢 الحالة: يعمل','📜 عدد الأوامر في دليل الأقسام: '+count,'👑 المطور: المطور الرسمي','⏱️ مدة التشغيل: '+h+':'+m+':'+s,'','━━━━━━━━━━━━━━━━━━','🌐 الموقع: son.fadehost.app','📲 خدمات Telegram متاحة','━━━━━━━━━━━━━━━━━━','『 SON BOT • Smart Anime & Games 』'].join('\\n');
 }
 async function sendSonHub(sock,jid,botName,quoted) {
- await sock.sendMessage(jid,{text:sonHubHeader(botName,countHubCommands(SON_COMMAND_SECTIONS)),footer:'SON BOT • Command Center',buttons:sonHubButtons,headerType:1},{quoted});
+ await sendButtons(sock,jid,{
+  title:'🌀 『 '+botName+' 』',
+  text:sonHubHeader(botName,countHubCommands(SON_COMMAND_SECTIONS)),
+  footer:'SON BOT • Command Center',
+  buttons:[
+   {id:'.sonmenu:commands',displayText:'📜 الأوامر'},
+   {id:'.sonmenu:developer',displayText:'🔮 المطور'},
+   {id:'.sonmenu:info',displayText:'🌙 معلومات'}
+  ],
+  quoted,
+  ai:false
+ });
 }
 async function sendSonSections(sock,jid,access,quoted) {
  const sections=SON_COMMAND_SECTIONS.filter(x=>(!x.adminOnly||access.canAdmin)&&(!x.developerOnly||access.isDeveloper));
  const rows=sections.map(x=>({title:x.title,rowId:'.sonsection:'+x.id,description:x.commands.length+' أمرًا'}));
- await sock.sendMessage(jid,{text:'📜 『 SON BOT — أقسام الأوامر 』\nاختر القسم لعرض أوامره الحالية.\nعدد الأوامر المعروضة: '+countHubCommands(sections),footer:'الأقسام تظهر حسب صلاحياتك',title:'قائمة أقسام SON BOT',buttonText:'عرض الأقسام',sections:[{title:'الأقسام المتاحة',rows}]},{quoted});
+ await sendList(sock,jid,{
+  text:'📜 『 SON BOT — أقسام الأوامر 』\\nاختر القسم لعرض أوامره الحالية.\\nعدد الأوامر المعروضة: '+countHubCommands(sections),
+  footer:'الأقسام تظهر حسب صلاحياتك',
+  buttonText:'عرض الأقسام',
+  sections:[{title:'الأقسام المتاحة',rows}],
+  quoted,
+  ai:false
+ });
 }
 async function sendSonSection(sock,jid,id,access,quoted) {
  const section=SON_COMMAND_SECTIONS.find(x=>x.id===id);
  if(!section||(section.adminOnly&&!access.canAdmin)||(section.developerOnly&&!access.isDeveloper)){await sock.sendMessage(jid,{text:'⛔ هذا القسم غير متاح لحسابك أو أن القسم غير موجود.'},{quoted});return;}
  const lines=['🌀 『 SON BOT 』',section.title,'━━━━━━━━━━━━━━━━━━',...section.commands.map((x,i)=>(i+1)+'. '+x),'','اكتب الأمر كما هو لتنفيذه.','━━━━━━━━━━━━━━━━━━'];
- await sock.sendMessage(jid,{text:lines.join('\n'),footer:'SON BOT • '+section.commands.length+' أمرًا',buttons:[{buttonId:'.sonmenu:commands',buttonText:{displayText:'↩️ رجوع للأقسام'},type:1}]},{quoted});
+ await sendButtons(sock,jid,{text:lines.join('\\n'),footer:'SON BOT • '+section.commands.length+' أمرًا',buttons:[{id:'.sonmenu:commands',displayText:'↩️ رجوع للأقسام'}],quoted,ai:false});
 }
 async function sendSonInfo(sock,jid,quoted) {
  let telegramUrl=String(process.env.TELEGRAM_BOT_URL||'').trim();
@@ -140,7 +155,7 @@ async function sendSonInfo(sock,jid,quoted) {
   }
  }
  const lines=['🌙 『 معلومات SON BOT 』','━━━━━━━━━━━━━━━━━━','🌐 الموقع الرسمي:','https://son.fadehost.app','','📲 Telegram:',telegramUrl&&!telegramUrl.includes('your_bot_username')?telegramUrl:'تعذر تحديد رابط البوت تلقائيًا؛ راجع BOT_TOKEN في إعدادات الاستضافة.','','🎮 الألعاب: ألعاب SON على الموقع وداخل واتساب.','🎌 الأنمي: مكتبة SON Anime وروابط الحلقات.','🤖 Telegram: إدارة مجموعات، أوامر، أنمي وألعاب بحسب إعدادات البوت.','📱 WhatsApp: قوائم الأوامر والألعاب وإدارة المجموعات.','','ℹ️ قد تختلف الخدمات المتاحة حسب صلاحيات الحساب وإعدادات التشغيل.','━━━━━━━━━━━━━━━━━━','🌀 SON BOT'];
- await sock.sendMessage(jid,{text:lines.join('\n'),footer:'روابط SON الرسمية',buttons:[{buttonId:'.sonmenu:commands',buttonText:{displayText:'📜 أقسام الأوامر'},type:1}]},{quoted});
+ await sendButtons(sock,jid,{text:lines.join('\\n'),footer:'روابط SON الرسمية',buttons:[{id:'.sonmenu:commands',displayText:'📜 أقسام الأوامر'}],quoted,ai:false});
 }
 
 export async function generalCommand(sock, m, text) {
