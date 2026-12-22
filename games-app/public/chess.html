@@ -3,69 +3,113 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>الشطرنج</title>
+<title>غرفة شطرنج</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
-body{background:#111;color:#fff;font-family:Arial;text-align:center;width:100%;overflow:hidden}
-#top{font-size:13px;padding:4px;background:#222}
-table{width:100%;border-collapse:collapse;table-layout:fixed}
-td{width:12.5%;aspect-ratio:1/1;font-size:22px;text-align:center;cursor:pointer;line-height:1}
+body{background:#0f0f0f;color:#fff;font-family:Arial;overflow:hidden}
+#room{background:#1a1a1a;padding:7px;display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #25D366}
+#room b{font-size:14px}
+#room span{font-size:11px;background:#25D366;padding:3px 8px;border-radius:20px;color:#000;font-weight:bold}
+#player-top{background:#222;padding:5px 10px;display:flex;justify-content:space-between;font-size:12px}
+#status{text-align:center;padding:5px;font-size:13px;background:#111}
+#board{width:100%;max-width:320px;margin:0 auto;line-height:0}
+.part{width:100%;display:flex;margin:0;padding:0;line-height:0}
+.cell{width:12.5%;height:40px;display:flex;align-items:center;justify-content:center;font-size:26px;cursor:pointer;line-height:1}
 .w{background:#ecd9b0;color:#000}
 .b{background:#a67c52;color:#000}
 .sel{background:#ffeb3b!important}
 .ok{background:#81c784!important}
-button{background:#25D366;border:0;padding:6px 14px;border-radius:20px;font-weight:bold;font-size:13px;margin:5px}
+#player-bottom{background:#222;padding:5px 10px;display:flex;justify-content:space-between;font-size:12px;border-top:1px solid #333}
+.dot{width:8px;height:8px;background:#25D366;border-radius:50%;display:inline-block}
+#control{background:#1a1a1a;padding:7px;display:flex;justify-content:center;gap:8px;border-top:2px solid #25D366}
+button{background:#25D366;border:0;padding:7px 14px;border-radius:20px;font-weight:bold;cursor:pointer;font-size:13px}
+button.dark{background:#333;color:#fff}
 </style>
 </head>
 <body>
-<div id="top">♔ الشطرنج - دور الابيض</div>
-<table id="t"></table>
-<button onclick="start()">لعبة جديدة</button>
+<div id="room"><b>♟️ غرفة شطرنج</b><span>● متصلة</span></div>
+<div id="player-top"><span>⚫ الأسود - لاعب 2</span><span><span class="dot"></span> في الغرفة</span></div>
+<div id="status">دور الأبيض</div>
+<div id="board"></div>
+<div id="player-bottom"><span>⚪ الأبيض - أنت</span><span>دورك</span></div>
+<div id="control">
+<button onclick="start()">🔄 غرفة جديدة</button>
+<button class="dark" onclick="undo()">↩ تراجع</button>
+</div>
 <script>
-var B,turn,sel;
+var B, turn, sel, history;
 var P={K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
 function start(){
-B=[["r","n","b","q","k","b","n","r"],["p","p","p","p","p","p","p","p"],["","","","","","","",""],["","","","","","","",""],["","","","","","","",""],["","","","","","","",""],["P","P","P","P","P","P","P","P"],["R","N","B","Q","K","B","N","R"]];
-turn="w";sel=null;draw();
-document.getElementById("top").innerHTML="♔ الشطرنج - دور الابيض";
+  B=[["r","n","b","q","k","b","n","r"],["p","p","p","p","p","p","p","p"],["","","","","","","",""],["","","","","","","",""],["","","","","","","",""],["","","","","","","",""],["P","P","P","P","P","P","P","P"],["R","N","B","Q","K","B","N","R"]];
+  turn="w"; sel=null; history=[];
+  document.getElementById("status").innerHTML="دور الأبيض";
+  draw();
 }
-function isW(p){return p!=""&&p==p.toUpperCase();}
+function isW(p){return p!==""&&p===p.toUpperCase();}
 function moves(r,c){
-var p=B[r][c],m=[],w=isW(p),t=p.toLowerCase(),d=w?-1:1;
-function add(nr,nc){if(nr<0||nr>7||nc<0||nc>7)return 0;var q=B[nr][nc];if(q==""){m.push([nr,nc]);return 1;}if(isW(q)!=w){m.push([nr,nc]);}return 0;}
-if(t=="p"){if(B[r+d][c]==""){m.push([r+d,c]);if((w&&r==6||!w&&r==1)&&B[r+d*2][c]=="")m.push([r+d*2,c]);}for(var i=-1;i<=1;i+=2){var nr=r+d,nc=c+i;if(nr>=0&&nr<8&&nc>=0&&nc<8&&B[nr][nc]!=""&&isW(B[nr][nc])!=w)m.push([nr,nc]);}}
-if(t=="n"){var a=[[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];for(var k=0;k<a.length;k++)add(r+a[k][0],c+a[k][1]);}
-if(t=="k"){for(var dr=-1;dr<=1;dr++)for(var dc=-1;dc<=1;dc++)if(dr||dc)add(r+dr,c+dc);}
-if(t=="r"||t=="q"){var ds=[[1,0],[-1,0],[0,1],[0,-1]];for(var k=0;k<4;k++)for(var j=1;j<8;j++)if(!add(r+ds[k][0]*j,c+ds[k][1]*j))break;}
-if(t=="b"||t=="q"){var ds2=[[1,1],[1,-1],[-1,1],[-1,-1]];for(var k=0;k<4;k++)for(var j=1;j<8;j++)if(!add(r+ds2[k][0]*j,c+ds2[k][1]*j))break;}
-return m;
+  var p=B[r][c],m=[],w=isW(p),t=p.toLowerCase(),d=w?-1:1;
+  function add(nr,nc){
+    if(nr<0||nr>7||nc<0||nc>7)return 0;
+    var q=B[nr][nc];
+    if(q===""){m.push([nr,nc]);return 1;}
+    if(isW(q)!==w)m.push([nr,nc]);
+    return 0;
+  }
+  if(t==="p"){
+    var nr=r+d;
+    if(nr>=0&&nr<8&&B[nr][c]===""){
+      m.push([nr,c]);
+      var nr2=r+d*2;
+      if((w&&r===6||!w&&r===1)&&nr2>=0&&nr2<8&&B[nr2][c]==="")m.push([nr2,c]);
+    }
+    for(var i=-1;i<=1;i+=2){
+      var cr=r+d,cc=c+i;
+      if(cr>=0&&cr<8&&cc>=0&&cc<8&&B[cr][cc]!==""&&isW(B[cr][cc])!==w)m.push([cr,cc]);
+    }
+  }
+  if(t==="n"){var a=[[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];for(var k=0;k<a.length;k++)add(r+a[k][0],c+a[k][1]);}
+  if(t==="k"){for(var dr=-1;dr<=1;dr++)for(var dc=-1;dc<=1;dc++)if(dr||dc)add(r+dr,c+dc);}
+  if(t==="r"||t==="q"){var ds=[[1,0],[-1,0],[0,1],[0,-1]];for(var k=0;k<4;k++)for(var j=1;j<8;j++)if(!add(r+ds[k][0]*j,c+ds[k][1]*j))break;}
+  if(t==="b"||t==="q"){var ds2=[[1,1],[1,-1],[-1,1],[-1,-1]];for(var k=0;k<4;k++)for(var j=1;j<8;j++)if(!add(r+ds2[k][0]*j,c+ds2[k][1]*j))break;}
+  return m;
 }
 function draw(){
-var t=document.getElementById("t"),h="",poss=[];
-if(sel)poss=moves(sel[0],sel[1]);
-for(var r=0;r<8;r++){h+="<tr>";for(var c=0;c<8;c++){
-var cls=(r+c)%2==0?"w":"b";
-if(sel&&sel[0]==r&&sel[1]==c)cls="sel";
-for(var i=0;i<poss.length;i++)if(poss[i][0]==r&&poss[i][1]==c)cls="ok";
-h+="<td class='"+cls+"' onclick='clickCell("+r+","+c+")'>"+(P[B[r][c]]||"")+"</td>";
-}h+="</tr>";}
-t.innerHTML=h;
+  var board=document.getElementById("board"),html="",poss=sel?moves(sel[0],sel[1]):[];
+  for(var r=0;r<8;r++){
+    html+='<div class="part" id="part-'+r+'">';
+    for(var c=0;c<8;c++){
+      var cls=(r+c)%2===0?"cell w":"cell b";
+      if(sel&&sel[0]===r&&sel[1]===c)cls+=" sel";
+      for(var i=0;i<poss.length;i++)if(poss[i][0]===r&&poss[i][1]===c)cls+=" ok";
+      html+='<div class="'+cls+'" onclick="clickCell('+r+','+c+')">'+(P[B[r][c]]||"")+'</div>';
+    }
+    html+='</div>';
+  }
+  board.innerHTML=html;
 }
 function clickCell(r,c){
-var p=B[r][c];
-if(sel){
-var ms=moves(sel[0],sel[1]);
-for(var i=0;i<ms.length;i++)if(ms[i][0]==r&&ms[i][1]==c){
-var piece=B[sel[0]][sel[1]];
-if(piece.toLowerCase()=="p"&&(r==0||r==7))piece=turn=="w"?"Q":"q";
-B[r][c]=piece;B[sel[0]][sel[1]]="";
-turn=turn=="w"?"b":"w";
-document.getElementById("top").innerHTML=turn=="w"?"♔ الشطرنج - دور الابيض":"♔ الشطرنج - دور الاسود";
-sel=null;draw();return;
+  var p=B[r][c];
+  if(sel){
+    var ms=moves(sel[0],sel[1]);
+    for(var i=0;i<ms.length;i++)if(ms[i][0]===r&&ms[i][1]===c){
+      history.push(JSON.stringify({B:JSON.parse(JSON.stringify(B)),turn:turn}));
+      var piece=B[sel[0]][sel[1]];
+      if(piece.toLowerCase()==="p"&&(r===0||r===7))piece=turn==="w"?"Q":"q";
+      B[r][c]=piece;B[sel[0]][sel[1]]="";
+      turn=turn==="w"?"b":"w";
+      document.getElementById("status").innerHTML=turn==="w"?"دور الأبيض":"دور الأسود";
+      sel=null;draw();return;
+    }
+  }
+  if(p!==""&&isW(p)===(turn==="w"))sel=[r,c];else sel=null;
+  draw();
 }
-}
-if(p!=""&&isW(p)==(turn=="w"))sel=[r,c];else sel=null;
-draw();
+function undo(){
+  if(history.length===0)return;
+  var last=JSON.parse(history.pop());
+  B=last.B;turn=last.turn;sel=null;
+  document.getElementById("status").innerHTML=turn==="w"?"دور الأبيض":"دور الأسود";
+  draw();
 }
 start();
 </script>
