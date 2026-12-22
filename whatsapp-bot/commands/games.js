@@ -5,6 +5,7 @@ import { endXO, startXO } from '../games/xo.js';
 import { endSpy, startSpy } from '../games/spy.js';
 import { endLudo, startLudo } from '../games/ludo.js';
 import { endDuel, startDuel } from '../games/duel.js';
+import { sendChessHtmlDocument } from '../games/chess.js';
 
 const GAME_ROWS = [
   { title: '⭕ إكس أو', game: 'xo' },
@@ -154,7 +155,10 @@ export async function gamesCommand(sock, m, text) {
   }
   if (cmd === '.بكاسا' || cmd === '.الجاسوس') return startSpy(sock, m);
   if (trimmed.startsWith('chess:')) return handleWhatsAppChessAction(sock, m, trimmed, sender);
-  if (cmd === '.شطرنج') return openChessBoard(sock, m, sender);
+  if (cmd === '.شطرنج') {
+    await sendChessHtmlDocument(sock, jid, m);
+    return true;
+  }
   if (cmd === '.لودو') return startLudo(sock, m, targets);
   if (cmd === '.يوغي' || cmd === '.مبارزة') return startDuel(sock, m, opponent);
   if (cmd === '.تصويت' || cmd === '.كلمه') return false;
