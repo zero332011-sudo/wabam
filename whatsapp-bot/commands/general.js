@@ -285,7 +285,9 @@ async function sendSonHub(sock,jid,botName,quoted) {
   footer:currentBotAppearance().footer,
   buttonText:'📂 فتح الصفحات',
   sections:[{title:'📌 الصفحات الرئيسية',rows:[
-   {title:'🔮 الأوامر',rowId:'.sonmenu:commands',description:'عرض أقسام وأوامر البوت'},
+   {title:'🔮 الأوامر 1',rowId:'.قائمة أقسام 0',description:'عرض أقسام الأوامر - الصفحة الأولى'},
+   {title:'🔮 الأوامر 2',rowId:'.قائمة أقسام 1',description:'عرض أقسام الأوامر - الصفحة الثانية'},
+   {title:'🔮 الأوامر 3',rowId:'.قائمة أقسام 2',description:'عرض أقسام الأوامر - الصفحة الثالثة'},
    {title:'👑 المطور',rowId:'.sonmenu:developer',description:'معلومات وصفحة المطور'},
    {title:'🌙 المعلومات',rowId:'.sonmenu:info',description:'معلومات SON BOT وروابطه'}
   ]}],
