@@ -10,7 +10,7 @@ const sections = [
 export const SON_FIRST_100 = sections.flatMap(s=>s[2]);
 export function resolveSonFirst100Command(value) {
  const text=String(value||'').trim();
- return [...SON_FIRST_100].sort((a,b)=>b.length-a.length).find(x=>text===x||text.startsWith(x+' '))||text.split(/\\s+/)[0];
+ return [...SON_FIRST_100].sort((a,b)=>b.length-a.length).find(x=>text===x||text.startsWith(x+' '))||text.split(/\s+/)[0];
 }
 const n = v => Math.max(0,Math.floor(Number(v)||0));
 const fmt = v => n(v).toLocaleString('en-US');
