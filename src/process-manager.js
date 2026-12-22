@@ -53,8 +53,8 @@ function readStore(config = activeConfig) {
   const file = storePath(config);
   try {
     const value = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return { primaryNumber: digits(value.primaryNumber), authorityNumber: digits(value.authorityNumber), authorityJid: String(value.authorityJid || ''), instances: value.instances && typeof value.instances === 'object' ? value.instances : {} };
-  } catch { return { primaryNumber: '', authorityNumber: '', instances: {} }; }
+    return { primaryNumber: digits(value.primaryNumber), authorityNumber: digits(value.authorityNumber), authorityJid: String(value.authorityJid || ''), instances: value.instances && typeof value.instances === 'object' ? value.instances : {}, history: Array.isArray(value.history) ? value.history.slice(-100) : [] };
+  } catch { return { primaryNumber: '', authorityNumber: '', instances: {}, history: [] }; }
 }
 function clearRememberedOwnerIdentities(config) {
   const file = path.join(path.resolve(config.dataDir, 'whatsapp'), 'database', 'data.json');
@@ -75,6 +75,11 @@ function writeStore(value, config = activeConfig) {
   const temp = file + '.tmp';
   fs.writeFileSync(temp, JSON.stringify(value, null, 2));
   fs.renameSync(temp, file);
+}
+function recordInstanceHistory(store, type, number, details = {}) {
+  store.history = Array.isArray(store.history) ? store.history : [];
+  store.history.push({ type, number: digits(number), at: new Date().toISOString(), ...details });
+  if (store.history.length > 100) store.history = store.history.slice(-100);
 }
 export function configureWhatsApp(config) { activeConfig = config; }
 export function setPairingNotifier(fn) { pairingNotifier = fn; }
@@ -351,6 +356,7 @@ async function spawnOneInternal(number, config) {
         let result;
         switch (message.action) {
           case 'instances.list': result = listWhatsAppInstances(config); break;
+          case 'instances.history': result = getWhatsAppInstanceHistory(config); break;
           case 'instances.details': result = getWhatsAppInstanceDetails(args.number, config); break;
           case 'instances.refresh': result = await refreshWhatsAppInstanceGroups(args.number, config); break;
           case 'instances.refresh-all': result = await refreshAllWhatsAppInstanceGroups(config); break;
@@ -456,6 +462,7 @@ export async function refreshAllWhatsAppInstanceGroups(config = activeConfig) {
   }
   return results;
 }
+export function getWhatsAppInstanceHistory(config = activeConfig) { return readStore(config).history.slice(-50).reverse(); }
 export function getPrimaryNumber(config = activeConfig) { return readStore(config).primaryNumber; }
 export function getWhatsAppInstanceDetails(number, config = activeConfig) {
   const value = digits(number);
@@ -548,6 +555,7 @@ export async function stopWhatsAppNumber(number, config = activeConfig) {
   if (!store.instances[value]) throw new Error('الرقم غير موجود ضمن الأرقام المرتبطة.');
   store.instances[value].enabled = false;
   store.instances[value].updatedAt = new Date().toISOString();
+  recordInstanceHistory(store, 'stopped', value);
   writeStore(store, config);
   await stopOne(value);
   return getWhatsAppInstanceDetails(value, config);
@@ -558,6 +566,7 @@ export async function startWhatsAppNumber(number, config = activeConfig) {
   if (!store.instances[value]) throw new Error('الرقم غير موجود ضمن الأرقام المرتبطة.');
   store.instances[value].enabled = true;
   store.instances[value].updatedAt = new Date().toISOString();
+  recordInstanceHistory(store, 'started', value);
   writeStore(store, config);
   await spawnOne(value, config);
   return getWhatsAppInstanceDetails(value, config);
@@ -581,6 +590,7 @@ export async function detachWhatsApp(number, config = activeConfig) {
   await stopOne(value);
   delete store.instances[value];
   if (store.primaryNumber === value) store.primaryNumber = Object.keys(store.instances)[0] || '';
+  recordInstanceHistory(store, 'detached', value, { dataPreserved: true });
   writeStore(store, config);
   pairingChats.delete(value);
   logs.delete(value);
@@ -660,6 +670,7 @@ export async function startWhatsApp(number, chatId, config = activeConfig) {
   const authorityChanged = store.authorityNumber !== previousAuthority;
   if (authorityChanged && previousAuthority) clearRememberedOwnerIdentities(config);
   const previousInstance = store.instances[value] || {};
+  recordInstanceHistory(store, previousInstance.addedAt ? 'reactivated' : 'linked', value, { authorityNumber: requestedAuthority || previousInstance.authorityNumber || store.authorityNumber });
   store.instances[value] = {
     ...previousInstance,
     authorityNumber: requestedAuthority || previousInstance.authorityNumber || store.authorityNumber,
@@ -679,6 +690,7 @@ export async function setPrimaryWhatsApp(number, config = activeConfig) {
   if (!store.instances[value]) throw new Error('الرقم غير موجود ضمن الأرقام المرتبطة.');
   if (store.primaryNumber === value) return listWhatsAppInstances(config);
   store.primaryNumber = value;
+  recordInstanceHistory(store, 'primary-selected', value);
   writeStore(store, config);
   const numbers = Object.keys(store.instances);
   await Promise.all(numbers.map(stopOne));
