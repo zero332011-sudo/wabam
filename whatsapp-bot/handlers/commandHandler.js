@@ -5,6 +5,7 @@ import { sonGroupSecurityCommand } from '../system/sonGroupSecurityCommands.js';
 import { sonGroupManagementCommand } from '../system/sonGroupManagementCommands.js';
 import { sonMediaCommand } from '../system/sonMediaCommands.js';
 import { sonDownloadCommand } from '../system/sonDownloadCommands.js';
+import { sonDeveloperCommand } from '../system/sonDeveloperCommands.js';
 import { groupFeaturesCommand } from '../commands/groupFeatures.js';
 import { adminCommand } from '../commands/admin.js';
 import { moderationCommand } from '../commands/moderation.js';
@@ -348,6 +349,7 @@ export async function commandHandler(sock, m, text) {
     () => sonGroupManagementCommand(sock, m, text),
     () => sonMediaCommand(sock, m, text),
     () => sonDownloadCommand(sock, m, text),
+    () => sonDeveloperCommand(sock, m, text),
     () => groupFeaturesCommand(sock, m, text),
     () => ownerTools(sock, m, text),
     () => economyCommand(sock, m, text),
