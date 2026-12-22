@@ -79,10 +79,10 @@ test('SON command menu is restored to the legacy plain-text section flow with no
   assert.ok(menuSource.includes('الأوامر المتاحة'));
   assert.ok(handlerSource.includes('sonLegacySectionMenuCommand(sock, m, sonText)'));
   assert.ok(handlerSource.includes('await generalCommand(sock, m, sonText)'));
-  assert.equal(handlerSource.includes("sonText.startsWith('.soncommand:' )"), false);
+  assert.equal(handlerSource.includes("sonText.startsWith('.soncommand:')"), false);
 });
 
-test('SON interactive menu exposes all 500 unique command entries', () => {
+test('SON text command sections expose all 500 unique command entries', () => {
   const visible = SON_COMMAND_SECTIONS.flatMap(section => section.commands);
   assert.equal(new Set(visible).size, 500);
   assert.ok(visible.includes('.تنصيب رقم'));
