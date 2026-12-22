@@ -4,7 +4,7 @@ import { findSonCommand } from '../commands/commandCatalog.js';
 
 const DAY=86400000;
 const money=value=>Math.max(0,Math.floor(Number(value)||0)).toLocaleString('en-US')+' ج';
-const clean=value=>String(value||'').trim().replace(/\\s+/g,' ').slice(0,240);
+const clean=value=>String(value||'').trim().replace(/\s+/g,' ').slice(0,240);
 const commandOf=text=>String(text||'').trim().split(/\\s+/)[0];
 const targetOf=message=>{
  const context=message?.message?.extendedTextMessage?.contextInfo||{};
@@ -18,8 +18,9 @@ function parseAmount(text,prefix){const value=Number(String(text).slice(prefix.l
 export async function catalogCommand(sock,message,rawText){
  const jid=message.key.remoteJid;
  const sender=jid.endsWith('@g.us')?(message.key.participantPn||message.key.participantAlt||message.key.senderPn||message.key.participant||jid):(message.key.remoteJidAlt||message.key.senderPn||message.key.participantPn||message.key.participantAlt||message.key.participant||jid);
- const text=String(rawText||'').trim().replace(/\\s+/g,' ');
- const matched=findSonCommand(text);\n const cmd=matched?.command||commandOf(text);
+ const text=String(rawText||'').trim().replace(/\s+/g,' ');
+ const matched=findSonCommand(text);
+ const cmd=matched?.command||commandOf(text);
  const db=getDB(),user=ensure(getUser(sender));
  const send=body=>reply(sock,jid,message,body);
  const isAdmin=isDeveloper(sender);
@@ -31,14 +32,14 @@ export async function catalogCommand(sock,message,rawText){
  if(['.مساعدة','.عن البوت','.الخدمات','.القائمة','.رجوع','.الغاء','.تحديث القائمة','.الدعم','.ملاحظات','.سياسة البوت','.نسخة الأوامر','.معلومات الحساب','.وقت','.تاريخ','.اصدار','.معلومات البوت','.بلاغ','.اقتراح','.اللغة','.عربي','.انجليزي'].includes(cmd)){
   if(cmd==='.وقت'){await send('🕒 الوقت الحالي: '+new Date().toLocaleTimeString('ar-EG'));return true;}
   if(cmd==='.تاريخ'){await send('📅 التاريخ الحالي: '+new Date().toLocaleDateString('ar-EG'));return true;}
-  if(cmd==='.اصدار'){await send('🌀 SON BOT\\nالإصدار: '+String(process.env.BOT_VERSION||'2.x')+'\\nالمنصة: WhatsApp');return true;}
-  if(cmd==='.معلومات البوت'||cmd==='.عن البوت'){await send('🌀 SON BOT\\nبوت واتساب للألعاب والأنمي والاقتصاد وإدارة المجموعات.\\nعدد أوامر الكتالوج: 500.');return true;}
-  if(cmd==='.مساعدة'||cmd==='.الخدمات'||cmd==='.القائمة'||cmd==='.رجوع'||cmd==='.تحديث القائمة'||cmd==='.نسخة الأوامر'){await send('📚 لفتح القائمة التفاعلية اكتب .اوامر\\nتصفح الأقسام واختر الأمر المطلوب.\\nكل ميزة تخضع لصلاحياتها وإعداداتها.');return true;}
+  if(cmd==='.اصدار'){await send('🌀 SON BOT\nالإصدار: '+String(process.env.BOT_VERSION||'2.x')+'\nالمنصة: WhatsApp');return true;}
+  if(cmd==='.معلومات البوت'||cmd==='.عن البوت'){await send('🌀 SON BOT\nبوت واتساب للألعاب والأنمي والاقتصاد وإدارة المجموعات.\nعدد أوامر الكتالوج: 500.');return true;}
+  if(cmd==='.مساعدة'||cmd==='.الخدمات'||cmd==='.القائمة'||cmd==='.رجوع'||cmd==='.تحديث القائمة'||cmd==='.نسخة الأوامر'){await send('📚 لفتح القائمة التفاعلية اكتب .اوامر\nتصفح الأقسام واختر الأمر المطلوب.\nكل ميزة تخضع لصلاحياتها وإعداداتها.');return true;}
   if(cmd==='.الدعم'){await send('🛠️ دعم SON BOT: أرسل .بلاغ متبوعًا بوصف المشكلة، وسيتم حفظها للمطور.');return true;}
-  if(cmd==='.سياسة البوت'){await send('📜 سياسة SON BOT\\n• استخدم الأوامر دون إزعاج أو إساءة.\\n• لا تحاول تجاوز الصلاحيات.\\n• الاقتصاد والوظائف والمشتريات افتراضية داخل اللعبة فقط.\\n• لا تشارك رموز الربط أو بياناتك الخاصة.');return true;}
+  if(cmd==='.سياسة البوت'){await send('📜 سياسة SON BOT\n• استخدم الأوامر دون إزعاج أو إساءة.\n• لا تحاول تجاوز الصلاحيات.\n• الاقتصاد والوظائف والمشتريات افتراضية داخل اللعبة فقط.\n• لا تشارك رموز الربط أو بياناتك الخاصة.');return true;}
   if(cmd==='.ملاحظات'){await send('ℹ️ اكتب الأمر كما يظهر في القائمة. أضف البيانات بعد اسم الأمر عند طلبها.');return true;}
-  if(cmd==='.معلومات الحساب'){await send('👤 الحساب: '+name+'\\n🆔 '+sender+'\\n⭐ الرتبة: '+rank+'\\n✨ الخبرة: '+xp+'\\n💰 المحفظة: '+money(user.wallet)+'\\n🏦 البنك: '+money(user.bank));return true;}
-  if(cmd==='.اللغة'){await send('🌐 اللغة الحالية: '+(user.preferences.language||'العربية')+'\\nاكتب .عربي أو .انجليزي للتغيير.');return true;}
+  if(cmd==='.معلومات الحساب'){await send('👤 الحساب: '+name+'\n🆔 '+sender+'\n⭐ الرتبة: '+rank+'\n✨ الخبرة: '+xp+'\n💰 المحفظة: '+money(user.wallet)+'\n🏦 البنك: '+money(user.bank));return true;}
+  if(cmd==='.اللغة'){await send('🌐 اللغة الحالية: '+(user.preferences.language||'العربية')+'\nاكتب .عربي أو .انجليزي للتغيير.');return true;}
   if(cmd==='.عربي'||cmd==='.انجليزي'){user.preferences.language=cmd==='.عربي'?'العربية':'English';saveDB(db);await send('✅ تم تغيير لغة ردود حسابك إلى '+user.preferences.language+'.');return true;}
   if(cmd==='.بلاغ'||cmd==='.اقتراح'){
    const body=clean(text.slice(cmd.length));
@@ -49,8 +50,8 @@ export async function catalogCommand(sock,message,rawText){
  }
 
  if(['.معلوماتي','.حسابي','.رتبتي','.عمري','.بلدي','.مدينتي','.نبذة','.تعديل النبذة','.حذف النبذة','.خصوصيتي','.إخفاء ملفي','.إظهار ملفي','.حذف بياناتي'].includes(cmd)){
-  if(cmd==='.معلوماتي'||cmd==='.حسابي'){await send('👤 ملف '+name+'\\nالرتبة: '+rank+'\\nالمستوى: '+level+'\\nالخبرة: '+xp+'\\nالبلد: '+(user.profile.country||'غير محدد')+'\\nالمدينة: '+(user.profile.city||'غير محددة')+'\\nالنبذة: '+(user.profile.bio||'لا توجد'));return true;}
-  if(cmd==='.رتبتي'){await send('⭐ رتبتك الحالية: '+rank+'\\nالمستوى: '+level+'\\nالخبرة: '+xp);return true;}
+  if(cmd==='.معلوماتي'||cmd==='.حسابي'){await send('👤 ملف '+name+'\nالرتبة: '+rank+'\nالمستوى: '+level+'\nالخبرة: '+xp+'\nالبلد: '+(user.profile.country||'غير محدد')+'\nالمدينة: '+(user.profile.city||'غير محددة')+'\nالنبذة: '+(user.profile.bio||'لا توجد'));return true;}
+  if(cmd==='.رتبتي'){await send('⭐ رتبتك الحالية: '+rank+'\nالمستوى: '+level+'\nالخبرة: '+xp);return true;}
   if(cmd==='.عمري'||cmd==='.بلدي'||cmd==='.مدينتي'||cmd==='.نبذة'||cmd==='.تعديل النبذة'){
    const value=clean(text.slice(cmd.length));
    if(!value){await send('الاستخدام: '+cmd+' القيمة');return true;}
@@ -61,16 +62,16 @@ export async function catalogCommand(sock,message,rawText){
    saveDB(db);await send('✅ تم تحديث بيانات ملفك الشخصي.');return true;
   }
   if(cmd==='.حذف النبذة'){delete user.profile.bio;saveDB(db);await send('✅ تم حذف النبذة.');return true;}
-  if(cmd==='.خصوصيتي'){await send('🔐 إعدادات الخصوصية\\nإخفاء الملف: '+(user.profile.hidden?'مفعل':'متوقف')+'\\nيمكنك استخدام .إخفاء ملفي أو .إظهار ملفي.');return true;}
+  if(cmd==='.خصوصيتي'){await send('🔐 إعدادات الخصوصية\nإخفاء الملف: '+(user.profile.hidden?'مفعل':'متوقف')+'\nيمكنك استخدام .إخفاء ملفي أو .إظهار ملفي.');return true;}
   if(cmd==='.إخفاء ملفي'||cmd==='.إظهار ملفي'){user.profile.hidden=cmd==='.إخفاء ملفي';saveDB(db);await send(cmd==='.إخفاء ملفي'?'🔒 تم إخفاء ملفك من عروض الملف العامة.':'🔓 تم إظهار ملفك مجددًا.');return true;}
   if(cmd==='.حذف بياناتي'){user.profileDeletionRequestedAt=Date.now();saveDB(db);await send('⚠️ تم تسجيل طلب حذف بيانات حسابك. لم تُحذف أي بيانات الآن. أرسل .تأكيد حذف بياناتي خلال 10 دقائق لإتمام الطلب.');return true;}
  }
 
  if(['.الخبرة','.مستواي','.ترتيبي','.لوحة الصدارة','.المتصدرين','.إضافة خبرة','.خصم خبرة','.تصفير خبرة','.مكافأة مستوى','.استلام مكافأة مستوى','.سجل الخبرة','.إنجازات الرتب','.رتبة العضو'].includes(cmd)){
-  if(cmd==='.الخبرة'||cmd==='.مستواي'){await send('✨ خبرتك: '+xp+' نقطة\\n⭐ مستواك: '+level+'\\nالمتبقي للمستوى التالي: '+(level*100-xp));return true;}
+  if(cmd==='.الخبرة'||cmd==='.مستواي'){await send('✨ خبرتك: '+xp+' نقطة\n⭐ مستواك: '+level+'\nالمتبقي للمستوى التالي: '+(level*100-xp));return true;}
   if(cmd==='.ترتيبي'||cmd==='.لوحة الصدارة'||cmd==='.المتصدرين'){
    const rows=Object.entries(db.users||{}).map(([id,u])=>({id,xp:Number(u.xp||0),name:u.nickname||id.split('@')[0]})).sort((a,b)=>b.xp-a.xp).slice(0,10);
-   await send('🏆 لوحة صدارة الخبرة\\n'+(rows.length?rows.map((x,i)=>(i+1)+'. '+x.name+' — '+x.xp+' XP').join('\\n'):'لا توجد بيانات كافية.')+(cmd==='.ترتيبي'?'\\nترتيبك التقريبي: '+(Object.values(db.users||{}).filter(u=>Number(u.xp||0)>xp).length+1):''));return true;
+   await send('🏆 لوحة صدارة الخبرة\n'+(rows.length?rows.map((x,i)=>(i+1)+'. '+x.name+' — '+x.xp+' XP').join('\n'):'لا توجد بيانات كافية.')+(cmd==='.ترتيبي'?'\nترتيبك التقريبي: '+(Object.values(db.users||{}).filter(u=>Number(u.xp||0)>xp).length+1):''));return true;
   }
   if(cmd==='.إضافة خبرة'||cmd==='.خصم خبرة'||cmd==='.تصفير خبرة'){
    if(!isAdmin){await send('⛔ هذا الأمر للمطور المعتمد فقط.');return true;}
@@ -81,19 +82,19 @@ export async function catalogCommand(sock,message,rawText){
    targetUser.experienceLog.push({kind:cmd,amount:Math.abs(targetUser.xp-before),by:sender,at:Date.now()});saveDB(db);
    await send('✅ تم تحديث خبرة العضو. الخبرة الحالية: '+targetUser.xp);return true;
   }
-  if(cmd==='.مكافأة مستوى'){await send('🎁 مكافأة المستوى تُتاح عند بلوغ مستوى جديد. المستوى الحالي: '+level+'\\nالمكافأة الافتراضية: '+money(level*100));return true;}
+  if(cmd==='.مكافأة مستوى'){await send('🎁 مكافأة المستوى تُتاح عند بلوغ مستوى جديد. المستوى الحالي: '+level+'\nالمكافأة الافتراضية: '+money(level*100));return true;}
   if(cmd==='.استلام مكافأة مستوى'){
    user.levelRewardsClaimed||=[];const rewardLevel=level;
    if(user.levelRewardsClaimed.includes(rewardLevel)){await send('تم استلام مكافأة هذا المستوى من قبل.');return true;}
    const reward=rewardLevel*100;user.wallet=Number(user.wallet||0)+reward;user.levelRewardsClaimed.push(rewardLevel);record(user,'level-reward',reward,'مكافأة المستوى '+rewardLevel);saveDB(db);
    await send('🎁 استلمت '+money(reward)+' مكافأة المستوى '+rewardLevel+'.');return true;
   }
-  if(cmd==='.سجل الخبرة'||cmd==='.إنجازات الرتب'){await send('📜 سجل الخبرة\\n'+(user.experienceLog||[]).slice(-12).reverse().map(x=>'• '+x.kind+' '+x.amount+' XP').join('\\n').replace(/^$/,'لا توجد عمليات مسجلة.'));return true;}
-  if(cmd==='.رتبة العضو'){const target=targetOf(message);if(!target){await send('اعمل ردًا على رسالة العضو أو منشنه.');return true;}const u=getUser(target);await send('⭐ رتبة العضو: '+Number(u.rank||1)+'\\nالخبرة: '+Number(u.xp||0));return true;}
+  if(cmd==='.سجل الخبرة'||cmd==='.إنجازات الرتب'){await send('📜 سجل الخبرة\n'+(user.experienceLog||[]).slice(-12).reverse().map(x=>'• '+x.kind+' '+x.amount+' XP').join('\n').replace(/^$/,'لا توجد عمليات مسجلة.'));return true;}
+  if(cmd==='.رتبة العضو'){const target=targetOf(message);if(!target){await send('اعمل ردًا على رسالة العضو أو منشنه.');return true;}const u=getUser(target);await send('⭐ رتبة العضو: '+Number(u.rank||1)+'\nالخبرة: '+Number(u.xp||0));return true;}
  }
 
  if(['.إيداع','.سحب','.رصيدي','.يومي','.أسبوعي','.شهري','.مكافآتي','.سجل المعاملات','.آخر تحويل','.أعلى رصيد','.ثروتي','.قرض','.فوائد البنك','.استلام الفوائد','.ميزانيتي','.مصروفاتي','.دخلي','.كشف حساب'].includes(cmd)){
-  if(cmd==='.رصيدي'||cmd==='.ثروتي'||cmd==='.كشف حساب'){await send('💰 كشف الحساب\\nالمحفظة: '+money(user.wallet)+'\\nالبنك: '+money(user.bank)+'\\nالإجمالي: '+money(Number(user.wallet||0)+Number(user.bank||0))+'\\nالمعاملات المسجلة: '+(user.transactions||[]).length);return true;}
+  if(cmd==='.رصيدي'||cmd==='.ثروتي'||cmd==='.كشف حساب'){await send('💰 كشف الحساب\nالمحفظة: '+money(user.wallet)+'\nالبنك: '+money(user.bank)+'\nالإجمالي: '+money(Number(user.wallet||0)+Number(user.bank||0))+'\nالمعاملات المسجلة: '+(user.transactions||[]).length);return true;}
   if(cmd==='.إيداع'||cmd==='.سحب'){
    const amount=parseAmount(text,cmd);
    if(!amount){await send('الاستخدام: '+cmd+' مبلغ');return true;}
@@ -110,9 +111,9 @@ export async function catalogCommand(sock,message,rawText){
   if(cmd==='.مكافآتي'){await send('🎁 المكافآت: يومية 250 ج، أسبوعية 1,500 ج، شهرية 6,000 ج.');return true;}
   if(cmd==='.سجل المعاملات'||cmd==='.آخر تحويل'||cmd==='.مصروفاتي'||cmd==='.دخلي'||cmd==='.ميزانيتي'){
    const rows=(user.transactions||[]).slice(-15).reverse();
-   await send('📜 سجل المعاملات\\n'+(rows.length?rows.map(x=>'• '+x.kind+' — '+money(x.amount)+' — '+new Date(x.at).toLocaleDateString('ar-EG')).join('\\n'):'لا توجد معاملات مسجلة.'));return true;
+   await send('📜 سجل المعاملات\n'+(rows.length?rows.map(x=>'• '+x.kind+' — '+money(x.amount)+' — '+new Date(x.at).toLocaleDateString('ar-EG')).join('\n'):'لا توجد معاملات مسجلة.'));return true;
   }
-  if(cmd==='.أعلى رصيد'){const top=Object.entries(db.users||{}).map(([id,u])=>({id,total:Number(u.wallet||0)+Number(u.bank||0)})).sort((a,b)=>b.total-a.total).slice(0,10);await send('🏦 أعلى الأرصدة\\n'+top.map((x,i)=>(i+1)+'. '+x.id.split('@')[0]+' — '+money(x.total)).join('\\n'));return true;}
+  if(cmd==='.أعلى رصيد'){const top=Object.entries(db.users||{}).map(([id,u])=>({id,total:Number(u.wallet||0)+Number(u.bank||0)})).sort((a,b)=>b.total-a.total).slice(0,10);await send('🏦 أعلى الأرصدة\n'+top.map((x,i)=>(i+1)+'. '+x.id.split('@')[0]+' — '+money(x.total)).join('\n'));return true;}
   if(cmd==='.قرض'||cmd==='.فوائد البنك'||cmd==='.استلام الفوائد'){await send('🏦 خدمة القروض والعوائد غير مفعلة بعد في إعدادات هذا الإصدار؛ لم يتم خصم أو إضافة أي رصيد.');return true;}
  }
  return false;
