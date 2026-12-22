@@ -271,6 +271,16 @@ function formatWaitTime(ms) {
   return minutes ? (minutes + ' دقيقة' + (remainder ? ' و' + remainder + ' ثانية' : '')) : seconds + ' ثانية';
 }
 
+export async function triggerFadeHostDeploy() {
+  if (fadeHostDeployInProgress) throw new Error('يوجد تحديث للاستضافة قيد التنفيذ بالفعل.');
+  fadeHostDeployInProgress = true;
+  try {
+    return await requestFadeHostDeploy();
+  } finally {
+    fadeHostDeployInProgress = false;
+  }
+}
+
 function requestFadeHostDeploy(onRateLimit = async () => {}) {
   const token = String(process.env.FADEHOST_TOKEN || '').trim();
   const appId = String(process.env.FADEHOST_APP_ID || '').trim();
