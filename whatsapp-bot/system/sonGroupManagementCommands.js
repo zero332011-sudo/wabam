@@ -2,7 +2,7 @@ import { getDB, getUser, saveDB } from '../database/db.js';
 import { isDeveloper } from '../utils/permissions.js';
 import { getTargetJid, jidNumber } from '../utils/helpers.js';
 
-const COMMANDS=['.رابط الأساسي','.تغير الاسم','.قبول الكل','.قبول','.لقبي في المجموعة','.رسالة المجموعة','.إعدادات المجموعة','.لعبي'];
+const COMMANDS=['.رابط الأساسي','.تغير الاسم','.قبول الكل','.قبول','.إبقاء','.لقبي في المجموعة','.رسالة المجموعة','.إعدادات المجموعة','.لعبي'];
 const mention=id=>'@'+String(id||'').split('@')[0].split(':')[0];
 async function isAdmin(sock,jid,sender) {
   if(isDeveloper(sender)) return true;
@@ -21,7 +21,7 @@ export async function sonGroupManagementCommand(sock,m,rawText) {
   const command=COMMANDS.sort((a,b)=>b.length-a.length).find(x=>text===x||text.startsWith(x+' '));
   if(!command)return false;
   if(!jid.endsWith('@g.us')){await reply(sock,jid,m,'👥 هذا الأمر متاح داخل مجموعة واتساب.');return true;}
-  if(['.رابط الأساسي','.تغير الاسم','.قبول','.قبول الكل','.رسالة المجموعة','.إعدادات المجموعة'].includes(command)&&!await isAdmin(sock,jid,sender)){
+  if(['.رابط الأساسي','.تغير الاسم','.قبول','.قبول الكل','.إبقاء','.رسالة المجموعة','.إعدادات المجموعة'].includes(command)&&!await isAdmin(sock,jid,sender)){
     await reply(sock,jid,m,'⛔ هذا الأمر متاح لمشرفي المجموعة أو المطور المعتمد فقط.');return true;
   }
   const db=getDB();db.groups||={};db.groups[jid]||={};const group=db.groups[jid];
@@ -55,6 +55,16 @@ export async function sonGroupManagementCommand(sock,m,rawText) {
       await sock.groupRequestParticipantsUpdate(jid,ids,'approve');
       await reply(sock,jid,m,'✅ تمت الموافقة على '+ids.length+' طلب انضمام.',{mentions:ids});
     }catch{await reply(sock,jid,m,'❌ واتساب رفض الموافقة على الطلبات. تحقق من صلاحيات البوت وحالة الطلبات.');}
+    return true;
+  }
+  if(command==='.إبقاء'){
+    const target=getTargetJid(m);
+    if(!target){await reply(sock,jid,m,'👤 رد على رسالة إنذار العضو أو اعمل له منشن لاستخدام .إبقاء.');return true;}
+    const keys=Object.keys(group.linkWarnings||{});
+    for(const key of keys)if(key===target||(jidNumber(key)&&jidNumber(key)===jidNumber(target)))delete group.linkWarnings[key];
+    for(const key of Object.keys(group.warningCounts||{}))if(key===target||(jidNumber(key)&&jidNumber(key)===jidNumber(target)))delete group.warningCounts[key];
+    saveDB(db);
+    await reply(sock,jid,m,'✅ تم إبقاء '+mention(target)+' ومسح عدّاد إنذارات الروابط الحالي.',{mentions:[target]});
     return true;
   }
   if(command==='.لقبي في المجموعة'){
