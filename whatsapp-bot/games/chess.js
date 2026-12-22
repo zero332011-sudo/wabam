@@ -2,6 +2,7 @@ import { readFile } from 'node:fs/promises';
 
 const DEFAULT_GAMES_URL = 'https://son.fadehost.app';
 const CHESS_HTML_URL = new URL('../../games-app/public/chess.html', import.meta.url);
+const CHESS_THUMBNAIL_URL = new URL('../../games-app/public/board.jpg', import.meta.url);
 
 function chessUrl() {
   const base = String(process.env.GAMES_APP_URL || process.env.PUBLIC_BASE_URL || DEFAULT_GAMES_URL).trim().replace(/\/+$/, '');
@@ -15,15 +16,28 @@ export async function sendChessHtmlDocument(sock, jid, quoted) {
   if (!jid) throw new Error('المحادثة المستهدفة غير محددة.');
   const html = await readFile(CHESS_HTML_URL);
   if (html.length > 100 * 1024) throw new Error('ملف الشطرنج أكبر من الحد المسموح (100KB).');
+  let jpegThumbnail;
+  try {
+    jpegThumbnail = await readFile(CHESS_THUMBNAIL_URL);
+  } catch {
+    // The attachment still sends if board.jpg has not been added yet.
+  }
   await sock.sendMessage(jid, {
     document: html,
     mimetype: 'application/octet-stream',
-    fileName: 'الشطرنج'
+    fileName: 'الشطرنج',
+    ...(jpegThumbnail ? { jpegThumbnail } : {}),
+    caption: 'الشطرنج'
   }, {
     ...(quoted ? { quoted } : {}),
     contextInfo: { isForwarded: true, forwardingScore: 999 }
   });
-  return { fileName: 'الشطرنج', size: html.length, mimetype: 'application/octet-stream' };
+  return {
+    fileName: 'الشطرنج',
+    size: html.length,
+    mimetype: 'application/octet-stream',
+    hasThumbnail: Boolean(jpegThumbnail)
+  };
 }
 
 async function sendChessBoard(sock, groupJid, ownerJid, quoted) {
