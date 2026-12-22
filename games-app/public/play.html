@@ -237,7 +237,7 @@ window.WABAM_GAME = 'all';
     ludo:{title:'🎲 لودو كلاسيكية',start:ludo},
     duel:{title:'⚔️ المبارزة',start:duel},
     yugioh:{title:'🃏 SON Yu-Gi-Oh!',start:()=>{location.href='yugioh.html';}},
-    chess:{title:'♟️ الشطرنج',start:()=>{const frame=el('iframe',{class:'game-frame',src:'chess.html?embedded=1',title:'لعبة الشطرنج'});frame.setAttribute('allow','microphone; autoplay');area.append(frame);}}
+    chess:{title:'♟️ الشطرنج',start:()=>{const frame=el('iframe',{class:'game-frame',src:'chess-ai.html?embedded=1',title:'الشطرنج ضد الكمبيوتر'});frame.setAttribute('allow','microphone; autoplay');area.append(frame);}}
   };
   function el(tag,attrs={},text=''){
     const node=document.createElement(tag);
