@@ -17,7 +17,7 @@ const GAME_ROWS = [
 ];
 
 export function getGameMenuButtons(base = process.env.GAMES_APP_URL || process.env.PUBLIC_BASE_URL || 'https://son.fadehost.app') {
-  const root = String(base).replace(/\\/+$/, '');
+  const root = String(base).replace(/\/+$/, '');
   return GAME_ROWS.map(({ title, game }) => ({
     displayText: title,
     url: root + '/play.html?game=' + encodeURIComponent(game)
@@ -130,13 +130,13 @@ function getMentionedPlayers(m) {
 async function showGamesMenu(sock, m) {
   const jid = m.key.remoteJid;
   await sock.sendMessage(jid, {
-    text: '🎮 ألعاب SON Bot في واتساب\\n\\n♟️ .شطرنج\\n🎲 .لودو\\n🧩 .جمن\\n🕵️ .الجاسوس\\n⭕ .اكس اوه\\n\\nاكتب الأمر كما هو لبدء اللعبة.'
+    text: '🎮 ألعاب SON Bot في واتساب\n\n♟️ .شطرنج\n🎲 .لودو\n🧩 .جمن\n🕵️ .الجاسوس\n⭕ .اكس اوه\n\nاكتب الأمر كما هو لبدء اللعبة.'
   }, { quoted: m });
 }
 
 export async function gamesCommand(sock, m, text) {
   const trimmed = String(text || '').trim();
-  const parts = trimmed.split(/\\s+/);
+  const parts = trimmed.split(/\s+/);
   const cmd = parts[0];
   const jid = m.key.remoteJid;
   const sender = jid.endsWith('@g.us') ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid) : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
