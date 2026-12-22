@@ -19,7 +19,9 @@ const targetOf = (m,sender) => m.message?.extendedTextMessage?.contextInfo?.ment
 export async function first100Command(sock,m,raw) {
  const jid=m.key.remoteJid, sender=senderOf(m), text=String(raw||'').trim();
  if(!text.startsWith('.')) return false;
- const cmd=text.split(/\s+/)[0], arg=text.slice(cmd.length).trim(), db=getDB(), user=getUser(sender), dev=isDeveloper(sender), now=Date.now();
+ const first=text.split(/\\s+/)[0];
+ const cmd=[...SON_FIRST_100].sort((a,b)=>b.length-a.length).find(x=>text===x||text.startsWith(x+' '))||first;
+ const arg=text.slice(cmd.length).trim(), db=getDB(), user=getUser(sender), dev=isDeveloper(sender), now=Date.now();
  if(['.مساعدة','.عن البوت','.الخدمات','.معلومات البوت','.سياسة البوت','.ملاحظات','.الدعم'].includes(cmd)){
   const copy={
    '.مساعدة':'اكتب الأمر كما يظهر في القائمة. أرسل .اوامر لفتح أقسام SON BOT.',
@@ -37,7 +39,8 @@ export async function first100Command(sock,m,raw) {
   await send(sock,jid,m,(cmd==='.وقت'?'🕒 الوقت: ':cmd==='.تاريخ'?'📅 التاريخ: ':'🏷️ الإصدار: ')+value);return true;
  }
  if(cmd==='.حاله'){await send(sock,jid,m,'🟢 SON BOT يعمل\n⏱️ '+Math.floor(process.uptime())+' ثانية\n💾 الذاكرة: '+Math.round(process.memoryUsage().rss/1048576)+' MB');return true;}
- if(['.اوامر','.الاوامر','.القائمة','.رجوع','.تحديث القائمة'].includes(cmd)){await send(sock,jid,m,'🌀 SON BOT\nأرسل .اوامر لفتح القائمة التفاعلية، أو .رئيسيه للخدمات الأساسية.');return true;}
+ if(['.اوامر','.الاوامر'].includes(cmd)) return false;
+ if(['.القائمة','.رجوع','.تحديث القائمة'].includes(cmd)){await send(sock,jid,m,'🌀 SON BOT\nأرسل .اوامر لفتح القائمة التفاعلية، أو .رئيسيه للخدمات الأساسية.');return true;}
  if(cmd==='.الغاء'){delete user.pendingProfileDelete;saveDB(db);await send(sock,jid,m,'✅ تم إلغاء العملية المعلقة.');return true;}
  if(cmd==='.بلاغ'||cmd==='.اقتراح'){
   if(!arg){await send(sock,jid,m,'اكتب التفاصيل بعد الأمر. مثال: '+cmd+' وصف مختصر');return true;}
