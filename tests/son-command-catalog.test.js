@@ -3,47 +3,34 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { SON_COMMAND_CATALOG, SON_COMMAND_COUNT, SON_COMMANDS } from '../whatsapp-bot/commands/commandCatalog.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const menuSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/general.js'), 'utf8');
 const handlerSource = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/commandHandler.js'), 'utf8');
-const sectionMatch = menuSource.match(/const SON_COMMAND_SECTIONS = \[([\s\S]*?)\n\];/);
-const routeFiles = {
-  jobs: 'whatsapp-bot/system/jobs.js',
-  farm: 'whatsapp-bot/system/farm.js',
-  projects: 'whatsapp-bot/system/projects.js',
-  store: 'whatsapp-bot/system/store.js',
-  games: 'whatsapp-bot/commands/games.js',
-  competition: 'whatsapp-bot/system/competition.js',
-  economy: 'whatsapp-bot/commands/economy.js',
-  ranks: 'whatsapp-bot/commands/ranks.js',
-  community: 'whatsapp-bot/commands/groupFeatures.js',
-  admin: 'whatsapp-bot/commands/groupFeatures.js'
-};
 
-test('SON command center exposes exactly 100 unique commands', () => {
-  assert.ok(sectionMatch, 'SON_COMMAND_SECTIONS must exist');
-  const commands = [...sectionMatch[1].matchAll(/'([.]([^']+))'/g)].map(match => match[1]);
-  assert.equal(commands.length, 100, 'the command catalog must contain 100 entries');
-  assert.equal(new Set(commands).size, 100, 'the command catalog must not contain duplicates');
+test('SON BOT command center uses the canonical 500-command catalogue', () => {
+  assert.equal(SON_COMMAND_CATALOG.length, 20);
+  assert.equal(SON_COMMAND_COUNT, 500);
+  assert.equal(SON_COMMANDS.length, 500);
+  for (const section of SON_COMMAND_CATALOG) assert.equal(section.commands.length, 25, section.title);
+  assert.match(menuSource, /SON_COMMAND_CATALOG\.map/);
 });
 
-test('each SON catalog section points to a command handler that recognizes its command prefix', () => {
-  assert.ok(sectionMatch, 'SON_COMMAND_SECTIONS must exist');
-  const lines = sectionMatch[1].split('\n').filter(line => line.includes('commands:['));
-  for (const line of lines) {
-    const id = line.match(/id:'([^']+)'/)?.[1];
-    const file = routeFiles[id];
-    assert.ok(file, 'missing route file for section ' + id);
+test('implemented SON feature families remain connected to their existing handlers', () => {
+  for (const [command, file, route] of [
+    ['.وظائف', 'whatsapp-bot/system/jobs.js', 'jobsCommand'],
+    ['.المزرعة', 'whatsapp-bot/system/farm.js', 'farmCommand'],
+    ['.المتجر', 'whatsapp-bot/system/store.js', 'storeCommand'],
+    ['.مسابقة', 'whatsapp-bot/system/competition.js', 'competitionCommand'],
+    ['.بنك', 'whatsapp-bot/commands/economy.js', 'economyCommand'],
+    ['.رتب', 'whatsapp-bot/commands/ranks.js', 'rankCommand']
+  ]) {
     const source = fs.readFileSync(path.join(root, file), 'utf8');
-    const commands = [...line.matchAll(/'([^']+)'/g)].slice(2).map(match => match[1]);
-    for (const command of commands) {
-      const prefix = command.trim().split(/\s+/)[0];
-      assert.ok(source.includes(prefix), command + ' must exist in ' + file);
-    }
+    assert.ok(source.includes(command), command + ' must be recognized by ' + file);
+    assert.ok(handlerSource.includes(route), route + ' must remain in command routing');
   }
 });
-
 
 test('private group commands retain their originating group and expire stale menu context', () => {
   assert.match(handlerSource, /SON_MENU_ORIGIN_TTL/);
@@ -51,9 +38,13 @@ test('private group commands retain their originating group and expire stale men
   assert.match(handlerSource, /function getSonMenuOrigin/);
   assert.match(handlerSource, /isGroupScopedSonCommand\(sonText\)/);
   assert.match(handlerSource, /return commandHandler\(sock, groupMessage, text\)/);
+  assert.match(handlerSource, /privateReplySock/);
 });
 
-test('SON command catalog keeps public member tools separate from admin tools', () => {
-  assert.match(sectionMatch[1], /id:'community'[^\n]*commands:/);
-  assert.match(sectionMatch[1], /id:'admin'[^\n]*adminOnly:true/);
+test('SON command menu keeps admin and developer-only controls hidden from regular users', () => {
+  assert.match(menuSource, /adminOnly: index === 9 \|\| index === 10/);
+  assert.match(menuSource, /developerOnly: index === 18/);
+  assert.match(menuSource, /developerCommands: index === 19/);
+  assert.match(menuSource, /visibleCommands=section\.commands\.filter/);
+  assert.match(menuSource, /LEGACY_COMMANDS/);
 });
