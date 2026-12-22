@@ -127,9 +127,17 @@ export async function commandHandler(sock, m, text) {
           return typeof value === 'function' ? value.bind(target) : value;
         }
       });
-      return commandHandler(privateReplySock, origin, selectedCommand);
+      const handled = await commandHandler(privateReplySock, origin, selectedCommand);
+      if (!handled) {
+        await sock.sendMessage(jid, { text: '⚠️ الأمر «' + selectedCommand + '» لا يملك معالجًا متاحًا حاليًا. تم تسجيل الاختيار لكن لم يتم تنفيذ وظيفة له.' }, { quoted: m });
+      }
+      return true;
     }
-    return commandHandler(sock, m, selectedCommand);
+    const handled = await commandHandler(sock, m, selectedCommand);
+    if (!handled) {
+      await sock.sendMessage(jid, { text: '⚠️ الأمر «' + selectedCommand + '» لا يملك معالجًا متاحًا حاليًا. تم تسجيل الاختيار لكن لم يتم تنفيذ وظيفة له.' }, { quoted: m });
+    }
+    return true;
   }
 
   // Commands that act on a group can be issued from the private SON menu.

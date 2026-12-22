@@ -184,7 +184,7 @@ const SON_DEVELOPER_COMMANDS = [
   '.إحصائيات المطور','.إعدادات البوت','.حالة الاستضافة','.فحص البوت',
   '.فحص الأوامر','.قائمة المطورين','.إضافة مطور','.حذف مطور','.عرض'
 ];
-const SON_PAIRING_COMMANDS = ['.تنصيب'];
+const SON_PAIRING_COMMANDS = ['.تنصيب', '.تنصيب رقم'];
 const SON_STATS_COMMANDS = [
   '.الأعضاء','.عضو','.المشرفين','.المالك','.المطورين','.إحصائيات',
   '.نشاط المجموعة','.أكثر الأعضاء نشاطًا','.أقل الأعضاء نشاطًا','.نشاطي في المجموعة',
@@ -274,7 +274,7 @@ async function sendSonSection(sock,jid,id,access,quoted,page=0) {
  const pageSize=7,pages=Math.max(1,Math.ceil(visibleCommands.length/pageSize)),current=Math.max(0,Math.min(pages-1,Number(page)||0));
  const rows=visibleCommands.slice(current*pageSize,(current+1)*pageSize).map((command,index)=>({
   title:String(command).slice(0,24),
-  rowId:'.soncommand:'+encodeURIComponent(command),
+  rowId:command === '.تنصيب رقم' ? '.تنصيب' : '.soncommand:'+encodeURIComponent(command),
   description:'تنفيذ الأمر رقم '+(current*pageSize+index+1)
  }));
  rows.push({title:'↩️ رجوع للأقسام',rowId:'.sonmenu:commands',description:'العودة إلى قائمة الأقسام'});

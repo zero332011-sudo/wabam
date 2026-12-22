@@ -5,6 +5,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SON_COMMAND_CATALOG, SON_COMMAND_COUNT, SON_COMMANDS } from '../whatsapp-bot/commands/commandCatalog.js';
 import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/commands/general.js';
+import { getText } from '../whatsapp-bot/utils/helpers.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const menuSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/general.js'), 'utf8');
@@ -79,4 +80,32 @@ test('SON command navigation and install stay inside the interactive section lis
   assert.match(commands, /rowId:'\.sonsection:'/);
   assert.doesNotMatch(commands, /sendButtons\(/);
   assert.match(menuSource, /pageSize=7/);
+});
+
+
+test('SON interactive menu exposes the corrected 469 command entries', () => {
+  const visible = SON_COMMAND_SECTIONS.flatMap(section => section.commands);
+  assert.equal(new Set(visible).size, 469);
+  assert.ok(visible.includes('.تنصيب رقم'));
+});
+
+test('SON list selections are extracted and dispatched as their selected row IDs', () => {
+  const rowId = '.soncommand:' + encodeURIComponent('.تقديم وظيفة');
+  const message = {
+    message: {
+      listResponseMessage: {
+        singleSelectReply: { selectedRowId: rowId }
+      }
+    }
+  };
+  assert.equal(getText(message), rowId);
+  assert.match(handlerSource, /sonText\.startsWith\('\.soncommand:'\)/);
+  assert.match(handlerSource, /const handled = await commandHandler/);
+  assert.match(handlerSource, /لا يملك معالجًا متاحًا حاليًا/);
+});
+
+test('SON commands pause for exactly three seconds before processing', () => {
+  const source = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/messageHandler.js'), 'utf8');
+  assert.match(source, /if \(text\.startsWith\('\.'\)\) await new Promise\(resolve => setTimeout\(resolve, 3000\)\)/);
+  assert.match(source, /\['\.تنصيب', '\.تنصيب رقم'\]\.includes\(text\.trim\(\)\)/);
 });
