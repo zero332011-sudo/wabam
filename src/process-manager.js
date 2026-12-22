@@ -296,6 +296,10 @@ async function spawnOneInternal(number, config) {
       try {
         const args = message.args || {};
         if (message.action === 'host.deploy') {
+          const token = String(process.env.FADEHOST_TOKEN || '').trim();
+          const appId = String(process.env.FADEHOST_APP_ID || '').trim();
+          if (!token) throw new Error('أضف FADEHOST_TOKEN في إعدادات الاستضافة.');
+          if (!/^[A-Za-z0-9_-]{2,100}$/.test(appId)) throw new Error('اضبط FADEHOST_APP_ID بشكل صحيح في إعدادات الاستضافة.');
           sendAdminResult(true, { accepted: true });
           setTimeout(async () => {
             try {
@@ -309,12 +313,16 @@ async function spawnOneInternal(number, config) {
           return;
         }
         if (message.action === 'instances.restart') {
+          const details = getWhatsAppInstanceDetails(args.number, config);
+          if (!details.enabled) throw new Error('الرقم متوقف إداريًا؛ استخدم .تشغيل الرقم أولًا.');
           sendAdminResult(true, { accepted: true });
           const target = digits(args.number);
           setTimeout(() => restartWhatsAppNumber(target, config).catch(error => logLine(target, 'تعذر إعادة التشغيل من أمر المطور: ' + (error?.message || error))), 1000).unref?.();
           return;
         }
         if (message.action === 'instances.primary') {
+          const details = getWhatsAppInstanceDetails(args.number, config);
+          if (!details.enabled) throw new Error('لا يمكن تعيين رقم متوقف إداريًا أساسيًا. شغّله أولًا.');
           sendAdminResult(true, { accepted: true });
           setTimeout(() => setPrimaryWhatsApp(args.number, config).catch(error => logLine(number, 'تعذر تغيير الرقم الأساسي: ' + (error?.message || error))), 1000).unref?.();
           return;
@@ -325,6 +333,8 @@ async function spawnOneInternal(number, config) {
           return;
         }
         if (message.action === 'instances.resend' && digits(args.number) === number) {
+          getWhatsAppInstanceDetails(args.number, config);
+          await assertPairingCooldown(args.number, config);
           sendAdminResult(true, { accepted: true });
           setTimeout(() => resendPairingCode(args.number, config).catch(error => logLine(number, 'تعذر إعادة طلب رمز الربط: ' + (error?.message || error))), 1000).unref?.();
           return;
@@ -340,7 +350,7 @@ async function spawnOneInternal(number, config) {
         if (message.action === 'instances.set-group') {
           const result = setWhatsAppInstanceGroup(args.number, args.groupId, args.kind, config);
           sendAdminResult(true, result);
-          setTimeout(() => restartWhatsAppNumber(args.number, config).catch(error => logLine(digits(args.number), 'تعذر إعادة تشغيل الرقم لتطبيق المجموعة: ' + (error?.message || error))), 1000).unref?.();
+          if (result.enabled !== false) setTimeout(() => restartWhatsAppNumber(args.number, config).catch(error => logLine(digits(args.number), 'تعذر إعادة تشغيل الرقم لتطبيق المجموعة: ' + (error?.message || error))), 1000).unref?.();
           return;
         }
         if (message.action === 'instances.stop' && digits(args.number) === number) {
@@ -349,6 +359,9 @@ async function spawnOneInternal(number, config) {
           return;
         }
         if (message.action === 'instances.detach' && digits(args.number) === number) {
+          const store = readStore(config);
+          if (!store.instances[digits(args.number)]) throw new Error('الرقم غير موجود ضمن الأرقام المرتبطة.');
+          if (store.primaryNumber === digits(args.number) && Object.keys(store.instances).length > 1) throw new Error('عيّن رقمًا أساسيًا آخر أولًا قبل فصل الرقم الحالي.');
           sendAdminResult(true, { accepted: true });
           setTimeout(() => detachWhatsApp(args.number, config).catch(error => logLine(number, 'تعذر فصل الرقم: ' + (error?.message || error))), 1000).unref?.();
           return;
