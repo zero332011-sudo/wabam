@@ -35,6 +35,8 @@ export async function farmCommand(sock, message, rawText) {
     ? (message.key.participantPn || message.key.participantAlt || message.key.senderPn || message.key.participant || jid)
     : (message.key.remoteJidAlt || message.key.senderPn || message.key.participantPn || message.key.participantAlt || message.key.participant || jid);
   const text = String(rawText || '').trim().replace(/\\s+/g, ' ');
+  const recognized = ['.المزرعة','.أرضي','.مخزن المزرعة','.بذور','.سقي','.محصولي','.حصاد','.بيع المحصول','.حيوانات','.إطعام','.منتجات الحيوانات','.جمع المنتجات','.بيع منتجات الحيوانات','.تطوير المزرعة','.توسعة الأرض','.دخل المزرعة','.سجل المزرعة'].includes(text) || ['.شراء بذور ','.زراعة ','.شراء حيوان '].some(prefix => text.startsWith(prefix));
+  if (!recognized) return false;
   const db = getDB();
   const user = getUser(sender);
   const farm = ensureFarm(user);
