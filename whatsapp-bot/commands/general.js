@@ -114,14 +114,15 @@ const LEGACY_COMMAND_SECTIONS = [
 
 const SON_COMMAND_ICONS = ['🌀','👤','⭐','💰','🛒','💼','🌴','🎮','🏆','👥','🛡️','📊','📥','🎵','🎌','🤖','🕌','📖','👑','📱'];
 const SON_COMMAND_NAMES = new Set(SON_COMMAND_CATALOG.flatMap(section => section.commands));
-const LEGACY_COMMANDS = [...new Set(LEGACY_COMMAND_SECTIONS.flatMap(section => section.commands))]
+const LEGACY_COMMANDS = [...new Set(LEGACY_COMMAND_SECTIONS.filter(section => !section.adminOnly && !section.developerOnly).flatMap(section => section.commands))]
   .filter(command => !SON_COMMAND_NAMES.has(command));
 const SON_COMMAND_SECTIONS = [
   ...SON_COMMAND_CATALOG.map((section,index) => ({
     ...section,
     title: SON_COMMAND_ICONS[index] + ' ' + section.title,
     adminOnly: index === 9 || index === 10,
-    developerOnly: index === 18
+    developerOnly: index === 18,
+    developerCommands: index === 19 ? ['.ارقام البوت','.تفاصيل رقم','.تحديد الرقم الأساسي','.تحديد لقب الرقم','.حالة الرقم','.مجموعات الرقم','.صلاحيات الرقم','.تعديل صلاحيات الرقم','.إيقاف الرقم','.تشغيل الرقم','.فصل الرقم','.إعادة ربط الرقم','.سجل التنصيب','.معلومات التنصيب','.إلغاء التنصيب','.تأكيد التنصيب','.اختبار الرقم','.تحديث بيانات الرقم','.تعيين مجموعة الرقم','.تعيين استقبال الرقم','.مزامنة الأرقام','.تقرير الأرقام'] : []
   })),
   ...(LEGACY_COMMANDS.length ? [{
     id: 'legacy',
@@ -153,7 +154,7 @@ async function sendSonHub(sock,jid,botName,quoted) {
 async function sendSonSections(sock,jid,access,quoted,page=0) {
  const sections=SON_COMMAND_SECTIONS.filter(x=>(!x.adminOnly||access.canAdmin)&&(!x.developerOnly||access.isDeveloper));
  const pageSize=10,pages=Math.max(1,Math.ceil(sections.length/pageSize)),current=Math.max(0,Math.min(pages-1,Number(page)||0));
- const rows=sections.slice(current*pageSize,(current+1)*pageSize).map(x=>({title:x.title,rowId:'.sonsection:'+x.id+':0',description:x.commands.length+' أمرًا'}));
+ const rows=sections.slice(current*pageSize,(current+1)*pageSize).map(x=>({title:x.title,rowId:'.sonsection:'+x.id+':0',description:x.commands.filter(command=>!(x.developerCommands||[]).includes(command)||access.isDeveloper).length+' أمرًا'}));
  await sendList(sock,jid,{text:'📜 『 SON BOT — أقسام الأوامر 』\nاختر القسم لعرض أوامره.\nالأقسام المتاحة: '+sections.length+'\nصفحة '+(current+1)+' من '+pages,footer:'الأقسام حسب صلاحيات حسابك',buttonText:'عرض الأقسام',sections:[{title:'الأقسام',rows}],quoted,ai:false});
  const buttons=[];
  if(current>0)buttons.push({id:'.sonmenu:sections:'+(current-1),displayText:'⬅️ السابقة'});
@@ -163,9 +164,10 @@ async function sendSonSections(sock,jid,access,quoted,page=0) {
 async function sendSonSection(sock,jid,id,access,quoted,page=0) {
  const section=SON_COMMAND_SECTIONS.find(x=>x.id===id);
  if(!section||(section.adminOnly&&!access.canAdmin)||(section.developerOnly&&!access.isDeveloper)){await sock.sendMessage(jid,{text:'⛔ هذا القسم غير متاح لحسابك أو أن القسم غير موجود.'},{quoted});return;}
- const pageSize=10,pages=Math.max(1,Math.ceil(section.commands.length/pageSize)),current=Math.max(0,Math.min(pages-1,Number(page)||0));
- const rows=section.commands.slice(current*pageSize,(current+1)*pageSize).map((command,index)=>({title:command,rowId:'.soncommand:'+encodeURIComponent(command),description:'تنفيذ الأمر رقم '+(current*pageSize+index+1)}));
- await sendList(sock,jid,{text:'🌀 『 SON BOT 』\n'+section.title+'\nصفحة '+(current+1)+' من '+pages+'\nاختر الأمر المطلوب لتنفيذه.',footer:'SON BOT • '+section.commands.length+' أمرًا',buttonText:'اختيار الأمر',sections:[{title:'الأوامر',rows}],quoted,ai:false});
+ const visibleCommands=section.commands.filter(command=>!(section.developerCommands||[]).includes(command)||access.isDeveloper);
+ const pageSize=10,pages=Math.max(1,Math.ceil(visibleCommands.length/pageSize)),current=Math.max(0,Math.min(pages-1,Number(page)||0));
+ const rows=visibleCommands.slice(current*pageSize,(current+1)*pageSize).map((command,index)=>({title:command,rowId:'.soncommand:'+encodeURIComponent(command),description:'تنفيذ الأمر رقم '+(current*pageSize+index+1)}));
+ await sendList(sock,jid,{text:'🌀 『 SON BOT 』\n'+section.title+'\nصفحة '+(current+1)+' من '+pages+'\nاختر الأمر المطلوب لتنفيذه.',footer:'SON BOT • '+visibleCommands.length+' أمرًا',buttonText:'اختيار الأمر',sections:[{title:'الأوامر',rows}],quoted,ai:false});
  const buttons=[{id:'.sonmenu:commands',displayText:'↩️ الأقسام'}];
  if(current>0)buttons.push({id:'.sonsection:'+id+':'+(current-1),displayText:'⬅️ السابقة'});
  if(current<pages-1)buttons.push({id:'.sonsection:'+id+':'+(current+1),displayText:'➡️ التالية'});
