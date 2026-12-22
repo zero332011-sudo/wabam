@@ -189,3 +189,17 @@ test('Dragon Ball theme is the fallback for all formatted bot replies', () => {
   assert.match(themeSource, /formatWhatsAppCommandContent/);
   assert.match(themeSource, /formatTelegramMessage/);
 });
+
+
+test('SON BOT appearance selector offers all eight anime themes and restricts changes to trusted authorities', () => {
+  const themeSource = fs.readFileSync(path.join(root, 'src/bot-message-theme.js'), 'utf8');
+  const indexSource = fs.readFileSync(path.join(root, 'whatsapp-bot/index.js'), 'utf8');
+  for (const id of ['dragon-ball','jujutsu-kaisen','demon-slayer','death-note','naruto','one-piece','solo-leveling','hunter-x-hunter']) assert.ok(themeSource.includes("'"+id+"'") || themeSource.includes(id+':'));
+  assert.match(themeSource, /saveBotMessageAppearance/);
+  assert.match(menuSource, /trimmed === '\\.مظهر'/);
+  assert.match(menuSource, /appearanceAuthorized = sender => isDeveloper\\(sender\\) \\|\\| isOwner\\(sender\\)/);
+  assert.match(menuSource, /\\.sonappearance:/);
+  assert.match(handlerSource, /sonText\\.startsWith\\('\\.sonappearance:'\\)/);
+  assert.match(indexSource, /readBotMessageTheme\\(sharedDataDir, process\\.env\\.INSTANCE_NUMBER\\)/);
+  assert.match(themeSource, /whatsapp', 'instances', number, 'bot-theme\\.json/);
+});
