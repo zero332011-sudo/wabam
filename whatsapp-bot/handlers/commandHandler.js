@@ -70,6 +70,13 @@ export async function commandHandler(sock, m, text) {
     }
     return true;
   }
+  if (sonText.startsWith('.soncommand:') && !jid.endsWith('@g.us')) {
+    let selectedCommand='';
+    try { selectedCommand=decodeURIComponent(sonText.slice('.soncommand:'.length)); } catch { selectedCommand=''; }
+    if (selectedCommand.startsWith('.')) return commandHandler(sock,m,selectedCommand);
+    await sock.sendMessage(jid,{text:'❌ الأمر المحدد غير صالح.'},{quoted:m});
+    return true;
+  }
   const isSonMenuCallback = sonText === '.sonmenu:commands' || sonText === '.sonmenu:developer' ||
     sonText === '.sonmenu:info' || sonText.startsWith('.sonsection:');
   if (isSonMenuCallback && !jid.endsWith('@g.us')) {
