@@ -187,8 +187,8 @@ export async function animeCommand(sock, m, text) {
       return true;
     }
     if (extended === '.أنميات جديدة') {
-      const recent = names.map(name=>({name,createdAt:Number(library[name]?.createdAt||0)})).sort((a,b)=>b.createdAt-a.createdAt).slice(0,10);
-      await reply('🆕 آخر الأنميات المضافة للمكتبة:\n'+(recent.length?recent.map((item,i)=>(i+1)+'. '+item.name+(item.createdAt?' — '+new Date(item.createdAt).toLocaleDateString('ar-EG'):'')).join('\n'):'لا توجد أنميات مضافة.'));
+      const recent = names.map(name=>({name,createdAt:Number(library[name]?.createdAt||0)})).filter(item=>item.createdAt>0).sort((a,b)=>b.createdAt-a.createdAt).slice(0,10);
+      await reply('🆕 آخر الأنميات المضافة للمكتبة:\n'+(recent.length?recent.map((item,i)=>(i+1)+'. '+item.name+' — '+new Date(item.createdAt).toLocaleDateString('ar-EG')).join('\n'):'لا توجد تواريخ إضافة محفوظة للأنميات الحالية بعد. الأنميات الجديدة التي ستضاف من الآن ستظهر هنا.'));
       return true;
     }
     if (extended === '.أنمي عشوائي') {
