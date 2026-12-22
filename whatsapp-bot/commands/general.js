@@ -1,4 +1,4 @@
-import { sendButtons, sendList } from 'baileys-buttons';
+import { sendButtons } from 'baileys-buttons';
 import { getDB, getUser, saveDB } from '../database/db.js';
 import { getTargetJid } from '../utils/helpers.js';
 import { ranks, config } from '../config/settings.js';
@@ -107,7 +107,7 @@ const countHubCommands = sections => new Set(sections.flatMap(section => section
 
 function sonHubHeader(botName,count) {
  const uptime=Math.floor(process.uptime()), h=String(Math.floor(uptime/3600)).padStart(2,'0'), m=String(Math.floor(uptime%3600/60)).padStart(2,'0'), s=String(uptime%60).padStart(2,'0');
- return ['✨ أهلاً بك في عالم SON BOT','','🟢 الحالة: يعمل','📜 عدد الأوامر في دليل الأقسام: '+count,'👑 المطور: المطور الرسمي','⏱️ مدة التشغيل: '+h+':'+m+':'+s,'','━━━━━━━━━━━━━━━━━━','🌐 الموقع: son.fadehost.app','📲 خدمات Telegram متاحة','━━━━━━━━━━━━━━━━━━','『 SON BOT • Smart Anime & Games 』'].join('\\n');
+ return ['✨ أهلاً بك في عالم SON BOT','','🟢 الحالة: يعمل','📜 عدد الأوامر المدرجة: '+count,'👑 المطور: المطور الرسمي','⏱️ مدة التشغيل: '+h+':'+m+':'+s,'','━━━━━━━━━━━━━━━━━━','🌐 الموقع: son.fadehost.app','📲 خدمات Telegram متاحة','━━━━━━━━━━━━━━━━━━','『 SON BOT • Smart Anime & Games 』'].join('\\n');
 }
 async function sendSonHub(sock,jid,botName,quoted) {
  await sendButtons(sock,jid,{
@@ -122,6 +122,16 @@ async function sendSonHub(sock,jid,botName,quoted) {
   quoted,
   ai:false
  });
+}
+async function sendSonSections(sock,jid,access,quoted) {
+ const sections=SON_COMMAND_SECTIONS.filter(x=>(!x.adminOnly||access.canAdmin)&&(!x.developerOnly||access.isDeveloper));
+ const lines=['📜 『 SON BOT — دليل الأوامر 』','━━━━━━━━━━━━━━━━━━'];
+ for (const section of sections) {
+  lines.push('',section.title,'━━━━━━━━━━━━━━━━━━');
+  for (const command of section.commands) lines.push('• '+command);
+ }
+ lines.push('','━━━━━━━━━━━━━━━━━━','عدد الأوامر المدرجة: '+countHubCommands(sections),'اكتب أي أمر كما هو لتنفيذه.','『 SON BOT 』');
+ await sock.sendMessage(jid,{text:lines.join('\\n')},{quoted});
 }
 async function sendSonSections(sock,jid,access,quoted) {
  const sections=SON_COMMAND_SECTIONS.filter(x=>(!x.adminOnly||access.canAdmin)&&(!x.developerOnly||access.isDeveloper));
