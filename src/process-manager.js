@@ -16,6 +16,7 @@ const stableTimers = new Map();
 const pairingChats = new Map();
 const verificationWaiters = new Map();
 const chessStartWaiters = new Map();
+const instanceSyncWaiters = new Map();
 let verificationSequence = 0;
 let verificationQueue = Promise.resolve();
 let pairingNotifier = async () => {};
@@ -236,6 +237,11 @@ async function spawnOneInternal(number, config) {
   });
   children.set(number, child);
   child.on('message', async message => {
+    if (message?.type === 'sync-group-directory-done') {
+      const finish = instanceSyncWaiters.get(message.requestId);
+      if (finish) { instanceSyncWaiters.delete(message.requestId); finish(message); }
+      return;
+    }
     if (message?.type === 'telegram-chess-start-result') {
       const finish = chessStartWaiters.get(message.requestId);
       if (finish) { chessStartWaiters.delete(message.requestId); finish(message); }
@@ -314,6 +320,8 @@ async function spawnOneInternal(number, config) {
         switch (message.action) {
           case 'instances.list': result = listWhatsAppInstances(config); break;
           case 'instances.details': result = getWhatsAppInstanceDetails(args.number, config); break;
+          case 'instances.refresh': result = await refreshWhatsAppInstanceGroups(args.number, config); break;
+          case 'instances.refresh-all': result = await refreshAllWhatsAppInstanceGroups(config); break;
           case 'instances.status': result = getStatus(); break;
           case 'instances.logs': result = getLogs(args.number); break;
           case 'instances.primary': result = await setPrimaryWhatsApp(args.number, config); break;
@@ -391,6 +399,30 @@ export function listWhatsAppInstances(config = activeConfig) {
     enabled: item?.enabled !== false,
     addedAt: item?.addedAt || null
   }));
+}
+
+export async function refreshWhatsAppInstanceGroups(number, config = activeConfig) {
+  const value = digits(number);
+  if (!readStore(config).instances[value]) throw new Error('الرقم غير موجود ضمن الأرقام المرتبطة.');
+  const child = children.get(value);
+  if (!isRunning(child) || !child.connected) throw new Error('الرقم غير متصل؛ لا يمكن مزامنة مجموعاته الآن.');
+  const requestId = 'sync-' + value + '-' + Date.now() + '-' + Math.random().toString(36).slice(2,7);
+  return await new Promise((resolve,reject) => {
+    const timer = setTimeout(() => { instanceSyncWaiters.delete(requestId); reject(new Error('انتهت مهلة مزامنة مجموعات الرقم.')); }, 20000);
+    timer.unref?.();
+    instanceSyncWaiters.set(requestId,result => { clearTimeout(timer); result?.ok ? resolve(getWhatsAppInstanceDetails(value,config)) : reject(new Error(result?.error || 'فشلت مزامنة المجموعات.')); });
+    try { child.send({type:'sync-group-directory-now',requestId}); }
+    catch(error) { clearTimeout(timer); instanceSyncWaiters.delete(requestId); reject(error); }
+  });
+}
+export async function refreshAllWhatsAppInstanceGroups(config = activeConfig) {
+  const items=listWhatsAppInstances(config).filter(item=>item.running&&item.enabled);
+  const results=[];
+  for(const item of items) {
+    try { await refreshWhatsAppInstanceGroups(item.number,config); results.push({number:item.number,ok:true}); }
+    catch(error) { results.push({number:item.number,ok:false,error:error?.message||String(error)}); }
+  }
+  return results;
 }
 export function getPrimaryNumber(config = activeConfig) { return readStore(config).primaryNumber; }
 export function getWhatsAppInstanceDetails(number, config = activeConfig) {
@@ -695,6 +727,8 @@ export async function resendPairingCode(number, config = activeConfig) {
   await assertPairingCooldown(value, config);
   const child = children.get(value);
   if (isRunning(child)) await stopOne(value);
+  store.instances[value].enabled = true;
+  writeStore(store, config);
   await spawnOne(value, config);
   return value;
 }
