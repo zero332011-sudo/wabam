@@ -34,7 +34,7 @@ const menuFrame = (title, subtitle, sections, botName = 'SON BOT') => [
   '        𝘿𝙍𝘼𝙂𝙊𝙉 𝘽𝘼𝙇𝙇',
   '  ⭐⭐⭐⭐⭐⭐⭐  7 كرات تنين  ⭐⭐⭐⭐⭐⭐⭐',
   '',
-  `🐲 『 ${botName} 』`
+  `🐲 『 ${botName} 』`,
   `| ${title}`,
   subtitle ? `└ ${subtitle}` : '',
   '',
