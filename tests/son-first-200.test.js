@@ -20,7 +20,7 @@ test('SON BOT first 200 requested commands are exactly 200 unique entries in ord
 });
 
 test('SON BOT second-100 resolver handles multi-word commands and arguments', () => {
-  assert.equal(resolveSonSecond100Command('.شراء بذور قمح 3'), '.شراء');
+  assert.equal(resolveSonSecond100Command('.شراء بذور قمح 3'), '.شراء بذور');
   assert.equal(resolveSonSecond100Command('.شراء من لاعب 123'), '.شراء من لاعب');
   assert.equal(resolveSonSecond100Command('.مقابلة عمل مهندس'), '.مقابلة عمل');
   assert.equal(resolveSonSecond100Command('.حجر ورقة مقص حجر'), '.حجر ورقة مقص');

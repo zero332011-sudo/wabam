@@ -18,10 +18,10 @@ test('SON jobs and farm commands persist interviews, tools and daily task reward
       "await job('.مقابلة عمل موظف مكتبي'); await job('1'); await job('.قبول وظيفة');",
       "await farm('.أدوات المزرعة'); await farm('.شراء أداة مرش ماء'); await farm('.طقس المزرعة'); await farm('.مهام المزرعة'); await farm('.إحصائيات المزرعة');",
       "console.log(JSON.stringify(getUser(jid)));"
-    ].join('\\n');
+    ].join('\n');
     const cwd=path.basename(process.cwd())==='whatsapp-bot'?path.resolve(process.cwd(),'..'):process.cwd();
     const output=execFileSync(process.execPath,['--input-type=module','-e',script],{cwd,encoding:'utf8',env:{...process.env,DB_FILE:dbFile},timeout:20000});
-    const user=JSON.parse(output.trim().split('\\n').at(-1));
+    const user=JSON.parse(output.trim().split('\n').at(-1));
     assert.equal(user.jobProfile.name,'موظف مكتبي');
     assert.equal(user.jobInterview,undefined);
     assert.equal(user.farm.tools['watering-can'],true);

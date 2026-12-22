@@ -1,5 +1,6 @@
 import { sendButtons, sendList } from 'baileys-buttons';
 import { SON_SECOND_100 } from './second100.js';
+import { SON_COMMANDS_201_500 } from './commands201to500.js';
 import { getDB, getUser, saveDB } from '../database/db.js';
 import { getTargetJid } from '../utils/helpers.js';
 import { ranks, config } from '../config/settings.js';
@@ -26,7 +27,7 @@ function cairoDateKey(date = new Date()) {
   return `${p.year}-${p.month}-${p.day}`;
 }
 
-const menuFrame = (title, subtitle, sections, botName = 'SON Bot') => [
+const menuFrame = (title, subtitle, sections, botName = 'SON BOT') => [
   `🌀 ${botName}`,
   `| ${title}`,
   subtitle ? `└ ${subtitle}` : '',
@@ -37,7 +38,7 @@ const menuFrame = (title, subtitle, sections, botName = 'SON Bot') => [
     ...(index < sections.length - 1 ? [''] : [])
   ]),
   '',
-  '— SON Malek —'
+  '— SON BOT —'
 ].filter(Boolean).join('\n');
 
 const commandHub = (botName, access = {}) => {
@@ -45,16 +46,16 @@ const commandHub = (botName, access = {}) => {
   if (access.canAdmin) lines.splice(1, 0, '🛡️ .اداره');
   if (access.isDeveloper) lines.push('⚙️ .المطور');
   return menuFrame('القائمة الرئيسية', 'القوائم المتاحة حسب صلاحيتك', [
-    { icon: '📋', title: 'أقسام SON Malek', lines }
+    { icon: '📋', title: 'أقسام SON BOT', lines }
   ], botName);
 };
 
 const mainMenu = botName => menuFrame('القائمة الرئيسية', 'أوامر الأعضاء والخدمات العامة', [
-  { icon: '🎮', title: 'Son Game', lines: [
+  { icon: '🎮', title: 'SON GAME', lines: [
     '🎮 .الالعاب', '🏆 .مسابقة [1-10]', '✍️ .اجابة اسم الإجابة',
     '💍 .زواج', '💔 .طلاق'
   ] },
-  { icon: '🖥️', title: 'SON Anime', lines: [
+  { icon: '🖥️', title: 'SON ANIME', lines: [
     '🖥️ .انمي', '📚 .حلقات اسم الأنمي|اسم القسم', '▶️ .حلقه اسم الأنمي|اسم القسم|رقم الحلقة',
     '❓ .سؤال', '✍️ .اجابة اسم الشخصية',
     '🌐 https://son.fadehost.app/anime.html'
@@ -119,6 +120,8 @@ const second100Groups = [
 ].map(section => ({...section,commands:section.commands.filter(command=>!SON_COMMAND_SECTIONS.some(existing=>existing.commands.includes(command)))}))
  .filter(section=>section.commands.length);
 SON_COMMAND_SECTIONS.push(...second100Groups);
+const thirdToFifthGroups = SON_COMMANDS_201_500.map(section => ({...section,commands:section.commands.filter(command=>!SON_COMMAND_SECTIONS.some(existing=>existing.commands.includes(command)))})).filter(section=>section.commands.length);
+SON_COMMAND_SECTIONS.push(...thirdToFifthGroups);
 const countHubCommands = sections => new Set(sections.flatMap(section => section.commands)).size;
 
 function sonHubHeader(botName,count) {
@@ -324,7 +327,7 @@ export async function generalCommand(sock, m, text) {
 
   if (cmd === '.حاله') {
     await sendProfile(sock, m, getTargetJid(m) || (jid.endsWith('@g.us') ? m.key.participant || sender : sender));
-    await sock.sendMessage(jid, { text: '🟢 SON Malek يعمل\n⏱️ مدة التشغيل: ' + Math.floor(process.uptime()) + ' ثانية' }, { quoted: m });
+    await sock.sendMessage(jid, { text: '🟢 SON BOT يعمل\n⏱️ مدة التشغيل: ' + Math.floor(process.uptime()) + ' ثانية' }, { quoted: m });
     return true;
   }
   if (await mediaSearchCommand(sock, m, text)) return true;
@@ -453,13 +456,13 @@ export async function generalCommand(sock, m, text) {
       if (savedUser) {
         lines.push(
           '━━━━━━━━━━━━━━',
-          '🌀 بطاقة SON Malek',
+          '🌀 بطاقة SON BOT',
           '🏷️ اللقب: ' + (savedUser.nickname || 'عضو'),
           '👑 الرتبة: ' + (developer ? 'المطور 👑' : (ranks[Number(savedUser.rank)] || 'غير محددة')),
           '⭐ نقاط الخبرة: ' + Number(savedUser.xp || 0)
         );
       } else {
-        lines.push('ℹ️ لا توجد بطاقة عضوية محفوظة لهذا الرقم في SON Malek.');
+        lines.push('ℹ️ لا توجد بطاقة عضوية محفوظة لهذا الرقم في SON BOT.');
       }
 
       const response = lines.join('\n');
