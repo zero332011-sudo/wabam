@@ -30,7 +30,11 @@ function cairoDateKey(date = new Date()) {
 }
 
 const menuFrame = (title, subtitle, sections, botName = 'SON BOT') => [
-  `🌀 ${botName}`,
+  '🐉═══════ DRAGON BALL ═══════🐉',
+  '        𝘿𝙍𝘼𝙂𝙊𝙉 𝘽𝘼𝙇𝙇',
+  '  ⭐⭐⭐⭐⭐⭐⭐  7 كرات تنين  ⭐⭐⭐⭐⭐⭐⭐',
+  '',
+  `🐲 『 ${botName} 』`
   `| ${title}`,
   subtitle ? `└ ${subtitle}` : '',
   '',
@@ -40,7 +44,7 @@ const menuFrame = (title, subtitle, sections, botName = 'SON BOT') => [
     ...(index < sections.length - 1 ? [''] : [])
   ]),
   '',
-  '— SON BOT —'
+  '🐉═══════ كرات التنين ═══════🐉'
 ].filter(Boolean).join('\n');
 
 const commandHub = (botName, access = {}) => {
@@ -54,7 +58,7 @@ const commandHub = (botName, access = {}) => {
 
 const mainMenu = botName => menuFrame('القائمة الرئيسية', 'أوامر الأعضاء والخدمات العامة', [
   { icon: '🎮', title: 'SON GAME', lines: [
-    '🎮 .الالعاب', '🏆 .مسابقة [1-10]', '✍️ .اجابة اسم الإجابة',
+    '🎮 .الالعاب', '🐉 .المهام', '🏆 .مسابقة [1-10]', '✍️ .اجابة اسم الإجابة',
     '💍 .زواج', '💔 .طلاق'
   ] },
   { icon: '🖥️', title: 'SON ANIME', lines: [
@@ -88,9 +92,9 @@ const mainMenu = botName => menuFrame('القائمة الرئيسية', 'أوا
   { icon: '📜', title: 'قوانين المجموعة', lines: ['📜 .قوانين'] }
 ], botName);
 
-const gamesMenu = botName => menuFrame('Son Game', 'ألعاب واتساب — اكتب الأمر لبدء اللعب', [
+const gamesMenu = botName => menuFrame('بطولة العالم للقتال', 'اختر تحديك وابدأ طريق المحارب', [
   { icon: '🎮', title: 'الألعاب المتاحة', lines: [
-    '♟️ .شطرنج', '🎲 .لودو', '🧩 .احزر شخصية', '🕵️ .الجاسوس', '⭕ .اكس اوه', '🃏 .يوغي', '🛑 .انهاء', '↩️ .انسحب'
+    '🐉 .المهام', '♟️ .شطرنج', '🎲 .لودو', '🧩 .احزر شخصية', '🕵️ .الجاسوس', '⭕ .اكس اوه', '🃏 .يوغي', '🛑 .انهاء', '↩️ .انسحب'
   ] }
 ], botName);
 
@@ -244,15 +248,15 @@ const countHubCommands = sections => new Set(sections.flatMap(section => section
 
 function sonHubHeader(botName,count) {
  const uptime=Math.floor(process.uptime()), h=String(Math.floor(uptime/3600)).padStart(2,'0'), m=String(Math.floor(uptime%3600/60)).padStart(2,'0'), s=String(uptime%60).padStart(2,'0');
- return ['✨ أهلاً بك في عالم SON BOT','','🟢 الحالة: يعمل','📜 عدد الأوامر المتاحة حاليًا: '+count,'👑 المطور: المطور الرسمي','⏱️ مدة التشغيل: '+h+':'+m+':'+s,'','━━━━━━━━━━━━━━━━━━','🌐 الموقع: son.fadehost.app','📲 خدمات Telegram متاحة','━━━━━━━━━━━━━━━━━━','『 SON BOT • Smart Anime & Games 』'].join('\n');
+ return ['🐉═══════ DRAGON BALL ═══════🐉','        𝘿𝘼𝙂𝙊𝙉 𝘽𝘼𝙇𝙇','  ⭐⭐⭐⭐⭐⭐⭐  7 كرات تنين  ⭐⭐⭐⭐⭐⭐⭐','','🐲 ••• كرات التنين ••• 🐲','','🔮 『 الأوامر 』','👑 『 المطور - شينرون 』','🌙 『 معلومات - كايوشين 』','','🟢 الحالة: يعمل','📜 عدد الأوامر المتاحة: '+count,'⏱️ مدة التشغيل: '+h+':'+m+':'+s,'','🌐 الموقع: son.fadehost.app','🐉═══════ استعد للمغامرة ═══════🐉'].join('\n');
 }
 async function sendSonHub(sock,jid,botName,quoted) {
  const hubText=withSonMessageLinks(sonHubHeader(botName,countHubCommands(SON_COMMAND_SECTIONS)),'menu');
  await sendSonConfiguredImage(sock,jid,quoted,'menu',hubText);
  await sendButtons(sock,jid,{
-  title:'🌀 『 '+botName+' 』',
+  title:'🐉 『 DRAGON BALL • '+botName+' 』',
   text:hubText,
-  footer:'SON BOT • Command Center',
+  footer:'🐲 عالم كرات التنين',
   buttons:[
    {id:'.sonmenu:commands',displayText:'📜 الأوامر'},
    {id:'.sonmenu:developer',displayText:'🔮 المطور'},
@@ -266,17 +270,17 @@ async function sendSonSections(sock,jid,access,quoted,page=0) {
  const sections=SON_COMMAND_SECTIONS.filter(x=>x.commands.length>0&&(!x.adminOnly||access.canAdmin)&&(!x.developerOnly||access.isDeveloper));
  const pageSize=7,pages=Math.max(1,Math.ceil(sections.length/pageSize)),current=Math.max(0,Math.min(pages-1,Number(page)||0));
  const rows=sections.slice(current*pageSize,(current+1)*pageSize).map(x=>({
-  title:String(x.title).slice(0,24),
+  title:String(dragonBallNames[x.id]?.[0] || x.title).slice(0,24),
   rowId:'.sonsection:'+x.id+':0',
-  description:x.commands.filter(command=>(!(x.developerCommands||[]).includes(command)||access.isDeveloper)&&(!(x.ownerCommands||[]).includes(command)||access.isOwner)).length+' أمرًا'
+  description:(dragonBallNames[x.id]?.[1] || 'مغامرات SON BOT')+' • '+x.commands.filter(command=>(!(x.developerCommands||[]).includes(command)||access.isDeveloper)&&(!(x.ownerCommands||[]).includes(command)||access.isOwner)).length+' أمرًا'
  }));
  if(current>0)rows.push({title:'⬅️ الصفحة السابقة',rowId:'.sonmenu:sections:'+(current-1),description:'العودة إلى الأقسام السابقة'});
  if(current<pages-1)rows.push({title:'➡️ الصفحة التالية',rowId:'.sonmenu:sections:'+(current+1),description:'عرض المزيد من الأقسام'});
  rows.push({title:'📱 تنصيب رقم',rowId:'.تنصيب',description:'ربط رقم واتساب إضافي'});
- const sectionsText=withSonMessageLinks('📜 『 SON BOT — أقسام الأوامر 』\nاختر القسم لعرض أوامره.\nالأقسام المتاحة: '+sections.length+'\nصفحة '+(current+1)+' من '+pages,'commands');
+ const sectionsText=withSonMessageLinks('🐉═══════ DRAGON BALL ═══════🐉\n        𝘿𝙍𝘼𝙂𝙊𝙉 𝘽𝘼𝙇𝙇\n  ⭐⭐⭐⭐⭐⭐⭐  7 كرات تنين  ⭐⭐⭐⭐⭐⭐⭐\n\n🐲 ••• اختر عالمك ••• 🐲\nاختر القسم لعرض أوامره.\nصفحة '+(current+1)+' من '+pages,'commands');
  await sendList(sock,jid,{
   text:sectionsText,
-  footer:'SON BOT • الأقسام والتنقل والتنصيب',
+  footer:'🐉 عالم دراغون بول • الأقسام والتنقل والتنصيب',
   buttonText:'الأقسام',
   sections:[{title:'الأقسام والخدمات',rows}],
   quoted,
@@ -296,10 +300,10 @@ async function sendSonSection(sock,jid,id,access,quoted,page=0) {
  rows.push({title:'↩️ رجوع للأقسام',rowId:'.sonmenu:commands',description:'العودة إلى قائمة الأقسام'});
  if(current>0)rows.push({title:'⬅️ الصفحة السابقة',rowId:'.sonsection:'+id+':'+(current-1),description:'عرض الأوامر السابقة'});
  if(current<pages-1)rows.push({title:'➡️ الصفحة التالية',rowId:'.sonsection:'+id+':'+(current+1),description:'عرض المزيد من الأوامر'});
- const sectionText=withSonMessageLinks('🌀 『 SON BOT 』\n'+section.title+'\nصفحة '+(current+1)+' من '+pages+'\nاختر الأمر المطلوب لتنفيذه.','commands');
+ const sectionText=withSonMessageLinks('🐉 『 DRAGON BALL 』\n'+(dragonBallNames[id]?.[0] || section.title)+'\n'+(dragonBallNames[id]?.[1] || 'مغامرات SON BOT')+'\nصفحة '+(current+1)+' من '+pages+'\nاختر الأمر المطلوب لتنفيذه.','commands');
  await sendList(sock,jid,{
   text:sectionText,
-  footer:'SON BOT • '+visibleCommands.length+' أمرًا',
+  footer:'🐲 دراغون بول • '+visibleCommands.length+' أمرًا',
   buttonText:'اختيار الأمر',
   sections:[{title:'أوامر القسم والتنقل',rows}],
   quoted,
@@ -320,7 +324,7 @@ async function sendSonInfo(sock,jid,quoted) {
    } catch {}
   }
  }
- const lines=['🌙 『 معلومات SON BOT 』','━━━━━━━━━━━━━━━━━━','🌐 الموقع الرسمي:','https://son.fadehost.app','','📲 Telegram:',telegramUrl&&!telegramUrl.includes('your_bot_username')?telegramUrl:'تعذر تحديد رابط البوت تلقائيًا؛ راجع BOT_TOKEN في إعدادات الاستضافة.','','🎮 الألعاب: ألعاب SON على الموقع وداخل واتساب.','🎌 الأنمي: مكتبة SON Anime وروابط الحلقات.','🤖 Telegram: إدارة مجموعات، أوامر، أنمي وألعاب بحسب إعدادات البوت.','📱 WhatsApp: قوائم الأوامر والألعاب وإدارة المجموعات.','','ℹ️ قد تختلف الخدمات المتاحة حسب صلاحيات الحساب وإعدادات التشغيل.','━━━━━━━━━━━━━━━━━━','🌀 SON BOT'];
+ const lines=['🌙 『 معلومات SON BOT - كايوشين 』','━━━━━━━━━━━━━━━━━━','🌐 الموقع الرسمي:','https://son.fadehost.app','','📲 Telegram:',telegramUrl&&!telegramUrl.includes('your_bot_username')?telegramUrl:'تعذر تحديد رابط البوت تلقائيًا؛ راجع BOT_TOKEN في إعدادات الاستضافة.','','🎮 الألعاب: ألعاب SON على الموقع وداخل واتساب.','🎌 الأنمي: مكتبة SON Anime وروابط الحلقات.','🤖 Telegram: إدارة مجموعات، أوامر، أنمي وألعاب بحسب إعدادات البوت.','📱 WhatsApp: قوائم الأوامر والألعاب وإدارة المجموعات.','','ℹ️ قد تختلف الخدمات المتاحة حسب صلاحيات الحساب وإعدادات التشغيل.','━━━━━━━━━━━━━━━━━━','🌀 SON BOT'];
  await sendButtons(sock,jid,{text:lines.join('\n'),footer:'روابط SON الرسمية',buttons:[{id:'.sonmenu:commands',displayText:'📜 أقسام الأوامر'}],quoted,ai:false});
 }
 
@@ -348,7 +352,7 @@ export async function generalCommand(sock, m, text) {
       '👤 اسم المطور: ' + developerName,
       '🌀 المشروع: SON BOT',
       '📱 المنصة: WhatsApp',
-      '🧩 الأنظمة: SON GAME • SON ANIME • إدارة المجموعات',
+      '🐉 العالم: DRAGON BALL • SON GAME • SON ANIME',
       '🔐 الصلاحية: مطور معتمد',
       '🌐 الموقع: https://son.fadehost.app',
       '',
