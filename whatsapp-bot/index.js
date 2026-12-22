@@ -273,7 +273,7 @@ async function startBot() {
     sock.sendMessage = (jid, content, options) => {
       const sharedDataDir = process.env.SHARED_DATA_DIR || path.resolve(process.env.DATA_DIR || '.', '..', 'shared');
       const formattedContent = isCommandReplyFormattingActive()
-        ? formatWhatsAppCommandContent(content, readBotMessageTheme(sharedDataDir))
+        ? formatWhatsAppCommandContent(content, readBotMessageTheme(sharedDataDir, process.env.INSTANCE_NUMBER))
         : content;
       const outgoingContent = prepareOutgoingContent(formattedContent);
       const task = sendQueue.then(async () => {

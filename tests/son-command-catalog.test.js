@@ -160,9 +160,9 @@ test('retired legacy command names are no longer exposed as a compatibility sect
 
 test('Dragon Ball theme is used by SON menus and removes the Z suffix', () => {
   assert.match(menuSource, /DRAGON BALL/);
-  assert.match(menuSource, /7 كرات تنين/);
-  assert.match(menuSource, /غرفة شينرون/);
-  assert.match(menuSource, /بطولة العالم للقتال/);
+  const themeSource = fs.readFileSync(path.join(root, 'src/bot-message-theme.js'), 'utf8');
+  assert.match(themeSource, /7 كرات تنين/);
+  assert.ok(menuSource.includes("trimmed === '.مظهر'"));
   assert.match(menuSource, /dragonBallNames/);
   assert.match(menuSource, /id==='section-8'.*\.المهام/);
   assert.doesNotMatch(menuSource, /DRAGON BALL Z/);
@@ -188,4 +188,18 @@ test('Dragon Ball theme is the fallback for all formatted bot replies', () => {
   assert.match(themeSource, /كرات التنين/);
   assert.match(themeSource, /formatWhatsAppCommandContent/);
   assert.match(themeSource, /formatTelegramMessage/);
+});
+
+
+test('SON BOT appearance selector offers all eight anime themes and restricts changes to trusted authorities', () => {
+  const themeSource = fs.readFileSync(path.join(root, 'src/bot-message-theme.js'), 'utf8');
+  const indexSource = fs.readFileSync(path.join(root, 'whatsapp-bot/index.js'), 'utf8');
+  for (const id of ['dragon-ball','jujutsu-kaisen','demon-slayer','death-note','naruto','one-piece','solo-leveling','hunter-x-hunter']) assert.ok(themeSource.includes(id));
+  assert.ok(themeSource.includes('saveBotMessageAppearance'));
+  assert.ok(menuSource.includes("trimmed === '.مظهر'"));
+  assert.ok(menuSource.includes('appearanceAuthorized = sender => isDeveloper(sender) || isOwner(sender)'));
+  assert.ok(menuSource.includes('.sonappearance:'));
+  assert.ok(handlerSource.includes("sonText.startsWith('.sonappearance:')"));
+  assert.ok(indexSource.includes('readBotMessageTheme(sharedDataDir, process.env.INSTANCE_NUMBER)'));
+  assert.ok(themeSource.includes("path.join(dataRoot, 'whatsapp', 'instances', number, 'bot-theme.json')"));
 });
