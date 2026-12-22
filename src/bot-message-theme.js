@@ -5,7 +5,7 @@ import path from 'node:path';
 const commandReplyContext = new AsyncLocalStorage();
 const TELEGRAM_BORDER = '╭━━━━━━━━━━━━━━━━━━━━━━╮';
 const TELEGRAM_FOOTER = '🐉═══════ كرات التنين ═══════🐉';
-const DRAGON_BALL_HEADER = '🐉═══════ DRAGON BALL • SON BOT ═══════🐉';
+const DRAGON_BALL_HEADER = '🐉═══════ DRAGON BALL • SON BOT ═══════🐉\\n  ⭐⭐⭐⭐⭐⭐⭐ 7 كرات تنين ⭐⭐⭐⭐⭐⭐⭐';
 
 function resolveThemePaths(rootOrShared) {
   const base = path.resolve(rootOrShared || process.env.WABAM_DATA_DIR || './data');
@@ -16,7 +16,7 @@ function resolveThemePaths(rootOrShared) {
 }
 
 export const BOT_APPEARANCES = Object.freeze({
-  'dragon-ball': { id: 'dragon-ball', name: 'DRAGON BALL', header: '🐉═══════ DRAGON BALL ═══════🐉', footer: '💥 KAMEHAMEHA 💥', emblem: '🐉' },
+  'dragon-ball': { id: 'dragon-ball', name: 'DRAGON BALL', header: '🐉═══════ DRAGON BALL ═══════🐉\\n  ⭐⭐⭐⭐⭐⭐⭐ 7 كرات تنين ⭐⭐⭐⭐⭐⭐⭐', footer: '💥 KAMEHAMEHA 💥', emblem: '🐉' },
   'jujutsu-kaisen': { id: 'jujutsu-kaisen', name: 'JUJUTSU KAISEN', header: '🌀══════ JUJUTSU KAISEN ══════🌀', footer: '⚡ طاقة اللعنة • JUJUTSU KAISEN ⚡', emblem: '🌀' },
   'demon-slayer': { id: 'demon-slayer', name: 'DEMON SLAYER', header: '⚔️══════ DEMON SLAYER ══════⚔️', footer: '🌸 تنفس السيوف • DEMON SLAYER 🌸', emblem: '⚔️' },
   'death-note': { id: 'death-note', name: 'DEATH NOTE', header: '📓══════ DEATH NOTE ══════📓', footer: '🖋️ مذكرة الغموض • DEATH NOTE', emblem: '📓' },
