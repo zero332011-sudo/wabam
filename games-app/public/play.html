@@ -489,7 +489,8 @@ window.WABAM_GAME = 'all';
       status.textContent=state.status==='finished'?(state.draw?'🤝 انتهت المباراة بالتعادل.':'🏆 الفائز: '+(state.players.find(player=>player.peerId===state.winnerPeerId)?.name||'لاعب')):('الدور: '+(current?.name||'—')+(myTurn?' — دورك':' — انتظر دورك'));
       const grid=el('div',{class:'online-xo-grid'});
       state.board.forEach((mark,index)=>{
-        const cell=button(mark||' ',()=>updateRoomGame('xo',{xoAction:{type:'move',cell:index}}),!myTurn||Boolean(mark)||state.status!=='playing');
+        const cell=button(mark||' ',()=>updateRoomGame('xo',{xoAction:{type:'move',cell:index}}));
+        cell.disabled=!myTurn||Boolean(mark)||state.status!=='playing';
         cell.className='online-xo-cell '+(mark==='X'?'mark-x':mark==='O'?'mark-o':'');
         grid.append(cell);
       });
@@ -512,8 +513,8 @@ window.WABAM_GAME = 'all';
       if(myTurn&&state.status==='playing'){
         board.append(button('⚔️ هجوم (20)',()=>updateRoomGame('duel',{duelAction:{type:'attack'}})));
         board.append(button('🛡️ دفاع (+15)',()=>updateRoomGame('duel',{duelAction:{type:'defend'}})));
-        board.append(button('💚 علاج (18)',()=>updateRoomGame('duel',{duelAction:{type:'heal'}}),current.energy<1));
-        board.append(button('🔥 ضربة خاصة (35)',()=>updateRoomGame('duel',{duelAction:{type:'special'}}),current.energy<2));
+        const heal=button('💚 علاج (18)',()=>updateRoomGame('duel',{duelAction:{type:'heal'}}));heal.disabled=current.energy<1;board.append(heal);
+        const special=button('🔥 ضربة خاصة (35)',()=>updateRoomGame('duel',{duelAction:{type:'special'}}));special.disabled=current.energy<2;board.append(special);
         board.append(button('⏭️ تخطي الدور',()=>updateRoomGame('duel',{duelAction:{type:'pass'}})));
       }
       (state.history||[]).slice(-12).forEach(item=>board.append(el('div',{class:'trackrow'},item.actor+': '+({attack:'هجوم',defend:'دفاع',heal:'علاج',special:'ضربة خاصة',pass:'تخطي'}[item.type]||item.type)+(item.damage?' — ضرر '+item.damage:''))));
@@ -541,7 +542,7 @@ window.WABAM_GAME = 'all';
         const hand=el('div',{class:'online-yugioh-hand'});
         (me.hand||[]).forEach((card,cardIndex)=>{
           const action=card.kind==='monster'?'summon':card.kind==='spell'?'spell':card.kind==='trap'?'set':'';
-          const label=card.kind==='monster'?'召唤 ':card.kind==='spell'?'✨ ':'🂠 ';
+          
           const title=(card.kind==='monster'?'استدعاء ':card.kind==='spell'?'استخدم ':'ضع ')+card.name;
           if(card.kind==='spell'&&card.effect==='boost'){
             me.field.forEach((monster,monsterIndex)=>hand.append(button('✨ '+card.name+' ← '+monster.name,()=>updateRoomGame('yugioh',{yugiohAction:{type:'spell',cardIndex,monsterIndex}}),false)));
