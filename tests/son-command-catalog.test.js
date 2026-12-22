@@ -104,8 +104,19 @@ test('SON list selections are extracted and dispatched as their selected row IDs
   assert.match(handlerSource, /لا يملك معالجًا متاحًا حاليًا/);
 });
 
-test('SON commands pause for exactly three seconds before processing', () => {
+test('SON commands pause for three seconds except both installation commands', () => {
   const source = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/messageHandler.js'), 'utf8');
-  assert.match(source, /if \(text\.startsWith\('\.'\)\) await new Promise\(resolve => setTimeout\(resolve, 3000\)\)/);
-  assert.match(source, /\['\.تنصيب', '\.تنصيب رقم'\]\.includes\(text\.trim\(\)\)/);
+  assert.match(source, /normalizedCommand === '\.تنصيب'/);
+  assert.match(source, /normalizedCommand === '\.تنصيب رقم'/);
+  assert.match(source, /normalizedCommand\.startsWith\('\.'\) && !isInstallCommand/);
+  assert.match(source, /setTimeout\(resolve, 3000\)/);
+});
+
+test('developer menu button shows a developer information card, not command instructions', () => {
+  const start = menuSource.indexOf("if (trimmed === '.sonmenu:developer')");
+  const end = menuSource.indexOf("if (trimmed === '.sonmenu:info')", start);
+  const developerCard = menuSource.slice(start, end);
+  assert.match(developerCard, /معلومات المطور/);
+  assert.match(developerCard, /DEVELOPER_NAME/);
+  assert.doesNotMatch(developerCard, /\.اضافه مطور|\.جروبات|\.نشر نص الإعلان|أوامر المطور فقط/);
 });
