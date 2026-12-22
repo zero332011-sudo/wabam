@@ -351,8 +351,10 @@ export async function sonMissingCommand(sock,m,rawText) {
       await reply(sock,jid,m,'🔄 تم طلب إعادة تشغيل جلسة الربط للرقم +'+number+'. راعِ مهلة حماية واتساب، وسيظهر رمز الربط في الخاص فقط إذا سمح واتساب بطلبه.');return true;
     }
     if(command==='.سجل التنصيب') {
-      const items=await adminRequest('instances.list');
-      await reply(sock,jid,m,'📚 سجل الأرقام المرتبطة\n'+(items.length?items.map((x,i)=>(i+1)+'. +'+x.number+' — '+(x.primary?'أساسي':'إضافي')+' — '+(x.addedAt||'تاريخ غير متاح')).join('\n'):'لا توجد عمليات تنصيب مسجلة.'));return true;
+      const history=await adminRequest('instances.history');
+      const labels={linked:'تم الربط',reactivated:'إعادة تفعيل','primary-selected':'تعيين أساسي',started:'تشغيل',stopped:'إيقاف',detached:'فصل'};
+      await reply(sock,jid,m,'📚 سجل تنصيب وإدارة الأرقام\n'+(history.length?history.map((row,i)=>(i+1)+'. +'+row.number+' — '+(labels[row.type]||row.type)+' — '+new Date(row.at).toLocaleString('ar-EG')).join('\n'):'لا توجد عمليات مسجلة بعد.'));
+      return true;
     }
     if(command==='.معلومات التنصيب') {
       const status=await adminRequest('instances.status');
