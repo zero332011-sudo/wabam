@@ -155,7 +155,7 @@ export async function gamesCommand(sock, m, text) {
   }
   if (cmd === '.بكاسا' || cmd === '.الجاسوس') return startSpy(sock, m);
   if (trimmed.startsWith('chess:')) return handleWhatsAppChessAction(sock, m, trimmed, sender);
-  if (cmd === '.شطرنج') {
+  if (cmd === '.شطرنج' || trimmed === 'شطرنج') {
     await sendChessHtmlDocument(sock, jid, m);
     return true;
   }
