@@ -131,12 +131,17 @@ test('all previously missing developer and linked-number commands have real rout
   for (const command of ['.تحديث البوت','.إعادة تشغيل','.سجل الأخطاء','.تغير الصلاحيات','.تنظيف ملفات مؤقتة','.صوره رساله','.اضافه روابط','.امر','.رابط رساله','.ارقام البوت','.تفاصيل رقم','.تحديد الرقم الأساسي','.تحديد لقب الرقم','.حالة الرقم','.مجموعات الرقم','.صلاحيات الرقم','.تعديل صلاحيات الرقم','.إيقاف الرقم','.تشغيل الرقم','.فصل الرقم','.إعادة ربط الرقم','.سجل التنصيب','.معلومات التنصيب','.إلغاء التنصيب','.تأكيد التنصيب','.اختبار الرقم','.تحديث بيانات الرقم','.تعيين مجموعة الرقم','.تعيين استقبال الرقم','.مزامنة الأرقام','.تقرير الأرقام','.مساعدة التنصيب']) {
     assert.ok(missingSource.includes(command), command + ' must have a command handler');
   }
-  for (const action of ['instances.list','instances.details','instances.primary','instances.stop','instances.start','instances.detach','instances.resend','instances.set-group','instances.set-developer','instances.refresh','instances.refresh-all','host.deploy']) {
+  for (const action of ['instances.list','instances.details','instances.history','instances.primary','instances.stop','instances.start','instances.detach','instances.resend','instances.set-group','instances.set-developer','instances.refresh','instances.refresh-all','host.deploy']) {
     assert.ok(processManager.includes(action), action + ' must be connected to the process manager');
   }
   assert.match(whatsappIndex, /sync-group-directory-now/);
   assert.match(missingSource, /captureSonDeveloperMedia/);
   assert.match(missingSource, /sendSonConfiguredImage/);
+  assert.match(missingSource, /SON_COMMANDS\.includes\(rawCommand\)/);
+  assert.match(missingSource, /requireOwner\(sender\).*إعداد صور رسائل البوت للمطور الأصلي فقط/s);
+  assert.match(processManager, /dataPreserved: true/);
+  assert.match(processManager, /instance\.enabled === false/);
+
 });
 
 test('legacy .ترقيه command remains connected to the rank handler', () => {
