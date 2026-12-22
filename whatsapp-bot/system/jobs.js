@@ -100,7 +100,7 @@ export async function jobsCommand(sock, message, rawText) {
     return true;
   }
 
-  if (text === '.مهام العمل') {
+  if (text === '.مهام العمل' || text.startsWith('.مهمة العمل')) {
     if (!profile) {
       await sock.sendMessage(jid, { text: 'لا توجد وظيفة حالية. استخدم .وظائف.' }, { quoted: message });
       return true;
@@ -171,9 +171,32 @@ export async function jobsCommand(sock, message, rawText) {
     return true;
   }
 
+  if (text === '.ترقية وظيفية') {
+    if (!profile) {
+      await sock.sendMessage(jid, { text: 'لا توجد وظيفة حالية.' }, { quoted: message });
+      return true;
+    }
+    const eligibleLevel = Math.floor(Number(profile.xp || 0) / 100) + 1;
+    if (eligibleLevel <= Number(profile.lastPromotedLevel || 1)) {
+      await sock.sendMessage(jid, { text: 'لم تستوفِ شروط ترقية جديدة بعد. تحتاج إلى خبرة مهنية إضافية من المهام والتدريب.' }, { quoted: message });
+      return true;
+    }
+    profile.lastPromotedLevel = Math.min(20, eligibleLevel);
+    profile.level = Math.min(20, eligibleLevel);
+    profile.salary = Math.round(Number(profile.salary || 0) * 1.1);
+    saveDB(db);
+    await sock.sendMessage(jid, { text: '🎉 تمت ترقيتك الوظيفية إلى المستوى ' + profile.level + '!\n💰 الراتب الأسبوعي الجديد: ' + money(profile.salary) }, { quoted: message });
+    return true;
+  }
+
   if (text === '.تدريب' || text === '.دورات') {
     if (!profile) {
       await sock.sendMessage(jid, { text: 'يجب أن تكون موظفًا أولًا. استخدم .وظائف.' }, { quoted: message });
+      return true;
+    }
+    const trainingRemaining = DAY - (Date.now() - Number(profile.lastTrainingAt || 0));
+    if (trainingRemaining > 0) {
+      await sock.sendMessage(jid, { text: '⏳ التدريب متاح مرة كل 24 ساعة. حاول بعد ' + Math.ceil(trainingRemaining / 3600000) + ' ساعة.' }, { quoted: message });
       return true;
     }
     profile.xp = Number(profile.xp || 0) + 5;
