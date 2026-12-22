@@ -235,7 +235,7 @@ export async function generalCommand(sock, m, text) {
 
 
   if (trimmed === '.رابط وب' || trimmed === '.رابط الموقع') {
-    await sock.sendMessage(jid, { text: '🌐 موقع SON Malek\nhttps://son.fadehost.app' }, { quoted: m });
+    await sock.sendMessage(jid, { text: '🌐 موقع SON MALEK\nhttps://son.fadehost.app' }, { quoted: m });
     return true;
   }
 
