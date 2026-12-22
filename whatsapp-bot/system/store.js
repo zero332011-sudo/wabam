@@ -98,7 +98,7 @@ export async function storeCommand(sock, message, text) {
   const storeSelectionUntil = Number(user.storeSelectionUntil || 0);
   const recognized = command === '.متجر' || command === '.المتجر' ||
     command === '.ممتلكاتي' || command === '.املاكي' || command === '.أملاكي' ||
-    ['.منتجات','.مشتريات','.فاتورتي','.فواتيري','.سعر','.بيع','.سوق','.سيارات','.سيارتي','.عقارات','.عقاراتي','.إلكترونيات','.ملابس','.مخزني','.صيانة','.تطوير المنتج','.تقييم المنتج'].some(prefix => command === prefix || command.startsWith(prefix + ' ')) ||
+    ['.منتجات','.مشتريات','.فاتورتي','.فواتيري','.سعر','.بيع','.سوق','.سيارات','.سيارتي','.عقارات','.عقاراتي','.إلكترونيات','.ملابس','.مخزني','.صيانة','.تطوير المنتج','.تقييم المنتج','.عرض للبيع','.سحب العرض','.شراء من لاعب'].some(prefix => command === prefix || command.startsWith(prefix + ' ')) ||
     command.startsWith('.شراء') || command.startsWith('.متجر اضافة') || command.startsWith('.متجر_اضافة') ||
     command.startsWith('store:yes:') || command === 'store:no' ||
     command === '.تأكيد شراء' || command === '.الغاء شراء' || command === '.تأكيد_شراء' || command === '.الغاء_شراء' || Boolean(numberChoice && storeSelectionUntil);
@@ -276,7 +276,7 @@ export async function storeCommand(sock, message, text) {
   if (command.startsWith('.شراء')) {
     const token = command.slice('.شراء'.length).trim();
     const index = Number(token) - 1;
-    const item = items.find(entry => entry.id === token) || items[index];
+    if(token==='سيارة'||token==='عقار'){const filter=token==='سيارة'?'vehicles':'real-estate';const choices=items.filter(entry=>itemCategory(entry.name)===filter);await sock.sendMessage(jid,{text:'🛒 اختر '+token+'\\n'+choices.map((entry,i)=>(i+1)+'. '+entry.name+' — '+currency(entry.price)).join('\\n')+'\\nللشراء: .شراء اسم المنتج'},{quoted:message});return true;}\n    const item = items.find(entry => entry.id === token || entry.name === token) || items[index];
     if (!item) {
       await sock.sendMessage(jid, { text: '⚠️ اختر رقمًا صحيحًا من قائمة .متجر.' }, { quoted: message });
       return true;
