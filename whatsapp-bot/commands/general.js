@@ -1,5 +1,6 @@
 import { sendButtons, sendList } from 'baileys-buttons';
 import { SON_SECOND_100 } from './second100.js';
+import { SON_COMMANDS_201_500 } from './commands201to500.js';
 import { getDB, getUser, saveDB } from '../database/db.js';
 import { getTargetJid } from '../utils/helpers.js';
 import { ranks, config } from '../config/settings.js';
@@ -119,6 +120,8 @@ const second100Groups = [
 ].map(section => ({...section,commands:section.commands.filter(command=>!SON_COMMAND_SECTIONS.some(existing=>existing.commands.includes(command)))}))
  .filter(section=>section.commands.length);
 SON_COMMAND_SECTIONS.push(...second100Groups);
+const thirdToFifthGroups = SON_COMMANDS_201_500.map(section => ({...section,commands:section.commands.filter(command=>!SON_COMMAND_SECTIONS.some(existing=>existing.commands.includes(command)))})).filter(section=>section.commands.length);
+SON_COMMAND_SECTIONS.push(...thirdToFifthGroups);
 const countHubCommands = sections => new Set(sections.flatMap(section => section.commands)).size;
 
 function sonHubHeader(botName,count) {
