@@ -25,7 +25,7 @@ async function sendAppearanceMenu(sock, jid, sender, quoted) {
   const active = currentBotAppearance();
   const rows = Object.values(BOT_APPEARANCES).map(item => ({
     title: (item.id === active.appearanceId ? '✅ ' : '🎨 ') + item.name,
-    rowId: '.sonappearance:' + item.id,
+    rowId: '.مظهر ' + item.id,
     description: item.id === active.appearanceId ? 'المظهر المستخدم حاليًا' : 'تطبيق مظهر ' + item.name
   }));
   await sendList(sock, jid, {
@@ -285,9 +285,9 @@ async function sendSonHub(sock,jid,botName,quoted) {
   text:hubText,
   footer:currentBotAppearance().footer,
   buttons:[
-   {id:'.sonmenu:commands',displayText:'🔮 الأوامر'},
-   {id:'.sonmenu:developer',displayText:'👑 المطور'},
-   {id:'.sonmenu:info',displayText:'🌙 المعلومات'}
+   {id:'.اوامر',displayText:'🔮 الأوامر'},
+   {id:'.المطور',displayText:'👑 المطور'},
+   {id:'.معلومات البوت',displayText:'🌙 المعلومات'}
   ],
   quoted,
   ai:false
@@ -299,11 +299,11 @@ async function sendSonSections(sock,jid,access,quoted,page=0) {
  const pageSize=7,pages=Math.max(1,Math.ceil(sections.length/pageSize)),current=Math.max(0,Math.min(pages-1,Number(page)||0));
  const rows=sections.slice(current*pageSize,(current+1)*pageSize).map(x=>({
   title:String(dragonBallNames[x.id]?.[0] || x.title).slice(0,24),
-  rowId:'.sonsection:'+x.id+':0',
+  rowId:'.قسم '+x.id,
   description:(dragonBallNames[x.id]?.[1] || 'مغامرات SON BOT')+' • '+x.commands.filter(command=>(!(x.developerCommands||[]).includes(command)||access.isDeveloper)&&(!(x.ownerCommands||[]).includes(command)||access.isOwner)).length+' أمرًا'
  }));
- if(current>0)rows.push({title:'⬅️ الصفحة السابقة',rowId:'.sonmenu:sections:'+(current-1),description:'العودة إلى الأقسام السابقة'});
- if(current<pages-1)rows.push({title:'➡️ الصفحة التالية',rowId:'.sonmenu:sections:'+(current+1),description:'عرض المزيد من الأقسام'});
+ if(current>0)rows.push({title:'⬅️ الصفحة السابقة',rowId:'.قائمة أقسام '+(current-1),description:'العودة إلى الأقسام السابقة'});
+ if(current<pages-1)rows.push({title:'➡️ الصفحة التالية',rowId:'.قائمة أقسام '+(current+1),description:'عرض المزيد من الأقسام'});
  rows.push({title:'📱 تنصيب رقم',rowId:'.تنصيب',description:'ربط رقم واتساب إضافي'});
  const appearance=currentBotAppearance();
   const sectionsText=withSonMessageLinks(appearance.header+'\n        '+appearance.name+'\n\n🎨 اختر القسم لعرض أوامره.\nصفحة '+(current+1)+' من '+pages,'commands');
@@ -324,12 +324,12 @@ async function sendSonSection(sock,jid,id,access,quoted,page=0) {
  const pageSize=7,pages=Math.max(1,Math.ceil(visibleCommands.length/pageSize)),current=Math.max(0,Math.min(pages-1,Number(page)||0));
  const rows=visibleCommands.slice(current*pageSize,(current+1)*pageSize).map((command,index)=>({
   title:String(command).slice(0,24),
-  rowId:command === '.تنصيب رقم' ? '.تنصيب' : '.soncommand:'+encodeURIComponent(command),
+  rowId:command === '.تنصيب رقم' ? '.تنصيب' : command,
   description:'تنفيذ الأمر رقم '+(current*pageSize+index+1)
  }));
- rows.push({title:'↩️ رجوع للأقسام',rowId:'.sonmenu:commands',description:'العودة إلى قائمة الأقسام'});
- if(current>0)rows.push({title:'⬅️ الصفحة السابقة',rowId:'.sonsection:'+id+':'+(current-1),description:'عرض الأوامر السابقة'});
- if(current<pages-1)rows.push({title:'➡️ الصفحة التالية',rowId:'.sonsection:'+id+':'+(current+1),description:'عرض المزيد من الأوامر'});
+ rows.push({title:'↩️ رجوع للأقسام',rowId:'.قائمة أقسام',description:'العودة إلى قائمة الأقسام'});
+ if(current>0)rows.push({title:'⬅️ الصفحة السابقة',rowId:'.قائمة أوامر '+id+' '+(current-1),description:'عرض الأوامر السابقة'});
+ if(current<pages-1)rows.push({title:'➡️ الصفحة التالية',rowId:'.قائمة أوامر '+id+' '+(current+1),description:'عرض المزيد من الأوامر'});
  const appearance=currentBotAppearance();
   const sectionText=withSonMessageLinks(appearance.header+'\n'+appearance.name+'\n'+section.title+'\nصفحة '+(current+1)+' من '+pages+'\nاختر الأمر المطلوب لتنفيذه.','commands');
  await sendList(sock,jid,{
@@ -371,12 +371,12 @@ export async function generalCommand(sock, m, text) {
   const originMessage = m._sonOriginMessage || null;
   const hubAccess = async () => ({ canAdmin: originMessage ? await canUseDeveloperTools(sock, originMessage, sender) : (jid.endsWith('@g.us') && await canUseDeveloperTools(sock, m, sender)), isDeveloper: isDeveloper(sender), isOwner: isOwner(sender) });
   if (trimmed === '.مظهر') { await sendAppearanceMenu(sock,jid,sender,m); return true; }
-  if (trimmed.startsWith('.sonappearance:')) {
+  if (trimmed.startsWith('.sonappearance:') || trimmed.startsWith('.مظهر ')) {
     if (!appearanceAuthorized(sender)) {
       await sock.sendMessage(jid, { text: '⛔ تغيير المظهر متاح للمطور أو لصاحب صلاحية الرقم الفرعي فقط.' }, { quoted: m });
       return true;
     }
-    const appearanceId = trimmed.slice('.sonappearance:'.length).trim();
+    const appearanceId = trimmed.startsWith('.sonappearance:') ? trimmed.slice('.sonappearance:'.length).trim() : trimmed.slice('.مظهر '.length).trim();
     try {
       const selected = saveBotMessageAppearance(process.env.SHARED_DATA_DIR || process.env.DATA_DIR || '.', process.env.INSTANCE_NUMBER, appearanceId);
       await sock.sendMessage(jid, { text: selected.header + '\n✅ تم تغيير مظهر هذا الرقم إلى ' + selected.name + '.\nسيظهر التصميم الجديد في قوائم وردود البوت.' }, { quoted: m });
@@ -385,6 +385,22 @@ export async function generalCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '❌ تعذر حفظ المظهر: ' + String(error?.message || error) }, { quoted: m });
     }
     return true;
+  }
+  if (trimmed === '.معلومات البوت') { await sendSonInfo(sock,jid,m); return true; }
+  if (trimmed === '.قائمة أقسام' || trimmed.startsWith('.قائمة أقسام ')) {
+    const page = trimmed === '.قائمة أقسام' ? 0 : Number(trimmed.slice('.قائمة أقسام '.length).trim());
+    if (!Number.isInteger(page) || page < 0) { await sock.sendMessage(jid,{text:'⚠️ رقم الصفحة غير صحيح.'},{quoted:m}); return true; }
+    await sendSonSections(sock,jid,await hubAccess(),m,page); return true;
+  }
+  if (trimmed.startsWith('.قسم ')) {
+    const id = trimmed.slice('.قسم '.length).trim();
+    await sendSonSection(sock,jid,id,await hubAccess(),m,0); return true;
+  }
+  if (trimmed.startsWith('.قائمة أوامر ')) {
+    const [, id, pageText] = trimmed.split(/\\s+/);
+    const page = pageText === undefined ? 0 : Number(pageText);
+    if (!id || !Number.isInteger(page) || page < 0) { await sock.sendMessage(jid,{text:'⚠️ صيغة التنقل غير صحيحة.'},{quoted:m}); return true; }
+    await sendSonSection(sock,jid,id,await hubAccess(),m,page); return true;
   }
   if (['.اوامر', '.الأوامر', '.الاوامر'].includes(trimmed)) { await sendSonHub(sock,jid,botName,m); return true; }
   if (trimmed === '.sonmenu:commands') { await sendSonSections(sock,jid,await hubAccess(),m,0); return true; }
