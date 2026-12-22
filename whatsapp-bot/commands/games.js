@@ -38,7 +38,7 @@ function getMentionedPlayers(m) {
 async function showGamesMenu(sock, m) {
   const jid = m.key.remoteJid;
   await sock.sendMessage(jid, {
-    text: '🎮 ألعاب SON Bot في واتساب\n\n♟️ .شطرنج\n🎲 .لودو\n🧩 .جمن\n🕵️ .الجاسوس\n⭕ .اكس اوه\n\nاكتب الأمر كما هو لبدء اللعبة.'
+    text: '🎮 ألعاب SON BOT في واتساب\n\n♟️ .شطرنج\n🎲 .لودو\n🧩 .جمن\n🕵️ .الجاسوس\n⭕ .اكس اوه\n\nاكتب الأمر كما هو لبدء اللعبة.'
   }, { quoted: m });
 }
 

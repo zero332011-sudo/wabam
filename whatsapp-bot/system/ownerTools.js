@@ -55,7 +55,7 @@ export async function ownerTools(sock, m, text) {
     return true;
   }
   if (trimmed === '.رابط الموقع') {
-    await sock.sendMessage(jid, { text: '🌐 موقع SON Malek\nhttps://son.fadehost.app' }, { quoted: m });
+    await sock.sendMessage(jid, { text: '🌐 موقع SON MALEK\nhttps://son.fadehost.app' }, { quoted: m });
     return true;
   }
   if (trimmed === '.تغير الرقم' || trimmed.startsWith('.تغير الرقم ')) {
