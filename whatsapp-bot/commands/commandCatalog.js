@@ -302,7 +302,7 @@ export const SON_COMMAND_CATALOG = [
       ".منشن",
       ".معلومات",
       ".لعبي",
-      ".لقبي",
+      ".لقبي في المجموعة",
       ".ترحيب تشغيل",
       ".ترحيب إيقاف",
       ".رسالة المجموعة",
@@ -577,7 +577,7 @@ export const SON_COMMAND_CATALOG = [
       ".تغير الصلاحيات",
       ".ترقيه",
       ".نشر",
-      ".تنظيف",
+      ".تنظيف ملفات مؤقتة",
       ".صوره رساله",
       ".اضافه روابط",
       ".امر",
@@ -596,7 +596,7 @@ export const SON_COMMAND_CATALOG = [
       ".تنصيب رقم",
       ".ارقام البوت",
       ".تفاصيل رقم",
-      ".تحديد الأساسي",
+      ".تحديد الرقم الأساسي",
       ".تحديد لقب الرقم",
       ".حالة الرقم",
       ".مجموعات الرقم",
@@ -623,4 +623,4 @@ export const SON_COMMAND_CATALOG = [
 export const SON_COMMAND_COUNT = SON_COMMAND_CATALOG.reduce((n,s)=>n+s.commands.length,0);
 export const SON_COMMANDS = [...new Set(SON_COMMAND_CATALOG.flatMap(s=>s.commands))];
 export function findSonCommand(input) { const text=String(input||'').trim().replace(/\\s+/g,' '); return SON_COMMAND_CATALOG.flatMap(section=>section.commands.map(command=>({command,section:section.id}))).filter(x=>text===x.command||text.startsWith(x.command+' ')).sort((a,b)=>b.command.length-a.command.length)[0]||null; }
-if(SON_COMMAND_COUNT!==500) throw new Error('SON BOT catalog must contain exactly 500 entries');
+if(SON_COMMAND_COUNT!==500||SON_COMMANDS.length!==500) throw new Error('SON BOT catalog must contain 500 unique commands');
