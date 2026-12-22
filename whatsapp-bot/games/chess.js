@@ -32,3 +32,36 @@ export async function sendChessHtmlDocument(sock, jid, quoted) {
     hasThumbnail: Boolean(jpegThumbnail)
   };
 }
+
+/**
+ * Backwards-compatible bridge used by the Telegram process manager.
+ * The current chess HTML is a local, single-device board; it does not
+ * synchronize moves between two WhatsApp clients.
+ */
+export async function sendChessAppFileFromTelegram(sock, jid, ownerJid) {
+  const result = await sendChessHtmlDocument(sock, jid);
+  if (ownerJid) {
+    await sock.sendMessage(jid, {
+      text: '♟️ تم إرسال ملف لوحة الشطرنج إلى المجموعة.',
+      mentions: [ownerJid]
+    });
+  }
+  return { ...result, groupName: '' };
+}
+
+/**
+ * Compatibility entry point for Telegram-started chess requests.
+ * Send the existing HTML board and clearly describe its local-play behavior.
+ */
+export async function startChessFromTelegram(sock, jid, ownerJid, opponentJid) {
+  if (!ownerJid || !opponentJid) {
+    throw new Error('لازم تحديد لاعبي الشطرنج قبل إرسال اللوحة.');
+  }
+  const result = await sendChessHtmlDocument(sock, jid);
+  await sock.sendMessage(jid, {
+    text: '♟️ تم إرسال لوحة الشطرنج إلى المجموعة. افتح الملف للعب على نفس الجهاز؛ النسخة الحالية لا تزامن النقلات بين جهازين.',
+    mentions: [ownerJid, opponentJid]
+  });
+  return { ...result, groupName: '' };
+}
+
