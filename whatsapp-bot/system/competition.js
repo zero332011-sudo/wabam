@@ -203,13 +203,13 @@ export async function competitionCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '❌ إجابة غير صحيحة، حاول مرة أخرى.' });
       return true;
     }
+    const db = getDB();
     clearTimeout(round.timer);
     active.delete(jid);
     if(round.challengeId){
       const challenge=(db.friendChallenges||[]).find(x=>x.id===round.challengeId);
       if(challenge){challenge.status='completed';challenge.winner=sender;challenge.closedAt=Date.now();}
     }
-    const db = getDB();
     const user = getUser(sender);
     user.wallet = Number(user.wallet || 0) + 10;
     db.competitionScores ||= {};
