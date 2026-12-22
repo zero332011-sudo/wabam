@@ -145,7 +145,7 @@ export async function animeCommand(sock, m, text) {
     await sock.sendMessage(jid, {
       text: [
         '🌌═══════════════════════',
-        '                       🌀 SON Bot',
+        '                       🌀 SON BOT',
         '         🖥️ مكتبة الأنمي',
         '🌐 موقع المكتبة: https://son.fadehost.app/anime.html',
         ' ═══════════════════════',
@@ -171,8 +171,8 @@ export async function animeCommand(sock, m, text) {
     if (cmd === '.حلقات') {
       const list = episodes.map(e => typeof e === 'string' ? path.basename(e) : '🎬 الحلقة ' + e.number).join('\n');
       const caption = list
-        ? ['🌌═══════════════════════', '                       ✨ SON Bot ✨', '          📺 قائمة الحلقات', ' ═══════════════════════', '', '🖥️ ── ' + anime + ' ──', '📁 القسم: ' + section, ...list.split('\n').map(line => '┊ ' + line), '', '🔢 اختر الحلقة بالأمر: .حلقه ' + anime + '|' + section + '|رقم الحلقة', '', ' ═══════════════════════'].join('\n')
-        : '🌌═══════════════════════\n                       ✨ SON Bot ✨\n          📺 قائمة الحلقات\n ═══════════════════════\n\nلا توجد حلقات مضافة لهذا القسم.\n\n ═══════════════════════';
+        ? ['🌌═══════════════════════', '                       ✨ SON BOT ✨', '          📺 قائمة الحلقات', ' ═══════════════════════', '', '🖥️ ── ' + anime + ' ──', '📁 القسم: ' + section, ...list.split('\n').map(line => '┊ ' + line), '', '🔢 اختر الحلقة بالأمر: .حلقه ' + anime + '|' + section + '|رقم الحلقة', '', ' ═══════════════════════'].join('\n')
+        : '🌌═══════════════════════\n                       ✨ SON BOT ✨\n          📺 قائمة الحلقات\n ═══════════════════════\n\nلا توجد حلقات مضافة لهذا القسم.\n\n ═══════════════════════';
       await sock.sendMessage(jid, { text: caption });
       return true;
     }
@@ -324,7 +324,7 @@ export async function animeMessage(sock, m, text) {
     selections.set(key, { step: 'section', anime: name, sections });
     const caption = [
       '🌌═══════════════════════',
-      '                       ✨ SON Bot ✨',
+      '                       ✨ SON BOT ✨',
       `         🖥️ ${name}`,
       ' ═══════════════════════',
       '',
@@ -348,7 +348,7 @@ export async function animeMessage(sock, m, text) {
     selections.set(key, { step: 'episode', anime: state.anime, section: selected[0], episodes });
     const caption = [
       '🌌═══════════════════════',
-      '                       ✨ SON Bot ✨',
+      '                       ✨ SON BOT ✨',
       `         📺 ${state.anime}`,
       `         📁 ${selected[0]}`,
       ' ═══════════════════════',
