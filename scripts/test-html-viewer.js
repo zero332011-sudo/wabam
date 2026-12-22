@@ -53,4 +53,4 @@ process.stdout.write([
   'HTML bytes: ' + Buffer.byteLength(html, 'utf8'),
   'Payload JSON bytes: ' + Buffer.byteLength(JSON.stringify(payload), 'utf8'),
   'WhatsApp session/network: NOT USED (offline validation only)'
-].join('\\n') + '\\n');
+].join(String.fromCharCode(10)) + String.fromCharCode(10));
