@@ -153,7 +153,8 @@ export async function commandHandler(sock, m, text) {
     return true;
   }
   if (await first100Command(sock, m, text)) return true;
-  if (await catalogGamesCommand(sock, m, text)) return true;
+  const second100GameAlias = trimmed === '.أسئلة' ? '.معلومات عامة' : trimmed === '.تخمين' ? '.خمن' : trimmed === '.اكس او' ? '.اكس اوه' : text;
+  if (await catalogGamesCommand(sock, m, second100GameAlias)) return true;
   if (await sourceCodeCommand(sock, m, text, sender)) return true;
   const pendingKey = String(sock.user?.id || process.env.INSTANCE_NUMBER || 'default') + ':' + String(sender) + ':' + String(jid);
   const pendingBroadcast = pendingBroadcastSelections.get(pendingKey);
@@ -183,10 +184,11 @@ export async function commandHandler(sock, m, text) {
   }
   if (await activityReportCommand(sock, m, text)) return true;
   if (await worldTimeCommand(sock, m, text)) return true;
-  if (await storeCommand(sock, m, text)) return true;
   if (await jobsCommand(sock, m, text)) return true;
   if (await projectsCommand(sock, m, text)) return true;
+  // Farm-specific purchase commands must be checked before the general store's .شراء prefix.
   if (await farmCommand(sock, m, text)) return true;
+  if (await storeCommand(sock, m, text)) return true;
   if (String(text || '').trim().startsWith('chess:')) {
     if (await gamesCommand(sock, m, text)) return true;
   }
