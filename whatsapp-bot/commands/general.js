@@ -184,6 +184,8 @@ export async function generalCommand(sock, m, text) {
   }
   if (trimmed === '.sonmenu:info') { await sendSonInfo(sock,jid,m); return true; }
   if (trimmed.startsWith('.sonsection:')) { await sendSonSection(sock,jid,trimmed.slice('.sonsection:'.length),await hubAccess(),m); return true; }
+  if (trimmed === '.القائمة') { await sendSonHub(sock,jid,botName,m); return true; }
+  if (trimmed === '.رجوع' || trimmed === '.تحديث القائمة') { await sendSonSections(sock,jid,await hubAccess(),m); return true; }
   if (['.رئيسية', '.رئيسيه'].includes(trimmed)) {
     await sock.sendMessage(jid, { text: mainMenu(botName) });
     return true;
