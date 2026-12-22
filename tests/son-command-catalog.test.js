@@ -62,7 +62,8 @@ test('SON command menu keeps admin and developer-only controls hidden from regul
   assert.match(menuSource, /developerOnly: index === 18/);
   assert.match(menuSource, /developerCommands: index === 19/);
   assert.match(menuSource, /visibleCommands=section\.commands\.filter/);
-  assert.doesNotMatch(menuSource, /أوامر متوافقة مع الإصدارات القديمة/);\n  assert.ok(SON_RETIRED_LEGACY_COMMANDS.size >= 0);
+  assert.doesNotMatch(menuSource, /أوامر متوافقة مع الإصدارات القديمة/);
+  assert.ok(SON_RETIRED_LEGACY_COMMANDS.has('.محفظه'));
 });
 
 test('SON command navigation and install stay inside the interactive section lists', () => {
