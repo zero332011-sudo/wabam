@@ -108,7 +108,7 @@ export async function competitionCommand(sock, m, text) {
       challenge.status='declined';challenge.closedAt=Date.now();saveDB(db);await sock.sendMessage(jid,{text:'تم رفض التحدي '+id+'.'},{quoted:m});return true;
     }
     if(challenge.from!==sender&&challenge.to!==sender){await sock.sendMessage(jid,{text:'فقط طرفا التحدي يمكنهما إنهاؤه.'},{quoted:m});return true;}
-    challenge.status='cancelled';challenge.closedAt=Date.now();saveDB(db);await sock.sendMessage(jid,{text:'تم إنهاء التحدي '+id+'.'},{quoted:m});return true;
+    if(active.get(jid)?.challengeId===id){clearTimeout(active.get(jid).timer);active.delete(jid);}challenge.status='cancelled';challenge.closedAt=Date.now();saveDB(db);await sock.sendMessage(jid,{text:'تم إنهاء التحدي '+id+'.'},{quoted:m});return true;
   }
   if(trimmed==='.المسابقات'||trimmed==='.قوانين المسابقة'){
     const lines=trimmed==='.المسابقات'?['🏆 مسابقات SON BOT',...categories.map((x,i)=>(i+1)+'. '+x.name),'اكتب .مسابقة رقم لبدء جولة.']:['📜 قوانين المسابقة','• الإجابة الصحيحة تمنح 10 نقاط و10 ج.','• لكل سؤال 45 ثانية.','• لا يجوز إرسال إجابات آلية أو إزعاج المشاركين.','• للمشرف إنهاء الجولة باستخدام .انهاء مسابقة.'];
