@@ -62,3 +62,21 @@ test('SON command menu keeps admin and developer-only controls hidden from regul
   assert.match(menuSource, /visibleCommands=section\.commands\.filter/);
   assert.match(menuSource, /LEGACY_COMMANDS/);
 });
+
+test('SON command navigation and install stay inside the interactive section lists', () => {
+  const hubStart = menuSource.indexOf('async function sendSonHub(');
+  const sectionsStart = menuSource.indexOf('async function sendSonSections(', hubStart);
+  const sectionStart = menuSource.indexOf('async function sendSonSection(', sectionsStart);
+  const infoStart = menuSource.indexOf('async function sendSonInfo(', sectionStart);
+  const hub = menuSource.slice(hubStart, sectionsStart);
+  const sections = menuSource.slice(sectionsStart, sectionStart);
+  const commands = menuSource.slice(sectionStart, infoStart);
+  assert.doesNotMatch(hub, /\.تنصيب|SON BOT • Install/);
+  assert.match(sections, /rowId:'\.تنصيب'/);
+  assert.match(sections, /rowId:'\.sonmenu:sections:'/);
+  assert.doesNotMatch(sections, /sendButtons\(/);
+  assert.match(commands, /rowId:'\.sonmenu:commands'/);
+  assert.match(commands, /rowId:'\.sonsection:'/);
+  assert.doesNotMatch(commands, /sendButtons\(/);
+  assert.match(menuSource, /pageSize=7/);
+});

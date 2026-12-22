@@ -246,37 +246,48 @@ async function sendSonHub(sock,jid,botName,quoted) {
   quoted,
   ai:false
  });
- // baileys-buttons supports at most three buttons per message.
- // Keep the install action as the final, separate button message.
- await sendButtons(sock,jid,{
-  text:'📱 للتنصيب وربط رقم واتساب:',
-  footer:'SON BOT • Install',
-  buttons:[{id:'.تنصيب',displayText:'📱 تنصيب'}],
-  quoted,
-  ai:false
- });
 }
 async function sendSonSections(sock,jid,access,quoted,page=0) {
  const sections=SON_COMMAND_SECTIONS.filter(x=>x.commands.length>0&&(!x.adminOnly||access.canAdmin)&&(!x.developerOnly||access.isDeveloper));
- const pageSize=10,pages=Math.max(1,Math.ceil(sections.length/pageSize)),current=Math.max(0,Math.min(pages-1,Number(page)||0));
- const rows=sections.slice(current*pageSize,(current+1)*pageSize).map(x=>({title:x.title,rowId:'.sonsection:'+x.id+':0',description:x.commands.filter(command=>!(x.developerCommands||[]).includes(command)||access.isDeveloper).length+' أمرًا'}));
- await sendList(sock,jid,{text:'📜 『 SON BOT — أقسام الأوامر 』\nاختر القسم لعرض أوامره.\nالأقسام المتاحة: '+sections.length+'\nصفحة '+(current+1)+' من '+pages,footer:'الأقسام حسب صلاحيات حسابك',buttonText:'عرض الأقسام',sections:[{title:'الأقسام',rows}],quoted,ai:false});
- const buttons=[];
- if(current>0)buttons.push({id:'.sonmenu:sections:'+(current-1),displayText:'⬅️ السابقة'});
- if(current<pages-1)buttons.push({id:'.sonmenu:sections:'+(current+1),displayText:'➡️ التالية'});
- if(buttons.length)await sendButtons(sock,jid,{text:'التنقل بين صفحات الأقسام',footer:'SON BOT',buttons,quoted,ai:false});
+ const pageSize=7,pages=Math.max(1,Math.ceil(sections.length/pageSize)),current=Math.max(0,Math.min(pages-1,Number(page)||0));
+ const rows=sections.slice(current*pageSize,(current+1)*pageSize).map(x=>({
+  title:String(x.title).slice(0,24),
+  rowId:'.sonsection:'+x.id+':0',
+  description:x.commands.filter(command=>!(x.developerCommands||[]).includes(command)||access.isDeveloper).length+' أمرًا'
+ }));
+ if(current>0)rows.push({title:'⬅️ الصفحة السابقة',rowId:'.sonmenu:sections:'+(current-1),description:'العودة إلى الأقسام السابقة'});
+ if(current<pages-1)rows.push({title:'➡️ الصفحة التالية',rowId:'.sonmenu:sections:'+(current+1),description:'عرض المزيد من الأقسام'});
+ rows.push({title:'📱 تنصيب رقم',rowId:'.تنصيب',description:'ربط رقم واتساب إضافي'});
+ await sendList(sock,jid,{
+  text:'📜 『 SON BOT — أقسام الأوامر 』\nاختر القسم لعرض أوامره.\nالأقسام المتاحة: '+sections.length+'\nصفحة '+(current+1)+' من '+pages,
+  footer:'SON BOT • الأقسام والتنقل والتنصيب',
+  buttonText:'عرض الأقسام',
+  sections:[{title:'الأقسام والخدمات',rows}],
+  quoted,
+  ai:false
+ });
 }
 async function sendSonSection(sock,jid,id,access,quoted,page=0) {
  const section=SON_COMMAND_SECTIONS.find(x=>x.id===id);
  if(!section||(section.adminOnly&&!access.canAdmin)||(section.developerOnly&&!access.isDeveloper)){await sock.sendMessage(jid,{text:'⛔ هذا القسم غير متاح لحسابك أو أن القسم غير موجود.'},{quoted});return;}
  const visibleCommands=section.commands.filter(command=>!(section.developerCommands||[]).includes(command)||access.isDeveloper);
- const pageSize=10,pages=Math.max(1,Math.ceil(visibleCommands.length/pageSize)),current=Math.max(0,Math.min(pages-1,Number(page)||0));
- const rows=visibleCommands.slice(current*pageSize,(current+1)*pageSize).map((command,index)=>({title:command,rowId:'.soncommand:'+encodeURIComponent(command),description:'تنفيذ الأمر رقم '+(current*pageSize+index+1)}));
- await sendList(sock,jid,{text:'🌀 『 SON BOT 』\n'+section.title+'\nصفحة '+(current+1)+' من '+pages+'\nاختر الأمر المطلوب لتنفيذه.',footer:'SON BOT • '+visibleCommands.length+' أمرًا',buttonText:'اختيار الأمر',sections:[{title:'الأوامر',rows}],quoted,ai:false});
- const buttons=[{id:'.sonmenu:commands',displayText:'↩️ الأقسام'}];
- if(current>0)buttons.push({id:'.sonsection:'+id+':'+(current-1),displayText:'⬅️ السابقة'});
- if(current<pages-1)buttons.push({id:'.sonsection:'+id+':'+(current+1),displayText:'➡️ التالية'});
- await sendButtons(sock,jid,{text:'التنقل بين صفحات الأوامر',footer:'SON BOT',buttons,quoted,ai:false});
+ const pageSize=7,pages=Math.max(1,Math.ceil(visibleCommands.length/pageSize)),current=Math.max(0,Math.min(pages-1,Number(page)||0));
+ const rows=visibleCommands.slice(current*pageSize,(current+1)*pageSize).map((command,index)=>({
+  title:String(command).slice(0,24),
+  rowId:'.soncommand:'+encodeURIComponent(command),
+  description:'تنفيذ الأمر رقم '+(current*pageSize+index+1)
+ }));
+ rows.push({title:'↩️ رجوع للأقسام',rowId:'.sonmenu:commands',description:'العودة إلى قائمة الأقسام'});
+ if(current>0)rows.push({title:'⬅️ الصفحة السابقة',rowId:'.sonsection:'+id+':'+(current-1),description:'عرض الأوامر السابقة'});
+ if(current<pages-1)rows.push({title:'➡️ الصفحة التالية',rowId:'.sonsection:'+id+':'+(current+1),description:'عرض المزيد من الأوامر'});
+ await sendList(sock,jid,{
+  text:'🌀 『 SON BOT 』\n'+section.title+'\nصفحة '+(current+1)+' من '+pages+'\nاختر الأمر المطلوب لتنفيذه.',
+  footer:'SON BOT • '+visibleCommands.length+' أمرًا',
+  buttonText:'اختيار الأمر',
+  sections:[{title:'أوامر القسم والتنقل',rows}],
+  quoted,
+  ai:false
+ });
 }
 
 async function sendSonInfo(sock,jid,quoted) {
