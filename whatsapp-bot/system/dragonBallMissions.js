@@ -2,8 +2,8 @@ import { getUser, saveDB, getDB } from '../database/db.js';
 
 const QUESTS = [
   { id: 1, kind: 'message', target: 10, title: 'تدريب سايان', description: 'أرسل 10 رسائل في المجموعات', reward: 60 },
-  { id: 2, kind: 'command', target: 3, title: 'استكشاف الكواكب', description: 'استخدم 3 أوامر للبوت', reward: 90 },
-  { id: 3, kind: 'game', target: 1, title: 'بطولة فنون القتال', description: 'ابدأ لعبة واحدة', reward: 120 }
+  { id: 2, kind: 'command', target: 3, title: 'استكشاف الكواكب', description: 'استخدم 3 أوامر في المجموعة', reward: 90 },
+  { id: 3, kind: 'game', target: 1, title: 'بطولة فنون القتال', description: 'ابدأ لعبة في المجموعة', reward: 120 }
 ];
 
 function dayKey(date = new Date()) {
