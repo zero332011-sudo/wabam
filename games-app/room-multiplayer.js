@@ -139,11 +139,13 @@ const YUGIOH_STARTER_DECK = [
 ];
 
 function makeStarterDeck() {
-  return [
-    ...YUGIOH_STARTER_DECK,
-    ...YUGIOH_STARTER_DECK,
-    ...YUGIOH_STARTER_DECK
-  ].map((card, index) => ({ ...card, instanceId: String(index + 1) }));
+  const sequence = [
+    YUGIOH_STARTER_DECK[0], YUGIOH_STARTER_DECK[6], YUGIOH_STARTER_DECK[1],
+    YUGIOH_STARTER_DECK[2], YUGIOH_STARTER_DECK[9], YUGIOH_STARTER_DECK[3],
+    YUGIOH_STARTER_DECK[7], YUGIOH_STARTER_DECK[4], YUGIOH_STARTER_DECK[5],
+    YUGIOH_STARTER_DECK[8]
+  ];
+  return [...sequence, ...sequence, ...sequence].map((card, index) => ({ ...card, instanceId: String(index + 1) }));
 }
 
 export function createYugiohGame(players) {
@@ -234,11 +236,24 @@ export function applyYugiohAction(state, peerId, action) {
     }
     next.history.push({ peerId, type: 'spell', cardName: card.name });
     finishIfNeeded();
+  } else if (action.type === 'set') {
+    if (player.field.length >= 5) throw new Error('monster field is full');
+    if (!Number.isInteger(cardIndex) || cardIndex < 0 || cardIndex >= player.hand.length) throw new Error('invalid hand card');
+    const card = player.hand[cardIndex];
+    if (card.kind !== 'trap') throw new Error('only trap cards can be set');
+    player.hand.splice(cardIndex, 1);
+    player.field.push({ ...card, instanceId: String(++next.nextInstanceId), faceDown: true, attacked: true });
+    next.history.push({ peerId, type: 'set', cardName: 'بطاقة مقلوبة' });
   } else if (action.type === 'attack') {
     const attackerIndex = Number(action.attackerIndex);
     const attacker = player.field[attackerIndex];
     if (!Number.isInteger(attackerIndex) || !attacker || attacker.attacked) throw new Error('choose an available monster to attack');
-    if (opponent.field.length) {
+    const trapIndex = opponent.field.findIndex(card => card.kind === 'trap' && card.faceDown);
+    if (trapIndex >= 0) {
+      opponent.field.splice(trapIndex, 1);
+      player.field.splice(attackerIndex, 1);
+      next.history.push({ peerId: opponent.peerId, type: 'trap', cardName: 'فخ المرآة' });
+    } else if (opponent.field.length) {
       const targetIndex = Number(action.targetIndex);
       const target = opponent.field[targetIndex];
       if (!Number.isInteger(targetIndex) || !target) throw new Error('choose an opposing monster to attack');
@@ -255,7 +270,7 @@ export function applyYugiohAction(state, peerId, action) {
     } else {
       opponent.lifePoints = Math.max(0, opponent.lifePoints - attacker.attack);
     }
-    if (player.field[attackerIndex]) player.field[attackerIndex].attacked = true;
+    if (player.field.includes(attacker)) attacker.attacked = true;
     next.history.push({ peerId, type: 'attack', cardName: attacker.name });
     finishIfNeeded();
   } else if (action.type === 'end-turn') {
