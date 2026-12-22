@@ -14,14 +14,16 @@ const digits = v => String(v||'').replace(/[٠-٩]/g,d=>String('٠١٢٣٤٥٦٧
 const level = xp => Math.max(1,Math.floor(Math.sqrt(n(xp)/100))+1);
 const send = (sock,jid,m,text,extra={}) => sock.sendMessage(jid,{text,...extra},{quoted:m});
 const senderOf = m => m.key.remoteJid.endsWith('@g.us') ? (m.key.participantPn||m.key.participantAlt||m.key.senderPn||m.key.participant||m.key.remoteJid) : (m.key.remoteJidAlt||m.key.senderPn||m.key.participantPn||m.key.participantAlt||m.key.participant||m.key.remoteJid);
-const targetOf = (m,sender) => m.message?.extendedTextMessage?.contextInfo?.mentionedJid?.[0] || m.key.participant || sender;
+const targetOf = (m,sender) => { const info=m.message?.extendedTextMessage?.contextInfo||{}; return info.mentionedJid?.[0] || info.participant || m.key.participant || sender; };
 
 export async function first100Command(sock,m,raw) {
  const jid=m.key.remoteJid, sender=senderOf(m), text=String(raw||'').trim();
  if(!text.startsWith('.')) return false;
  const first=text.split(/\s+/)[0];
  const cmd=[...SON_FIRST_100].sort((a,b)=>b.length-a.length).find(x=>text===x||text.startsWith(x+' '))||first;
- const arg=text.slice(cmd.length).trim(), db=getDB(), user=getUser(sender), dev=isDeveloper(sender), now=Date.now();
+ const arg=text.slice(cmd.length).trim();
+ if(['.اوامر','.الاوامر'].includes(cmd)) return false;
+ const db=getDB(), user=getUser(sender), dev=isDeveloper(sender), now=Date.now();
  if(['.مساعدة','.عن البوت','.الخدمات','.معلومات البوت','.سياسة البوت','.ملاحظات','.الدعم'].includes(cmd)){
   const copy={
    '.مساعدة':'اكتب الأمر كما يظهر في القائمة. أرسل .اوامر لفتح أقسام SON BOT.',
@@ -125,7 +127,7 @@ export async function first100Command(sock,m,raw) {
  }
  if(cmd==='.مكافآتي'){await send(sock,jid,m,'🎁 المكافآت\nيومي: 50 ج\nأسبوعي: 350 ج\nشهري: 1500 ج\nمكافأة مستوى: '+level(user.xp)*100+' ج');return true;}
  if(['.سجل المعاملات','.مصروفاتي','.ميزانيتي','.دخلي'].includes(cmd)){
-  const tx=(db.transactions||[]).filter(x=>x.user===sender).slice(-15);await send(sock,jid,m,'📒 '+cmd.slice(1)+'\n'+(tx.map(x=>'• '+x.type+' — '+fmt(x.amount)+' ج').join('\n')||'لا توجد معاملات مسجلة.'));return true;
+  const tx=(db.transactions||[]).filter(x=>x.user===sender);const transfers=(db.transfers||[]).filter(x=>x.from===sender||x.to===sender).map(x=>({type:x.from===sender?'تحويل صادر':'تحويل وارد',amount:x.amount,at:x.at}));const all=[...tx,...transfers].sort((a,b)=>a.at-b.at).slice(-15);await send(sock,jid,m,'📒 '+cmd.slice(1)+'\n'+(all.map(x=>'• '+x.type+' — '+fmt(x.amount)+' ج').join('\n')||'لا توجد معاملات مسجلة.'));return true;
  }
  if(cmd==='.آخر تحويل'){const t=(db.transfers||[]).filter(x=>x.from===sender||x.to===sender).at(-1);await send(sock,jid,m,t?'💸 آخر تحويل: '+fmt(t.amount)+' ج — '+new Date(t.at).toLocaleString('ar'):'لا توجد تحويلات.');return true;}
  if(cmd==='.أعلى رصيد'){const top=Object.entries(db.users||{}).sort((a,b)=>n(b[1].bank)+n(b[1].wallet)-n(a[1].bank)-n(a[1].wallet)).slice(0,10);await send(sock,jid,m,'🏆 أعلى الأرصدة\n'+top.map(([id,u],i)=>(i+1)+'. '+(u.nickname||id.split('@')[0])+' — '+fmt(n(u.bank)+n(u.wallet))+' ج').join('\n'));return true;}
