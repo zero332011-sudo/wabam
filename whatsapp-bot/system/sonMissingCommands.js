@@ -57,7 +57,7 @@ async function adminRequest(action,args={}) {
     const timer = setTimeout(() => {
       pendingRequests.delete(requestId);
       reject(new Error('انتهت مهلة انتظار مدير أرقام واتساب. حاول مرة أخرى.'));
-    }, 20000);
+    }, 120000);
     timer.unref?.();
     pendingRequests.set(requestId,{resolve,reject,timer});
     try {
@@ -196,7 +196,9 @@ export async function sonMissingCommand(sock,m,rawText) {
   const currentNumber=digits(process.env.INSTANCE_NUMBER||sock.user?.id);
   try {
     if(command==='.تحديث البوت') {
-      await reply(sock,jid,m,'🔄 طلب فحص تحديث SON BOT.\nلا يمكن سحب ملفات GitHub أو نشر نسخة جديدة بأمان من رسالة واتساب؛ استخدم زر تحديث الاستضافة في لوحة Telegram للمطور. هذا الأمر لا يغيّر الملفات أو الجلسات.');
+      if(!requireOwner(sender)){await reply(sock,jid,m,'⛔ نشر تحديث الاستضافة من صلاحية المالك الأصلي فقط.');return true;}
+      await adminRequest('host.deploy');
+      await reply(sock,jid,m,'🚀 تم قبول طلب تحديث SON BOT من FadeHost.\nسيتم سحب النسخة المهيأة للمشروع وإعادة نشرها وفق إعدادات الاستضافة. لا تحذف جلسات واتساب أو بياناتك.\nتابع سجل الاستضافة للتأكد من اكتمال النشر.');
       return true;
     }
     if(command==='.إعادة تشغيل') {
