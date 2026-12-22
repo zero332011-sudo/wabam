@@ -385,6 +385,15 @@ async function startBot() {
         try { if (process.send) process.send({ type: 'verify-groups-done', requestId: message.requestId }); } catch {}
         return;
       }
+      if (message.type === 'sync-group-directory-now') {
+        try {
+          await syncGroupDirectory(sock);
+          if (process.send) process.send({ type: 'sync-group-directory-done', requestId: message.requestId, ok: true });
+        } catch (error) {
+          if (process.send) process.send({ type: 'sync-group-directory-done', requestId: message.requestId, ok: false, error: error?.message || 'تعذرت مزامنة المجموعات.' });
+        }
+        return;
+      }
       if (message.type === 'pairing-code-to-wa' && message.target) {
         try {
           await sock.sendMessage(message.target, { text:
