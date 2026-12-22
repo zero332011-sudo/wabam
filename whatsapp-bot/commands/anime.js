@@ -157,12 +157,14 @@ export async function animeCommand(sock, m, text) {
       return aiCommand(sock, m, '.بحث ويب معلومات موثوقة عن شخصية الأنمي ' + query);
     }
     if (extended === '.بحث انمي') {
+      if (!query) { await reply('🔎 اكتب اسم الأنمي بعد الأمر.'); return true; }
       const matches = names.filter(name => name.toLocaleLowerCase('ar').includes(query.toLocaleLowerCase('ar'))).slice(0,20);
       await reply(matches.length ? '🔎 نتائج البحث في مكتبة SON BOT:\n' + matches.map((name,i)=>(i+1)+'. '+name).join('\n') : 'لم أجد أنمي بهذا الاسم داخل المكتبة الحالية.');
       return true;
     }
     if (extended === '.قائمة الانمي') return animeCommand(sock, m, '.انمي');
     if (extended === '.معلومات انمي' || extended === '.أقسام الانمي' || extended === '.مواسم' || extended === '.أفلام الانمي') {
+      if (!query) { await reply('✏️ اكتب اسم الأنمي بعد الأمر.'); return true; }
       const found = findAnime(query, library);
       if (!found) { await reply('⚠️ اكتب اسم أنمي موجود في المكتبة. استخدم .قائمة الانمي أو .بحث انمي.'); return true; }
       const [name, record] = found;
@@ -262,9 +264,9 @@ export async function animeCommand(sock, m, text) {
       if(!episode){await reply('❌ الصيغة: '+extended+' اسم الأنمي|اسم القسم|رقم الحلقة');return true;}
       const item=typeof episode==='string'?{number:episodeNo,file:episode}:episode;
       if(extended==='.معلومات الحلقة'){
-        await reply('🎬 الحلقة '+episodeNo+'\nالأنمي: '+found[0]+'\nالقسم: '+section+'\nالعنوان: '+(item.title||'غير محدد')+'\nاللغات: '+Object.keys(item.languages||{}).join('، ')+'\nالجودات: '+[...new Set(Object.values(item.languages||{}).flatMap(v=>Object.keys(v.qualities||{})))].join('، '));
+        await reply('🎬 الحلقة '+episodeNo+'\nالأنمي: '+found[0]+'\nالقسم: '+section+'\nالعنوان: '+(item.title||'غير محدد')+'\nاللغات: '+Object.keys(item.languages||{}).join('، ')+'\nالجودات: '+[...new Set([...Object.values(item.languages||{}).flatMap(v=>Object.keys(v.qualities||{})),...Object.keys(item.qualities||{})])].join('، '));
       }else if(extended==='.جودات الحلقة'){
-        const qualities=[...new Set(Object.values(item.languages||{}).flatMap(v=>Object.keys(v.qualities||{})))];
+        const qualities=[...new Set([...Object.values(item.languages||{}).flatMap(v=>Object.keys(v.qualities||{})),...Object.keys(item.qualities||{})])];
         await reply('🎞️ الجودات المتاحة للحلقة '+episodeNo+':\n'+(qualities.join('، ')||'لم يتم تسجيل جودات منفصلة.'));
       }else{
         const sent=await sendEpisode(sock,jid,found[0],section,item);
