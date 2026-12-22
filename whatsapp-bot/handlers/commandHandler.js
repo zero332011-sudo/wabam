@@ -110,7 +110,7 @@ export async function commandHandler(sock, m, text) {
   // Keep the SON command center in the user's private chat. Group-specific
   // commands themselves remain bound to their original group context.
   const sonText = String(text || '').trim();
-  if (!sonText.startsWith('.soncommand:') && isRetiredSonLegacyCommand(sonText)) {
+  if (isRetiredSonLegacyCommand(sonText)) {
     await sock.sendMessage(jid, { text: 'ℹ️ هذا اسم أمر قديم وتم إيقافه. اكتب .اوامر لعرض الأقسام والأوامر المتاحة.' }, { quoted: m });
     return true;
   }
