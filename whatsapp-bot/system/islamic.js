@@ -175,7 +175,7 @@ async function sendReciterPicker(sock, jid, quoted, sender, page = 0) {
   if (sender) saveSession(sender, { ...(getSession(sender) || {}), mode: 'quran-audio-reciter', page });
   try {
     const { sendList } = await import('baileys-buttons');
-    await sendList(sock,jid,{title:'🎙️ اختيار القارئ',text:'اختر صوت الشيخ. القائمة مقسمة إلى صفحات وبها بحث بالاسم. عدد القراء المتاحين: '+reciters.length,footer:'🌀 SON Malek',buttonText:'اختيار القارئ',sections:[{title:'القراء — صفحة '+(page+1)+'/'+pageCount,rows}],ai:false});
+    await sendList(sock,jid,{title:'🎙️ اختيار القارئ',text:'اختر صوت الشيخ. القائمة مقسمة إلى صفحات وبها بحث بالاسم. عدد القراء المتاحين: '+reciters.length,footer:'🌀 SON BOT',buttonText:'اختيار القارئ',sections:[{title:'القراء — صفحة '+(page+1)+'/'+pageCount,rows}],ai:false});
   } catch {
     await sock.sendMessage(jid,{text:'🎙️ اختر صوت الشيخ بإرسال رقمه، أو اكتب: بحث قارئ ثم الاسم.\n'+visible.map((item,index)=>(start+index+1)+'. '+item.name).join('\n')},{quoted});
   }
