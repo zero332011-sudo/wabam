@@ -159,15 +159,17 @@ export async function sonMediaCommand(sock,m,rawText){
     const overlay=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="512" height="100"><rect width="512" height="100" fill="#000" opacity=".55"/><text x="256" y="64" text-anchor="middle" font-size="34" fill="#fff">'+xml(args).slice(0,100)+'</text></svg>');
     image=image.resize({width:512,withoutEnlargement:true}).composite([{input:overlay,gravity:'south'}]);
    }
-   const format=command==='.ضغط صورة'?'image/jpeg':command==='.تحويل صورة'&&args.toLowerCase()==='webp'?'image/webp':command==='.تحويل صورة'&&args.toLowerCase()==='png'?'image/png':'image/jpeg';
+   const format=command==='.ضغط صورة'?'image/jpeg':command==='.تحويل صورة'&&args.toLowerCase()==='webp'?'image/webp':command==='.تحويل صورة'&&(args.toLowerCase()==='jpg'||args.toLowerCase()==='jpeg')?'image/jpeg':'image/png';
+   if(command!=='.ضغط صورة'&&command!=='.تحويل صورة')image=image.png();
    await sendImage(sock,jid,m,await image.toBuffer(),format);
    return true;
   }
   if(command==='.دمج صور'){
-   const first=await imageFromMessage(m);
    const quoted=quotedMessage(m);
+   const current=mediaNode(m);
    const second=quoted&&mediaNode(quoted)?.key==='imageMessage'?await downloadMediaMessage(quoted,'buffer',{},{}):null;
-   if(!second){await reply('🖼️ أرسل صورة كرد على صورة أخرى ثم استخدم .دمج صور.');return true;}
+   if(current?.key!=='imageMessage'||!second){await reply('🖼️ أرسل الصورة الأولى مع كتابة الأمر في وصفها، واجعلها ردًا على الصورة الثانية باستخدام .دمج صور.');return true;}
+   const first=await downloadMediaMessage(m,'buffer',{},{});
    const left=await sharp(first).resize(512,512,{fit:'contain',background:'#fff'}).png().toBuffer();
    const right=await sharp(second).resize(512,512,{fit:'contain',background:'#fff'}).png().toBuffer();
    const merged=await sharp({create:{width:1024,height:512,channels:3,background:'#fff'}}).composite([{input:left,left:0,top:0},{input:right,left:512,top:0}]).png().toBuffer();
