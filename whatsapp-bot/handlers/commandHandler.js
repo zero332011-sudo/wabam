@@ -1,4 +1,5 @@
 import { generalCommand } from '../commands/general.js';
+import { catalogCommand } from '../system/catalogCommands.js';
 import { groupFeaturesCommand } from '../commands/groupFeatures.js';
 import { adminCommand } from '../commands/admin.js';
 import { moderationCommand } from '../commands/moderation.js';
@@ -102,6 +103,28 @@ export async function commandHandler(sock, m, text) {
   // commands themselves remain bound to their original group context.
   const sonText = String(text || '').trim();
   const sonMenuRequest = ['.اوامر', '.الأوامر', '.الاوامر'].includes(sonText);
+  if (!jid.endsWith('@g.us') && sonText.startsWith('.soncommand:')) {
+    let selectedCommand = '';
+    try { selectedCommand = decodeURIComponent(sonText.slice('.soncommand:'.length)); } catch {}
+    if (!selectedCommand.startsWith('.')) {
+      await sock.sendMessage(jid, { text: '❌ الأمر المحدد غير صالح.' }, { quoted: m });
+      return true;
+    }
+    const origin = getSonMenuOrigin(sock, sender);
+    const originGroup = origin?.key?.remoteJid;
+    if (typeof originGroup === 'string' && originGroup.endsWith('@g.us')) {
+      const privateReplySock = new Proxy(sock, {
+        get(target, property) {
+          if (property === 'sendMessage') return (targetJid, content, options) =>
+            target.sendMessage(targetJid === originGroup ? jid : targetJid, content, options);
+          const value = Reflect.get(target, property, target);
+          return typeof value === 'function' ? value.bind(target) : value;
+        }
+      });
+      return commandHandler(privateReplySock, origin, selectedCommand);
+    }
+    return commandHandler(sock, m, selectedCommand);
+  }
 
   // Commands that act on a group can be issued from the private SON menu.
   // They are re-bound to the exact group where this user opened the menu;
@@ -142,7 +165,7 @@ export async function commandHandler(sock, m, text) {
     return true;
   }
   const isSonMenuCallback = sonText === '.sonmenu:commands' || sonText === '.sonmenu:developer' ||
-    sonText === '.sonmenu:info' || sonText.startsWith('.sonsection:');
+    sonText === '.sonmenu:info' || sonText.startsWith('.sonmenu:sections:') || sonText.startsWith('.sonsection:');
   if (isSonMenuCallback && !jid.endsWith('@g.us')) {
     const origin = getSonMenuOrigin(sock, sender);
     const menuMessage = origin ? { ...m, _sonOriginMessage: origin } : m;
@@ -322,6 +345,7 @@ export async function commandHandler(sock, m, text) {
     () => rankCommand(sock, m, text.startsWith('.تغيير لقبي') ? '.لقبي' + text.slice('.تغيير لقبي'.length) : text.startsWith('.صورتي') ? '.بروفايل' : text.startsWith('.تغيير صورتي') ? '.تعديل بروفايل' + text.slice('.تغيير صورتي'.length) : text),
     () => animeCommand(sock, m, text),
     () => gamesCommand(sock, m, text),
+    () => trimmed.startsWith('.') ? catalogCommand(sock, m, text) : false,
     () => marriageCommand(sock, m, ({ 'الزواج': 'زواج', 'الطلاق': 'طلاق' })[cmd.slice(1)] || cmd.slice(1)),
     () => generalCommand(sock, m, trimmed.startsWith('.ملصق صوت') ? '.ملصق' + trimmed.slice('.ملصق صوت'.length) : text)
   ];
