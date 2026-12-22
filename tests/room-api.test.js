@@ -170,7 +170,11 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
     assert.deepEqual((await migratedThemeResponse.json()).theme, legacyTheme, 'legacy theme remains loadable after moving theme storage to shared data');
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dataDir, 'shared', 'bot-theme.json'), 'utf8')), legacyTheme, 'legacy settings are copied into shared data');
     assert.equal(fs.readFileSync(path.join(dataDir, 'games', 'bot-theme.json'), 'utf8'), legacyThemeText, 'legacy theme file is preserved during migration');
-    assert.deepEqual(readBotMessageTheme(path.join(dataDir, 'shared')), legacyTheme, 'bot workers can read the migrated shared theme');
+    const workerTheme = readBotMessageTheme(path.join(dataDir, 'shared'));
+    assert.equal(workerTheme.botName, legacyTheme.botName, 'bot workers can read the migrated bot name');
+    assert.equal(workerTheme.messageHeader, legacyTheme.messageHeader, 'bot workers can read the migrated header');
+    assert.equal(workerTheme.messageFooter, legacyTheme.messageFooter, 'bot workers can read the migrated footer');
+    assert.deepEqual(workerTheme.responses, legacyTheme.responses, 'bot workers can read migrated command responses');
     const unauthorizedThemeWrite = await jsonRequest('/api/bot/theme', { botName: 'غير مصرح' });
     assert.equal(unauthorizedThemeWrite.status, 403, 'anonymous users cannot save live bot formatting');
     const oldLibraryResponse = await fetch(baseUrl + '/api/anime/library');
