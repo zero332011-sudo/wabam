@@ -170,15 +170,28 @@ export async function farmCommand(sock, message, rawText) {
       total += type.productPrice;
     }
     if (!count) { await reply('لا توجد منتجات حيوانية جاهزة. أطعم الحيوانات وانتظر 6 ساعات.'); return true; }
-    user.wallet = Number(user.wallet || 0) + total;
     farm.log.push({ action: 'animal-products', count, total, at: now });
     saveDB(db);
-    await reply('🥛 تم جمع المنتجات وبيعها تلقائيًا: ' + lines.join('، ') + '\\n💰 الإجمالي: ' + money(total)); return true;
+    await reply('🥛 تم جمع المنتجات: ' + lines.join('، ') + '\\n📦 أضيفت إلى مخزن المزرعة. استخدم .بيع منتجات الحيوانات لبيعها مقابل ' + money(total) + '.'); return true;
+  }
+
+  if (text === '.بيع منتجات الحيوانات') {
+    let total = 0, count = 0;
+    for (const animal of ANIMALS) {
+      const amount = Number(farm.products[animal.product] || 0);
+      total += amount * animal.productPrice; count += amount; farm.products[animal.product] = 0;
+    }
+    if (!count) { await reply('لا توجد منتجات حيوانية جاهزة للبيع.'); return true; }
+    user.wallet = Number(user.wallet || 0) + total;
+    farm.log.push({ action: 'sell-animal-products', count, total, at: Date.now() });
+    saveDB(db);
+    await reply('💰 تم بيع ' + count + ' من المنتجات الحيوانية مقابل ' + money(total) + '.'); return true;
   }
 
   if (text === '.تطوير المزرعة' || text === '.توسعة الأرض') {
     const cost = Math.round(5000 * farm.level * (text === '.توسعة الأرض' ? 1.5 : 1));
     if (!debit(user, cost)) { await reply('رصيد المحفظة غير كافٍ. التكلفة: ' + money(cost)); return true; }
+    if (text === '.تطوير المزرعة' && farm.level >= 10) { await reply('وصلت المزرعة إلى المستوى الأقصى (10).'); return true; }
     if (text === '.تطوير المزرعة') farm.level = Math.min(10, farm.level + 1);
     else farm.land = Math.min(100, farm.land + 2);
     farm.log.push({ action: text === '.تطوير المزرعة' ? 'upgrade' : 'expand', at: Date.now(), cost });
