@@ -120,7 +120,7 @@ const SON_COMPETITION_COMMANDS = [
   '.تحديات','.تحدي','.تحدي صديق','.قبول تحدي','.رفض تحدي','.تحدياتي','.إنهاء تحدي',
   '.نتيجة تحدي','.تحدي يومي','.تحدي أسبوعي','.تقدم التحدي','.مكافأة التحدي',
   '.ترتيب المسابقة','.جوائز المسابقة','.سجل المسابقات','.تحديات المجموعة',
-  '.مشاركة النتيجة','.إحصائيات التحديات','.قوانين المسابقة'
+  '.مشاركة النتيجة','.إحصائيات التحديات','.قوانين المسابقة','.سؤال','.اجابة'
 ];
 const SON_GROUP_COMMANDS = [
   '.اداره','.رابط','.تحديد الأساسي','.تحديد الاستقبال','.تحقق','.تنظيف',
@@ -156,7 +156,7 @@ export const SON_COMMAND_SECTIONS = [
   ...SON_COMMAND_CATALOG.map((section,index) => ({
     ...section,
     title: SON_COMMAND_ICONS[index] + ' ' + section.title,
-    commands: section.commands.filter(command => SON_IMPLEMENTED_COMMANDS.has(command)),
+    commands: [...new Set([...section.commands.filter(command => SON_IMPLEMENTED_COMMANDS.has(command)), ...(index === 9 ? SON_GROUP_COMMANDS : []), ...(index === 10 ? SON_SECURITY_COMMANDS : []), ...(index === 13 ? SON_MEDIA_COMMANDS : []), ...(index === 14 ? SON_ANIME_COMMANDS : []), ...(index === 15 ? SON_AI_COMMANDS : []), ...(index === 16 ? SON_PRAYER_COMMANDS : []), ...(index === 17 ? SON_QURAN_COMMANDS : []), ...(index === 18 ? SON_DEVELOPER_COMMANDS : []), ...(index === 19 ? SON_PAIRING_COMMANDS : [])])],
     adminOnly: index === 9 || index === 10,
     developerOnly: index === 18,
     developerCommands: index === 19 ? ['.ارقام البوت','.تفاصيل رقم','.تحديد الرقم الأساسي','.تحديد لقب الرقم','.حالة الرقم','.مجموعات الرقم','.صلاحيات الرقم','.تعديل صلاحيات الرقم','.إيقاف الرقم','.تشغيل الرقم','.فصل الرقم','.إعادة ربط الرقم','.سجل التنصيب','.معلومات التنصيب','.إلغاء التنصيب','.تأكيد التنصيب','.اختبار الرقم','.تحديث بيانات الرقم','.تعيين مجموعة الرقم','.تعيين استقبال الرقم','.مزامنة الأرقام','.تقرير الأرقام'] : []
@@ -166,8 +166,8 @@ export const SON_COMMAND_SECTIONS = [
     title: '🧩 أوامر متوافقة مع الإصدارات القديمة',
     commands: LEGACY_COMMANDS
   }] : [])
-];
-const countHubCommands = () => SON_COMMAND_COUNT;
+].filter(section => section.commands.length > 0);
+const countHubCommands = sections => new Set(sections.flatMap(section => section.commands)).size;
 
 function sonHubHeader(botName,count) {
  const uptime=Math.floor(process.uptime()), h=String(Math.floor(uptime/3600)).padStart(2,'0'), m=String(Math.floor(uptime%3600/60)).padStart(2,'0'), s=String(uptime%60).padStart(2,'0');
