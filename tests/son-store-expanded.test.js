@@ -33,7 +33,7 @@ test('SON store supports invoices, property resale and player marketplace transf
   const result=JSON.parse(output.trim().split('\\n').at(-1));
   assert.equal(result.invoices,true);assert.equal(result.list,true);assert.equal(result.listing,true);
   assert.equal(result.market,true);assert.equal(result.purchase,true);
-  assert.equal(result.seller.properties.villa,undefined);
+  assert.equal(result.seller.properties.villa,0);
   assert.equal(result.buyer.properties.villa,1);
   assert.equal(result.seller.wallet,101000);
   assert.equal(result.marketplace[0].status,'sold');
