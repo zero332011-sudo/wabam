@@ -85,9 +85,33 @@ export async function first100Command(sock,m,raw) {
  }
  if(cmd==='.خصوصيتي'){await send(sock,jid,m,'🔐 الملف: '+(user.profileHidden?'مخفي':'ظاهر')+'\n.إخفاء ملفي أو .إظهار ملفي');return true;}
  if(cmd==='.إخفاء ملفي'||cmd==='.إظهار ملفي'){user.profileHidden=cmd==='.إخفاء ملفي';saveDB(db);await send(sock,jid,m,user.profileHidden?'🔒 تم إخفاء ملفك.':'✅ تم إظهار ملفك.');return true;}
- if(cmd==='.حذف بياناتي'||cmd==='.تأكيد حذف بياناتي'){
-  if(cmd==='.حذف بياناتي'||user.pendingProfileDelete!==true){user.pendingProfileDelete=true;saveDB(db);await send(sock,jid,m,'⚠️ سيتم تصفير ملفك وبيانات الاقتصاد والإنجازات. للتأكيد أرسل .تأكيد حذف بياناتي، أو .الغاء.');return true;}
-  db.users[sender]={jid:sender,nickname:'عضو جديد',rank:1,bank:0,wallet:0,xp:0,xpMessageCount:0,hearts:3,warnings:0,deletedAt:now};saveDB(db);await send(sock,jid,m,'✅ تم تصفير بيانات حسابك داخل البوت.');return true;
+ if(cmd==='.حذف بياناتي'){
+  user.pendingProfileDelete=true;
+  user.pendingProfileDeleteAt=now;
+  saveDB(db);
+  await send(sock,jid,m,'⚠️ تم تسجيل طلب حذف بيانات الملف الشخصي فقط. لن نحذف رصيدك أو نقاطك أو ممتلكاتك أو وظيفتك أو جلسات أرقامك. للتأكيد خلال 10 دقائق أرسل .تأكيد حذف بياناتي، أو .الغاء للإلغاء.');
+  return true;
+ }
+ if(cmd==='.تأكيد حذف بياناتي'){
+  if(user.pendingProfileDelete!==true||now-n(user.pendingProfileDeleteAt)>10*60*1000){
+   delete user.pendingProfileDelete;
+   delete user.pendingProfileDeleteAt;
+   saveDB(db);
+   await send(sock,jid,m,'⌛ انتهت مهلة التأكيد أو لا يوجد طلب حذف معلّق. أرسل .حذف بياناتي لبدء طلب جديد.');
+   return true;
+  }
+  delete user.country;
+  delete user.city;
+  delete user.bio;
+  delete user.gameAge;
+  user.nickname='عضو جديد';
+  user.profileHidden=false;
+  delete user.pendingProfileDelete;
+  delete user.pendingProfileDeleteAt;
+  user.profileDeletedAt=now;
+  saveDB(db);
+  await send(sock,jid,m,'✅ تم حذف بيانات الملف الشخصي فقط. احتفظنا برصيدك ونقاطك وممتلكاتك ووظيفتك وسجلاتك وجلسات الأرقام حتى لا تفقد تقدمك.');
+  return true;
  }
  if(['.الخبرة','.مستواي','.ترتيبي','.لوحة الصدارة','.المتصدرين'].includes(cmd)){
   const sorted=Object.entries(db.users||{}).filter(([,u])=>!u.profileHidden).sort((a,b)=>n(b[1].xp)-n(a[1].xp));
