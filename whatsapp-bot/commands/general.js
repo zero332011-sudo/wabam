@@ -1,5 +1,7 @@
 import { sendButtons, sendList } from 'baileys-buttons';
-import { SON_COMMAND_CATALOG, SON_COMMAND_COUNT } from './commandCatalog.js';
+import { SON_COMMAND_CATALOG } from './commandCatalog.js';
+import { SON_FIRST_100 } from './first100.js';
+import { SON_SECOND_100 } from './second100.js';
 import { getDB, getUser, saveDB } from '../database/db.js';
 import { getTargetJid } from '../utils/helpers.js';
 import { ranks, config } from '../config/settings.js';
@@ -113,13 +115,48 @@ const LEGACY_COMMAND_SECTIONS = [
 
 
 const SON_COMMAND_ICONS = ['🌀','👤','⭐','💰','🛒','💼','🌴','🎮','🏆','👥','🛡️','📊','📥','🎵','🎌','🤖','🕌','📖','👑','📱'];
+const SON_COMPETITION_COMMANDS = [
+  '.المسابقات','.مسابقة','.اشتراك مسابقة','.انسحاب مسابقة','.نتائج المسابقات','.الفائزون',
+  '.تحديات','.تحدي','.تحدي صديق','.قبول تحدي','.رفض تحدي','.تحدياتي','.إنهاء تحدي',
+  '.نتيجة تحدي','.تحدي يومي','.تحدي أسبوعي','.تقدم التحدي','.مكافأة التحدي',
+  '.ترتيب المسابقة','.جوائز المسابقة','.سجل المسابقات','.تحديات المجموعة',
+  '.مشاركة النتيجة','.إحصائيات التحديات','.قوانين المسابقة'
+];
+const SON_GROUP_COMMANDS = [
+  '.اداره','.رابط','.تحديد الأساسي','.تحديد الاستقبال','.تحقق','.تنظيف',
+  '.تعديل القوانين','.قوانين','.تعديل الوصف','.طرد','.رفع مشرف',
+  '.تنزيل مشرف','.منشن','.معلومات','.ترحيب تشغيل','.ترحيب إيقاف'
+];
+const SON_SECURITY_COMMANDS = ['.كتم','.فك كتم','.كتم الجروب','.فك الجروب'];
+const SON_MEDIA_COMMANDS = ['.ملصق','.ملصقات'];
+const SON_ANIME_COMMANDS = ['.انمي','.حلقات'];
+const SON_AI_COMMANDS = ['.ذكاء','.بحث','.بحث ويب'];
+const SON_PRAYER_COMMANDS = ['.صلاه','.تذكير الصلاة تشغيل','.تذكير الصلاة إيقاف'];
+const SON_QURAN_COMMANDS = ['.قرآن','.سورة','.تفسير قرآن','.حديث','.أحاديث','.دعاء','.أدعية','.دعاء عشوائي'];
+const SON_DEVELOPER_COMMANDS = ['.تغير الصلاحيات','.نشر','.جروبات','.استخرج','.استخرجها'];
+const SON_PAIRING_COMMANDS = ['.تنصيب'];
+export const SON_IMPLEMENTED_COMMANDS = new Set([
+  ...SON_FIRST_100,
+  ...SON_SECOND_100,
+  ...SON_COMPETITION_COMMANDS,
+  ...SON_GROUP_COMMANDS,
+  ...SON_SECURITY_COMMANDS,
+  ...SON_MEDIA_COMMANDS,
+  ...SON_ANIME_COMMANDS,
+  ...SON_AI_COMMANDS,
+  ...SON_PRAYER_COMMANDS,
+  ...SON_QURAN_COMMANDS,
+  ...SON_DEVELOPER_COMMANDS,
+  ...SON_PAIRING_COMMANDS
+]);
 const SON_COMMAND_NAMES = new Set(SON_COMMAND_CATALOG.flatMap(section => section.commands));
 const LEGACY_COMMANDS = [...new Set(LEGACY_COMMAND_SECTIONS.filter(section => !section.adminOnly && !section.developerOnly).flatMap(section => section.commands))]
-  .filter(command => !SON_COMMAND_NAMES.has(command));
-const SON_COMMAND_SECTIONS = [
+  .filter(command => !SON_COMMAND_NAMES.has(command) && SON_IMPLEMENTED_COMMANDS.has(command));
+export const SON_COMMAND_SECTIONS = [
   ...SON_COMMAND_CATALOG.map((section,index) => ({
     ...section,
     title: SON_COMMAND_ICONS[index] + ' ' + section.title,
+    commands: section.commands.filter(command => SON_IMPLEMENTED_COMMANDS.has(command)),
     adminOnly: index === 9 || index === 10,
     developerOnly: index === 18,
     developerCommands: index === 19 ? ['.ارقام البوت','.تفاصيل رقم','.تحديد الرقم الأساسي','.تحديد لقب الرقم','.حالة الرقم','.مجموعات الرقم','.صلاحيات الرقم','.تعديل صلاحيات الرقم','.إيقاف الرقم','.تشغيل الرقم','.فصل الرقم','.إعادة ربط الرقم','.سجل التنصيب','.معلومات التنصيب','.إلغاء التنصيب','.تأكيد التنصيب','.اختبار الرقم','.تحديث بيانات الرقم','.تعيين مجموعة الرقم','.تعيين استقبال الرقم','.مزامنة الأرقام','.تقرير الأرقام'] : []
@@ -134,7 +171,7 @@ const countHubCommands = () => SON_COMMAND_COUNT;
 
 function sonHubHeader(botName,count) {
  const uptime=Math.floor(process.uptime()), h=String(Math.floor(uptime/3600)).padStart(2,'0'), m=String(Math.floor(uptime%3600/60)).padStart(2,'0'), s=String(uptime%60).padStart(2,'0');
- return ['✨ أهلاً بك في عالم SON BOT','','🟢 الحالة: يعمل','📜 عدد الأوامر المدرجة: '+count,'👑 المطور: المطور الرسمي','⏱️ مدة التشغيل: '+h+':'+m+':'+s,'','━━━━━━━━━━━━━━━━━━','🌐 الموقع: son.fadehost.app','📲 خدمات Telegram متاحة','━━━━━━━━━━━━━━━━━━','『 SON BOT • Smart Anime & Games 』'].join('\n');
+ return ['✨ أهلاً بك في عالم SON BOT','','🟢 الحالة: يعمل','📜 عدد الأوامر المتاحة حاليًا: '+count,'👑 المطور: المطور الرسمي','⏱️ مدة التشغيل: '+h+':'+m+':'+s,'','━━━━━━━━━━━━━━━━━━','🌐 الموقع: son.fadehost.app','📲 خدمات Telegram متاحة','━━━━━━━━━━━━━━━━━━','『 SON BOT • Smart Anime & Games 』'].join('\n');
 }
 async function sendSonHub(sock,jid,botName,quoted) {
  await sendButtons(sock,jid,{
@@ -152,7 +189,7 @@ async function sendSonHub(sock,jid,botName,quoted) {
  });
 }
 async function sendSonSections(sock,jid,access,quoted,page=0) {
- const sections=SON_COMMAND_SECTIONS.filter(x=>(!x.adminOnly||access.canAdmin)&&(!x.developerOnly||access.isDeveloper));
+ const sections=SON_COMMAND_SECTIONS.filter(x=>x.commands.length>0&&(!x.adminOnly||access.canAdmin)&&(!x.developerOnly||access.isDeveloper));
  const pageSize=10,pages=Math.max(1,Math.ceil(sections.length/pageSize)),current=Math.max(0,Math.min(pages-1,Number(page)||0));
  const rows=sections.slice(current*pageSize,(current+1)*pageSize).map(x=>({title:x.title,rowId:'.sonsection:'+x.id+':0',description:x.commands.filter(command=>!(x.developerCommands||[]).includes(command)||access.isDeveloper).length+' أمرًا'}));
  await sendList(sock,jid,{text:'📜 『 SON BOT — أقسام الأوامر 』\nاختر القسم لعرض أوامره.\nالأقسام المتاحة: '+sections.length+'\nصفحة '+(current+1)+' من '+pages,footer:'الأقسام حسب صلاحيات حسابك',buttonText:'عرض الأقسام',sections:[{title:'الأقسام',rows}],quoted,ai:false});
