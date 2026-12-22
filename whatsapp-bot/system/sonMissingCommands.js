@@ -118,6 +118,30 @@ export async function captureSonDeveloperMedia(sock,m) {
   return true;
 }
 
+
+export function getSonMessageLinks(type) {
+  const db=getDB();
+  return (Array.isArray(db.messageLinks)?db.messageLinks:[]).filter(item=>item?.type===type).slice(0,5);
+}
+export async function sendSonConfiguredImage(sock,jid,quoted,type,caption) {
+  const record=getDB().messageImages?.[type];
+  if(!record?.path)return false;
+  try {
+    const root=path.resolve(process.env.DATA_DIR||process.env.RAILWAY_VOLUME_MOUNT_PATH||'.','message-images');
+    const file=path.resolve(record.path);
+    if(!file.startsWith(root+path.sep))return false;
+    const stat=await fs.stat(file);
+    if(!stat.isFile()||stat.size<=0||stat.size>8*1024*1024)return false;
+    const image=await fs.readFile(file);
+    await sock.sendMessage(jid,{image,caption},{quoted});
+    return true;
+  } catch { return false; }
+}
+export function withSonMessageLinks(text,type) {
+  const links=getSonMessageLinks(type);
+  if(!links.length)return text;
+  return String(text)+'\\n\\n🔗 روابط SON\\n'+links.map(item=>'• '+item.label+': '+item.url).join('\\n');
+}
 async function cleanOldSonTempFiles() {
   const directory=os.tmpdir();
   const entries=await fs.readdir(directory,{withFileTypes:true});
