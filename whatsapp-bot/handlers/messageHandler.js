@@ -156,6 +156,8 @@ export async function messageHandler(sock, update) {
     if (!m.message) continue;
 
     const text = getText(m);
+    // Give every command, including interactive menu selections, the requested three-second response pause.
+    if (text.startsWith('.')) await new Promise(resolve => setTimeout(resolve, 3000));
     const isGroupChat = jid.endsWith('@g.us');
     // WhatsApp marks messages sent from the linked bot account as fromMe.
     // Allow dot-commands from the linked account in private chats and groups; ignore ordinary bot replies
@@ -207,7 +209,7 @@ export async function messageHandler(sock, update) {
     const installSenderNumber = phoneDigits(installSender);
     // Allow anyone to start installation from a group, but continue in private
     // so phone numbers and WhatsApp pairing/verification codes are never exposed.
-    if (jid.endsWith('@g.us') && text.trim() === '.تنصيب') {
+    if (jid.endsWith('@g.us') && ['.تنصيب', '.تنصيب رقم'].includes(text.trim())) {
       const privateJid = await resolveSenderJid(sock, installSender);
       if (!String(privateJid || '').endsWith('@s.whatsapp.net')) {
         await sock.sendMessage(jid, { text: '⚠️ لم أتمكن من فتح محادثتك الخاصة تلقائيًا. افتح الخاص مع SON Bot وأرسل .تنصيب هناك.' }, { quoted: m });
@@ -253,7 +255,7 @@ export async function messageHandler(sock, update) {
     }
     if (isPrivateChat) {
       const state = installSessions.get(installSender);
-      if (text.trim() === '.تنصيب') {
+      if (['.تنصيب', '.تنصيب رقم'].includes(text.trim())) {
         installSessions.set(installSender, { step: 'number' });
         await sock.sendMessage(jid, { text: '🛠️ تنصيب رقم واتساب ثانوي متاح للجميع\n\n📱 أرسل رقم واتساب الذي تريد ربطه مع مفتاح الدولة، أرقام فقط.\nمثال: 201234567890\n\n🔐 أكمل كل خطوات التنصيب في الخاص. إثبات ملكية الرقم الأساسي مطلوب قبل اعتماد الصلاحيات.' }, { quoted: m });
         continue;
