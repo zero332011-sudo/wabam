@@ -1,4 +1,4 @@
-import { generalCommand, isRetiredSonLegacyCommand } from '../commands/general.js';
+import { generalCommand, isRetiredSonLegacyCommand, sonLegacySectionMenuCommand } from '../commands/general.js';
 import { catalogCommand } from '../system/catalogCommands.js';
 import { sonCommunityCommand } from '../system/sonCommunityCommands.js';
 import { sonGroupSecurityCommand } from '../system/sonGroupSecurityCommands.js';
@@ -110,42 +110,11 @@ export async function commandHandler(sock, m, text) {
   // Keep the SON command center in the user's private chat. Group-specific
   // commands themselves remain bound to their original group context.
   const sonText = String(text || '').trim();
-  if (!sonText.startsWith('.soncommand:') && isRetiredSonLegacyCommand(sonText)) {
-    await sock.sendMessage(jid, { text: 'ℹ️ هذا اسم أمر قديم وتم إيقافه. افتح زر «الأوامر» واختر الوظيفة من أقسام SON BOT الجديدة.' }, { quoted: m });
+  if (isRetiredSonLegacyCommand(sonText)) {
+    await sock.sendMessage(jid, { text: 'ℹ️ هذا اسم أمر قديم وتم إيقافه. اكتب .اوامر لعرض الأقسام والأوامر المتاحة.' }, { quoted: m });
     return true;
   }
   const sonMenuRequest = ['.اوامر', '.الأوامر', '.الاوامر'].includes(sonText);
-  if (!jid.endsWith('@g.us') && sonText.startsWith('.soncommand:')) {
-    let selectedCommand = '';
-    try { selectedCommand = decodeURIComponent(sonText.slice('.soncommand:'.length)); } catch {}
-    if (!selectedCommand.startsWith('.')) {
-      await sock.sendMessage(jid, { text: '❌ الأمر المحدد غير صالح.' }, { quoted: m });
-      return true;
-    }
-    const origin = getSonMenuOrigin(sock, sender);
-    const originGroup = origin?.key?.remoteJid;
-    if (typeof originGroup === 'string' && originGroup.endsWith('@g.us')) {
-      const privateReplySock = new Proxy(sock, {
-        get(target, property) {
-          if (property === 'sendMessage') return (targetJid, content, options) =>
-            target.sendMessage(targetJid === originGroup ? jid : targetJid, content, options);
-          const value = Reflect.get(target, property, target);
-          return typeof value === 'function' ? value.bind(target) : value;
-        }
-      });
-      const handled = await commandHandler(privateReplySock, origin, selectedCommand);
-      if (!handled) {
-        await sock.sendMessage(jid, { text: '⚠️ الأمر «' + selectedCommand + '» لا يملك معالجًا متاحًا حاليًا. تم تسجيل الاختيار لكن لم يتم تنفيذ وظيفة له.' }, { quoted: m });
-      }
-      return true;
-    }
-    const handled = await commandHandler(sock, m, selectedCommand);
-    if (!handled) {
-      await sock.sendMessage(jid, { text: '⚠️ الأمر «' + selectedCommand + '» لا يملك معالجًا متاحًا حاليًا. تم تسجيل الاختيار لكن لم يتم تنفيذ وظيفة له.' }, { quoted: m });
-    }
-    return true;
-  }
-
   // Commands that act on a group can be issued from the private SON menu.
   // They are re-bound to the exact group where this user opened the menu;
   // the original group permission checks still run in the target handler.
@@ -167,33 +136,13 @@ export async function commandHandler(sock, m, text) {
       return commandHandler(sock, groupMessage, text);
     }
   }
-  const sonPrivateJid = String(sender || '');
   if (jid.endsWith('@g.us') && sonMenuRequest) {
-    if (!sonPrivateJid.endsWith('@s.whatsapp.net') && !sonPrivateJid.endsWith('@lid')) {
-      await sock.sendMessage(jid, { text: '⚠️ لم أتمكن من تحديد محادثتك الخاصة. افتح الخاص مع SON BOT وأرسل .اوامر.' }, { quoted: m });
-      return true;
-    }
     saveSonMenuOrigin(sock, sender, m);
-    const privateMessage = { ...m, key: { ...m.key, remoteJid: sonPrivateJid, participant: undefined }, _sonOriginMessage: m };
-    try {
-      await generalCommand(sock, privateMessage, sonText);
-      await sock.sendMessage(jid, { text: '📩 أرسلت قائمة SON BOT التفاعلية إلى الخاص. افتح محادثتك مع البوت لإكمال التنقل بين الأقسام.' }, { quoted: m });
-    } catch (error) {
-      console.error('SON private command menu delivery failed:', error?.stack || error?.message || error);
-      await sock.sendMessage(jid, { text: '❌ تعذر فتح قائمة الأوامر في الخاص. افتح محادثتك مع SON BOT وأرسل .اوامر.' }, { quoted: m });
-    }
-    return true;
+    if (await generalCommand(sock, m, sonText)) return true;
   }
-  const isSonMenuCallback = sonText.startsWith('.sonappearance:') || sonText === '.sonmenu:commands' || sonText === '.sonmenu:developer' ||
-    sonText === '.sonmenu:info' || sonText.startsWith('.sonmenu:sections:') || sonText.startsWith('.sonsection:');
-  if (isSonMenuCallback && !jid.endsWith('@g.us')) {
-    const origin = getSonMenuOrigin(sock, sender);
-    const menuMessage = origin ? { ...m, _sonOriginMessage: origin } : m;
-    if (await generalCommand(sock, menuMessage, sonText)) return true;
-  }
-  if (['.القائمة','.رجوع','.تحديث القائمة'].includes(String(text||'').trim())) {
-    await generalCommand(sock,m,'.sonmenu:commands');
-    return true;
+  if (await sonLegacySectionMenuCommand(sock, m, sonText)) return true;
+  if (['.القائمة','.رجوع','.تحديث القائمة'].includes(sonText)) {
+    if (await generalCommand(sock,m,'.اوامر')) return true;
   }
   if (await first100Command(sock, m, text)) return true;
   const trimmed = String(text || '').trim();

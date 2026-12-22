@@ -54,67 +54,47 @@ test('private group commands retain their originating group and expire stale men
   assert.match(handlerSource, /function getSonMenuOrigin/);
   assert.match(handlerSource, /isGroupScopedSonCommand\(sonText\)/);
   assert.match(handlerSource, /return commandHandler\(sock, groupMessage, text\)/);
-  assert.match(handlerSource, /privateReplySock/);
+  assert.ok(handlerSource.includes('sonLegacySectionMenuCommand(sock, m, sonText)'));
 });
 
 test('SON command menu keeps admin and developer-only controls hidden from regular users', () => {
   assert.match(menuSource, /adminOnly: index === 9 \|\| index === 10/);
   assert.match(menuSource, /developerOnly: index === 18/);
   assert.match(menuSource, /developerCommands: index === 19/);
-  assert.ok(menuSource.includes('visibleCommands=sectionCommands.filter'));
+  assert.ok(menuSource.includes('const visibleCommands = sectionCommands.filter'));
   assert.doesNotMatch(menuSource, /أوامر متوافقة مع الإصدارات القديمة/);
   assert.ok(SON_RETIRED_LEGACY_COMMANDS.has('.محفظه'));
 });
 
-test('SON hub exposes three ordered command pages and keeps navigation interactive', () => {
-  const hubStart = menuSource.indexOf('async function sendSonHub(');
-  const sectionsStart = menuSource.indexOf('async function sendSonSections(', hubStart);
-  const sectionStart = menuSource.indexOf('async function sendSonSection(', sectionsStart);
-  const infoStart = menuSource.indexOf('async function sendSonInfo(', sectionStart);
-  const hub = menuSource.slice(hubStart, sectionsStart);
-  const sections = menuSource.slice(sectionsStart, sectionStart);
-  const commands = menuSource.slice(sectionStart, infoStart);
-  const pageOne = hub.indexOf("title:'🔮 الأوامر 1',rowId:'.قائمة أقسام 0'");
-  const pageTwo = hub.indexOf("title:'🔮 الأوامر 2',rowId:'.قائمة أقسام 1'");
-  const pageThree = hub.indexOf("title:'🔮 الأوامر 3',rowId:'.قائمة أقسام 2'");
-  const developer = hub.indexOf("title:'👑 المطور'");
-  const info = hub.indexOf("title:'🌙 المعلومات'");
-  assert.ok(pageOne >= 0 && pageOne < pageTwo && pageTwo < pageThree && pageThree < developer && developer < info,
-    'the three command pages must appear vertically before developer and information');
-  assert.doesNotMatch(hub, /\.تنصيب|SON BOT • Install/);
-  assert.match(sections, /rowId:'\.تنصيب'/);
-  assert.match(sections, /rowId:'\.قسم '\+x\.id/);
-  assert.match(sections, /rowId:'\.قائمة أقسام '\+\(current[+-]1\)/);
-  assert.doesNotMatch(sections, /sendButtons\(/);
-  assert.match(commands, /rowId:command === '\.تنصيب رقم' \? '\.تنصيب' : command/);
-  assert.match(commands, /rowId:'\.قائمة أوامر '\+id/);
-  assert.doesNotMatch(commands, /sendButtons\(/);
-  assert.match(menuSource, /pageSize=7/);
-  assert.match(menuSource, /trimmed === '\.قائمة أقسام' \|\| trimmed\.startsWith\('\.قائمة أقسام '/);
-  assert.match(menuSource, /trimmed\.startsWith\('\.قسم '/);
-  assert.match(menuSource, /trimmed\.startsWith\('\.قائمة أوامر '/);
+test('SON command menu is restored to the legacy plain-text section flow with no buttons', () => {
+  assert.equal(menuSource.includes('sendList('), false);
+  assert.equal(menuSource.includes('sendButtons('), false);
+  assert.equal(menuSource.includes('buttonText:'), false);
+  assert.equal(menuSource.includes('rowId:'), false);
+  assert.ok(menuSource.includes('SON_LEGACY_SECTION_ALIASES'));
+  assert.ok(menuSource.includes("alias: '.رئيسيه', id: 'section-1'"));
+  assert.ok(menuSource.includes("alias: '.اداره', id: 'section-10'"));
+  assert.ok(menuSource.includes("alias: '.العاب', id: 'section-8'"));
+  assert.ok(menuSource.includes('اكتب أمر القسم لعرض أوامره'));
+  assert.ok(menuSource.includes('الأوامر المتاحة'));
+  assert.ok(handlerSource.includes('sonLegacySectionMenuCommand(sock, m, sonText)'));
+  assert.ok(handlerSource.includes('await generalCommand(sock, m, sonText)'));
+  assert.equal(handlerSource.includes("sonText.startsWith('.soncommand:')"), false);
 });
 
-
-test('SON interactive menu exposes all 500 unique command entries', () => {
+test('SON text command sections expose all 500 unique command entries', () => {
   const visible = SON_COMMAND_SECTIONS.flatMap(section => section.commands);
   assert.equal(new Set(visible).size, 500);
   assert.ok(visible.includes('.تنصيب رقم'));
 });
 
-test('SON list selections are extracted and dispatched as their selected row IDs', () => {
-  const rowId = '.soncommand:' + encodeURIComponent('.تقديم وظيفة');
-  const message = {
-    message: {
-      listResponseMessage: {
-        singleSelectReply: { selectedRowId: rowId }
-      }
-    }
-  };
-  assert.equal(getText(message), rowId);
-  assert.match(handlerSource, /sonText\.startsWith\('\.soncommand:'\)/);
-  assert.match(handlerSource, /const handled = await commandHandler/);
-  assert.match(handlerSource, /لا يملك معالجًا متاحًا حاليًا/);
+test('SON command navigation uses typed text commands rather than interactive list selections', () => {
+  assert.ok(menuSource.includes("trimmed === '.قائمة أقسام'"));
+  assert.ok(menuSource.includes("trimmed.startsWith('.قائمة أوامر ')"));
+  assert.ok(menuSource.includes("trimmed === '.مظهر'"));
+  assert.equal(menuSource.includes('sendList('), false);
+  assert.equal(menuSource.includes('sendButtons('), false);
+  assert.equal(handlerSource.includes("sonText.startsWith('.soncommand:' )"), false);
 });
 
 test('SON commands are handled immediately without an artificial three-second delay', () => {
@@ -123,15 +103,11 @@ test('SON commands are handled immediately without an artificial three-second de
   assert.match(source, /Commands are handled immediately/i);
 });
 
-test('developer menu button shows a developer information card, not command instructions', () => {
-  const start = menuSource.indexOf("if (trimmed === '.sonmenu:developer')");
-  const end = menuSource.indexOf("if (trimmed === '.sonmenu:info')", start);
-  const developerCard = menuSource.slice(start, end);
-  assert.match(developerCard, /معلومات المطور/);
-  assert.match(developerCard, /DEVELOPER_NAME/);
-  assert.doesNotMatch(developerCard, /\.اضافه مطور|\.جروبات|\.نشر نص الإعلان|أوامر المطور فقط/);
+test('developer information stays text-only without a menu button callback', () => {
+  assert.ok(menuSource.includes("if (trimmed === '.المطور')"));
+  assert.equal(menuSource.includes("trimmed === '.sonmenu:developer'"), false);
+  assert.equal(menuSource.includes('sendButtons('), false);
 });
-
 
 test('all previously missing developer and linked-number commands have real routing', () => {
   const missingSource = fs.readFileSync(path.join(root, 'whatsapp-bot/system/sonMissingCommands.js'), 'utf8');
@@ -168,12 +144,12 @@ test('retired legacy command names are no longer exposed as a compatibility sect
 
 
 test('Dragon Ball theme is used by SON menus and removes the Z suffix', () => {
-  assert.match(menuSource, /DRAGON BALL/);
+  assert.ok(menuSource.includes('currentBotAppearance'));
   const themeSource = fs.readFileSync(path.join(root, 'src/bot-message-theme.js'), 'utf8');
   assert.match(themeSource, /DRAGON_BALL_HEADER/);
   assert.match(themeSource, /DRAGON BALL/);
   assert.ok(menuSource.includes("trimmed === '.مظهر'"));
-  assert.match(menuSource, /dragonBallNames/);
+  assert.ok(menuSource.includes('SON_LEGACY_SECTION_ALIASES'));
   assert.match(menuSource, /section-8/);
   assert.match(menuSource, /\.المهام/);
   assert.doesNotMatch(menuSource, /DRAGON BALL Z/);
@@ -210,8 +186,8 @@ test('SON BOT appearance selector offers all eight anime themes and restricts ch
   assert.ok(themeSource.includes('saveBotMessageAppearance'));
   assert.ok(menuSource.includes("trimmed === '.مظهر'"));
   assert.ok(menuSource.includes('appearanceAuthorized = sender => isDeveloper(sender) || isOwner(sender)'));
-  assert.ok(menuSource.includes('.sonappearance:'));
-  assert.ok(handlerSource.includes("sonText.startsWith('.sonappearance:')"));
+  assert.ok(menuSource.includes('اكتب: .مظهر '));
+  assert.equal(handlerSource.includes("sonText.startsWith('.sonappearance:')"), false);
   assert.ok(indexSource.includes('readBotMessageTheme(sharedDataDir, process.env.INSTANCE_NUMBER)'));
   assert.ok(themeSource.includes("path.join(dataRoot, 'whatsapp', 'instances', number, 'bot-theme.json')"));
 });
