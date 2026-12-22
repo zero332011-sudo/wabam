@@ -21,8 +21,9 @@ test('SON BOT command center uses the canonical 500-command catalogue', () => {
 
 test('SON menus expose only commands connected to implemented handlers', () => {
   const visible = SON_COMMAND_SECTIONS.flatMap(section => section.commands);
-  assert.ok(visible.length > 200 && visible.length < SON_COMMAND_COUNT);
-  assert.ok(visible.every(command => SON_IMPLEMENTED_COMMANDS.has(command)));
+  assert.equal(new Set(visible).size, SON_COMMAND_COUNT);
+  assert.ok(SON_COMMANDS.every(command => visible.includes(command)), 'all 500 canonical commands must be visible');
+  assert.ok(SON_COMMANDS.every(command => SON_IMPLEMENTED_COMMANDS.has(command)), 'all 500 canonical commands must be registered to handlers');
   assert.ok(visible.includes('.مسابقة'));
   assert.ok(visible.includes('.تحدي صديق'));
   assert.ok(visible.includes('.تنصيب'));
@@ -83,9 +84,9 @@ test('SON command navigation and install stay inside the interactive section lis
 });
 
 
-test('SON interactive menu exposes the corrected 469 command entries', () => {
+test('SON interactive menu exposes all 500 unique command entries', () => {
   const visible = SON_COMMAND_SECTIONS.flatMap(section => section.commands);
-  assert.equal(new Set(visible).size, 469);
+  assert.equal(new Set(visible).size, 500);
   assert.ok(visible.includes('.تنصيب رقم'));
 });
 
@@ -119,4 +120,27 @@ test('developer menu button shows a developer information card, not command inst
   assert.match(developerCard, /معلومات المطور/);
   assert.match(developerCard, /DEVELOPER_NAME/);
   assert.doesNotMatch(developerCard, /\.اضافه مطور|\.جروبات|\.نشر نص الإعلان|أوامر المطور فقط/);
+});
+
+
+test('all previously missing developer and linked-number commands have real routing', () => {
+  const missingSource = fs.readFileSync(path.join(root, 'whatsapp-bot/system/sonMissingCommands.js'), 'utf8');
+  const processManager = fs.readFileSync(path.join(root, 'src/process-manager.js'), 'utf8');
+  const whatsappIndex = fs.readFileSync(path.join(root, 'whatsapp-bot/index.js'), 'utf8');
+  assert.match(handlerSource, /sonMissingCommand\(sock, m, text\)/);
+  for (const command of ['.تحديث البوت','.إعادة تشغيل','.سجل الأخطاء','.تغير الصلاحيات','.تنظيف ملفات مؤقتة','.صوره رساله','.اضافه روابط','.امر','.رابط رساله','.ارقام البوت','.تفاصيل رقم','.تحديد الرقم الأساسي','.تحديد لقب الرقم','.حالة الرقم','.مجموعات الرقم','.صلاحيات الرقم','.تعديل صلاحيات الرقم','.إيقاف الرقم','.تشغيل الرقم','.فصل الرقم','.إعادة ربط الرقم','.سجل التنصيب','.معلومات التنصيب','.إلغاء التنصيب','.تأكيد التنصيب','.اختبار الرقم','.تحديث بيانات الرقم','.تعيين مجموعة الرقم','.تعيين استقبال الرقم','.مزامنة الأرقام','.تقرير الأرقام','.مساعدة التنصيب']) {
+    assert.ok(missingSource.includes(command), command + ' must have a command handler');
+  }
+  for (const action of ['instances.list','instances.details','instances.primary','instances.stop','instances.start','instances.detach','instances.resend','instances.set-group','instances.set-developer','instances.refresh','instances.refresh-all','host.deploy']) {
+    assert.ok(processManager.includes(action), action + ' must be connected to the process manager');
+  }
+  assert.match(whatsappIndex, /sync-group-directory-now/);
+  assert.match(missingSource, /captureSonDeveloperMedia/);
+  assert.match(missingSource, /sendSonConfiguredImage/);
+});
+
+test('legacy .ترقيه command remains connected to the rank handler', () => {
+  const ranksSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/ranks.js'), 'utf8');
+  assert.match(ranksSource, /cmd === '\.لقبه' \|\| cmd === '\.ترقيه'/);
+  assert.ok(SON_IMPLEMENTED_COMMANDS.has('.ترقيه'));
 });
