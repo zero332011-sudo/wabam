@@ -25,7 +25,54 @@ import { farmCommand } from '../system/farm.js';
 
 const pendingBroadcastSelections = new Map();
 const sonMenuOrigins = new Map();
+const SON_MENU_ORIGIN_TTL = 20 * 60 * 1000;
+const SON_MENU_ORIGIN_MAX = 300;
 const sonMenuKey = (sock, sender) => String(sock.user?.id || process.env.INSTANCE_NUMBER || 'default') + ':' + String(sender || '');
+
+function pruneSonMenuOrigins(now = Date.now()) {
+  for (const [key, record] of sonMenuOrigins) {
+    if (!record || record.expiresAt <= now) sonMenuOrigins.delete(key);
+  }
+  while (sonMenuOrigins.size > SON_MENU_ORIGIN_MAX) {
+    const oldest = sonMenuOrigins.keys().next().value;
+    if (oldest === undefined) break;
+    sonMenuOrigins.delete(oldest);
+  }
+}
+
+function saveSonMenuOrigin(sock, sender, message) {
+  const now = Date.now();
+  pruneSonMenuOrigins(now);
+  sonMenuOrigins.set(sonMenuKey(sock, sender), {
+    message,
+    expiresAt: now + SON_MENU_ORIGIN_TTL
+  });
+  pruneSonMenuOrigins(now);
+}
+
+function getSonMenuOrigin(sock, sender) {
+  const now = Date.now();
+  pruneSonMenuOrigins(now);
+  const record = sonMenuOrigins.get(sonMenuKey(sock, sender));
+  return record?.message || null;
+}
+
+function isGroupScopedSonCommand(value) {
+  const text = String(value || '').trim();
+  const exact = new Set([
+    '.الباقه', '.تحقق', '.قوانين', '.القوانين', '.نقاطي', '.متصدرين',
+    '.انجازاتي', '.مكافأة', '.ممنوعات', '.سؤال', '.اجابة',
+    '.مسابقة', '.مسابقه', '.انهاء_مسابقة', '.انهاء مسابقة'
+  ]);
+  if (exact.has(text)) return true;
+  return [
+    '.اداره', '.كتم', '.فك كتم', '.طرد', '.تنزيل مشرف', '.مشرف',
+    '.منشن', '.كتم الجروب', '.فك الجروب', '.رابط', '.تحديد ',
+    '.تعديل الوصف', '.تعديل القوانين', '.ترحيب', '.احصائيات',
+    '.اضافه كلمه', '.حذف كلمه', '.اضافه ايموجي', '.حذف ايموجي',
+    '.تغير الصلاحيات', '.ترقيه', '.تنظيف'
+  ].some(prefix => text === prefix.trim() || text.startsWith(prefix));
+}
 
 const digitsOnly = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
 const normalizePhone = value => {
@@ -53,13 +100,35 @@ export async function commandHandler(sock, m, text) {
   // commands themselves remain bound to their original group context.
   const sonText = String(text || '').trim();
   const sonMenuRequest = ['.اوامر', '.الأوامر', '.الاوامر'].includes(sonText);
+
+  // Commands that act on a group can be issued from the private SON menu.
+  // They are re-bound to the exact group where this user opened the menu;
+  // the original group permission checks still run in the target handler.
+  if (!jid.endsWith('@g.us') && isGroupScopedSonCommand(sonText)) {
+    const origin = getSonMenuOrigin(sock, sender);
+    const originGroup = origin?.key?.remoteJid;
+    if (typeof originGroup === 'string' && originGroup.endsWith('@g.us')) {
+      const groupMessage = {
+        ...m,
+        key: {
+          ...m.key,
+          remoteJid: originGroup,
+          participant: sender,
+          participantPn: sender,
+          participantAlt: undefined
+        },
+        _sonOriginMessage: origin
+      };
+      return commandHandler(sock, groupMessage, text);
+    }
+  }
   const sonPrivateJid = String(sender || '');
   if (jid.endsWith('@g.us') && sonMenuRequest) {
     if (!sonPrivateJid.endsWith('@s.whatsapp.net') && !sonPrivateJid.endsWith('@lid')) {
       await sock.sendMessage(jid, { text: '⚠️ لم أتمكن من تحديد محادثتك الخاصة. افتح الخاص مع SON BOT وأرسل .اوامر.' }, { quoted: m });
       return true;
     }
-    sonMenuOrigins.set(sonMenuKey(sock, sender), m);
+    saveSonMenuOrigin(sock, sender, m);
     const privateMessage = { ...m, key: { ...m.key, remoteJid: sonPrivateJid, participant: undefined }, _sonOriginMessage: m };
     try {
       await generalCommand(sock, privateMessage, sonText);
@@ -73,7 +142,7 @@ export async function commandHandler(sock, m, text) {
   const isSonMenuCallback = sonText === '.sonmenu:commands' || sonText === '.sonmenu:developer' ||
     sonText === '.sonmenu:info' || sonText.startsWith('.sonsection:');
   if (isSonMenuCallback && !jid.endsWith('@g.us')) {
-    const origin = sonMenuOrigins.get(sonMenuKey(sock, sender));
+    const origin = getSonMenuOrigin(sock, sender);
     const menuMessage = origin ? { ...m, _sonOriginMessage: origin } : m;
     if (await generalCommand(sock, menuMessage, sonText)) return true;
   }
