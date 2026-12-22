@@ -84,6 +84,18 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
       await new Promise(resolve => setTimeout(resolve, 100));
     }
     assert.equal(ready, true, 'game server should become healthy');
+    const gamesPage = await fetch(baseUrl + '/play.html');
+    assert.equal(gamesPage.status, 200);
+    const gamesHtml = await gamesPage.text();
+    for (const gameId of ['ludo','chess','xo','duel','yugioh','guess','spy']) {
+      assert.ok(gamesHtml.includes('value="' + gameId + '"'), 'room selector includes ' + gameId);
+    }
+    for (const gameId of ["game==='xo'","game==='duel'","game==='yugioh'"]) {
+      assert.ok(gamesHtml.includes(gameId), 'room UI renders ' + gameId);
+    }
+    const chessAiPage = await fetch(baseUrl + '/chess-ai.html');
+    assert.equal(chessAiPage.status, 200, 'the uploaded chess AI board is served as a standalone page');
+    assert.match(await chessAiPage.text(), /الشطرنج - ضد الكمبيوتر/);
     const simulatorPage = await fetch(baseUrl + '/bot.html');
     assert.equal(simulatorPage.status, 200);
     const simulatorHtml = await simulatorPage.text();
@@ -297,6 +309,8 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
     assert.equal(startedYugioh.data.gameState.players[1].hand.length, 0, 'the opponent hand is private');
     assert.equal(startedYugioh.data.gameState.players[1].handCount, 5);
     assert.equal(Object.hasOwn(startedYugioh.data.gameState.players[0], 'deck'), false, 'deck order is never exposed');
+    const yugiohSse = await readSseSnapshot(baseUrl, yugioh.code, yugioh.members[1], yugioh.tokens[yugioh.members[1]]);
+    assert.equal(yugiohSse.gameState.players[0].hand.length, 0, 'SSE snapshots also hide the other player hand');
     const summoned = await game(yugioh, yugioh.members[0], 'yugioh', { yugiohAction: { type: 'summon', cardIndex: 0 } });
     assert.equal(summoned.status, 200);
     assert.equal(summoned.data.gameState.players[0].field.length, 1);
