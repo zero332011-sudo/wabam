@@ -16,6 +16,7 @@ const stableTimers = new Map();
 const pairingChats = new Map();
 const verificationWaiters = new Map();
 const chessStartWaiters = new Map();
+const instanceSyncWaiters = new Map();
 let verificationSequence = 0;
 let verificationQueue = Promise.resolve();
 let pairingNotifier = async () => {};
@@ -52,8 +53,10 @@ function readStore(config = activeConfig) {
   const file = storePath(config);
   try {
     const value = JSON.parse(fs.readFileSync(file, 'utf8'));
-    return { primaryNumber: digits(value.primaryNumber), authorityNumber: digits(value.authorityNumber), authorityJid: String(value.authorityJid || ''), instances: value.instances && typeof value.instances === 'object' ? value.instances : {} };
-  } catch { return { primaryNumber: '', authorityNumber: '', instances: {} }; }
+    const instances = value.instances && typeof value.instances === 'object' ? value.instances : {};
+    const savedHistory = Array.isArray(value.history) && value.history.length ? value.history.slice(-100) : Object.entries(instances).map(([number, item]) => ({ type: 'linked', number, at: item?.addedAt || null }));
+    return { primaryNumber: digits(value.primaryNumber), authorityNumber: digits(value.authorityNumber), authorityJid: String(value.authorityJid || ''), instances, history: savedHistory };
+  } catch { return { primaryNumber: '', authorityNumber: '', instances: {}, history: [] }; }
 }
 function clearRememberedOwnerIdentities(config) {
   const file = path.join(path.resolve(config.dataDir, 'whatsapp'), 'database', 'data.json');
@@ -74,6 +77,11 @@ function writeStore(value, config = activeConfig) {
   const temp = file + '.tmp';
   fs.writeFileSync(temp, JSON.stringify(value, null, 2));
   fs.renameSync(temp, file);
+}
+function recordInstanceHistory(store, type, number, details = {}) {
+  store.history = Array.isArray(store.history) ? store.history : [];
+  store.history.push({ type, number: digits(number), at: new Date().toISOString(), ...details });
+  if (store.history.length > 100) store.history = store.history.slice(-100);
 }
 export function configureWhatsApp(config) { activeConfig = config; }
 export function setPairingNotifier(fn) { pairingNotifier = fn; }
@@ -178,7 +186,7 @@ async function spawnOne(number, config) {
 async function spawnOneInternal(number, config) {
   const store = readStore(config);
   const instance = store.instances[number];
-  if (!instance || isRunning(children.get(number))) return;
+  if (!instance || instance.enabled === false || isRunning(children.get(number))) return;
   const role = store.primaryNumber === number ? 'primary' : 'relay';
   const botDir = path.join(root, 'whatsapp-bot');
   const entry = path.join(botDir, 'index.js');
@@ -236,6 +244,11 @@ async function spawnOneInternal(number, config) {
   });
   children.set(number, child);
   child.on('message', async message => {
+    if (message?.type === 'sync-group-directory-done') {
+      const finish = instanceSyncWaiters.get(message.requestId);
+      if (finish) { instanceSyncWaiters.delete(message.requestId); finish(message); }
+      return;
+    }
     if (message?.type === 'telegram-chess-start-result') {
       const finish = chessStartWaiters.get(message.requestId);
       if (finish) { chessStartWaiters.delete(message.requestId); finish(message); }
@@ -272,6 +285,114 @@ async function spawnOneInternal(number, config) {
           });
         }
       }).catch(error => console.error('Cross-account verification queue:', error?.stack || error?.message || error));
+      return;
+    }
+
+    if (message?.type === 'son-admin-request') {
+      const targetChild = child;
+      const sendAdminResult = (ok, result, error) => {
+        if (targetChild.connected) {
+          try { targetChild.send({ type: 'son-admin-result', requestId: message.requestId, ok, result, error, target: message.target }); } catch {}
+        }
+      };
+      try {
+        const args = message.args || {};
+        if (message.action === 'host.deploy') {
+          const token = String(process.env.FADEHOST_TOKEN || '').trim();
+          const appId = String(process.env.FADEHOST_APP_ID || '').trim();
+          if (!token) throw new Error('أضف FADEHOST_TOKEN في إعدادات الاستضافة.');
+          if (!/^[A-Za-z0-9_-]{2,100}$/.test(appId)) throw new Error('اضبط FADEHOST_APP_ID بشكل صحيح في إعدادات الاستضافة.');
+          sendAdminResult(true, { accepted: true });
+          setTimeout(async () => {
+            try {
+              const deployment = await import('./bot.js');
+              await deployment.triggerFadeHostDeploy();
+              logLine(number, 'تم تأكيد قبول طلب نشر FadeHost من أمر واتساب.');
+            } catch (error) {
+              logLine(number, 'فشل طلب نشر FadeHost من أمر واتساب: ' + (error?.message || error));
+            }
+          }, 1000).unref?.();
+          return;
+        }
+        if (message.action === 'instances.restart') {
+          const details = getWhatsAppInstanceDetails(args.number, config);
+          if (!details.enabled) throw new Error('الرقم متوقف إداريًا؛ استخدم .تشغيل الرقم أولًا.');
+          sendAdminResult(true, { accepted: true });
+          const target = digits(args.number);
+          setTimeout(() => restartWhatsAppNumber(target, config).catch(error => logLine(target, 'تعذر إعادة التشغيل من أمر المطور: ' + (error?.message || error))), 1000).unref?.();
+          return;
+        }
+        if (message.action === 'instances.primary') {
+          const details = getWhatsAppInstanceDetails(args.number, config);
+          if (!details.enabled) throw new Error('لا يمكن تعيين رقم متوقف إداريًا أساسيًا. شغّله أولًا.');
+          sendAdminResult(true, { accepted: true });
+          setTimeout(() => setPrimaryWhatsApp(args.number, config).catch(error => logLine(number, 'تعذر تغيير الرقم الأساسي: ' + (error?.message || error))), 1000).unref?.();
+          return;
+        }
+        if (message.action === 'instances.restart-all') {
+          sendAdminResult(true, { accepted: true });
+          setTimeout(() => restartWhatsApp(config).catch(error => logLine(number, 'تعذر إعادة تشغيل الأرقام: ' + (error?.message || error))), 1000).unref?.();
+          return;
+        }
+        if (message.action === 'instances.resend' && digits(args.number) === number) {
+          getWhatsAppInstanceDetails(args.number, config);
+          await assertPairingCooldown(args.number, config);
+          sendAdminResult(true, { accepted: true });
+          setTimeout(() => resendPairingCode(args.number, config).catch(error => logLine(number, 'تعذر إعادة طلب رمز الربط: ' + (error?.message || error))), 1000).unref?.();
+          return;
+        }
+        if (message.action === 'instances.set-developer') {
+          const result = setWhatsAppInstanceDeveloper(args.number, args.developerJid, args.enabled, config);
+          sendAdminResult(true, result);
+          if (result.enabled !== false) {
+            setTimeout(() => restartWhatsAppNumber(args.number, config).catch(error => logLine(digits(args.number), 'تعذر إعادة تشغيل الرقم لتطبيق الصلاحيات: ' + (error?.message || error))), 1000).unref?.();
+          }
+          return;
+        }
+        if (message.action === 'instances.set-group') {
+          const result = setWhatsAppInstanceGroup(args.number, args.groupId, args.kind, config);
+          sendAdminResult(true, result);
+          if (result.enabled !== false) setTimeout(() => restartWhatsAppNumber(args.number, config).catch(error => logLine(digits(args.number), 'تعذر إعادة تشغيل الرقم لتطبيق المجموعة: ' + (error?.message || error))), 1000).unref?.();
+          return;
+        }
+        if (message.action === 'instances.stop' && digits(args.number) === number) {
+          sendAdminResult(true, { accepted: true });
+          setTimeout(() => stopWhatsAppNumber(args.number, config).catch(error => logLine(number, 'تعذر إيقاف الرقم: ' + (error?.message || error))), 1000).unref?.();
+          return;
+        }
+        if (message.action === 'instances.detach' && digits(args.number) === number) {
+          const store = readStore(config);
+          if (!store.instances[digits(args.number)]) throw new Error('الرقم غير موجود ضمن الأرقام المرتبطة.');
+          if (store.primaryNumber === digits(args.number) && Object.keys(store.instances).length > 1) throw new Error('عيّن رقمًا أساسيًا آخر أولًا قبل فصل الرقم الحالي.');
+          sendAdminResult(true, { accepted: true });
+          setTimeout(() => detachWhatsApp(args.number, config).catch(error => logLine(number, 'تعذر فصل الرقم: ' + (error?.message || error))), 1000).unref?.();
+          return;
+        }
+        let result;
+        switch (message.action) {
+          case 'instances.list': result = listWhatsAppInstances(config); break;
+          case 'instances.history': result = getWhatsAppInstanceHistory(config); break;
+          case 'instances.details': result = getWhatsAppInstanceDetails(args.number, config); break;
+          case 'instances.refresh': result = await refreshWhatsAppInstanceGroups(args.number, config); break;
+          case 'instances.refresh-all': result = await refreshAllWhatsAppInstanceGroups(config); break;
+          case 'instances.status': result = getStatus(); break;
+          case 'instances.logs': result = getLogs(args.number); break;
+          case 'instances.primary': result = await setPrimaryWhatsApp(args.number, config); break;
+          case 'instances.stop': result = await stopWhatsAppNumber(args.number, config); break;
+          case 'instances.start': result = await startWhatsAppNumber(args.number, config); break;
+          case 'instances.restart': result = await restartWhatsAppNumber(args.number, config); break;
+          case 'instances.detach': result = await detachWhatsApp(args.number, config); break;
+          case 'instances.resend': result = await resendPairingCode(args.number, config); break;
+          case 'instances.label': result = updateWhatsAppInstance(args.number, { label: args.label }, config); break;
+          case 'instances.set-group': result = setWhatsAppInstanceGroup(args.number, args.groupId, args.kind, config); break;
+          case 'instances.set-developer': result = setWhatsAppInstanceDeveloper(args.number, args.developerJid, args.enabled, config); break;
+          case 'instances.restart-all': result = await restartWhatsApp(config); break;
+          default: throw new Error('عملية إدارة الأرقام غير معروفة.');
+        }
+        sendAdminResult(true, result);
+      } catch (error) {
+        sendAdminResult(false, null, error?.message || 'تعذر تنفيذ العملية.');
+      }
       return;
     }
     if (message?.type !== 'install-secondary') return;
@@ -326,10 +447,171 @@ export function listWhatsAppInstances(config = activeConfig) {
     primary: store.primaryNumber === number,
     role: store.primaryNumber === number ? 'أساسي' : 'توجيهي',
     running: isRunning(children.get(number)),
-    chatId: item?.chatId || null
+    chatId: item?.chatId || null,
+    label: String(item?.label || ''),
+    enabled: item?.enabled !== false,
+    addedAt: item?.addedAt || null
   }));
 }
+
+export async function refreshWhatsAppInstanceGroups(number, config = activeConfig) {
+  const value = digits(number);
+  if (!readStore(config).instances[value]) throw new Error('الرقم غير موجود ضمن الأرقام المرتبطة.');
+  const child = children.get(value);
+  if (!isRunning(child) || !child.connected) throw new Error('الرقم غير متصل؛ لا يمكن مزامنة مجموعاته الآن.');
+  const requestId = 'sync-' + value + '-' + Date.now() + '-' + Math.random().toString(36).slice(2,7);
+  return await new Promise((resolve,reject) => {
+    const timer = setTimeout(() => { instanceSyncWaiters.delete(requestId); reject(new Error('انتهت مهلة مزامنة مجموعات الرقم.')); }, 45000);
+    timer.unref?.();
+    instanceSyncWaiters.set(requestId,result => { clearTimeout(timer); result?.ok ? resolve(getWhatsAppInstanceDetails(value,config)) : reject(new Error(result?.error || 'فشلت مزامنة المجموعات.')); });
+    try { child.send({type:'sync-group-directory-now',requestId}); }
+    catch(error) { clearTimeout(timer); instanceSyncWaiters.delete(requestId); reject(error); }
+  });
+}
+export async function refreshAllWhatsAppInstanceGroups(config = activeConfig) {
+  const items=listWhatsAppInstances(config).filter(item=>item.running&&item.enabled);
+  const results=[];
+  for(const item of items) {
+    try { await refreshWhatsAppInstanceGroups(item.number,config); results.push({number:item.number,ok:true}); }
+    catch(error) { results.push({number:item.number,ok:false,error:error?.message||String(error)}); }
+  }
+  return results;
+}
+export function getWhatsAppInstanceHistory(config = activeConfig) { return readStore(config).history.slice(-50).reverse(); }
 export function getPrimaryNumber(config = activeConfig) { return readStore(config).primaryNumber; }
+export function getWhatsAppInstanceDetails(number, config = activeConfig) {
+  const value = digits(number);
+  const store = readStore(config);
+  const instance = store.instances[value];
+  if (!instance) throw new Error('الرقم غير موجود ضمن الأرقام المرتبطة.');
+  const groupsFile = path.join(path.resolve(config.dataDir, 'shared'), 'group-directory', value + '.json');
+  let groups = [];
+  try { groups = JSON.parse(fs.readFileSync(groupsFile, 'utf8')).groups || []; } catch {}
+  const dbFile = path.join(path.resolve(config.dataDir, 'whatsapp'), 'instances', value, 'database', 'data.json');
+  let database = {};
+  try { database = JSON.parse(fs.readFileSync(dbFile, 'utf8')); } catch {}
+  return {
+    number: value, primary: store.primaryNumber === value,
+    running: isRunning(children.get(value)), enabled: instance.enabled !== false,
+    label: String(instance.label || ''), addedAt: instance.addedAt || null,
+    authorityNumber: String(instance.authorityNumber || store.authorityNumber || ''),
+    authorityJid: String(instance.authorityJid || store.authorityJid || ''),
+    groups: groups.map(group => ({ id: group.id, name: group.name, inviteUrl: group.inviteUrl || '' })),
+    developers: Array.isArray(database.developers) ? database.developers : [],
+    communityGroups: database.communityGroups || {}
+  };
+}
+export function updateWhatsAppInstance(number, patch = {}, config = activeConfig) {
+  const value = digits(number);
+  const store = readStore(config);
+  if (!store.instances[value]) throw new Error('الرقم غير موجود ضمن الأرقام المرتبطة.');
+  const allowed = ['label'];
+  for (const key of allowed) {
+    if (Object.prototype.hasOwnProperty.call(patch, key)) {
+      store.instances[value][key] = String(patch[key] || '').trim().slice(0, 40);
+    }
+  }
+  store.instances[value].updatedAt = new Date().toISOString();
+  writeStore(store, config);
+  return getWhatsAppInstanceDetails(value, config);
+}
+function updateInstanceDatabase(number, updater, config = activeConfig) {
+  const value = digits(number);
+  const file = path.join(path.resolve(config.dataDir, 'whatsapp'), 'instances', value, 'database', 'data.json');
+  if (!fs.existsSync(file)) throw new Error('قاعدة بيانات الرقم غير موجودة بعد.');
+  const database = JSON.parse(fs.readFileSync(file, 'utf8'));
+  updater(database);
+  const temp = file + '.' + process.pid + '.tmp';
+  fs.writeFileSync(temp, JSON.stringify(database, null, 2), { mode: 0o600 });
+  fs.renameSync(temp, file);
+  return database;
+}
+export function setWhatsAppInstanceGroup(number, groupId, kind, config = activeConfig) {
+  const value = digits(number);
+  if (!['primary', 'welcome'].includes(kind)) throw new Error('نوع المجموعة يجب أن يكون primary أو welcome.');
+  const details = getWhatsAppInstanceDetails(value, config);
+  const group = details.groups.find(item => item.id === groupId || String(item.name || '').trim() === String(groupId || '').trim());
+  if (!group) throw new Error('المجموعة غير موجودة في قائمة مجموعات هذا الرقم. حدّث بيانات الرقم أولًا.');
+  updateInstanceDatabase(value, database => {
+    database.communityGroups ||= {};
+    database.communityGroups[kind] = {
+      ...(database.communityGroups[kind] || {}),
+      id: group.id, name: group.name || '', link: group.inviteUrl || '',
+      updatedAt: Date.now()
+    };
+  }, config);
+  return getWhatsAppInstanceDetails(value, config);
+}
+export function setWhatsAppInstanceDeveloper(number, developerJid, enabled, config = activeConfig) {
+  const value = digits(number);
+  const target = String(developerJid || '').trim();
+  if (!/^\d{5,20}@(s\.whatsapp\.net|lid)$/.test(target)) throw new Error('معرّف واتساب للمطور غير صالح.');
+  const details = getWhatsAppInstanceDetails(value, config);
+  if (digits(target) === details.authorityNumber || target === details.authorityJid) {
+    throw new Error('لا يمكن تغيير صلاحيات صاحب الرقم الأساسي.');
+  }
+  updateInstanceDatabase(value, database => {
+    database.developers = Array.isArray(database.developers) ? database.developers : [];
+    database.developerJids = Array.isArray(database.developerJids) ? database.developerJids : [];
+    const matches = id => String(id) === target || (digits(id) && digits(id) === digits(target));
+    if (enabled) {
+      if (!database.developers.some(matches)) database.developers.push(target);
+      if (!database.developerJids.some(matches)) database.developerJids.push(target);
+    } else {
+      database.developers = database.developers.filter(id => !matches(id));
+      database.developerJids = database.developerJids.filter(id => !matches(id));
+    }
+  }, config);
+  return getWhatsAppInstanceDetails(value, config);
+}
+export async function stopWhatsAppNumber(number, config = activeConfig) {
+  const value = digits(number);
+  const store = readStore(config);
+  if (!store.instances[value]) throw new Error('الرقم غير موجود ضمن الأرقام المرتبطة.');
+  store.instances[value].enabled = false;
+  store.instances[value].updatedAt = new Date().toISOString();
+  recordInstanceHistory(store, 'stopped', value);
+  writeStore(store, config);
+  await stopOne(value);
+  return getWhatsAppInstanceDetails(value, config);
+}
+export async function startWhatsAppNumber(number, config = activeConfig) {
+  const value = digits(number);
+  const store = readStore(config);
+  if (!store.instances[value]) throw new Error('الرقم غير موجود ضمن الأرقام المرتبطة.');
+  store.instances[value].enabled = true;
+  store.instances[value].updatedAt = new Date().toISOString();
+  recordInstanceHistory(store, 'started', value);
+  writeStore(store, config);
+  await spawnOne(value, config);
+  return getWhatsAppInstanceDetails(value, config);
+}
+export async function restartWhatsAppNumber(number, config = activeConfig) {
+  const value = digits(number);
+  const store = readStore(config);
+  if (!store.instances[value]) throw new Error('الرقم غير موجود ضمن الأرقام المرتبطة.');
+  if (store.instances[value].enabled === false) throw new Error('الرقم متوقف إداريًا؛ استخدم .تشغيل الرقم أولًا.');
+  await stopOne(value);
+  await spawnOne(value, config);
+  return getWhatsAppInstanceDetails(value, config);
+}
+export async function detachWhatsApp(number, config = activeConfig) {
+  const value = digits(number);
+  const store = readStore(config);
+  if (!store.instances[value]) throw new Error('الرقم غير موجود ضمن الأرقام المرتبطة.');
+  if (store.primaryNumber === value && Object.keys(store.instances).length > 1) {
+    throw new Error('عيّن رقمًا أساسيًا آخر أولًا قبل فصل الرقم الحالي.');
+  }
+  await stopOne(value);
+  delete store.instances[value];
+  if (store.primaryNumber === value) store.primaryNumber = Object.keys(store.instances)[0] || '';
+  recordInstanceHistory(store, 'detached', value, { dataPreserved: true });
+  writeStore(store, config);
+  pairingChats.delete(value);
+  logs.delete(value);
+  return { number: value, primaryNumber: store.primaryNumber, dataPreserved: true };
+}
+
 export async function startTelegramChessGame(opponentNumber, config = activeConfig) {
   if (!config) throw new Error('إعدادات WABAM غير جاهزة.');
   const store = readStore(config);
@@ -403,11 +685,13 @@ export async function startWhatsApp(number, chatId, config = activeConfig) {
   const authorityChanged = store.authorityNumber !== previousAuthority;
   if (authorityChanged && previousAuthority) clearRememberedOwnerIdentities(config);
   const previousInstance = store.instances[value] || {};
+  recordInstanceHistory(store, previousInstance.addedAt ? 'reactivated' : 'linked', value, { authorityNumber: requestedAuthority || previousInstance.authorityNumber || store.authorityNumber });
   store.instances[value] = {
     ...previousInstance,
     authorityNumber: requestedAuthority || previousInstance.authorityNumber || store.authorityNumber,
     authorityJid: requestedAuthorityJid || previousInstance.authorityJid || store.authorityJid || '',
     chatId: chatId || previousInstance.chatId || null,
+    enabled: true,
     addedAt: previousInstance.addedAt || new Date().toISOString()
   };
   if (!store.primaryNumber) store.primaryNumber = value;
@@ -421,6 +705,7 @@ export async function setPrimaryWhatsApp(number, config = activeConfig) {
   if (!store.instances[value]) throw new Error('الرقم غير موجود ضمن الأرقام المرتبطة.');
   if (store.primaryNumber === value) return listWhatsAppInstances(config);
   store.primaryNumber = value;
+  recordInstanceHistory(store, 'primary-selected', value);
   writeStore(store, config);
   const numbers = Object.keys(store.instances);
   await Promise.all(numbers.map(stopOne));
@@ -501,6 +786,8 @@ export async function resendPairingCode(number, config = activeConfig) {
   await assertPairingCooldown(value, config);
   const child = children.get(value);
   if (isRunning(child)) await stopOne(value);
+  store.instances[value].enabled = true;
+  writeStore(store, config);
   await spawnOne(value, config);
   return value;
 }
