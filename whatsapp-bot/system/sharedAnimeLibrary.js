@@ -55,7 +55,7 @@ export function projectSharedAnimeLibrary(value) {
       for (const anime of category.animes || []) {
         const name = displayName(anime);
         if (!name) continue;
-        const item = projected[name] ||= { sections: {}, imageUrl: String(anime.imageUrl || anime.image?.url || '') };
+        const item = projected[name] ||= { sections: {}, imageUrl: String(anime.imageUrl || anime.image?.url || ''), createdAt: Number(anime.createdAt || 0) };
         const directKey = categoryPath.join(' / ');
         if (anime.episodes?.length) item.sections[directKey] = { episodes: anime.episodes, imageUrl: item.imageUrl };
         const visitAnimeSections = (nodes, names = []) => {
@@ -88,7 +88,7 @@ export function addSharedAnime(value, name, categoryName = 'أنميات وات�
     category = { name: categoryName, description: 'أنميات أُضيفت من واتساب.', animes: [], children: [] };
     library.sections.push(category);
   }
-  category.animes.push({ name: animeName, description: '', imageUrl: '', episodes: [], sections: [] });
+  category.animes.push({ name: animeName, description: '', imageUrl: '', createdAt: Date.now(), episodes: [], sections: [] });
   return { ok: true, library, anime: category.animes.at(-1) };
 }
 
