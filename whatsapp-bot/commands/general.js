@@ -258,9 +258,9 @@ async function sendSonHub(sock,jid,botName,quoted) {
   text:hubText,
   footer:'🐲 عالم كرات التنين',
   buttons:[
-   {id:'.sonmenu:commands',displayText:'📜 الأوامر'},
-   {id:'.sonmenu:developer',displayText:'🔮 المطور'},
-   {id:'.sonmenu:info',displayText:'🌙 معلومات'}
+   {id:'.sonmenu:commands',displayText:'🔮 الأوامر'},
+   {id:'.sonmenu:developer',displayText:'👑 المطور - شينرون'},
+   {id:'.sonmenu:info',displayText:'🌙 معلومات - كايوشين'}
   ],
   quoted,
   ai:false
@@ -291,7 +291,8 @@ async function sendSonSections(sock,jid,access,quoted,page=0) {
 async function sendSonSection(sock,jid,id,access,quoted,page=0) {
  const section=SON_COMMAND_SECTIONS.find(x=>x.id===id);
  if(!section||(section.adminOnly&&!access.canAdmin)||(section.developerOnly&&!access.isDeveloper)){await sock.sendMessage(jid,{text:'⛔ هذا القسم غير متاح لحسابك أو أن القسم غير موجود.'},{quoted});return;}
- const visibleCommands=section.commands.filter(command=>(!(section.developerCommands||[]).includes(command)||access.isDeveloper)&&(!(section.ownerCommands||[]).includes(command)||access.isOwner));
+ const sectionCommands=[...section.commands,...(id==='section-8'&&!section.commands.includes('.المهام')?['.المهام']:[])];
+ const visibleCommands=sectionCommands.filter(command=>(!(section.developerCommands||[]).includes(command)||access.isDeveloper)&&(!(section.ownerCommands||[]).includes(command)||access.isOwner));
  const pageSize=7,pages=Math.max(1,Math.ceil(visibleCommands.length/pageSize)),current=Math.max(0,Math.min(pages-1,Number(page)||0));
  const rows=visibleCommands.slice(current*pageSize,(current+1)*pageSize).map((command,index)=>({
   title:String(command).slice(0,24),
