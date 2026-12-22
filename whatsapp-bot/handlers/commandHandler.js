@@ -184,7 +184,7 @@ export async function commandHandler(sock, m, text) {
     }
     return true;
   }
-  const isSonMenuCallback = sonText === '.sonmenu:commands' || sonText === '.sonmenu:developer' ||
+  const isSonMenuCallback = sonText.startsWith('.sonappearance:') || sonText === '.sonmenu:commands' || sonText === '.sonmenu:developer' ||
     sonText === '.sonmenu:info' || sonText.startsWith('.sonmenu:sections:') || sonText.startsWith('.sonsection:');
   if (isSonMenuCallback && !jid.endsWith('@g.us')) {
     const origin = getSonMenuOrigin(sock, sender);
