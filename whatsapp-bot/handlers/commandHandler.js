@@ -153,6 +153,7 @@ export async function commandHandler(sock, m, text) {
     return true;
   }
   if (await first100Command(sock, m, text)) return true;
+  const trimmed = String(text || '').trim();
   const second100GameAlias = trimmed === '.أسئلة' ? '.معلومات عامة' : trimmed === '.تخمين' ? '.خمن' : trimmed === '.اكس او' ? '.اكس اوه' : text;
   if (await catalogGamesCommand(sock, m, second100GameAlias)) return true;
   if (await sourceCodeCommand(sock, m, text, sender)) return true;
@@ -199,7 +200,6 @@ export async function commandHandler(sock, m, text) {
     return false;
   }
   // أوامر الأعضاء متاحة في الخاص والمجموعات؛ كل أمر يظل خاضعًا لصلاحياته الخاصة.
-  const trimmed = text.trim();
   const cmd = trimmed.split(/\s+/)[0];
 
   if (cmd === '.استخرجها' || cmd === '.استخرج-ها') {
