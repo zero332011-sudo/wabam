@@ -66,7 +66,7 @@ test('SON command menu keeps admin and developer-only controls hidden from regul
   assert.ok(SON_RETIRED_LEGACY_COMMANDS.has('.محفظه'));
 });
 
-test('SON hub exposes three ordered command pages and keeps navigation interactive', () => {
+test('SON main menu contains one commands list row; section pagination stays inside sections', () => {
   const hubStart = menuSource.indexOf('async function sendSonHub(');
   const sectionsStart = menuSource.indexOf('async function sendSonSections(', hubStart);
   const sectionStart = menuSource.indexOf('async function sendSonSection(', sectionsStart);
@@ -74,17 +74,13 @@ test('SON hub exposes three ordered command pages and keeps navigation interacti
   const hub = menuSource.slice(hubStart, sectionsStart);
   const sections = menuSource.slice(sectionsStart, sectionStart);
   const commands = menuSource.slice(sectionStart, infoStart);
-  const pageOne = hub.indexOf("title:'🔮 الأوامر 1',rowId:'.قائمة أقسام 0'");
-  const pageTwo = hub.indexOf("title:'🔮 الأوامر 2',rowId:'.قائمة أقسام 1'");
-  const pageThree = hub.indexOf("title:'🔮 الأوامر 3',rowId:'.قائمة أقسام 2'");
-  const developer = hub.indexOf("title:'👑 المطور'");
-  const info = hub.indexOf("title:'🌙 المعلومات'");
-  assert.ok(pageOne >= 0 && pageOne < pageTwo && pageTwo < pageThree && pageThree < developer && developer < info,
-    'the three command pages must appear vertically before developer and information');
-  assert.doesNotMatch(hub, /\.تنصيب|SON BOT • Install/);
-  assert.match(sections, /rowId:'\.تنصيب'/);
+  assert.match(hub, /buttonText:'🔮 الأوامر'/);
+  assert.match(hub, /title:'🔮 الأوامر',rowId:'\.قائمة أقسام'/);
+  assert.equal((hub.match(/rowId:/g) || []).length, 1, 'main menu must expose only one list row');
+  assert.doesNotMatch(hub, /الأوامر 1|الأوامر 2|الأوامر 3|👑 المطور|🌙 المعلومات/);
   assert.match(sections, /rowId:'\.قسم '\+x\.id/);
   assert.match(sections, /rowId:'\.قائمة أقسام '\+\(current[+-]1\)/);
+  assert.match(sections, /title:'➡️ الصفحة التالية'/);
   assert.doesNotMatch(sections, /sendButtons\(/);
   assert.match(commands, /rowId:command === '\.تنصيب رقم' \? '\.تنصيب' : command/);
   assert.match(commands, /rowId:'\.قائمة أوامر '\+id/);
