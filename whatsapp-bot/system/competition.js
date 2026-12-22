@@ -97,7 +97,11 @@ export async function competitionCommand(sock, m, text) {
     if(prefix==='.قبول تحدي '){
       if(challenge.to!==sender||challenge.status!=='pending'){await sock.sendMessage(jid,{text:'هذا التحدي ليس موجهًا لك أو لم يعد معلقًا.'},{quoted:m});return true;}
       challenge.status='accepted';challenge.acceptedAt=Date.now();saveDB(db);
-      await sock.sendMessage(jid,{text:'✅ قبلت التحدي '+id+'. السؤال: '+challenge.question+'\nأجب في المجموعة باستخدام .اجابة إجابتك.'},{quoted:m});return true;
+      if(active.has(jid)){await sock.sendMessage(jid,{text:'توجد جولة أخرى نشطة. أنهها أولًا ثم ابدأ التحدي.'},{quoted:m});challenge.status='pending';saveDB(db);return true;}
+      const round={category:'تحدي صديق',answer:challenge.answer.map(normalize),displayAnswer:challenge.answer[0],timer:null,challengeId:id,allowedPlayers:[challenge.from,challenge.to]};
+      active.set(jid,round);
+      round.timer=setTimeout(async()=>{if(active.get(jid)!==round)return;active.delete(jid);challenge.status='expired';challenge.closedAt=Date.now();saveDB(getDB());await sock.sendMessage(jid,{text:'⏰ انتهى وقت تحدي '+id+'. الإجابة: '+round.displayAnswer});},60_000);
+      await sock.sendMessage(jid,{text:'✅ قبلت التحدي '+id+'. السؤال: '+challenge.question+'\nأمامكما 60 ثانية. أجب باستخدام .اجابة إجابتك.'},{quoted:m});return true;
     }
     if(prefix==='.رفض تحدي '){
       if(challenge.to!==sender||challenge.status!=='pending'){await sock.sendMessage(jid,{text:'لا يمكنك رفض هذا التحدي.'},{quoted:m});return true;}
@@ -189,6 +193,7 @@ export async function competitionCommand(sock, m, text) {
   if (cmd === '.اجابة') {
     const round = active.get(jid);
     if (!round) return false;
+    if(round.allowedPlayers&&!round.allowedPlayers.includes(sender)){await sock.sendMessage(jid,{text:'هذا التحدي مخصص للطرفين المدعوين فقط.'});return true;}
     const answer = normalize(trimmed.slice('.اجابة'.length));
     if (!answer) {
       await sock.sendMessage(jid, { text: '✍️ اكتب إجابتك بعد الأمر: .اجابة إجابتك' });
@@ -200,6 +205,10 @@ export async function competitionCommand(sock, m, text) {
     }
     clearTimeout(round.timer);
     active.delete(jid);
+    if(round.challengeId){
+      const challenge=(db.friendChallenges||[]).find(x=>x.id===round.challengeId);
+      if(challenge){challenge.status='completed';challenge.winner=sender;challenge.closedAt=Date.now();}
+    }
     const db = getDB();
     const user = getUser(sender);
     user.wallet = Number(user.wallet || 0) + 10;
