@@ -24,6 +24,9 @@ import { projectsCommand } from '../system/projects.js';
 import { farmCommand } from '../system/farm.js';
 
 const pendingBroadcastSelections = new Map();
+const sonMenuOrigins = new Map();
+const sonMenuKey = (sock, sender) => String(sock.user?.id || process.env.INSTANCE_NUMBER || 'default') + ':' + String(sender || '');
+
 const digitsOnly = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
 const normalizePhone = value => {
   let number = digitsOnly(value);
@@ -45,6 +48,35 @@ export async function commandHandler(sock, m, text) {
   const sender = jid.endsWith('@g.us')
     ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || sock.user?.id || jid)
     : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
+
+  // Keep the SON command center in the user's private chat. Group-specific
+  // commands themselves remain bound to their original group context.
+  const sonText = String(text || '').trim();
+  const sonMenuRequest = ['.اوامر', '.الأوامر', '.الاوامر'].includes(sonText);
+  const sonPrivateJid = String(sender || '');
+  if (jid.endsWith('@g.us') && sonMenuRequest) {
+    if (!sonPrivateJid.endsWith('@s.whatsapp.net') && !sonPrivateJid.endsWith('@lid')) {
+      await sock.sendMessage(jid, { text: '⚠️ لم أتمكن من تحديد محادثتك الخاصة. افتح الخاص مع SON BOT وأرسل .اوامر.' }, { quoted: m });
+      return true;
+    }
+    sonMenuOrigins.set(sonMenuKey(sock, sender), m);
+    const privateMessage = { ...m, key: { ...m.key, remoteJid: sonPrivateJid, participant: undefined }, _sonOriginMessage: m };
+    try {
+      await generalCommand(sock, privateMessage, sonText);
+      await sock.sendMessage(jid, { text: '📩 أرسلت قائمة SON BOT التفاعلية إلى الخاص. افتح محادثتك مع البوت لإكمال التنقل بين الأقسام.' }, { quoted: m });
+    } catch (error) {
+      console.error('SON private command menu delivery failed:', error?.stack || error?.message || error);
+      await sock.sendMessage(jid, { text: '❌ تعذر فتح قائمة الأوامر في الخاص. افتح محادثتك مع SON BOT وأرسل .اوامر.' }, { quoted: m });
+    }
+    return true;
+  }
+  const isSonMenuCallback = sonText === '.sonmenu:commands' || sonText === '.sonmenu:developer' ||
+    sonText === '.sonmenu:info' || sonText.startsWith('.sonsection:');
+  if (isSonMenuCallback && !jid.endsWith('@g.us')) {
+    const origin = sonMenuOrigins.get(sonMenuKey(sock, sender));
+    const menuMessage = origin ? { ...m, _sonOriginMessage: origin } : m;
+    if (await generalCommand(sock, menuMessage, sonText)) return true;
+  }
   if (await sourceCodeCommand(sock, m, text, sender)) return true;
   const pendingKey = String(sock.user?.id || process.env.INSTANCE_NUMBER || 'default') + ':' + String(sender) + ':' + String(jid);
   const pendingBroadcast = pendingBroadcastSelections.get(pendingKey);
