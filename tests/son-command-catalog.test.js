@@ -144,12 +144,9 @@ test('all previously missing developer and linked-number commands have real rout
 
 });
 
-test('legacy .ترقيه alias is retired while canonical rank commands remain available', () => {
-  const ranksSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/ranks.js'), 'utf8');
-  assert.match(ranksSource, /cmd === '\.لقبه' \|\| cmd === '\.ترقيه'/);
-  assert.ok(SON_IMPLEMENTED_COMMANDS.has('.ترقيه'));
-  assert.ok(SON_RETIRED_LEGACY_COMMANDS.has('.ترقيه'));
-  assert.ok(SON_COMMAND_SECTIONS.some(section => section.commands.includes('.ترقية رتبتي')));
+test('legacy wallet spelling is retired while canonical commands remain available', () => {
+  assert.ok(SON_RETIRED_LEGACY_COMMANDS.has('.محفظه'));
+  assert.ok(SON_COMMAND_SECTIONS.some(section => section.commands.includes('.محفظة')));
 });
 
 test('retired legacy command names are no longer exposed as a compatibility section', () => {
