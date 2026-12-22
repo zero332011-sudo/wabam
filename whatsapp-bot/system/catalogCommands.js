@@ -5,7 +5,7 @@ import { findSonCommand } from '../commands/commandCatalog.js';
 const DAY=86400000;
 const money=value=>Math.max(0,Math.floor(Number(value)||0)).toLocaleString('en-US')+' ج';
 const clean=value=>String(value||'').trim().replace(/\s+/g,' ').slice(0,240);
-const commandOf=text=>String(text||'').trim().split(/\\s+/)[0];
+const commandOf=text=>String(text||'').trim().split(/\s+/)[0];
 const targetOf=message=>{
  const context=message?.message?.extendedTextMessage?.contextInfo||{};
  return context.mentionedJid?.[0]||context.mentionedJids?.[0]||context.participant||null;
@@ -49,7 +49,7 @@ export async function catalogCommand(sock,message,rawText){
   }
  }
 
- if(['.معلوماتي','.حسابي','.رتبتي','.عمري','.بلدي','.مدينتي','.نبذة','.تعديل النبذة','.حذف النبذة','.خصوصيتي','.إخفاء ملفي','.إظهار ملفي','.حذف بياناتي'].includes(cmd)){
+ if(['.معلوماتي','.حسابي','.رتبتي','.عمري','.بلدي','.مدينتي','.نبذة','.تعديل النبذة','.حذف النبذة','.خصوصيتي','.إخفاء ملفي','.إظهار ملفي','.حذف بياناتي'].includes(cmd)||cmd==='.تأكيد'){
   if(cmd==='.معلوماتي'||cmd==='.حسابي'){await send('👤 ملف '+name+'\nالرتبة: '+rank+'\nالمستوى: '+level+'\nالخبرة: '+xp+'\nالبلد: '+(user.profile.country||'غير محدد')+'\nالمدينة: '+(user.profile.city||'غير محددة')+'\nالنبذة: '+(user.profile.bio||'لا توجد'));return true;}
   if(cmd==='.رتبتي'){await send('⭐ رتبتك الحالية: '+rank+'\nالمستوى: '+level+'\nالخبرة: '+xp);return true;}
   if(cmd==='.عمري'||cmd==='.بلدي'||cmd==='.مدينتي'||cmd==='.نبذة'||cmd==='.تعديل النبذة'){
@@ -64,7 +64,8 @@ export async function catalogCommand(sock,message,rawText){
   if(cmd==='.حذف النبذة'){delete user.profile.bio;saveDB(db);await send('✅ تم حذف النبذة.');return true;}
   if(cmd==='.خصوصيتي'){await send('🔐 إعدادات الخصوصية\nإخفاء الملف: '+(user.profile.hidden?'مفعل':'متوقف')+'\nيمكنك استخدام .إخفاء ملفي أو .إظهار ملفي.');return true;}
   if(cmd==='.إخفاء ملفي'||cmd==='.إظهار ملفي'){user.profile.hidden=cmd==='.إخفاء ملفي';saveDB(db);await send(cmd==='.إخفاء ملفي'?'🔒 تم إخفاء ملفك من عروض الملف العامة.':'🔓 تم إظهار ملفك مجددًا.');return true;}
-  if(cmd==='.حذف بياناتي'){user.profileDeletionRequestedAt=Date.now();saveDB(db);await send('⚠️ تم تسجيل طلب حذف بيانات حسابك. لم تُحذف أي بيانات الآن. أرسل .تأكيد حذف بياناتي خلال 10 دقائق لإتمام الطلب.');return true;}
+  if(cmd==='.حذف بياناتي'){user.profileDeletionRequestedAt=Date.now();saveDB(db);await send('⚠️ تم تسجيل طلب حذف بيانات ملفك. لم تُحذف أي بيانات الآن. أرسل .تأكيد حذف بياناتي خلال 10 دقائق لإتمام الطلب.');return true;}
+  if(text.startsWith('.تأكيد حذف بياناتي')){if(!user.profileDeletionRequestedAt||Date.now()-user.profileDeletionRequestedAt>10*60*1000){await send('انتهت مهلة التأكيد. أرسل .حذف بياناتي لبدء طلب جديد.');return true;}user.profile={};user.nickname='عضو جديد';delete user.profileDeletionRequestedAt;saveDB(db);await send('✅ تم حذف بيانات الملف الشخصي والنبذة والبلد والمدينة والعمر. احتفظنا برصيدك ونقاطك وسجلاتك وجلسات الأرقام حتى لا تفقد تقدمك.');return true;}
  }
 
  if(['.الخبرة','.مستواي','.ترتيبي','.لوحة الصدارة','.المتصدرين','.إضافة خبرة','.خصم خبرة','.تصفير خبرة','.مكافأة مستوى','.استلام مكافأة مستوى','.سجل الخبرة','.إنجازات الرتب','.رتبة العضو'].includes(cmd)){
@@ -93,7 +94,7 @@ export async function catalogCommand(sock,message,rawText){
   if(cmd==='.رتبة العضو'){const target=targetOf(message);if(!target){await send('اعمل ردًا على رسالة العضو أو منشنه.');return true;}const u=getUser(target);await send('⭐ رتبة العضو: '+Number(u.rank||1)+'\nالخبرة: '+Number(u.xp||0));return true;}
  }
 
- if(['.إيداع','.سحب','.رصيدي','.يومي','.أسبوعي','.شهري','.مكافآتي','.سجل المعاملات','.آخر تحويل','.أعلى رصيد','.ثروتي','.قرض','.فوائد البنك','.استلام الفوائد','.ميزانيتي','.مصروفاتي','.دخلي','.كشف حساب'].includes(cmd)){
+ if(['.إيداع','.سحب','.رصيدي','.يومي','.أسبوعي','.شهري','.مكافآتي','.سجل المعاملات','.آخر تحويل','.أعلى رصيد','.ثروتي','.قرض','.طلب قرض','.سداد قرض','.قروضي','.فوائد البنك','.استلام الفوائد','.ميزانيتي','.مصروفاتي','.دخلي','.كشف حساب'].includes(cmd)){
   if(cmd==='.رصيدي'||cmd==='.ثروتي'||cmd==='.كشف حساب'){await send('💰 كشف الحساب\nالمحفظة: '+money(user.wallet)+'\nالبنك: '+money(user.bank)+'\nالإجمالي: '+money(Number(user.wallet||0)+Number(user.bank||0))+'\nالمعاملات المسجلة: '+(user.transactions||[]).length);return true;}
   if(cmd==='.إيداع'||cmd==='.سحب'){
    const amount=parseAmount(text,cmd);
@@ -114,7 +115,12 @@ export async function catalogCommand(sock,message,rawText){
    await send('📜 سجل المعاملات\n'+(rows.length?rows.map(x=>'• '+x.kind+' — '+money(x.amount)+' — '+new Date(x.at).toLocaleDateString('ar-EG')).join('\n'):'لا توجد معاملات مسجلة.'));return true;
   }
   if(cmd==='.أعلى رصيد'){const top=Object.entries(db.users||{}).map(([id,u])=>({id,total:Number(u.wallet||0)+Number(u.bank||0)})).sort((a,b)=>b.total-a.total).slice(0,10);await send('🏦 أعلى الأرصدة\n'+top.map((x,i)=>(i+1)+'. '+x.id.split('@')[0]+' — '+money(x.total)).join('\n'));return true;}
-  if(cmd==='.قرض'||cmd==='.فوائد البنك'||cmd==='.استلام الفوائد'){await send('🏦 خدمة القروض والعوائد غير مفعلة بعد في إعدادات هذا الإصدار؛ لم يتم خصم أو إضافة أي رصيد.');return true;}
+  if(cmd==='.قرض'){await send('🏦 قرض افتراضي داخل اللعبة\\nالحد الأقصى: 10,000 ج\\nرسوم ثابتة: 5%\\nمدة السداد: 7 أيام\\nللطلب: .طلب قرض 2000\\nلا يمكن فتح قرض جديد قبل سداد الحالي.');return true;}
+  if(cmd==='.قروضي'){const loan=user.loan;if(!loan){await send('لا يوجد قرض مستحق عليك.');return true;}await send('🏦 القرض الحالي: '+money(loan.total)+'\\nالأصل: '+money(loan.principal)+'\\nتاريخ الاستحقاق: '+new Date(loan.dueAt).toLocaleDateString('ar-EG')+'\\nللسداد: .سداد قرض '+loan.total);return true;}
+  if(cmd==='.طلب قرض'){const amount=parseAmount(text,cmd);if(!amount||amount>10000){await send('الاستخدام: .طلب قرض 2000 (الحد الأقصى 10,000 ج).');return true;}if(user.loan){await send('لديك قرض قائم. استخدم .قروضي لمعرفة تفاصيله.');return true;}const total=Math.ceil(amount*1.05);user.loan={principal:amount,total,createdAt:Date.now(),dueAt:Date.now()+7*DAY};user.wallet=Number(user.wallet||0)+amount;record(user,'loan',amount,'قرض افتراضي');saveDB(db);await send('✅ تمت الموافقة على القرض الافتراضي بقيمة '+money(amount)+'. إجمالي السداد بعد الرسوم: '+money(total)+'.');return true;}
+  if(cmd==='.سداد قرض'){const amount=parseAmount(text,cmd),loan=user.loan;if(!loan){await send('لا يوجد قرض مستحق.');return true;}const pay=amount||Number(loan.total);if(pay!==Number(loan.total)){await send('يجب سداد إجمالي القرض دفعة واحدة: '+money(loan.total));return true;}if(Number(user.wallet||0)<pay){await send('رصيد المحفظة غير كافٍ لسداد '+money(pay)+'.');return true;}user.wallet-=pay;record(user,'loan-payment',pay,'سداد قرض');delete user.loan;saveDB(db);await send('✅ تم سداد القرض بالكامل.');return true;}
+  if(cmd==='.فوائد البنك'){await send('🏦 عائد البنك الافتراضي: 0.5% كل 7 أيام على رصيد البنك، ويُستلم مرة واحدة لكل فترة.');return true;}
+  if(cmd==='.استلام الفوائد'){const now=Date.now(),last=Number(user.bankInterestAt||0);if(now-last<7*DAY){await send('لم يحن موعد استلام العائد بعد.');return true;}const amount=Math.floor(Number(user.bank||0)*0.005);if(amount<1){await send('رصيد البنك لا ينتج عائدًا مستحقًا حاليًا.');return true;}user.bank=Number(user.bank||0)+amount;user.bankInterestAt=now;record(user,'bank-interest',amount,'عائد البنك');saveDB(db);await send('✅ أضيف عائد البنك '+money(amount)+' إلى حسابك.');return true;}
  }
  return false;
 }
