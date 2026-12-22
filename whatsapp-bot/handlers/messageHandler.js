@@ -156,8 +156,12 @@ export async function messageHandler(sock, update) {
     if (!m.message) continue;
 
     const text = getText(m);
-    // Give every command, including interactive menu selections, the requested three-second response pause.
-    if (text.startsWith('.')) await new Promise(resolve => setTimeout(resolve, 3000));
+    // Keep the requested pause for normal commands, but installation must start immediately.
+    const normalizedCommand = String(text || '').trim();
+    const isInstallCommand = normalizedCommand === '.تنصيب' || normalizedCommand === '.تنصيب رقم';
+    if (normalizedCommand.startsWith('.') && !isInstallCommand) {
+      await new Promise(resolve => setTimeout(resolve, 3000));
+    }
     const isGroupChat = jid.endsWith('@g.us');
     // WhatsApp marks messages sent from the linked bot account as fromMe.
     // Allow dot-commands from the linked account in private chats and groups; ignore ordinary bot replies
