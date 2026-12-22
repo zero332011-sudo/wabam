@@ -65,7 +65,7 @@ async function sendButtons(sock, jid, item) {
     await send(sock, jid, {
       title: 'تأكيد الشراء',
       text: 'هل تريد شراء ' + item.name + ' مقابل ' + currency(item.price) + '؟',
-      footer: '🌀 SON Bot',
+      footer: '🌀 SON BOT',
       buttons: [
         { id: 'store:yes:' + item.id, displayText: 'تأكيد الشراء' },
         { id: 'store:no', displayText: 'إلغاء' }
@@ -191,7 +191,7 @@ export async function storeCommand(sock, message, text) {
 
 
   if (command === '.متجر' || command === '.المتجر') {
-    const lines = ['🛒 متجر SON Bot', 'أرسل رقم السلعة لعرض التفاصيل وتأكيد الشراء، أو استخدم .شراء رقم السلعة:', ''];
+    const lines = ['🛒 متجر SON BOT', 'أرسل رقم السلعة لعرض التفاصيل وتأكيد الشراء، أو استخدم .شراء رقم السلعة:', ''];
     for (const [index, item] of items.entries()) {
       lines.push((index + 1) + '. ' + item.emoji + ' ' + item.name + ' — ' + currency(item.price));
     }
@@ -206,7 +206,7 @@ export async function storeCommand(sock, message, text) {
   if (command === '.ممتلكاتي' || command === '.املاكي' || command === '.أملاكي') {
     const inventory = user.properties || {};
     const owned = Object.entries(inventory).filter(([, count]) => Number(count) > 0);
-    const lines = ['🏠 ممتلكاتك في SON Bot', ''];
+    const lines = ['🏠 ممتلكاتك في SON BOT', ''];
     if (!owned.length) lines.push('لا تمتلك أي مقتنيات حتى الآن. ابدأ من .متجر');
     let total = 0;
     for (const [id, count] of owned) {
