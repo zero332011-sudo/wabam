@@ -144,6 +144,13 @@ const SON_MEDIA_COMMANDS = [
   '.قص صورة','.تدوير صورة','.دمج صور','.إطار صورة','.كتابة صورة',
   '.صورة عشوائية','.صورة شخصية','.تحويل صوت','.معلومات صوت','.تنسيق وسائط'
 ];
+const SON_DOWNLOAD_COMMANDS = [
+  '.تحميل','.يوتيوب','.فيديو','.صوت','.بحث يوتيوب','.بحث فيديو','.بحث صوت',
+  '.تيك توك','.انستجرام','.فيسبوك','.تويتر','.اكس','.ساوند كلاود','.سبوتيفاي',
+  '.صورة','.بحث صور','.ملف','.معلومات الرابط','.فحص الرابط','.جودة',
+  '.جودة تلقائية','.حجم الملف','.إلغاء التحميل','.سجل التحميلات','.مصادر التحميل'
+];
+
 const SON_ANIME_COMMANDS = [
   '.انمي','.بحث انمي','.معلومات انمي','.قائمة الانمي','.أقسام الانمي',
   '.حلقات','.مواسم','.أفلام الانمي','.اختيار حلقة','.جودات الحلقة',
@@ -189,6 +196,7 @@ export const SON_IMPLEMENTED_COMMANDS = new Set([
   ...SON_GROUP_COMMANDS,
   ...SON_SECURITY_COMMANDS,
   ...SON_MEDIA_COMMANDS,
+  ...SON_DOWNLOAD_COMMANDS,
   ...SON_ANIME_COMMANDS,
   ...SON_AI_COMMANDS,
   ...SON_PRAYER_COMMANDS,
@@ -204,7 +212,7 @@ export const SON_COMMAND_SECTIONS = [
   ...SON_COMMAND_CATALOG.map((section,index) => ({
     ...section,
     title: SON_COMMAND_ICONS[index] + ' ' + section.title,
-    commands: [...new Set([...section.commands.filter(command => SON_IMPLEMENTED_COMMANDS.has(command)), ...(index === 8 ? SON_COMPETITION_COMMANDS : []), ...(index === 9 ? SON_GROUP_COMMANDS : []), ...(index === 10 ? SON_SECURITY_COMMANDS : []), ...(index === 13 ? SON_MEDIA_COMMANDS : []), ...(index === 14 ? SON_ANIME_COMMANDS : []), ...(index === 15 ? SON_AI_COMMANDS : []), ...(index === 16 ? SON_PRAYER_COMMANDS : []), ...(index === 17 ? SON_QURAN_COMMANDS : []), ...(index === 11 ? SON_STATS_COMMANDS : []), ...(index === 18 ? SON_DEVELOPER_COMMANDS : []), ...(index === 19 ? SON_PAIRING_COMMANDS : [])])],
+    commands: [...new Set([...section.commands.filter(command => SON_IMPLEMENTED_COMMANDS.has(command)), ...(index === 8 ? SON_COMPETITION_COMMANDS : []), ...(index === 9 ? SON_GROUP_COMMANDS : []), ...(index === 10 ? SON_SECURITY_COMMANDS : []), ...(index === 12 ? SON_DOWNLOAD_COMMANDS : []), ...(index === 13 ? SON_MEDIA_COMMANDS : []), ...(index === 14 ? SON_ANIME_COMMANDS : []), ...(index === 15 ? SON_AI_COMMANDS : []), ...(index === 16 ? SON_PRAYER_COMMANDS : []), ...(index === 17 ? SON_QURAN_COMMANDS : []), ...(index === 11 ? SON_STATS_COMMANDS : []), ...(index === 18 ? SON_DEVELOPER_COMMANDS : []), ...(index === 19 ? SON_PAIRING_COMMANDS : [])])],
     adminOnly: index === 9 || index === 10,
     developerOnly: index === 18,
     developerCommands: index === 19 ? ['.ارقام البوت','.تفاصيل رقم','.تحديد الرقم الأساسي','.تحديد لقب الرقم','.حالة الرقم','.مجموعات الرقم','.صلاحيات الرقم','.تعديل صلاحيات الرقم','.إيقاف الرقم','.تشغيل الرقم','.فصل الرقم','.إعادة ربط الرقم','.سجل التنصيب','.معلومات التنصيب','.إلغاء التنصيب','.تأكيد التنصيب','.اختبار الرقم','.تحديث بيانات الرقم','.تعيين مجموعة الرقم','.تعيين استقبال الرقم','.مزامنة الأرقام','.تقرير الأرقام'] : []
