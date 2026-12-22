@@ -127,7 +127,7 @@ async function sendSonSections(sock,jid,access,quoted) {
  const sections=SON_COMMAND_SECTIONS.filter(x=>(!x.adminOnly||access.canAdmin)&&(!x.developerOnly||access.isDeveloper));
  const rows=sections.map(x=>({title:x.title,rowId:'.sonsection:'+x.id,description:x.commands.length+' أمرًا'}));
  await sendList(sock,jid,{
-  text:'📜 『 SON BOT — أقسام الأوامر 』\\nاختر القسم لعرض أوامره.\\nعدد الأقسام المتاحة: '+sections.length,
+  text:'📜 『 SON BOT — أقسام الأوامر 』\nاختر القسم لعرض أوامره.\nعدد الأقسام المتاحة: '+sections.length,
   footer:'الأقسام حسب صلاحيات حسابك',
   buttonText:'عرض الأقسام',
   sections:[{title:'الأقسام المتاحة',rows}],
