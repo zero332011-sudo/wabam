@@ -212,6 +212,14 @@ export async function aiCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '⛔ لا أستطيع المساعدة في البحث عن هذا النوع من المحتوى.' }, { quoted: m });
       return true;
     }
+    if (jid.endsWith('@g.us')) {
+      const last = groupCooldowns.get(jid) || 0;
+      if (Date.now() - last < COOLDOWN_MS) {
+        await sock.sendMessage(jid, { text: '⏳ انتظر قليلًا قبل طلب ذكاء اصطناعي آخر.' }, { quoted: m });
+        return true;
+      }
+      groupCooldowns.set(jid, Date.now());
+    }
     await sendAI(sock, jid, instruction + prompt, useSearch, m);
     return true;
   }
