@@ -444,6 +444,24 @@ ${developerContactMessage}` });
           });
         }
       }
+      if (isGroupChat && text.trim().startsWith('.') && getDB().groups?.[jid]?.commandsLocked && !isDeveloper(resolvedSender || rawSender)) {
+        let mayUseCommands = false;
+        try {
+          const metadata = await sock.groupMetadata(jid);
+          const senderIds = [resolvedSender, rawSender, m.key.participant, m.key.participantPn, m.key.participantAlt, m.key.senderPn].filter(Boolean);
+          mayUseCommands = (metadata.participants || []).some(participant =>
+            [participant.id, participant.lid, participant.phoneNumber].filter(Boolean).some(id =>
+              senderIds.includes(id) || (phoneDigits(id) && senderIds.some(candidate => phoneDigits(candidate) === phoneDigits(id)))
+            ) && ['admin', 'superadmin'].includes(participant.admin)
+          );
+        } catch (error) {
+          console.warn('تعذر التحقق من مشرف المجموعة أثناء قفل الأوامر:', error?.message || error);
+        }
+        if (!mayUseCommands) {
+          await sock.sendMessage(jid, { text: '🔒 أوامر البوت مقفولة حاليًا للمشرفين فقط.' }, { quoted: m });
+          continue;
+        }
+      }
       if (text && await replyToGreeting(sock, m, text, privateSender)) continue;
       // Handle an active publisher password prompt before other text/numeric flows and filters.
       if (text && await animeMessage(sock, m, text)) continue;
