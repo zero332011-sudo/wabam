@@ -263,8 +263,10 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
     assert.equal((await game(xo, xo.members[1], 'xo', { xoAction: { type: 'move', cell: 0 } })).status, 400, 'XO rejects a move outside the active turn');
     const lateViewerJoin = await jsonRequest(`/api/rooms/${xo.code}/join`, { peerId: 'xo-viewer-0003', name: 'مشاهد جديد' });
     assert.equal(lateViewerJoin.status, 200);
-    assert.equal((await lateViewerJoin.json()).room.members.find(item => item.peerId === 'xo-viewer-0003').role, 'viewer', 'new arrivals during a match become spectators');
-    assert.equal((await game({ ...xo, tokens: { ...xo.tokens, 'xo-viewer-0003': (await lateViewerJoin.clone().json()).memberToken } }, 'xo-viewer-0003', 'xo', { xoAction: { type: 'move', cell: 0 } })).status, 400, 'spectators cannot submit XO moves');
+    const lateViewerData = await lateViewerJoin.json();
+    assert.equal(lateViewerData.room.members.find(item => item.peerId === 'xo-viewer-0003').role, 'viewer', 'new arrivals during a match become spectators');
+    xo.tokens['xo-viewer-0003'] = lateViewerData.memberToken;
+    assert.equal((await game(xo, 'xo-viewer-0003', 'xo', { xoAction: { type: 'move', cell: 0 } })).status, 400, 'spectators cannot submit XO moves');
     for (const [peerId, cell] of [[xo.members[0],0],[xo.members[1],3],[xo.members[0],1],[xo.members[1],4],[xo.members[0],2]]) {
       const moved = await game(xo, peerId, 'xo', { xoAction: { type: 'move', cell } });
       assert.equal(moved.status, 200, JSON.stringify(moved.data));
