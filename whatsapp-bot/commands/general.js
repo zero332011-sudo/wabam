@@ -133,18 +133,6 @@ async function sendSonSections(sock,jid,access,quoted) {
  lines.push('','━━━━━━━━━━━━━━━━━━','عدد الأوامر المدرجة: '+countHubCommands(sections),'اكتب أي أمر كما هو لتنفيذه.','『 SON BOT 』');
  await sock.sendMessage(jid,{text:lines.join('\n')},{quoted});
 }
-async function sendSonSections(sock,jid,access,quoted) {
- const sections=SON_COMMAND_SECTIONS.filter(x=>(!x.adminOnly||access.canAdmin)&&(!x.developerOnly||access.isDeveloper));
- const rows=sections.map(x=>({title:x.title,rowId:'.sonsection:'+x.id,description:x.commands.length+' أمرًا'}));
- await sendList(sock,jid,{
-  text:'📜 『 SON BOT — أقسام الأوامر 』\nاختر القسم لعرض أوامره الحالية.\nعدد الأوامر المعروضة: '+countHubCommands(sections),
-  footer:'الأقسام تظهر حسب صلاحياتك',
-  buttonText:'عرض الأقسام',
-  sections:[{title:'الأقسام المتاحة',rows}],
-  quoted,
-  ai:false
- });
-}
 async function sendSonSection(sock,jid,id,access,quoted) {
  const section=SON_COMMAND_SECTIONS.find(x=>x.id===id);
  if(!section||(section.adminOnly&&!access.canAdmin)||(section.developerOnly&&!access.isDeveloper)){await sock.sendMessage(jid,{text:'⛔ هذا القسم غير متاح لحسابك أو أن القسم غير موجود.'},{quoted});return;}
