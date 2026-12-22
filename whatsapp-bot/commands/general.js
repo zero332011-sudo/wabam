@@ -170,7 +170,8 @@ export async function generalCommand(sock, m, text) {
   const savedBotName = String(db.botName || '').trim();
   const botName = 'SON BOT';
 
-  const originMessage = m._sonOriginMessage || null;\n  const hubAccess = async () => ({ canAdmin: originMessage ? await canUseDeveloperTools(sock, originMessage, sender) : (jid.endsWith('@g.us') && await canUseDeveloperTools(sock, m, sender)), isDeveloper: isDeveloper(sender) });
+  const originMessage = m._sonOriginMessage || null;
+  const hubAccess = async () => ({ canAdmin: originMessage ? await canUseDeveloperTools(sock, originMessage, sender) : (jid.endsWith('@g.us') && await canUseDeveloperTools(sock, m, sender)), isDeveloper: isDeveloper(sender) });
   if (['.اوامر', '.الأوامر', '.الاوامر'].includes(trimmed)) { await sendSonHub(sock,jid,botName,m); return true; }
   if (trimmed === '.sonmenu:commands') { await sendSonSections(sock,jid,await hubAccess(),m); return true; }
   if (trimmed === '.sonmenu:developer') {
