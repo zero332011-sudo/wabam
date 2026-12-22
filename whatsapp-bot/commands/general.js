@@ -116,17 +116,15 @@ async function sendSonHub(sock,jid,botName,quoted) {
   ai:false
  });
 }
-async function sendSonSections(sock,jid,access,quoted) {
+async function sendSonSections(sock,jid,access,quoted,page=0) {
  const sections=SON_COMMAND_SECTIONS.filter(x=>(!x.adminOnly||access.canAdmin)&&(!x.developerOnly||access.isDeveloper));
- const rows=sections.map(x=>({title:x.title,rowId:'.sonsection:'+x.id,description:x.commands.length+' أمرًا'}));
- await sendList(sock,jid,{
-  text:'📜 『 SON BOT — أقسام الأوامر 』\nاختر القسم لعرض أوامره.\nعدد الأقسام المتاحة: '+sections.length,
-  footer:'الأقسام حسب صلاحيات حسابك',
-  buttonText:'عرض الأقسام',
-  sections:[{title:'الأقسام المتاحة',rows}],
-  quoted,
-  ai:false
- });
+ const pageSize=10,pages=Math.max(1,Math.ceil(sections.length/pageSize)),current=Math.max(0,Math.min(pages-1,Number(page)||0));
+ const rows=sections.slice(current*pageSize,(current+1)*pageSize).map(x=>({title:x.title,rowId:'.sonsection:'+x.id+':0',description:x.commands.length+' أمرًا'}));
+ await sendList(sock,jid,{text:'📜 『 SON BOT — أقسام الأوامر 』\nاختر القسم لعرض أوامره.\nالأقسام المتاحة: '+sections.length+'\nصفحة '+(current+1)+' من '+pages,footer:'الأقسام حسب صلاحيات حسابك',buttonText:'عرض الأقسام',sections:[{title:'الأقسام',rows}],quoted,ai:false});
+ const buttons=[];
+ if(current>0)buttons.push({id:'.sonmenu:sections:'+(current-1),displayText:'⬅️ السابقة'});
+ if(current<pages-1)buttons.push({id:'.sonmenu:sections:'+(current+1),displayText:'➡️ التالية'});
+ if(buttons.length)await sendButtons(sock,jid,{text:'التنقل بين صفحات الأقسام',footer:'SON BOT',buttons,quoted,ai:false});
 }
 async function sendSonSection(sock,jid,id,access,quoted,page=0) {
  const section=SON_COMMAND_SECTIONS.find(x=>x.id===id);
@@ -168,7 +166,8 @@ export async function generalCommand(sock, m, text) {
   const originMessage = m._sonOriginMessage || null;
   const hubAccess = async () => ({ canAdmin: originMessage ? await canUseDeveloperTools(sock, originMessage, sender) : (jid.endsWith('@g.us') && await canUseDeveloperTools(sock, m, sender)), isDeveloper: isDeveloper(sender) });
   if (['.اوامر', '.الأوامر', '.الاوامر'].includes(trimmed)) { await sendSonHub(sock,jid,botName,m); return true; }
-  if (trimmed === '.sonmenu:commands') { await sendSonSections(sock,jid,await hubAccess(),m); return true; }
+  if (trimmed === '.sonmenu:commands') { await sendSonSections(sock,jid,await hubAccess(),m,0); return true; }
+  if (trimmed.startsWith('.sonmenu:sections:')) { await sendSonSections(sock,jid,await hubAccess(),m,Number(trimmed.split(':').at(-1))); return true; }
   if (trimmed === '.sonmenu:developer') {
     if(!isDeveloper(sender)){await sock.sendMessage(jid,{text:'⛔ لوحة المطور للمطورين المعتمدين فقط.'},{quoted:m});return true;}
     await sock.sendMessage(jid,{text:menuFrame('لوحة المطور','أوامر المطور فقط',[{icon:'👑',title:'إدارة المطور',lines:['👨‍💻 .اضافه مطور @عضو','📞 .تغير الرقم الرقم | رسالة','👥 .جروبات','🖼️ .عرض','🕌 .تفعيل الصلاة | .ايقاف الصلاة','🛒 .متجر اضافة السعر | السلعة | الإيموجي','🖥️ .اضافه انمي | .اضافه قسم | .اضافه حلقه','🗑️ .حذف قسم | .حذف انمي','✏️ .تغير الاسم الاسم','🧹 .تنظيف','📢 .نشر نص الإعلان','🤖 .ذكاء تشغيل | .ذكاء إيقاف','🌒 .استرا تشغيل | .استرا إيقاف','📊 .تقرير']}],botName)},{quoted:m});return true;
