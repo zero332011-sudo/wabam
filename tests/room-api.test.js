@@ -160,11 +160,11 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
     assert.equal([...simulatorCatalog.hiddenOtherPreview.label].length, 1);
     const publicContactResponse = await fetch(baseUrl + '/api/bot/contact');
     assert.equal(publicContactResponse.status, 200);
-    assert.deepEqual(await publicContactResponse.json(), { ok: true, number: '201055512345', available: true, displayNumber: '+201055512345' });
+    assert.deepEqual(await publicContactResponse.json(), { ok: true, number: '201055512345', available: true, displayNumber: '+201055512345', telegramUrl: '' });
     fs.writeFileSync(path.join(dataDir, 'shared', 'developer-contact.json'), JSON.stringify({ number: 'not-a-real-number' }));
     const absentContactResponse = await fetch(baseUrl + '/api/bot/contact');
     assert.equal(absentContactResponse.status, 200);
-    assert.deepEqual(await absentContactResponse.json(), { ok: true, number: '', available: false, displayNumber: '' }, 'the API never invents a contact when none is configured');
+    assert.deepEqual(await absentContactResponse.json(), { ok: true, number: '', available: false, displayNumber: '', telegramUrl: '' }, 'the API never invents a contact when none is configured');
     const migratedThemeResponse = await fetch(baseUrl + '/api/bot/theme');
     assert.equal(migratedThemeResponse.status, 200);
     assert.deepEqual((await migratedThemeResponse.json()).theme, legacyTheme, 'legacy theme remains loadable after moving theme storage to shared data');
