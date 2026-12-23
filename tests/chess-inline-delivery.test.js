@@ -47,15 +47,19 @@ test('WhatsApp chess command relays the inline payload before any fallback', asy
   assert.ok(decoded.sections[0].view_model.primitive.payload.includes('<html'));
 });
 
-test('WhatsApp chess command falls back to the HTML document if relay fails', async () => {
+test('WhatsApp game command never falls back to a website or HTML document if inline relay fails', async () => {
   const sent = [];
   const sock = {
     generateMessageTag: () => 'test-message-id',
-    relayMessage: async () => {
-      throw new Error('unsupported rich message');
-    },
-    sendMessage: async (jid, content, options) => {
-      sent.push({ jid, content, options });
+    relayMessage: async () => { throw new Error('unsupported rich message'); },
+    sendMessage: async (jid, content, options) => sent.push({ jid, content, options })
+  };
+  const result = await sendChessHtmlApp(sock, '12345@s.whatsapp.net');
+  assert.equal(result.mode, 'inline-unavailable');
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].content.text, /لم أرسل صفحة موقع أو ملف HTML/);
+  assert.equal('document' in sent[0].content, false);
+});
     }
   };
 
@@ -159,6 +163,14 @@ test('each WhatsApp game command relays its own selected inline board', async ()
     const html = payload.sections[0].view_model.primitive.payload;
     assert.match(html, new RegExp('window\\.SON_INLINE_GAME="' + game + '"'));
     assert.match(html, /window\.SON_INLINE_MODE=true/);
+    if (game === 'chess') {
+      assert.match(html, /♟️ غرفة شطرنج/);
+      assert.match(html, /id="board"/);
+      assert.doesNotMatch(html, /id="authPanel"/);
+    } else {
+      assert.match(html, /son-whatsapp-game-only/);
+      assert.match(html, /id="roomPanel"/);
+    }
   }
   assert.equal(sent.length, cases.length);
 });
