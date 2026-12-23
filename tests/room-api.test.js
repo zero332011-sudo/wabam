@@ -148,17 +148,22 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
     assert.equal([...simulatorCatalog.hiddenOtherPreview.label].length, 1);
     const publicContactResponse = await fetch(baseUrl + '/api/bot/contact');
     assert.equal(publicContactResponse.status, 200);
-    assert.deepEqual(await publicContactResponse.json(), { ok: true, number: '201055512345', available: true, displayNumber: '+201055512345' });
+    assert.deepEqual(await publicContactResponse.json(), { ok: true, number: '201055512345', available: true, displayNumber: '+201055512345', telegramUrl: '' });
     fs.writeFileSync(path.join(dataDir, 'shared', 'developer-contact.json'), JSON.stringify({ number: 'not-a-real-number' }));
     const absentContactResponse = await fetch(baseUrl + '/api/bot/contact');
     assert.equal(absentContactResponse.status, 200);
-    assert.deepEqual(await absentContactResponse.json(), { ok: true, number: '', available: false, displayNumber: '' }, 'the API never invents a contact when none is configured');
+    assert.deepEqual(await absentContactResponse.json(), { ok: true, number: '', available: false, displayNumber: '', telegramUrl: '' }, 'the API never invents a contact when none is configured');
     const migratedThemeResponse = await fetch(baseUrl + '/api/bot/theme');
     assert.equal(migratedThemeResponse.status, 200);
     assert.deepEqual((await migratedThemeResponse.json()).theme, legacyTheme, 'legacy theme remains loadable after moving theme storage to shared data');
     assert.deepEqual(JSON.parse(fs.readFileSync(path.join(dataDir, 'shared', 'bot-theme.json'), 'utf8')), legacyTheme, 'legacy settings are copied into shared data');
     assert.equal(fs.readFileSync(path.join(dataDir, 'games', 'bot-theme.json'), 'utf8'), legacyThemeText, 'legacy theme file is preserved during migration');
-    assert.deepEqual(readBotMessageTheme(path.join(dataDir, 'shared')), legacyTheme, 'bot workers can read the migrated shared theme');
+    const workerTheme = readBotMessageTheme(path.join(dataDir, 'shared'));
+    assert.equal(workerTheme.botName, legacyTheme.botName, 'bot workers keep the migrated bot name');
+    assert.equal(workerTheme.messageHeader, legacyTheme.messageHeader, 'bot workers keep the migrated header');
+    assert.equal(workerTheme.messageFooter, legacyTheme.messageFooter, 'bot workers keep the migrated footer');
+    assert.deepEqual(workerTheme.responses, legacyTheme.responses, 'bot workers keep the migrated command responses');
+    assert.equal(workerTheme.appearanceName, 'DRAGON BALL', 'the configured default appearance is merged with legacy formatting');
     const unauthorizedThemeWrite = await jsonRequest('/api/bot/theme', { botName: 'غير مصرح' });
     assert.equal(unauthorizedThemeWrite.status, 403, 'anonymous users cannot save live bot formatting');
     const oldLibraryResponse = await fetch(baseUrl + '/api/anime/library');
@@ -192,12 +197,12 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
     assert.match(telegramMessage, /أهلًا بكم/);
     assert.match(telegramMessage, /نتيجة أمر تليجرام/);
     assert.match(telegramMessage, /— SON Live —/);
-    assert.match(formatTelegramMessage('نص', {}), /🌀 W A B A M/, 'Telegram keeps its original default framing');
+    assert.match(formatTelegramMessage('نص', {}), /🐉 DRAGON BALL/, 'Telegram keeps its original default framing');
     const disabledTheme = { ...savedThemeResult, applyLiveFormatting: false };
     const unformattedWhatsApp = await runWithCommandReplyFormatting(() => formatWhatsAppCommandContent(rawWhatsAppMessage, disabledTheme));
     assert.deepEqual(unformattedWhatsApp, rawWhatsAppMessage, 'the developer can disable custom live formatting');
     const defaultTelegram = formatTelegramMessage('نص', disabledTheme);
-    assert.match(defaultTelegram, /🌀 W A B A M/);
+    assert.match(defaultTelegram, /🐉 DRAGON BALL/);
     assert.doesNotMatch(defaultTelegram, /أهلًا بكم|SON Live/);
     for (let i = 0; i < 9; i++) {
       const failed = await fetch(baseUrl + '/api/auth/developer', {
@@ -251,7 +256,7 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
     assert.equal(savedAnimeLibrary.sections[0].animes[0].episodes[0].number, '1', 'pre-existing root episode was not lost');
     assert.equal(savedAnimeLibrary.sections[0].animes[0].sections[0].episodes[0].number, '2', 'pre-existing nested episode was not lost');
 
-    const unsupportedGame = await create('unsupported-xo-owner', 'لاعب محلي', 'xo');
+    const unsupportedGame = await create('unsupported-game-owner', 'لاعب محلي', 'not-a-game');
     assert.equal(unsupportedGame.game, 'ludo', 'unsupported room games fall back to a supported game');
 
     const spy = await create('spy-owner-0001', 'صاحب الغرفة', 'spy');
@@ -370,6 +375,57 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
 
     const gameStateWithoutToken = await fetch(`${baseUrl}/api/rooms/${ludo.code}?peerId=${encodeURIComponent(ludo.members[0])}`);
     assert.equal(gameStateWithoutToken.status, 403, 'private room snapshots require the member token');
+
+    const yugioh = await create('yugioh-owner-0001', 'مالك يوغي', 'yugioh');
+    await join(yugioh, 'yugioh-player-0002', 'لاعب يوغي');
+    const deckFor = base => Array.from({ length: 10 }, (_, index) => ({
+      id: base + index, name: 'بطاقة اختبار ' + (base + index), type: 'Effect Monster',
+      atk: 1000 + index, def: 900 + index
+    }));
+    const firstDeck = deckFor(7000), secondDeck = deckFor(8000);
+    const firstDeckSubmit = await game(yugioh, yugioh.members[0], 'yugioh-deck', { deck: firstDeck });
+    assert.equal(firstDeckSubmit.status, 200, JSON.stringify(firstDeckSubmit.data));
+    assert.deepEqual(firstDeckSubmit.data.gameState.submittedPeerIds, [yugioh.members[0]]);
+    assert.equal(Object.hasOwn(firstDeckSubmit.data.gameState, 'submittedDecks'), false, 'submitted deck contents stay private');
+    assert.equal((await game(yugioh, yugioh.members[0], 'start')).status, 409, 'Yu-Gi-Oh cannot start before both decks are submitted');
+    const secondDeckSubmit = await game(yugioh, yugioh.members[1], 'yugioh-deck', { deck: secondDeck });
+    assert.equal(secondDeckSubmit.status, 200, JSON.stringify(secondDeckSubmit.data));
+    const startedYugioh = await game(yugioh, yugioh.members[0], 'start');
+    assert.equal(startedYugioh.status, 200, JSON.stringify(startedYugioh.data));
+    assert.equal(startedYugioh.data.gameState.status, 'playing');
+    const firstYugiohView = await snapshot(yugioh, yugioh.members[0]);
+    const secondYugiohView = await snapshot(yugioh, yugioh.members[1]);
+    for (const view of [firstYugiohView.data.room.gameState, secondYugiohView.data.room.gameState]) {
+      assert.equal(Object.hasOwn(view, 'hands'), false, 'raw hands are never sent to clients');
+      assert.equal(Object.hasOwn(view, 'decks'), false, 'raw decks are never sent to clients');
+      assert.equal(view.myHand.length, 5, 'each player receives only their own starting hand');
+    }
+    assert.ok(firstYugiohView.data.room.gameState.myHand.every(card => firstDeck.some(own => own.id === card.id)));
+    assert.ok(secondYugiohView.data.room.gameState.myHand.every(card => secondDeck.some(own => own.id === card.id)));
+    const viewerJoin = await jsonRequest(`/api/rooms/${yugioh.code}/join`, {
+      peerId: 'yugioh-viewer-0003', name: 'مشاهد يوغي', role: 'viewer'
+    });
+    assert.equal(viewerJoin.status, 200);
+    const viewerToken = (await viewerJoin.json()).memberToken;
+    const viewerSnapshot = await fetch(`${baseUrl}/api/rooms/${yugioh.code}?peerId=yugioh-viewer-0003&token=${viewerToken}`);
+    assert.equal(viewerSnapshot.status, 200);
+    const viewerState = (await viewerSnapshot.json()).room.gameState;
+    assert.deepEqual(viewerState.myHand, [], 'spectators never receive a player hand');
+    assert.equal((await game(yugioh, yugioh.members[1], 'yugioh-end-turn')).status, 403, 'Yu-Gi-Oh enforces turn order');
+    const summon = await game(yugioh, yugioh.members[0], 'yugioh-summon', { handIndex: 0, slot: 0 });
+    assert.equal(summon.status, 200, JSON.stringify(summon.data));
+    assert.equal((await game(yugioh, yugioh.members[0], 'yugioh-summon', { handIndex: 0, slot: 1 })).status, 400, 'a player cannot summon twice in one turn');
+    const updatedOpponentView = await snapshot(yugioh, yugioh.members[1]);
+    assert.equal(updatedOpponentView.data.room.gameState.myHand.length, 5);
+    assert.ok(updatedOpponentView.data.room.gameState.monsters.some(row => row.some(Boolean)), 'the opponent sees the public monster field');
+    assert.equal((await game(yugioh, yugioh.members[0], 'yugioh-end-turn')).status, 200);
+    const nextTurn = await snapshot(yugioh, yugioh.members[1]);
+    assert.equal(nextTurn.data.room.gameState.myHand.length, 6, 'the next player draws one card at the start of their turn');
+    const sseYugiohView = await readSseSnapshot(baseUrl, yugioh.code, yugioh.members[1], yugioh.tokens[yugioh.members[1]]);
+    assert.equal(Object.hasOwn(sseYugiohView.gameState, 'hands'), false, 'Yu-Gi-Oh SSE snapshots never expose raw hands');
+    assert.equal(Object.hasOwn(sseYugiohView.gameState, 'decks'), false, 'Yu-Gi-Oh SSE snapshots never expose raw decks');
+    assert.ok(sseYugiohView.gameState.myHand.every(card => secondDeck.some(own => own.id === card.id)), 'SSE sends only the connected player’s hand');
+
   } finally {
     if (child.exitCode === null) {
       const exited = new Promise(resolve => child.once('exit', resolve));
