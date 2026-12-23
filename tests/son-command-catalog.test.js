@@ -110,9 +110,9 @@ test('SON command menu is restored to the legacy plain-text section flow with no
   assert.equal(handlerSource.includes("sonText.startsWith('.soncommand:')"), false);
 });
 
-test('SON text command sections expose all 501 unique command entries', () => {
+test('SON text command sections expose all 525 unique command entries', () => {
   const visible = SON_COMMAND_SECTIONS.flatMap(section => section.commands);
-  assert.equal(new Set(visible).size, 501);
+  assert.equal(new Set(visible).size, 525);
   assert.ok(visible.includes('.تنصيب رقم'));
 });
 
