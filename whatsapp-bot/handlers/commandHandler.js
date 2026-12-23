@@ -185,9 +185,6 @@ export async function commandHandler(sock, m, text) {
   // Farm-specific purchase commands must be checked before the general store's .شراء prefix.
   if (await farmCommand(sock, m, text)) return true;
   if (await storeCommand(sock, m, text)) return true;
-  if (String(text || '').trim().startsWith('chess:')) {
-    if (await gamesCommand(sock, m, text)) return true;
-  }
   if (!text.startsWith('.') && !['developer:add:confirm','developer:add:cancel'].includes(String(text || '').trim())) {
     if (await competitionCommand(sock, m, text)) return true;
     if (await aiMessage(sock, m, text)) return true;
