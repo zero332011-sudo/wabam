@@ -223,8 +223,8 @@ window.WABAM_GAME = 'all';
     }catch(error){authMessage.textContent=error.message;}
   });
 
-  const initial = window.WABAM_GAME && window.WABAM_GAME !== 'all'
-    ? window.WABAM_GAME : new URLSearchParams(location.search).get('game') || 'all';
+  const initial = window.SON_INLINE_GAME || (window.WABAM_GAME && window.WABAM_GAME !== 'all'
+    ? window.WABAM_GAME : new URLSearchParams(location.search).get('game')) || 'all';
   const home=document.getElementById('home'), panel=document.getElementById('game');
   const area=document.getElementById('gameArea'), actions=document.getElementById('gameActions');
   const title=document.getElementById('gameTitle'), subtitle=document.getElementById('subtitle');
@@ -236,7 +236,7 @@ window.WABAM_GAME = 'all';
     spy:{title:'🕵️ الجاسوس',start:spy},
     ludo:{title:'🎲 لودو كلاسيكية',start:ludo},
     duel:{title:'⚔️ المبارزة',start:duel},
-    yugioh:{title:'🃏 SON Yu-Gi-Oh!',start:()=>{location.href='yugioh.html';}},
+    yugioh:{title:'🃏 SON Yu-Gi-Oh!',start:()=>{if(!window.SON_INLINE_MODE){location.href='yugioh.html';return;}const frame=el('iframe',{class:'game-frame',src:'yugioh.html?embedded=1',title:'لعبة يوغي أوه'});frame.setAttribute('allow','autoplay');frame.style.cssText='display:block;width:100%;height:min(78vh,900px);min-height:620px;border:0;border-radius:14px;background:#101522';area.append(frame);}},
     chess:{title:'♟️ الشطرنج',start:()=>{const frame=el('iframe',{class:'game-frame',src:'chess.html?embedded=1',title:'لعبة الشطرنج'});frame.setAttribute('allow','microphone; autoplay');area.append(frame);}}
   };
   function el(tag,attrs={},text=''){

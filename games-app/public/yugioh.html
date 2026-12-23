@@ -160,6 +160,7 @@ async function search(loadNext=false){
 $('searchBtn').addEventListener('click',()=>search());$('search').addEventListener('keydown',e=>{if(e.key==='Enter')search();});$('loadMore').addEventListener('click',()=>search(true));
 $('clearDeck').addEventListener('click',()=>{deck.length=0;updateDeck();});
 document.querySelectorAll('[data-preset]').forEach(b=>b.addEventListener('click',()=>loadPreset(b.dataset.preset)));
+if(new URLSearchParams(location.search).get('embedded')==='1')$('backGames').classList.add('hidden');
 $('backGames').addEventListener('click',()=>{location.href='play.html';});
 function log(message){const row=document.createElement('div');row.textContent=message;$('log').prepend(row);}
 function start(nextMode){
