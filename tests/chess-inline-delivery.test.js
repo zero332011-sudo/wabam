@@ -201,7 +201,7 @@ test('WhatsApp games menu is a command list and never opens the website game pag
   assert.match(sent[0].content.text, /لوحة مستقلة داخل محادثة واتساب/);
   assert.doesNotMatch(sent[0].content.text, /son\\.fadehost\\.app|play\\.html|موقع/);
   for (const command of ['.شطرنج', '.لودو', '.يوغي']) {
-    assert.match(sent[0].content.text, new RegExp(command.replace(/[.*+?^${}()|[\\]\\\\]/g, '\\\\$&')));
+    assert.ok(sent[0].content.text.includes(command));
   }
 });
 
