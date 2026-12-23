@@ -166,7 +166,10 @@ test('each WhatsApp game command relays its own selected inline board', async ()
       assert.doesNotMatch(html, /id="authPanel"/);
     } else {
       assert.match(html, /son-whatsapp-game-only/);
-      assert.match(html, /id="roomPanel"/);\n      assert.match(html, /لوحة تحكم اللعبة/);\n      assert.doesNotMatch(html, /<base href=/);\n      assert.doesNotMatch(html, /son\\.fadehost\\.app/);
+      assert.match(html, /id="roomPanel"/);
+      assert.match(html, /لوحة تحكم اللعبة/);
+      assert.match(html, /رمز الجلسة/);
+      assert.match(html, /son-whatsapp-inline/);
     }
     assert.match(html, /son-whatsapp-game-only/);
     assert.match(html, /#authPanel/);
