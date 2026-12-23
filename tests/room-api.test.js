@@ -197,12 +197,12 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
     assert.match(telegramMessage, /أهلًا بكم/);
     assert.match(telegramMessage, /نتيجة أمر تليجرام/);
     assert.match(telegramMessage, /— SON Live —/);
-    assert.match(formatTelegramMessage('نص', {}), /🌀 W A B A M/, 'Telegram keeps its original default framing');
+    assert.match(formatTelegramMessage('نص', {}), /🐉 DRAGON BALL/, 'Telegram keeps its original default framing');
     const disabledTheme = { ...savedThemeResult, applyLiveFormatting: false };
     const unformattedWhatsApp = await runWithCommandReplyFormatting(() => formatWhatsAppCommandContent(rawWhatsAppMessage, disabledTheme));
     assert.deepEqual(unformattedWhatsApp, rawWhatsAppMessage, 'the developer can disable custom live formatting');
     const defaultTelegram = formatTelegramMessage('نص', disabledTheme);
-    assert.match(defaultTelegram, /🌀 W A B A M/);
+    assert.match(defaultTelegram, /🐉 DRAGON BALL/);
     assert.doesNotMatch(defaultTelegram, /أهلًا بكم|SON Live/);
     for (let i = 0; i < 9; i++) {
       const failed = await fetch(baseUrl + '/api/auth/developer', {
