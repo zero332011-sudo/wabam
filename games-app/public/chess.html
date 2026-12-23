@@ -34,10 +34,10 @@ button.dark{background:#333;color:#fff}
 <div id="player-bottom"><span>⚪ الأبيض - أنت</span><span>دورك</span></div>
 <div id="control">
 <button id="newGame" type="button">🔄 غرفة جديدة</button>
-<button id="undoMove" class="dark" type="button">↩ تراجع</button><button id="soundToggle" class="dark" type="button" aria-pressed="false">🔇 الصوت</button>
+<button id="undoMove" class="dark" type="button">↩ تراجع</button>
 </div>
 <script>
-var B, turn, sel, history, soundOn=false;
+var B, turn, sel, history;
 var P={K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
 function start(){
   B=[["r","n","b","q","k","b","n","r"],["p","p","p","p","p","p","p","p"],["","","","","","","",""],["","","","","","","",""],["","","","","","","",""],["","","","","","","",""],["P","P","P","P","P","P","P","P"],["R","N","B","Q","K","B","N","R"]];
@@ -117,7 +117,6 @@ function undo(){
 document.getElementById("board").addEventListener("click",function(event){var cell=event.target.closest("button[data-row][data-col]");if(!cell)return;clickCell(Number(cell.dataset.row),Number(cell.dataset.col));});
 document.getElementById("newGame").addEventListener("click",start);
 document.getElementById("undoMove").addEventListener("click",undo);
-document.getElementById("soundToggle").addEventListener("click",function(){soundOn=!soundOn;this.textContent=soundOn?"🔊 الصوت":"🔇 الصوت";this.setAttribute("aria-pressed",String(soundOn));});
 start();
 </script>
 </body>
