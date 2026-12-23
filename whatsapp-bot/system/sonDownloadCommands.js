@@ -6,8 +6,22 @@ import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { isSafePublicAddress } from './mediaSearch.js';
 
+export const SON_AUDIO_PRESETS = {
+ '.صوت انمي':'anime sound effect',
+ '.صوت دراغون بول':'Dragon Ball anime sound effect',
+ '.صوت ألعاب':'video game sound effect',
+ '.صوت كرتون':'cartoon sound effect',
+ '.صوت مضحك':'funny sound effect',
+ '.صوت رعب':'spooky ambience sound effect',
+ '.صوت طبيعة':'nature ambience sound',
+ '.صوت مطر':'rain ambience sound',
+ '.صوت بحر':'ocean waves ambience',
+ '.صوت ريح':'wind ambience sound',
+ '.صوت حيوانات':'animal sound effect',
+ '.صوت تنبيه':'notification chime sound effect'
+};
 const COMMANDS=[
- '.تحميل','.يوتيوب','.فيديو','.صوت','.بحث يوتيوب','.بحث فيديو','.بحث صوت',
+ '.تحميل','.يوتيوب','.فيديو','.صوت','.بحث يوتيوب','.بحث فيديو','.بحث صوت',\n ...Object.keys(SON_AUDIO_PRESETS),
  '.تيك توك','.انستجرام','.فيسبوك','.تويتر','.اكس','.ساوند كلاود','.سبوتيفاي',
  '.صورة','.بحث صور','.ملف','.معلومات الرابط','.فحص الرابط','.جودة',
  '.جودة تلقائية','.حجم الملف','.إلغاء التحميل','.سجل التحميلات','.مصادر التحميل'
@@ -122,7 +136,7 @@ export async function sonDownloadCommand(sock,m,rawText){
   remember(db,sender,command,args);
   return mediaSearchCommand(sock,m,'.فيديو '+args);
  }
- if(command==='.صوت'||command==='.بحث صوت'){
+ if(SON_AUDIO_PRESETS[command]){\n  const query=[SON_AUDIO_PRESETS[command],args].filter(Boolean).join(' ');\n  remember(db,sender,command,query);\n  return mediaSearchCommand(sock,m,'.صوت '+query);\n }\n if(command==='.صوت'||command==='.بحث صوت'){
   if(!args){await replyText('🎵 اكتب وصف الصوت بعد الأمر.');return true;}
   remember(db,sender,command,args);
   return mediaSearchCommand(sock,m,'.صوت '+args);
