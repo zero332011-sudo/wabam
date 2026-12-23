@@ -16,11 +16,19 @@ const GAME_ROWS = [
   { title: '🃏 يوغي', game: 'yugioh' }
 ];
 
-export function getGameMenuButtons(base = process.env.GAMES_APP_URL || process.env.PUBLIC_BASE_URL || 'https://son.fadehost.app') {
-  const root = String(base).replace(/\/+$/, '');
+export function getGameMenuButtons() {
+  const commands = {
+    xo: '.اكس اوه',
+    chess: '.شطرنج',
+    ludo: '.لودو',
+    spy: '.الجاسوس',
+    guess: '.احزر شخصية',
+    duel: '.مبارزة',
+    yugioh: '.يوغي'
+  };
   return GAME_ROWS.map(({ title, game }) => ({
     displayText: title,
-    url: root + '/play.html?game=' + encodeURIComponent(game)
+    buttonId: commands[game]
   }));
 }
 
