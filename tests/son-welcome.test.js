@@ -21,7 +21,7 @@ test('SON welcome uses the real dynamic command count, developer name and uptime
 });
 
 test('SON welcome sanitizes names and omits an empty contact number', () => {
-  const message = buildSonWelcomeMessage({ displayName: 'Name\\n@evil', developerName: 'Dev\\nName', developerContactNumber: '' });
-  assert.doesNotMatch(message, /@evil|Dev\\nName/);
+  const message = buildSonWelcomeMessage({ displayName: 'Name\n@evil', developerName: 'Dev\nName', developerContactNumber: '' });
+  assert.doesNotMatch(message, /@evil|Dev\\s+Name/);
   assert.doesNotMatch(message, /📞 المطور:/);
 });
