@@ -430,7 +430,7 @@ export async function messageHandler(sock, update) {
               '🌌━━━━━━━━━━━━━━━━━━━━🌌',
               '📞 المطور: ' + developerContactNumber,
               developerContactMessage
-            ].join('\\n');
+            ].join('\n');
             await sock.sendMessage(jid, { text: welcomeText });
             privateDb.welcomedPrivateV2.push(privateSender);
             saveDB(privateDb);
