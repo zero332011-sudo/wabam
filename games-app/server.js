@@ -1248,7 +1248,14 @@ const server = http.createServer(async (req, res) => {
             room.gameState = createGuessGame(players.map(item=>({peerId:item.peerId,name:item.name})), { answer:path.basename(imageFile,path.extname(imageFile)), imageUrl:'/api/guess-round-image/'+imageKey });
             room.gameState.secret.imageFile=imageFile; room.gameState.secret.imageKey=imageKey;
           } else return sendJson(res, 400, { ok:false,error:'المزامنة الجماعية لهذه اللعبة غير مفعّلة بعد.' });
-        } else if (body.action === 'yugioh-deck') {
+        } else if (body.action === 'yugioh-rematch') {
+           if (room.game !== 'yugioh' || !room.gameState || room.gameState.status !== 'finished' ||
+               !room.gameState.players.some(player => player.peerId === body.peerId) || (member.role || 'player') !== 'player') {
+             return sendJson(res, 409, { ok: false, error: 'لا يمكن إعادة المبارزة الآن.' });
+           }
+           room.gameState = { gameType:'yugioh', status:'setup', phase:'deck',
+             players:room.gameState.players, submittedDecks:{}, revision:(room.gameState.revision || 0) + 1 };
+         } else if (body.action === 'yugioh-deck') {
            if (room.game !== 'yugioh' || (member.role || 'player') !== 'player') return sendJson(res, 403, { ok: false, error: 'إرسال المجموعة متاح للاعبين في غرفة يوغي فقط.' });
            const players = [...room.members.values()].filter(item => item.online && (item.role || 'player') === 'player');
            if (players.length !== 2) return sendJson(res, 409, { ok: false, error: 'يوغي تحتاج لاعبين اثنين في الغرفة.' });
@@ -1262,7 +1269,7 @@ const server = http.createServer(async (req, res) => {
            if (!currentPlayer) return sendJson(res, 403, { ok: false, error: 'لا يوجد مقعد لك في هذه المباراة.' });
            room.gameState.submittedDecks[body.peerId] = cards;
            room.gameState.revision = (room.gameState.revision || 0) + 1;
-         } else if (body.action.startsWith('yugioh-')) {
+         } else if (typeof body.action === 'string' && body.action.startsWith('yugioh-')) {
            room.gameState = applyYugiohAction(room.gameState, body.peerId, body.action, body);
          } else if (body.action === 'move') {
           const game=room.gameState;
