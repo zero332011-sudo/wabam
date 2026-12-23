@@ -341,7 +341,7 @@ async function sendSonSections(sock,jid,access,quoted) {
     '💥 ═══ KAMEHAMEHA ═══ 💥',
     '🐉 𝗦𝗢𝗡 𝗕𝗢𝗧 • 𝗗𝗥𝗔𝗚𝗢𝗡 𝗕𝗔𝗟𝗟 🐉'
   ];
-  await sock.sendMessage(jid, { text: withSonMessageLinks(lines.join('\\n'), 'commands') }, { quoted });
+  await sock.sendMessage(jid, { text: withSonMessageLinks(lines.join('\n'), 'commands') }, { quoted });
 }
 
 async function sendSonSection(sock,jid,id,access,quoted,page=0) {
