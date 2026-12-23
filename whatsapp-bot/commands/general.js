@@ -337,7 +337,6 @@ async function sendSonSections(sock,jid,access,quoted) {
     '🟠 📱 › .تنصيب',
     '',
     '━━━━━━━━━━━━━━━━━━',
-    '💡 مثال : .رئيسيه',
     '',
     '💥 ═══ KAMEHAMEHA ═══ 💥',
     '🐉 𝗦𝗢𝗡 𝗕𝗢𝗧 • 𝗗𝗥𝗔𝗚𝗢𝗡 𝗕𝗔𝗟𝗟 🐉'
