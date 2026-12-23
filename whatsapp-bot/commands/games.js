@@ -70,7 +70,11 @@ export async function gamesCommand(sock, m, text) {
     await sendGamesHtmlApp(sock, jid, m, 'ludo');
     return true;
   }
-  if (cmd === '.يوغي' || cmd === '.مبارزة') return startDuel(sock, m, opponent);
+  if (cmd === '.مبارزة') {
+    await sendGamesHtmlApp(sock, jid, m, 'duel');
+    return true;
+  }
+  if (cmd === '.يوغي') return startDuel(sock, m, opponent);
   if (cmd === '.تصويت' || cmd === '.كلمه') return false;
   if (trimmed === '.احزر شخصية' || trimmed.startsWith('.احزر شخصية ') || cmd === '.لهب' || cmd === '.خمن' || cmd === '.جمن') {
     await sendGamesHtmlApp(sock, jid, m, 'guess');
