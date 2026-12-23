@@ -482,6 +482,12 @@ export async function generalCommand(sock, m, text) {
     return true;
   }
   if (trimmed === '.معلومات البوت') { await sendSonInfo(sock,jid,m); return true; }
+  if (trimmed === '.الموقع') {
+    const siteBase = String(process.env.GAMES_APP_URL || process.env.PUBLIC_BASE_URL || 'https://son.fadehost.app').trim().replace(/\/+$/, '');
+    const siteUrl = siteBase + '/?auth=1';
+    await sock.sendMessage(jid, { text: '🌐 『 SON BOT — الموقع الرسمي 』\n\n🎮 افتح لوحة موقع SON GAME وSON Anime.\n🔐 سجّل الدخول بحسابك: لاعب أو مطور أو ناشر.\n\n' + siteUrl }, { quoted: m });
+    return true;
+  }
   if (trimmed === '.رابط وب' || trimmed === '.رابط الموقع') {
     await sock.sendMessage(jid, { text: '🌐 موقع SON MALEK\nhttps://son.fadehost.app' }, { quoted: m });
     return true;
