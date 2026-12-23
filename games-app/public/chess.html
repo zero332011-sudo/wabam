@@ -22,7 +22,7 @@ body{background:#0f0f0f;color:#fff;font-family:Arial;overflow:hidden}
 #player-bottom{background:#222;padding:5px 10px;display:flex;justify-content:space-between;font-size:12px;border-top:1px solid #333}
 .dot{width:8px;height:8px;background:#25D366;border-radius:50%;display:inline-block}
 #control{background:#1a1a1a;padding:7px;display:flex;justify-content:center;gap:8px;border-top:2px solid #25D366}
-button{background:#25D366;border:0;padding:7px 14px;border-radius:20px;font-weight:bold;cursor:pointer;font-size:13px}
+button{background:#25D366;border:0;padding:7px 14px;border-radius:20px;font-weight:bold;cursor:pointer;font-size:13px}.cell{background:transparent;border:0;padding:0;border-radius:0;width:12.5%;height:40px;display:flex;align-items:center;justify-content:center;font-size:26px;line-height:1;cursor:pointer}.cell:focus-visible{outline:3px solid #ffeb3b;outline-offset:-3px}
 button.dark{background:#333;color:#fff}
 </style>
 </head>
@@ -33,8 +33,8 @@ button.dark{background:#333;color:#fff}
 <div id="board"></div>
 <div id="player-bottom"><span>⚪ الأبيض - أنت</span><span>دورك</span></div>
 <div id="control">
-<button onclick="start()">🔄 غرفة جديدة</button>
-<button class="dark" onclick="undo()">↩ تراجع</button>
+<button id="newGame" type="button">🔄 غرفة جديدة</button>
+<button id="undoMove" class="dark" type="button">↩ تراجع</button>
 </div>
 <script>
 var B, turn, sel, history;
@@ -74,18 +74,21 @@ function moves(r,c){
   return m;
 }
 function draw(){
-  var board=document.getElementById("board"),html="",poss=sel?moves(sel[0],sel[1]):[];
+  var board=document.getElementById("board"),poss=sel?moves(sel[0],sel[1]):[];
+  board.replaceChildren();
   for(var r=0;r<8;r++){
-    html+='<div class="part" id="part-'+r+'">';
+    var row=document.createElement("div");row.className="part";row.id="part-"+r;
     for(var c=0;c<8;c++){
-      var cls=(r+c)%2===0?"cell w":"cell b";
-      if(sel&&sel[0]===r&&sel[1]===c)cls+=" sel";
-      for(var i=0;i<poss.length;i++)if(poss[i][0]===r&&poss[i][1]===c)cls+=" ok";
-      html+='<div class="'+cls+'" onclick="clickCell('+r+','+c+')">'+(P[B[r][c]]||"")+'</div>';
+      var cell=document.createElement("button");cell.type="button";
+      cell.className="cell "+((r+c)%2===0?"w":"b");
+      if(sel&&sel[0]===r&&sel[1]===c)cell.classList.add("sel");
+      for(var i=0;i<poss.length;i++)if(poss[i][0]===r&&poss[i][1]===c)cell.classList.add("ok");
+      cell.textContent=P[B[r][c]]||"";
+      (function(rr,cc){cell.addEventListener("click",function(){clickCell(rr,cc);});})(r,c);
+      row.appendChild(cell);
     }
-    html+='</div>';
+    board.appendChild(row);
   }
-  board.innerHTML=html;
 }
 function clickCell(r,c){
   var p=B[r][c];
@@ -111,6 +114,8 @@ function undo(){
   document.getElementById("status").innerHTML=turn==="w"?"دور الأبيض":"دور الأسود";
   draw();
 }
+document.getElementById("newGame").addEventListener("click",start);
+document.getElementById("undoMove").addEventListener("click",undo);
 start();
 </script>
 </body>
