@@ -7,12 +7,13 @@ const GAME_APP_PATH = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../../games-app/public/play.html'
 );
+const SITE_LAUNCH_HTML = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#101522;color:#fff;font-family:system-ui;text-align:center;padding:32px"><h2>🌐 SON MALEK</h2><p>جارٍ فتح الموقع داخل واتساب...</p><a href="/?auth=1" style="color:#70e1b0">اضغط هنا إذا لم يفتح تلقائيًا</a></body></html>';
 const CHESS_HTML_PATH = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../../games-app/public/chess.html'
 );
 const DEFAULT_GAMES_URL = 'https://son.fadehost.app/';
-const INLINE_GAMES = new Set(['chess', 'ludo', 'xo', 'duel', 'guess', 'spy', 'yugioh']);
+const INLINE_GAMES = new Set(['chess', 'ludo', 'xo', 'duel', 'guess', 'spy', 'yugioh', 'site']);
 const MAX_INLINE_HTML_BYTES = 960 * 1024;
 
 async function readChessHtml() {
@@ -37,8 +38,12 @@ export function buildGamesInlineHtml(html, game = '') {
   } catch {
     throw new Error('رابط SON Games يجب أن يكون HTTPS صالحًا.');
   }
-  const bootstrap = '<base href="' + base.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '">' +
-    '<script>window.SON_INLINE_GAME=' + JSON.stringify(selected) + ';</script>';
+  const escapedBase = base.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
+  const siteUrl = new URL('/?auth=1', base).href;
+  const bootstrap = '<base href="' + escapedBase + '">' +
+    (selected === 'site'
+      ? '<script>window.SON_INLINE_SITE=true;window.location.replace(' + JSON.stringify(siteUrl) + ');</script>'
+      : '<script>window.SON_INLINE_GAME=' + JSON.stringify(selected) + ';</script>');
   const head = html.match(/<head(?:\s[^>]*)?>/i);
   if (!head) throw new Error('ملف SON Games لا يحتوي على head صالح.');
   const output = html.slice(0, head.index + head[0].length) + bootstrap + html.slice(head.index + head[0].length);
@@ -46,22 +51,25 @@ export function buildGamesInlineHtml(html, game = '') {
   return output;
 }
 
-async function sendGamesHtmlDocument(sock, jid, html, quoted) {
+async function sendGamesHtmlDocument(sock, jid, html, quoted, game = '') {
   const data = Buffer.from(html, 'utf8');
   await sock.sendMessage(jid, {
     document: data,
     mimetype: 'text/html',
-    fileName: 'SON-Games.html',
-    caption: '🎮 ألعاب SON — افتح الملف إذا لم تظهر اللوحة داخل المحادثة.'
+    fileName: game === 'site' ? 'SON-MALEK.html' : 'SON-Games.html',
+    caption: game === 'site' ? '🌐 موقع SON MALEK — افتح الملف لعرض الموقع داخل واتساب.' : '🎮 ألعاب SON — افتح الملف إذا لم تظهر اللوحة داخل المحادثة.'
   }, { ...(quoted ? { quoted } : {}), contextInfo: { isForwarded: true, forwardingScore: 999 } });
   return { mode: 'document-fallback', fileName: 'SON-Games.html', size: data.length };
 }
 
 export async function sendGamesHtmlApp(sock, jid, quoted, game = '') {
   if (!jid) throw new Error('المحادثة المستهدفة غير محددة.');
-  const raw = await readFile(GAME_APP_PATH, 'utf8');
-  const html = buildGamesInlineHtml(raw, game);
-  const data = buildChessInlinePayload(html);
+  const selected = String(game || '').trim();
+  const raw = selected === 'site' ? SITE_LAUNCH_HTML : await readFile(GAME_APP_PATH, 'utf8');
+  const html = buildGamesInlineHtml(raw, selected);
+  const siteBase = String(process.env.GAMES_APP_URL || process.env.PUBLIC_BASE_URL || DEFAULT_GAMES_URL).trim().replace(/\\/+$/, '');
+  const siteUrl = selected === 'site' ? siteBase + '/?auth=1' : '';
+  const data = buildChessInlinePayload(html, siteUrl);
   const payload = {
     messageContextInfo: {
       deviceListMetadata: {},
@@ -88,11 +96,11 @@ export async function sendGamesHtmlApp(sock, jid, quoted, game = '') {
     return { mode: 'inline', game: game || 'menu', size: Buffer.byteLength(html, 'utf8') };
   } catch (error) {
     console.error('[SON Games HTML App] fallback to document:', error?.message || error);
-    return sendGamesHtmlDocument(sock, jid, html, quoted);
+    return sendGamesHtmlDocument(sock, jid, html, quoted, selected);
   }
 }
 
-export function buildChessInlinePayload(html) {
+export function buildChessInlinePayload(html, url = '') {
   return {
     response_id: randomUUID(),
     sections: [{
@@ -102,7 +110,7 @@ export function buildChessInlinePayload(html) {
         primitive: {
           __typename: 'GenAIaeacdsnwHtmlPrimitive',
           payload: html,
-          url: '',
+          url,
           trusted_sources: []
         }
       }
