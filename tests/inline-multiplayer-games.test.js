@@ -8,7 +8,7 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 import { buildGamesInlineHtml } from '../whatsapp-bot/games/chess.js';
 
 test('inline game HTML resolves app resources against the hosted SON Games origin', () => {
-  const html = buildGamesInlineHtml('<!doctype html><html><head><title>Games</title></head><body></body></html>', 'chess');
+  const html = buildGamesInlineHtml('<!doctype html><html><head><title>Games</title></head><body></body></html>', 'ludo');
   assert.match(html, /<base href="https:\/\/son\.fadehost\.app\/">/);
   assert.match(html, /window\.SON_INLINE_GAME="chess"/);
   assert.match(html, /SON_INLINE_MODE=true/);
