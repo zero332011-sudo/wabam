@@ -211,7 +211,7 @@ const $=id=>document.getElementById(id),deck=window.SON_YUGIOH_DECK;
 let room=null,state=null,selectedHand=-1,selectedMonster=-1,busy=false;
 document.body.style.margin='0';
 const header=document.querySelector('header');if(header)header.classList.add('hidden');
-['cpuBtn','localBtn','restart','backBuilder','backGames'].forEach(id=>$(id)?.classList.add('hidden'));
+['cpuBtn','localBtn','backBuilder','backGames'].forEach(id=>$(id)?.classList.add('hidden'));$('restart').classList.add('hidden');
 const submit=document.createElement('button');submit.id='roomSubmitDeck';submit.className='primary';submit.type='button';submit.textContent='📨 إرسال المجموعة للغرفة';
 $('cpuBtn').parentElement.append(submit);
 const notice=$('builderStatus');
@@ -277,7 +277,7 @@ function paintMatch(){
  if(state.status==='finished')status(state.winnerId?'🏆 فاز '+(state.players.find(p=>p.peerId===state.winnerId)?.name||'اللاعب'):'انتهت المبارزة.');
  else status(myTurn?'دورك — اختر بطاقة أو وحشًا من ملعبك.':'دور '+enemy.name+' — انتظر حركة الخصم.');
  $('log').replaceChildren();(state.log||[]).slice().reverse().forEach(message=>{const row=document.createElement('div');row.textContent=message;$('log').append(row);});
- $('restart').classList.add('hidden');$('backBuilder').classList.add('hidden');
+ $('restart').classList.toggle('hidden',state.status!=='finished');$('restart').textContent='🔄 تجهيز مبارزة جديدة';$('backBuilder').classList.add('hidden');
 }
 function paint(){
  if(!room)return;
@@ -294,8 +294,9 @@ submit.addEventListener('click',async()=>{
 });
 document.addEventListener('click',event=>{
  const id=event.target?.closest?.('button')?.id;
- if(!['summon','setSpell','attack','endTurn'].includes(id))return;
+ if(!['summon','setSpell','attack','endTurn','restart'].includes(id))return;
  event.preventDefault();event.stopImmediatePropagation();
+ if(id==='restart'){api('yugioh-rematch').catch(error=>status(error.message));return;}
  if(id==='summon'){const slot=state?.monsters?.[state.myIndex]?.findIndex(x=>!x);if(slot>=0)actSummon(slot);}
  else if(id==='setSpell')actSet();else if(id==='attack')actAttack();else actEnd();
 },true);
