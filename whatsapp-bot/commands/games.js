@@ -4,7 +4,7 @@ import { endXO, startXO } from '../games/xo.js';
 import { endSpy, startSpy } from '../games/spy.js';
 import { endLudo, startLudo } from '../games/ludo.js';
 import { endDuel, startDuel } from '../games/duel.js';
-import { sendChessHtmlApp } from '../games/chess.js';
+import { sendGamesHtmlApp } from '../games/chess.js';
 
 const GAME_ROWS = [
   { title: '⭕ إكس أو', game: 'xo' },
@@ -36,10 +36,7 @@ function getMentionedPlayers(m) {
 }
 
 async function showGamesMenu(sock, m) {
-  const jid = m.key.remoteJid;
-  await sock.sendMessage(jid, {
-    text: '🎮 ألعاب SON BOT في واتساب\n\n♟️ .شطرنج\n🎲 .لودو\n🧩 .جمن\n🕵️ .الجاسوس\n⭕ .اكس اوه\n\nاكتب الأمر كما هو لبدء اللعبة.'
-  }, { quoted: m });
+  return sendGamesHtmlApp(sock, m.key.remoteJid, m, '');
 }
 
 export async function gamesCommand(sock, m, text) {
@@ -58,17 +55,27 @@ export async function gamesCommand(sock, m, text) {
 
   if (trimmed === '.اكس اوه' || trimmed.startsWith('.اكس اوه ') ||
       cmd === '.اكس' || cmd === '.كس' || cmd === '.كس اوه') {
-    return startXO(sock, m, opponent);
-  }
-  if (cmd === '.بكاسا' || cmd === '.الجاسوس') return startSpy(sock, m);
-  if (cmd === '.شطرنج' || trimmed === 'شطرنج') {
-    await sendChessHtmlApp(sock, jid, m);
+    await sendGamesHtmlApp(sock, jid, m, 'xo');
     return true;
   }
-  if (cmd === '.لودو') return startLudo(sock, m, targets);
+  if (cmd === '.بكاسا' || cmd === '.الجاسوس') {
+    await sendGamesHtmlApp(sock, jid, m, 'spy');
+    return true;
+  }
+  if (cmd === '.شطرنج' || trimmed === 'شطرنج') {
+    await sendGamesHtmlApp(sock, jid, m, 'chess');
+    return true;
+  }
+  if (cmd === '.لودو') {
+    await sendGamesHtmlApp(sock, jid, m, 'ludo');
+    return true;
+  }
   if (cmd === '.يوغي' || cmd === '.مبارزة') return startDuel(sock, m, opponent);
   if (cmd === '.تصويت' || cmd === '.كلمه') return false;
-  if (trimmed === '.احزر شخصية' || trimmed.startsWith('.احزر شخصية ') || cmd === '.لهب' || cmd === '.خمن' || cmd === '.جمن') return startGuess(sock, m, targets);
+  if (trimmed === '.احزر شخصية' || trimmed.startsWith('.احزر شخصية ') || cmd === '.لهب' || cmd === '.خمن' || cmd === '.جمن') {
+    await sendGamesHtmlApp(sock, jid, m, 'guess');
+    return true;
+  }
 
   if (cmd === '.نهاء' || cmd === '.انهاء') {
     const results = [
