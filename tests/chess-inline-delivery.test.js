@@ -158,6 +158,8 @@ test('each WhatsApp game command relays its own selected inline board', async ()
     const html = payload.sections[0].view_model.primitive.payload;
     assert.match(html, new RegExp('window\\.SON_INLINE_GAME="' + game + '"'));
     assert.match(html, /window\.SON_INLINE_MODE=true/);
+    assert.match(html, /son-whatsapp-game-only/);
+    assert.match(html, /#authPanel/);
   }
   assert.equal(sent.length, cases.length);
 });
