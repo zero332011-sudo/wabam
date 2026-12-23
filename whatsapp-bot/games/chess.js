@@ -60,8 +60,8 @@ export function buildGamesInlineHtml(html, game = '') {
         return next;
       })
       .replace(/<body(\s[^>]*)?>/i, tag => {
-        if (/\bclass\s*=/.test(tag)) return tag.replace(/class=(["'])(.*?)\1/i, (match, quote, value) => 'class=' + quote + (value + ' authenticated').trim() + quote);
-        return tag.replace(/>$/, ' class="authenticated">');
+        if (/\bclass\s*=/.test(tag)) return tag.replace(/class=(["'])(.*?)\1/i, (match, quote, value) => 'class=' + quote + (value + ' authenticated').trim() + quote).replace(/>$/, ' data-son-inline-mode="true" data-son-inline-game="' + selected + '">');
+        return tag.replace(/>$/, ' class="authenticated" data-son-inline-mode="true" data-son-inline-game="' + selected + '">');
       })
     : html;
   const head = sourceHtml.match(/<head(?:\s[^>]*)?>/i);
