@@ -76,17 +76,6 @@ export function buildGamesInlineHtml(html, game = '') {
   return output;
 }
 
-async function sendGamesHtmlDocument(sock, jid, html, quoted, game = '') {
-  const data = Buffer.from(html, 'utf8');
-  await sock.sendMessage(jid, {
-    document: data,
-    mimetype: 'text/html',
-    fileName: game === 'site' ? 'SON-MALEK.html' : 'SON-Games.html',
-    caption: game === 'site' ? '🌐 موقع SON MALEK — افتح الملف لعرض الموقع داخل واتساب.' : '🎮 ألعاب SON — افتح الملف إذا لم تظهر اللوحة داخل المحادثة.'
-  }, { ...(quoted ? { quoted } : {}), contextInfo: { isForwarded: true, forwardingScore: 999 } });
-  return { mode: 'document-fallback', fileName: game === 'site' ? 'SON-MALEK.html' : 'SON-Games.html', size: data.length };
-}
-
 export async function sendGamesHtmlApp(sock, jid, quoted, game = '') {
   if (!jid) throw new Error('المحادثة المستهدفة غير محددة.');
   const selected = String(game || '').trim();
