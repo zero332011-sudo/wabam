@@ -59,7 +59,7 @@ async function sendGamesHtmlDocument(sock, jid, html, quoted, game = '') {
     fileName: game === 'site' ? 'SON-MALEK.html' : 'SON-Games.html',
     caption: game === 'site' ? '🌐 موقع SON MALEK — افتح الملف لعرض الموقع داخل واتساب.' : '🎮 ألعاب SON — افتح الملف إذا لم تظهر اللوحة داخل المحادثة.'
   }, { ...(quoted ? { quoted } : {}), contextInfo: { isForwarded: true, forwardingScore: 999 } });
-  return { mode: 'document-fallback', fileName: 'SON-Games.html', size: data.length };
+  return { mode: 'document-fallback', fileName: game === 'site' ? 'SON-MALEK.html' : 'SON-Games.html', size: data.length };
 }
 
 export async function sendGamesHtmlApp(sock, jid, quoted, game = '') {
@@ -67,7 +67,7 @@ export async function sendGamesHtmlApp(sock, jid, quoted, game = '') {
   const selected = String(game || '').trim();
   const raw = selected === 'site' ? SITE_LAUNCH_HTML : await readFile(GAME_APP_PATH, 'utf8');
   const html = buildGamesInlineHtml(raw, selected);
-  const siteBase = String(process.env.GAMES_APP_URL || process.env.PUBLIC_BASE_URL || DEFAULT_GAMES_URL).trim().replace(/\\/+$/, '');
+  const siteBase = String(process.env.GAMES_APP_URL || process.env.PUBLIC_BASE_URL || DEFAULT_GAMES_URL).trim().replace(/\/+$/, '');
   const siteUrl = selected === 'site' ? siteBase + '/?auth=1' : '';
   const data = buildChessInlinePayload(html, siteUrl);
   const payload = {
