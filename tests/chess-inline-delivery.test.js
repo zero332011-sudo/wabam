@@ -189,6 +189,9 @@ test('inline chess board uses WebView-compatible click handlers for squares and 
   assert.match(html, /getElementById\("newGame"\)\.addEventListener\("click",start\)/);
   assert.match(html, /getElementById\("undoMove"\)\.addEventListener\("click",undo\)/);
   assert.doesNotMatch(html, /replaceChildren\s*\(/);
+  assert.match(html, /\.cell\.w\{background:#ecd9b0!important/);
+  assert.match(html, /webkitTextStroke/);
+  assert.match(html, /id="turnLabel"/);
 });
 
 test('active Yu-Gi-Oh command is routed before the retired-command guard', async () => {
