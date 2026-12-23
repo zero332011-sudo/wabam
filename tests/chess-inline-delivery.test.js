@@ -1,5 +1,5 @@
 import test from 'node:test';
-import { gamesCommand } from '../whatsapp-bot/commands/games.js';
+import { gamesCommand, getGameMenuButtons } from '../whatsapp-bot/commands/games.js';
 import { generalCommand } from '../whatsapp-bot/commands/general.js';
 import assert from 'node:assert/strict';
 import {
@@ -206,7 +206,6 @@ test('WhatsApp games menu is a command list and never opens the website game pag
 });
 
 test('game menu button metadata uses WhatsApp commands instead of website URLs', () => {
-  const { getGameMenuButtons } = await import('../whatsapp-bot/commands/games.js');
   const buttons = getGameMenuButtons();
   assert.equal(buttons.length, 7);
   assert.ok(buttons.every(button => typeof button.buttonId === 'string' && !('url' in button)));
