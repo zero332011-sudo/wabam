@@ -394,14 +394,14 @@ export async function messageHandler(sock, update) {
       }
       if (!jid.endsWith('@g.us') && !jid.endsWith('@broadcast') && (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'))) {
         const privateDb = getDB();
-        privateDb.welcomedPrivateV2 ||= [];
+        privateDb.welcomedPrivateV3 ||= [];
         let sharedDeveloperContact = {};
         try {
           sharedDeveloperContact = JSON.parse(await fs.readFile(path.join(process.env.SHARED_DATA_DIR || path.resolve(process.env.DATA_DIR || '.', '..', 'shared'), 'developer-contact.json'), 'utf8'));
         } catch {}
         const developerContactNumber = sharedDeveloperContact.number || privateDb.developerContactNumber || process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184';
         const developerContactMessage = sharedDeveloperContact.message || privateDb.developerContactMessage || 'نتمنى لك تجربة ممتعة مع SON BOT 🌌';
-        if (!privateDb.welcomedPrivateV2.includes(privateSender)) {
+        if (!privateDb.welcomedPrivateV3.includes(privateSender)) {
           try {
             const displayName = String(m.pushName || 'صديقنا').replace(/[\r\n@]/g, ' ').trim().slice(0, 40) || 'صديقنا';
             const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
@@ -432,7 +432,7 @@ export async function messageHandler(sock, update) {
               developerContactMessage
             ].join('\n');
             await sock.sendMessage(jid, { text: welcomeText });
-            privateDb.welcomedPrivateV2.push(privateSender);
+            privateDb.welcomedPrivateV3.push(privateSender);
             saveDB(privateDb);
           } catch (error) {
             console.warn('Private welcome could not be sent; continuing command handling:', error?.message || error);
