@@ -1221,7 +1221,15 @@ const server = http.createServer(async (req, res) => {
           if (isRoomGamePlaying(room.gameState)) return sendJson(res, 409, { ok: false, error: 'هناك مباراة جارية بالفعل.' });
           const players = [...room.members.values()].filter(item => item.online && (item.role || 'player') === 'player');
           if (players.length > roomSeatCapacity(room.game)) return sendJson(res, 400, { ok: false, error: 'عدد اللاعبين يتجاوز سعة اللعبة المختارة.' });
-          if (room.game === 'chess') {
+          if (room.game === 'yugioh') {
+             const setup = room.gameState;
+             if (!setup || setup.gameType !== 'yugioh' || setup.status !== 'setup' || setup.players.length !== 2 ||
+                 players.length !== 2 || setup.players.some(player => !players.some(online => online.peerId === player.peerId)) ||
+                 setup.players.some(player => !Array.isArray(setup.submittedDecks?.[player.peerId]) || setup.submittedDecks[player.peerId].length < 10)) {
+               return sendJson(res, 409, { ok: false, error: 'يجب على اللاعبين تجهيز مجموعة من 10 بطاقات على الأقل وإرسالها قبل بدء المبارزة.' });
+             }
+             room.gameState = createYugiohMatch(setup);
+           } else if (room.game === 'chess') {
             if (players.length !== 2) return sendJson(res, 400, { ok: false, error: 'الشطرنج يحتاج لاعبين اثنين بالضبط.' });
             room.gameState = { status: 'playing', players: players.map((item,index) => ({ peerId:item.peerId,name:item.name,color:index===0?'white':'black' })), turn:'white', board:['rnbqkbnr','pppppppp','........','........','........','........','PPPPPPPP','RNBQKBNR'], selected:null, winnerId:null, revision:1 };
           } else if (room.game === 'xo') {
