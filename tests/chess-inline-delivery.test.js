@@ -60,16 +60,6 @@ test('WhatsApp game command never falls back to a website or HTML document if in
   assert.match(sent[0].content.text, /لم أرسل صفحة موقع أو ملف HTML/);
   assert.equal('document' in sent[0].content, false);
 });
-    }
-  };
-
-  const result = await sendChessHtmlApp(sock, '12345@s.whatsapp.net');
-  assert.equal(result.mode, 'document-fallback');
-  assert.equal(sent.length, 1);
-  assert.equal(sent[0].content.mimetype, 'text/html');
-  assert.equal(sent[0].content.fileName, 'SON-Games.html');
-  assert.ok(Buffer.isBuffer(sent[0].content.document));
-});
 
 
 test('site command embeds the complete original site page without redirecting out of the WhatsApp view', () => {
