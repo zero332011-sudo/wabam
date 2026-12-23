@@ -32,7 +32,7 @@ const MAX_ROOM_MEMBERS = 8;
 const MAX_ROOM_MESSAGES = 200;
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const SPY_WORDS = ['السفينة','المدرسة','المطار','المستشفى','الحديقة','المكتبة','المطعم','الملعب','القطار','القمر','المتحف','المخبز'];
-const ROOM_GAMES = new Set(['ludo', 'chess', 'xo', 'duel', 'guess', 'spy']);
+const ROOM_GAMES = new Set(['ludo', 'chess', 'xo', 'duel', 'guess', 'spy', 'yugioh']);
 const guessImageDir = path.resolve(root, '..', 'whatsapp-bot', 'anime', 'images');
 const YUGIOH_PAGE_SIZE = 24;
 const YUGIOH_CACHE_TTL_MS = 48 * 60 * 60 * 1000;
@@ -337,7 +337,97 @@ function verifyRoomToken(room, peerId, token) {
   const left = Buffer.from(supplied, 'hex'), right = Buffer.from(expected, 'hex');
   return Boolean(member && /^[a-f0-9]{64}$/.test(String(token || '')) && left.length === right.length && right.length === 32 && crypto.timingSafeEqual(left, right));
 }
+function cleanYugiohCard(card) {
+  if (!card || typeof card !== 'object') throw new Error('بطاقة غير صالحة.');
+  const id = Number(card.id), name = String(card.name || '').trim().slice(0, 100);
+  const type = String(card.type || '').slice(0, 80);
+  if (!Number.isSafeInteger(id) || id <= 0 || !name || !/(Monster|Spell|Trap)/i.test(type)) throw new Error('بيانات البطاقة غير مكتملة.');
+  const image = '/api/yugioh/card-image/' + id;
+  return { id, name, type, atk: Math.max(0, Math.min(100000, Number(card.atk) || 0)),
+    def: Math.max(0, Math.min(100000, Number(card.def) || 0)), image };
+}
+function shuffleYugioh(cards) {
+  const out = cards.slice();
+  for (let i = out.length - 1; i > 0; i--) { const j = crypto.randomInt(i + 1); [out[i], out[j]] = [out[j], out[i]]; }
+  return out;
+}
+function roomYugiohView(state, peerId) {
+  if (!state) return null;
+  const view = { gameType: 'yugioh', status: state.status, phase: state.phase, players: state.players, revision: state.revision || 0 };
+  if (state.status === 'setup') {
+    view.submittedPeerIds = Object.keys(state.submittedDecks || {});
+    return view;
+  }
+  const myIndex = state.players.findIndex(player => player.peerId === peerId);
+  view.turn = state.turn; view.lp = state.lp; view.monsters = state.monsters; view.spells = state.spells;
+  view.grave = state.grave; view.summoned = state.summoned; view.attacked = state.attacked;
+  view.winnerId = state.winnerId; view.log = (state.log || []).slice(-30);
+  view.myIndex = myIndex; view.myHand = myIndex >= 0 ? state.hands[myIndex] : [];
+  view.handCounts = state.hands.map(hand => hand.length);
+  view.deckCounts = state.decks.map(deck => deck.length);
+  return view;
+}
+function createYugiohMatch(state) {
+  const hands = [], decks = [];
+  state.players.forEach(player => {
+    const deck = shuffleYugioh(state.submittedDecks[player.peerId] || []);
+    hands.push(deck.splice(0, 5)); decks.push(deck);
+  });
+  return { gameType: 'yugioh', status: 'playing', phase: 'MAIN', players: state.players,
+    lp: [4000, 4000], hands, decks, monsters: [Array(5).fill(null), Array(5).fill(null)],
+    spells: [Array(5).fill(null), Array(5).fill(null)], grave: [[], []], turn: 0,
+    summoned: [false, false], attacked: [false, false], winnerId: null, log: ['بدأت المبارزة. لكل لاعب 4000 نقطة حياة.'], revision: 1 };
+}
+function yugiohLog(state, message) { state.log.push(message); if (state.log.length > 40) state.log = state.log.slice(-40); }
+function applyYugiohAction(state, peerId, action, body) {
+  if (!state || state.gameType !== 'yugioh' || state.status !== 'playing') throw Object.assign(new Error('لا توجد مبارزة يوغي جارية.'), { status: 409 });
+  const playerIndex = state.players.findIndex(player => player.peerId === peerId);
+  if (playerIndex < 0) throw Object.assign(new Error('أنت لست لاعبًا في هذه المبارزة.'), { status: 403 });
+  if (playerIndex !== state.turn) throw Object.assign(new Error('ليس دورك الآن؛ انتظر الخصم.'), { status: 403 });
+  const opponent = 1 - playerIndex;
+  if (action === 'yugioh-summon' || action === 'yugioh-set') {
+    const handIndex = Number(body.handIndex), slot = Number(body.slot);
+    if (!Number.isInteger(handIndex) || handIndex < 0 || handIndex >= state.hands[playerIndex].length ||
+        !Number.isInteger(slot) || slot < 0 || slot > 4) throw new Error('اختر بطاقة ومكانًا صالحين.');
+    const card = state.hands[playerIndex][handIndex];
+    if (action === 'yugioh-summon') {
+      if (!/Monster/i.test(card.type) || state.summoned[playerIndex] || state.monsters[playerIndex][slot]) throw new Error('لا يمكن استدعاء هذه البطاقة في هذا المكان.');
+      state.monsters[playerIndex][slot] = card; state.summoned[playerIndex] = true;
+      yugiohLog(state, 'استدعى ' + state.players[playerIndex].name + ' الوحش ' + card.name + '.');
+    } else {
+      if (!/(Spell|Trap)/i.test(card.type) || state.spells[playerIndex][slot]) throw new Error('هذه ليست بطاقة سحر أو فخ أو المكان مشغول.');
+      state.spells[playerIndex][slot] = card;
+      yugiohLog(state, 'وضع ' + state.players[playerIndex].name + ' بطاقة سحر أو فخ.');
+    }
+    state.hands[playerIndex].splice(handIndex, 1);
+  } else if (action === 'yugioh-attack') {
+    const slot = Number(body.slot), attacker = state.monsters[playerIndex][slot];
+    if (!Number.isInteger(slot) || slot < 0 || slot > 4 || !attacker || state.attacked[playerIndex]) throw new Error('لا توجد ضربة متاحة بهذا الوحش.');
+    const target = state.monsters[opponent].findIndex(Boolean);
+    if (target < 0) {
+      state.lp[opponent] -= attacker.atk;
+      yugiohLog(state, attacker.name + ' هاجم نقاط حياة الخصم مباشرة.');
+    } else {
+      const defender = state.monsters[opponent][target], diff = attacker.atk - defender.atk;
+      if (diff > 0) { state.lp[opponent] -= diff; state.grave[opponent].push(defender); state.monsters[opponent][target] = null; }
+      else if (diff < 0) { state.lp[playerIndex] -= -diff; state.grave[playerIndex].push(attacker); state.monsters[playerIndex][slot] = null; }
+      else { state.grave[playerIndex].push(attacker); state.grave[opponent].push(defender); state.monsters[playerIndex][slot] = null; state.monsters[opponent][target] = null; }
+      yugiohLog(state, attacker.name + ' هاجم وحش الخصم.');
+    }
+    state.attacked[playerIndex] = true;
+    if (state.lp[opponent] <= 0) { state.status = 'finished'; state.phase = 'finished'; state.winnerId = peerId; }
+    else if (state.lp[playerIndex] <= 0) { state.status = 'finished'; state.phase = 'finished'; state.winnerId = state.players[opponent].peerId; }
+  } else if (action === 'yugioh-end-turn') {
+    state.turn = opponent; state.summoned[opponent] = false; state.attacked[opponent] = false;
+    if (state.decks[opponent].length) state.hands[opponent].push(state.decks[opponent].pop());
+    else { state.status = 'finished'; state.phase = 'finished'; state.winnerId = state.players[playerIndex].peerId; }
+    yugiohLog(state, 'انتهى دور ' + state.players[playerIndex].name + '.');
+  } else throw new Error('حركة يوغي غير معروفة.');
+  state.revision = (state.revision || 0) + 1;
+  return state;
+}
 function roomGameView(state, peerId) {
+  if (state?.gameType === 'yugioh') return roomYugiohView(state, peerId);
   if (['spy', 'guess'].includes(state?.gameType)) return getRoomGameView(state, peerId);
   if (state?.gameType === 'ludo') return { ...state, legalMoves: getLegalLudoMoves(state, peerId) };
   if (state?.gameType === 'duel') { const view = { ...state, submittedPeerIds: Object.keys(state.actions || {}) }; delete view.actions; return view; }
@@ -415,7 +505,7 @@ function makeRoomCode() {
 }
 function roomSeatCapacity(game) {
   if (game === 'ludo') return 4;
-  if (game === 'chess' || game === 'xo' || game === 'duel') return 2;
+  if (['chess', 'xo', 'duel', 'yugioh'].includes(game)) return 2;
   return MAX_ROOM_MEMBERS;
 }
 function isRoomGamePlaying(state) {
@@ -1018,7 +1108,7 @@ const server = http.createServer(async (req, res) => {
       if (!validPeerId(body.peerId)) return sendJson(res, 400, { ok: false, error: 'معرّف اللاعب غير صالح.' });
       cleanupRooms();
       const code = makeRoomCode(), now = new Date().toISOString();
-      const selectedGame = ['ludo','chess','xo','duel','guess','spy'].includes(body.game) ? body.game : 'ludo';
+      const selectedGame = ['ludo','chess','xo','duel','guess','spy','yugioh'].includes(body.game) ? body.game : 'ludo';
       const room = { code, ownerId: body.peerId, createdAt: now, updatedAt: Date.now(), members: new Map(), messages: [], game: selectedGame, gameState: null, clients: new Set() };
       room.members.set(body.peerId, { peerId: body.peerId, name: safeName(body.name), role: 'player', online: true, joinedAt: now });
       const memberToken = issueRoomToken(room, body.peerId);
@@ -1115,13 +1205,13 @@ const server = http.createServer(async (req, res) => {
 
     if (action === 'game' && req.method === 'POST') {
       try {
-        const body = await readBody(req, 4_000), member = room.members.get(body.peerId);
+        const body = await readBody(req, 64_000), member = room.members.get(body.peerId);
         if (!member || !member.online || !verifyRoomToken(room, body.peerId, body.token)) return sendJson(res, 403, { ok: false, error: 'جلسة الغرفة غير صالحة.' });
         if (body.action === 'select') {
           if (body.peerId !== room.ownerId) return sendJson(res, 403, { ok: false, error: 'صاحب الغرفة فقط يختار اللعبة.' });
           if ((member.role || 'player') !== 'player') return sendJson(res, 403, { ok: false, error: 'المشاهد لا يستطيع تغيير إعدادات اللعبة.' });
           if (isRoomGamePlaying(room.gameState)) return sendJson(res, 409, { ok: false, error: 'لا يمكن تغيير اللعبة أثناء المباراة.' });
-          if (!['ludo','chess','xo','duel','guess','spy'].includes(body.game)) return sendJson(res, 400, { ok: false, error: 'اللعبة غير مدعومة داخل الغرف حتى الآن.' });
+          if (!['ludo','chess','xo','duel','guess','spy','yugioh'].includes(body.game)) return sendJson(res, 400, { ok: false, error: 'اللعبة غير مدعومة داخل الغرف حتى الآن.' });
           const seatedPlayers = [...room.members.values()].filter(item => (item.role || 'player') === 'player').length;
           if (seatedPlayers > roomSeatCapacity(body.game)) return sendJson(res, 409, { ok: false, error: 'عدد اللاعبين الحالي يتجاوز سعة اللعبة المختارة. غيّر بعض الأعضاء إلى مشاهدين أولًا.' });
           room.game = body.game; room.gameState = null;
@@ -1158,7 +1248,23 @@ const server = http.createServer(async (req, res) => {
             room.gameState = createGuessGame(players.map(item=>({peerId:item.peerId,name:item.name})), { answer:path.basename(imageFile,path.extname(imageFile)), imageUrl:'/api/guess-round-image/'+imageKey });
             room.gameState.secret.imageFile=imageFile; room.gameState.secret.imageKey=imageKey;
           } else return sendJson(res, 400, { ok:false,error:'المزامنة الجماعية لهذه اللعبة غير مفعّلة بعد.' });
-        } else if (body.action === 'move') {
+        } else if (body.action === 'yugioh-deck') {
+           if (room.game !== 'yugioh' || (member.role || 'player') !== 'player') return sendJson(res, 403, { ok: false, error: 'إرسال المجموعة متاح للاعبين في غرفة يوغي فقط.' });
+           const players = [...room.members.values()].filter(item => item.online && (item.role || 'player') === 'player');
+           if (players.length !== 2) return sendJson(res, 409, { ok: false, error: 'يوغي تحتاج لاعبين اثنين في الغرفة.' });
+           if (room.gameState?.status === 'playing') return sendJson(res, 409, { ok: false, error: 'المبارزة بدأت بالفعل.' });
+           if (!Array.isArray(body.deck) || body.deck.length < 10 || body.deck.length > 30) return sendJson(res, 400, { ok: false, error: 'المجموعة يجب أن تحتوي من 10 إلى 30 بطاقة.' });
+           const cards = body.deck.map(cleanYugiohCard);
+           if (!room.gameState || room.gameState.gameType !== 'yugioh' || room.gameState.status !== 'setup') {
+             room.gameState = { gameType:'yugioh', status:'setup', phase:'deck', players:players.map(item=>({peerId:item.peerId,name:item.name})), submittedDecks:{}, revision:1 };
+           }
+           const currentPlayer = room.gameState.players.find(item => item.peerId === body.peerId);
+           if (!currentPlayer) return sendJson(res, 403, { ok: false, error: 'لا يوجد مقعد لك في هذه المباراة.' });
+           room.gameState.submittedDecks[body.peerId] = cards;
+           room.gameState.revision = (room.gameState.revision || 0) + 1;
+         } else if (body.action.startsWith('yugioh-')) {
+           room.gameState = applyYugiohAction(room.gameState, body.peerId, body.action, body);
+         } else if (body.action === 'move') {
           const game=room.gameState;
           if(room.game!=='chess'||!game||game.status!=='playing') return sendJson(res,409,{ok:false,error:'ابدأ مباراة شطرنج أولًا.'});
           const player=game.players.find(item=>item.peerId===body.peerId);
