@@ -23,6 +23,19 @@ test('inline game HTML only accepts synchronized room game identifiers', () => {
 });
 
 
+
+test('every game command has an accepted inline board mode and site mode stays separate', () => {
+  const games = ['chess', 'ludo', 'xo', 'duel', 'guess', 'spy', 'yugioh'];
+  for (const game of games) {
+    const html = buildGamesInlineHtml('<html><head></head><body></body></html>', game);
+    assert.match(html, new RegExp('SON_INLINE_GAME="' + game + '"'));
+    assert.match(html, /SON_INLINE_MODE=true/);
+  }
+  const site = buildGamesInlineHtml('<html><head></head><body></body></html>', 'site');
+  assert.match(site, /SON_INLINE_SITE=true/);
+  assert.doesNotMatch(site, /SON_INLINE_MODE=true/);
+});
+
 test('WhatsApp inline command opens the selected game immediately and keeps Yu-Gi-Oh embedded', () => {
   const app = read('games-app/public/play.html');
   const yugioh = read('games-app/public/yugioh.html');
