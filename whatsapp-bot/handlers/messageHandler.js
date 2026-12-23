@@ -21,6 +21,8 @@ import { sonIslamicCommand } from '../system/sonIslamicCommands.js';
 import { recordGroupMessageProgress } from '../system/rankProgression.js';
 import { ranks } from '../config/settings.js';
 import { runWithCommandReplyFormatting } from '../../src/bot-message-theme.js';
+import { runWithCommandReactions } from '../../src/command-reactions.js';
+import { SON_COMMAND_SECTIONS } from '../commands/general.js';
 import { captureSonDeveloperMedia } from '../system/sonMissingCommands.js';
 import { recordDragonBallMissionProgress } from '../system/dragonBallMissions.js';
 
@@ -401,14 +403,35 @@ export async function messageHandler(sock, update) {
         const developerContactMessage = sharedDeveloperContact.message || privateDb.developerContactMessage || 'نتمنى لك تجربة ممتعة مع SON Malek 🍥';
         if (!privateDb.welcomedPrivateV2.includes(privateSender)) {
           try {
-            await sock.sendMessage(jid, { text: `🌀 أهلاً بك في WABAM!
-
-> هذا بوت واتساب متعدد الوظائف.
-> يمكنك استخدام الأوامر الأساسية والاطلاع على معلومات البوت.
-> إذا أردت ربط رقمك بنسخة مستقلة من WABAM، تواصل مع المطور للحصول على كلمة سر التنصيب.
-> 📞 ${developerContactNumber}
-
-${developerContactMessage}` });
+            const displayName = String(m.pushName || 'صديقنا').replace(/[\r\n@]/g, ' ').trim().slice(0, 40) || 'صديقنا';
+            const hour = Number(new Intl.DateTimeFormat('en-US', { timeZone: 'Africa/Cairo', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+            const greeting = hour >= 5 && hour < 12 ? 'صباح الخير ☀️' : hour >= 12 && hour < 18 ? 'مساء النور 🌤️' : 'مساء الخير 🌙';
+            const uptime = Math.floor(process.uptime());
+            const uptimeText = [Math.floor(uptime / 3600), Math.floor((uptime % 3600) / 60), uptime % 60].map(value => String(value).padStart(2, '0')).join(':');
+            const commandCount = new Set(SON_COMMAND_SECTIONS.flatMap(section => section.commands)).size;
+            const welcomeText = [
+              '🌌━━━━━━━━━━━━━━━━━━━━🌌',
+              '       ✨ SON BOT ✨',
+              '    ⚡ SMART WHATSAPP ⚡',
+              '🌌━━━━━━━━━━━━━━━━━━━━🌌',
+              '',
+              '『🔮』 أهلاً بك يا ' + displayName,
+              '『✨』 ' + greeting,
+              '',
+              '⦗ 🏮 ⦘ البادئة ↜ ⟦ . ⟧',
+              '⦗ 📜 ⦘ عدد الأوامر ↜ ⟦ ' + commandCount + ' ⟧',
+              '⦗ 👑 ⦘ المطور ↜ ⟦ ' + (process.env.DEVELOPER_NAME || 'SON TEAM') + ' ⟧',
+              '⦗ ⏱️ ⦘ مدة التشغيل ↜ ⟦ ' + uptimeText + ' ⟧',
+              '',
+              '『🚀』 اكتب .اوامر لعرض الأقسام',
+              '『🛠️』 اكتب .مساعدة لو محتاج تعرف تبدأ إزاي',
+              '',
+              '> 『🌟』 SON BOT — أكثر تنظيمًا، وأوسع إمكانيات.',
+              '🌌━━━━━━━━━━━━━━━━━━━━🌌',
+              '📞 المطور: ' + developerContactNumber,
+              developerContactMessage
+            ].join('\\n');
+            await sock.sendMessage(jid, { text: welcomeText });
             privateDb.welcomedPrivateV2.push(privateSender);
             saveDB(privateDb);
           } catch (error) {
@@ -477,7 +500,7 @@ ${developerContactMessage}` });
       if (text && await runWithCommandReplyFormatting(() => islamicMessage(sock, m, text), text.trim().startsWith('.'))) continue;
       // Route dot-commands before content filters and game input handlers so group commands
       // cannot be swallowed by a game session or another message-specific handler.
-      if (text && await runWithCommandReplyFormatting(() => commandHandler(sock, m, text), text.trim().startsWith('.'))) continue;
+      if (text && await runWithCommandReplyFormatting(() => runWithCommandReactions(sock, m, text, () => commandHandler(sock, m, text)), text.trim().startsWith('.'))) continue;
       if (await filterMessage(sock, m, text)) continue;
       if (text && await ludoMessage(sock, m, text)) continue;
       if (text && await duelMessage(sock, m, text)) continue;
