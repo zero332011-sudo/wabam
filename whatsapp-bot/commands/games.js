@@ -42,7 +42,8 @@ async function showGamesMenu(sock, m) {
 export async function gamesCommand(sock, m, text) {
   const trimmed = String(text || '').trim();
   const parts = trimmed.split(/\s+/);
-  const cmd = parts[0].replace(/^[.。]+/, '').replace(/[.。]+$/, '');
+  const commandToken = String(parts[0] || '').normalize('NFKC').replace(/[\u064B-\u065F\u0670]/g, '').replace(/^[.。]+/, '').replace(/[.。]+$/, '').toLowerCase();
+  const cmd = commandToken;
   const jid = m.key.remoteJid;
   const sender = jid.endsWith('@g.us') ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid) : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
   const targets = getMentionedPlayers(m);
@@ -54,7 +55,7 @@ export async function gamesCommand(sock, m, text) {
   }
 
   if (trimmed === '.اكس اوه' || trimmed.startsWith('.اكس اوه ') ||
-      cmd === '.اكس' || cmd === '.كس' || cmd === '.كس اوه') {
+      cmd === 'اكس' || cmd === 'كس' || cmd === 'كس اوه') {
     await sendGamesHtmlApp(sock, jid, m, 'xo');
     return true;
   }
@@ -74,14 +75,17 @@ export async function gamesCommand(sock, m, text) {
     await sendGamesHtmlApp(sock, jid, m, 'duel');
     return true;
   }
-  if (cmd === 'يوغي' || cmd === 'yugioh') { await sendGamesHtmlApp(sock, jid, m, 'yugioh'); return true; }
-  if (cmd === '.تصويت' || cmd === '.كلمه') return false;
-  if (trimmed === '.احزر شخصية' || trimmed.startsWith('.احزر شخصية ') || cmd === '.لهب' || cmd === '.خمن' || cmd === '.جمن') {
+  if (['يوغي', 'يوجي', 'يوغيأوه', 'yugioh', 'yu-gi-oh'].includes(cmd) || /^يوغي\s+أوه$/u.test(trimmed.replace(/^[.。]+/, '').trim())) {
+    await sendGamesHtmlApp(sock, jid, m, 'yugioh');
+    return true;
+  }
+  if (cmd === 'تصويت' || cmd === 'كلمه') return false;
+  if (trimmed === '.احزر شخصية' || trimmed.startsWith('.احزر شخصية ') || cmd === 'لهب' || cmd === 'خمن' || cmd === 'جمن') {
     await sendGamesHtmlApp(sock, jid, m, 'guess');
     return true;
   }
 
-  if (cmd === '.نهاء' || cmd === '.انهاء') {
+  if (cmd === 'نهاء' || cmd === 'انهاء') {
     const results = [
       endGuess(jid, sender), endXO(jid, sender), endSpy(jid, sender),
       endLudo(jid, sender), endDuel(jid, sender)
@@ -101,7 +105,7 @@ export async function gamesCommand(sock, m, text) {
     return true;
   }
 
-  if (cmd === '.انسحب' || cmd === '.مشارك' || cmd === '.لعب') {
+  if (cmd === 'انسحب' || cmd === 'مشارك' || cmd === 'لعب') {
     await sock.sendMessage(jid, {
       text: '🎮 استخدم أزرار اللعبة الظاهرة في المحادثة، أو اكتب .الألعاب لفتح ألعاب الموقع.'
     }, { quoted: m });

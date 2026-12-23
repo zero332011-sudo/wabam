@@ -170,9 +170,10 @@ test('inline chess board uses WebView-compatible click handlers for squares and 
   const { dirname, resolve } = await import('node:path');
   const file = resolve(dirname(fileURLToPath(import.meta.url)), '../games-app/public/chess.html');
   const html = await readFile(file, 'utf8');
-  assert.match(html, /button\.onclick\s*=\s*function\(\)\s*\{\s*clickCell\(rr,cc\);\s*\}/);
-  assert.match(html, /getElementById\("newGame"\)\.onclick\s*=\s*start/);
-  assert.match(html, /getElementById\("undoMove"\)\.onclick\s*=\s*undo/);
+  assert.match(html, /addEventListener\("click"/);
+  assert.match(html, /data-row/);
+  assert.match(html, /getElementById\("newGame"\)\.addEventListener\("click",start\)/);
+  assert.match(html, /getElementById\("undoMove"\)\.addEventListener\("click",undo\)/);
   assert.doesNotMatch(html, /replaceChildren\s*\(/);
 });
 

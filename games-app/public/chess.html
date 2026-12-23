@@ -12,9 +12,9 @@ html,body{width:100%;min-height:100%;background:#0f0f0f;color:#fff;font-family:A
 #room span{font-size:11px;background:#25D366;padding:3px 8px;border-radius:20px;color:#000;font-weight:bold}
 #player-top{background:#222;padding:5px 10px;display:flex;justify-content:space-between;font-size:12px}
 #status{text-align:center;padding:5px;font-size:13px;background:#111}
-#board{width:min(100vw, min(100%, 420px));max-width:420px;margin:0 auto;line-height:0;touch-action:manipulation}
+#board{width:min(100vw, 420px);max-width:420px;aspect-ratio:1;margin:0 auto;line-height:0;touch-action:manipulation}
 .part{width:100%;display:flex;margin:0;padding:0;line-height:0}
-.cell{width:12.5%;height:40px;display:flex;align-items:center;justify-content:center;font-size:26px;cursor:pointer;line-height:1}
+.cell{width:12.5%;height:auto;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:26px;cursor:pointer;line-height:1}
 .w{background:#ecd9b0;color:#000}
 .b{background:#a67c52;color:#000}
 .sel{background:#ffeb3b!important}
@@ -22,7 +22,7 @@ html,body{width:100%;min-height:100%;background:#0f0f0f;color:#fff;font-family:A
 #player-bottom{background:#222;padding:5px 10px;display:flex;justify-content:space-between;font-size:12px;border-top:1px solid #333}
 .dot{width:8px;height:8px;background:#25D366;border-radius:50%;display:inline-block}
 #control{background:#1a1a1a;padding:7px;display:flex;justify-content:center;gap:8px;border-top:2px solid #25D366}
-button{background:#25D366;border:0;padding:7px 14px;border-radius:20px;font-weight:bold;cursor:pointer;font-size:13px}.cell{background:transparent;border:0;padding:0;border-radius:0;width:12.5%;height:40px;display:flex;align-items:center;justify-content:center;font-size:26px;line-height:1;cursor:pointer;touch-action:manipulation;pointer-events:auto}.cell:focus-visible{outline:3px solid #ffeb3b;outline-offset:-3px}
+button{background:#25D366;border:0;padding:7px 14px;border-radius:20px;font-weight:bold;cursor:pointer;font-size:13px}.cell{background:transparent;border:0;padding:0;border-radius:0;width:12.5%;height:auto;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:26px;line-height:1;cursor:pointer;touch-action:manipulation;pointer-events:auto}.cell:focus-visible{outline:3px solid #ffeb3b;outline-offset:-3px}
 button.dark{background:#333;color:#fff}
 </style>
 </head>
@@ -84,7 +84,7 @@ function draw(){
       if(sel&&sel[0]===r&&sel[1]===c)cell.classList.add("sel");
       for(var i=0;i<poss.length;i++)if(poss[i][0]===r&&poss[i][1]===c)cell.classList.add("ok");
       cell.textContent=P[B[r][c]]||"";
-      (function(rr,cc,button){button.onclick=function(){clickCell(rr,cc);};})(r,c,cell);
+      cell.dataset.row=String(r);cell.dataset.col=String(c);
       row.appendChild(cell);
     }
     board.appendChild(row);
@@ -114,8 +114,9 @@ function undo(){
   document.getElementById("status").innerHTML=turn==="w"?"دور الأبيض":"دور الأسود";
   draw();
 }
-document.getElementById("newGame").onclick=start;
-document.getElementById("undoMove").onclick=undo;
+document.getElementById("board").addEventListener("click",function(event){var cell=event.target.closest("button[data-row][data-col]");if(!cell)return;clickCell(Number(cell.dataset.row),Number(cell.dataset.col));});
+document.getElementById("newGame").addEventListener("click",start);
+document.getElementById("undoMove").addEventListener("click",undo);
 start();
 </script>
 </body>
