@@ -17,3 +17,11 @@ test('inline game HTML only accepts synchronized room game identifiers', () => {
   assert.throws(() => buildGamesInlineHtml('<html><body></body></html>', 'chess'), /head صالح/);
 });
 
+
+test('WhatsApp inline command opens the selected game immediately and keeps Yu-Gi-Oh embedded', () => {
+  const app = read('games-app/public/play.html');
+  const yugioh = read('games-app/public/yugioh.html');
+  assert.match(app, /window\.SON_INLINE_GAME \|\|/);
+  assert.match(app, /yugioh\.html\?embedded=1/);
+  assert.match(yugioh, /get\('embedded'\)==='1'.*backGames/s);
+});
