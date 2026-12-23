@@ -524,13 +524,13 @@ async function startBot() {
           }
           const developerMember = isDeveloper(resolved) || isDeveloper(newcomer);
           const lines = developerMember ? [
-            '🌀 SON Malek',
+            '🌌 SON BOT',
             '👑 أهلًا بالمطور! نورت الجروب.',
             '👤 العضو: @' + number,
             '🛡️ الصلاحية: مطور معتمد',
             '🤝 تم التعرف على حساب المطور تلقائيًا.'
           ] : [
-            '🌀 SON Malek',
+            '🌌 SON BOT',
             '🎉 أهلًا وسهلًا بالعضو الجديد!',
             '👤 العضو: @' + number,
             registered ? '🏷️ اللقب: ' + nickname : '🏷️ اللقب: لم يتم التسجيل بعد',
