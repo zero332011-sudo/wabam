@@ -420,7 +420,7 @@ window.WABAM_GAME = 'all';
   let onlineYugiohFrame=null;
   function sendYugiohRoomState(){
     if(!onlineYugiohFrame?.contentWindow||!activeRoom)return;
-    onlineYugiohFrame.contentWindow.postMessage({type:'son-yugioh-room',room:{code:activeRoom.code,peerId:roomPeerId,token:roomToken,role:roomRole,state:activeRoom.gameState}},location.origin);
+    onlineYugiohFrame.contentWindow.postMessage({type:'son-yugioh-room',room:{code:activeRoom.code,peerId:roomPeerId,token:roomToken,role:roomRole,state:activeRoom.gameState}},'*');
   }
   let onlineChessSelected=null;
   function onlineChessTargets(board,from){
