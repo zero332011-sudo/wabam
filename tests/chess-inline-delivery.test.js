@@ -1,4 +1,5 @@
 import test from 'node:test';
+import { gamesCommand } from '../whatsapp-bot/commands/games.js';
 import assert from 'node:assert/strict';
 import {
   buildChessInlinePayload,
@@ -111,4 +112,32 @@ test('site command does not fall back to an external HTML document when inline r
   assert.equal(sent.length, 1);
   assert.match(sent[0].content.text, /لم أرسل ملفًا أو رابطًا يفتح المتصفح/);
   assert.equal('document' in sent[0].content, false);
+});
+
+test('each WhatsApp game command relays its own selected inline board', async () => {
+  const cases = [
+    ['.شطرنج', 'chess'],
+    ['.لودو', 'ludo'],
+    ['.اكس اوه', 'xo'],
+    ['.مبارزة', 'duel'],
+    ['.احزر شخصية', 'guess'],
+    ['.الجاسوس', 'spy'],
+    ['.يوغي', 'yugioh']
+  ];
+  const sent = [];
+  const sock = {
+    generateMessageTag: () => 'game-command-' + sent.length,
+    relayMessage: async (jid, payload, options) => sent.push({ jid, payload, options }),
+    sendMessage: async () => { throw new Error('unexpected fallback while testing inline game command'); }
+  };
+  for (const [command, game] of cases) {
+    const message = { key: { remoteJid: '12345@s.whatsapp.net' }, message: {} };
+    assert.equal(await gamesCommand(sock, message, command), true, command + ' should be handled');
+    const encoded = sent.at(-1).payload.botForwardedMessage.message.richResponseMessage.unifiedResponse.data;
+    const payload = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
+    const html = payload.sections[0].view_model.primitive.payload;
+    assert.match(html, new RegExp('window\\.SON_INLINE_GAME="' + game + '"'));
+    assert.match(html, /window\\.SON_INLINE_MODE=true/);
+  }
+  assert.equal(sent.length, cases.length);
 });
