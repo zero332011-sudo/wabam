@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { commandReactionEmoji, runWithCommandReactions } from '../src/command-reactions.js';
+import { commandReactionEmoji, markCommandFailure, runWithCommandReactions } from '../src/command-reactions.js';
 
 const cases = [
   ['.بحث قطة', '🔎'],
@@ -59,4 +59,17 @@ test('does not react to ordinary messages or unrelated commands', async () => {
   const message = { key: { id: 'm4', remoteJid: '123@s.whatsapp.net' } };
   await runWithCommandReactions(sock, message, '.اوامر', async () => true);
   assert.deepEqual(sent, []);
+});
+
+test('reacts with failure when a handled command reports an operational failure', async () => {
+  const sent = [];
+  const sock = { sendMessage: async (jid, payload) => sent.push(payload.react.text) };
+  const message = { key: { id: 'm5', remoteJid: '123@s.whatsapp.net' } };
+  const result = await runWithCommandReactions(sock, message, '.بحث cats', async () => {
+    markCommandFailure(message);
+    return true;
+  });
+  assert.equal(result, true);
+  assert.deepEqual(sent, ['🔎', '❌']);
+  assert.equal(Object.getOwnPropertySymbols(message).length, 0);
 });
