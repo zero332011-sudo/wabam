@@ -74,6 +74,24 @@ test('site command builds an inline launcher that opens the original authenticat
   assert.match(html, /اضغط هنا إذا لم يفتح تلقائيًا/);
 });
 
+test('site command is relayed as the inline HTML primitive with the original site URL', async () => {
+  const sent = [];
+  const sock = {
+    generateMessageTag: () => 'site-message-id',
+    relayMessage: async (jid, payload, options) => sent.push({ jid, payload, options }),
+    sendMessage: async () => { throw new Error('site document fallback should not run'); }
+  };
+  const result = await sendGamesHtmlApp(sock, '12345@s.whatsapp.net', null, 'site');
+  assert.equal(result.mode, 'inline');
+  assert.equal(sent.length, 1);
+  const encoded = sent[0].payload.botForwardedMessage.message.richResponseMessage.unifiedResponse.data;
+  const decoded = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
+  const primitive = decoded.sections[0].view_model.primitive;
+  assert.equal(primitive.url, 'https://son.fadehost.app/?auth=1');
+  assert.match(primitive.payload, /SON_INLINE_SITE=true/);
+  assert.match(primitive.payload, /location\\.replace/);
+});
+
 test('inline site payload includes the original site URL for the WhatsApp HTML renderer', () => {
   const payload = buildChessInlinePayload('<html>site</html>', 'https://son.fadehost.app/?auth=1');
   assert.equal(payload.sections[0].view_model.primitive.url, 'https://son.fadehost.app/?auth=1');
