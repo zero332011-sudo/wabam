@@ -370,6 +370,53 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
 
     const gameStateWithoutToken = await fetch(`${baseUrl}/api/rooms/${ludo.code}?peerId=${encodeURIComponent(ludo.members[0])}`);
     assert.equal(gameStateWithoutToken.status, 403, 'private room snapshots require the member token');
+
+    const yugioh = await create('yugioh-owner-0001', 'مالك يوغي', 'yugioh');
+    await join(yugioh, 'yugioh-player-0002', 'لاعب يوغي');
+    const deckFor = base => Array.from({ length: 10 }, (_, index) => ({
+      id: base + index, name: 'بطاقة اختبار ' + (base + index), type: 'Effect Monster',
+      atk: 1000 + index, def: 900 + index
+    }));
+    const firstDeck = deckFor(7000), secondDeck = deckFor(8000);
+    const firstDeckSubmit = await game(yugioh, yugioh.members[0], 'yugioh-deck', { deck: firstDeck });
+    assert.equal(firstDeckSubmit.status, 200, JSON.stringify(firstDeckSubmit.data));
+    assert.deepEqual(firstDeckSubmit.data.gameState.submittedPeerIds, [yugioh.members[0]]);
+    assert.equal(Object.hasOwn(firstDeckSubmit.data.gameState, 'submittedDecks'), false, 'submitted deck contents stay private');
+    assert.equal((await game(yugioh, yugioh.members[0], 'start')).status, 409, 'Yu-Gi-Oh cannot start before both decks are submitted');
+    const secondDeckSubmit = await game(yugioh, yugioh.members[1], 'yugioh-deck', { deck: secondDeck });
+    assert.equal(secondDeckSubmit.status, 200, JSON.stringify(secondDeckSubmit.data));
+    const startedYugioh = await game(yugioh, yugioh.members[0], 'start');
+    assert.equal(startedYugioh.status, 200, JSON.stringify(startedYugioh.data));
+    assert.equal(startedYugioh.data.gameState.status, 'playing');
+    const firstYugiohView = await snapshot(yugioh, yugioh.members[0]);
+    const secondYugiohView = await snapshot(yugioh, yugioh.members[1]);
+    for (const view of [firstYugiohView.data.room.gameState, secondYugiohView.data.room.gameState]) {
+      assert.equal(Object.hasOwn(view, 'hands'), false, 'raw hands are never sent to clients');
+      assert.equal(Object.hasOwn(view, 'decks'), false, 'raw decks are never sent to clients');
+      assert.equal(view.myHand.length, 5, 'each player receives only their own starting hand');
+    }
+    assert.ok(firstYugiohView.data.room.gameState.myHand.every(card => firstDeck.some(own => own.id === card.id)));
+    assert.ok(secondYugiohView.data.room.gameState.myHand.every(card => secondDeck.some(own => own.id === card.id)));
+    const viewerJoin = await jsonRequest(`/api/rooms/${yugioh.code}/join`, {
+      peerId: 'yugioh-viewer-0003', name: 'مشاهد يوغي', role: 'viewer'
+    });
+    assert.equal(viewerJoin.status, 200);
+    const viewerToken = (await viewerJoin.json()).memberToken;
+    const viewerSnapshot = await fetch(`${baseUrl}/api/rooms/${yugioh.code}?peerId=yugioh-viewer-0003&token=${viewerToken}`);
+    assert.equal(viewerSnapshot.status, 200);
+    const viewerState = (await viewerSnapshot.json()).room.gameState;
+    assert.deepEqual(viewerState.myHand, [], 'spectators never receive a player hand');
+    assert.equal((await game(yugioh, yugioh.members[1], 'yugioh-end-turn')).status, 403, 'Yu-Gi-Oh enforces turn order');
+    const summon = await game(yugioh, yugioh.members[0], 'yugioh-summon', { handIndex: 0, slot: 0 });
+    assert.equal(summon.status, 200, JSON.stringify(summon.data));
+    assert.equal((await game(yugioh, yugioh.members[0], 'yugioh-summon', { handIndex: 0, slot: 1 })).status, 400, 'a player cannot summon twice in one turn');
+    const updatedOpponentView = await snapshot(yugioh, yugioh.members[1]);
+    assert.equal(updatedOpponentView.data.room.gameState.myHand.length, 5);
+    assert.ok(updatedOpponentView.data.room.gameState.monsters.some(row => row.some(Boolean)), 'the opponent sees the public monster field');
+    assert.equal((await game(yugioh, yugioh.members[0], 'yugioh-end-turn')).status, 200);
+    const nextTurn = await snapshot(yugioh, yugioh.members[1]);
+    assert.equal(nextTurn.data.room.gameState.myHand.length, 6, 'the next player draws one card at the start of their turn');
+
   } finally {
     if (child.exitCode === null) {
       const exited = new Promise(resolve => child.once('exit', resolve));
