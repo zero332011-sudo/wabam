@@ -101,7 +101,7 @@ body.offline-room #onlineGameBoard{pointer-events:none;opacity:.72}body.offline-
   <div id="roomLobby">
     <div id="roomSetupFields" class="hidden"><button id="backRoomLanding" type="button">⬅️ رجوع</button>
     <input id="roomName" maxlength="32" placeholder="اسمك داخل الغرفة">
-    <label class="room-role">اللعبة التي ستلعبها الغرفة <select id="roomGameSelect"><option value="ludo">🎲 لودو كلاسيكية (2–4 لاعبين)</option><option value="chess">♟️ الشطرنج</option><option value="xo">⭕ إكس أو (لاعبان)</option><option value="duel">⚔️ المبارزة (لاعبان)</option><option value="guess">🧩 خمن</option><option value="spy">🕵️ الجاسوس (4 لاعبين على الأقل)</option></select></label>
+    <label class="room-role">اللعبة التي ستلعبها الغرفة <select id="roomGameSelect"><option value="ludo">🎲 لودو كلاسيكية (2–4 لاعبين)</option><option value="chess">♟️ الشطرنج</option><option value="xo">⭕ إكس أو (لاعبان)</option><option value="duel">⚔️ المبارزة (لاعبان)</option><option value="guess">🧩 خمن</option><option value="spy">🕵️ الجاسوس (4 لاعبين على الأقل)</option><option value="yugioh">🃏 يوغي أوه (لاعبان)</option></select></label>
     <label class="room-role">طريقة الدخول <select id="roomRole"><option value="player">🎮 دخول كلاعب</option><option value="viewer">👁️ دخول كمشاهد</option></select></label>
     <div class="room-tools"><button id="createRoom" class="primary">➕ إنشاء غرفة</button><input id="roomCodeInput" maxlength="6" placeholder="رمز الغرفة" autocomplete="off"><button id="joinRoom">🔑 انضمام بالرمز</button></div></div>
   </div>
@@ -127,7 +127,7 @@ body.offline-room #onlineGameBoard{pointer-events:none;opacity:.72}body.offline-
     <div id="roomMembers" class="room-members"></div>
     <div id="roomPlayerSlots" class="room-player-slots" aria-live="polite"></div>
     <section id="onlineGame" class="tournament">
-      <h3>🎲 اللعبة المشتركة</h3><label class="room-role">اختيار اللعبة <select id="roomGameActive"><option value="ludo">🎲 لودو كلاسيكية</option><option value="chess">♟️ الشطرنج</option><option value="xo">⭕ إكس أو</option><option value="duel">⚔️ المبارزة</option><option value="guess">🧩 خمن</option><option value="spy">🕵️ الجاسوس</option></select></label><p id="onlineGameStatus" class="muted">صاحب الغرفة يختار لعبة متزامنة ثم يبدأها. يوغي والمبارزة ما زالتا محليتين؛ إكس أو والشطرنج ولودو وخمن والجاسوس متزامنة داخل الغرف.</p><div id="onlineGameBoard"></div>
+      <h3>🎲 اللعبة المشتركة</h3><label class="room-role">اختيار اللعبة <select id="roomGameActive"><option value="ludo">🎲 لودو كلاسيكية</option><option value="chess">♟️ الشطرنج</option><option value="xo">⭕ إكس أو</option><option value="duel">⚔️ المبارزة</option><option value="guess">🧩 خمن</option><option value="spy">🕵️ الجاسوس</option><option value="yugioh">🃏 يوغي أوه</option></select></label><p id="onlineGameStatus" class="muted">صاحب الغرفة يختار لعبة متزامنة ثم يبدأها. يوغي أوه والشطرنج ولودو وإكس أو والمبارزة وخمن والجاسوس تعمل داخل الغرف.</p><div id="onlineGameBoard"></div>
       <div class="row"><button id="startOnlineGame" class="primary">▶️ بدء اللعبة</button><button id="rollOnlineGame">🎲 رمي النرد</button></div>
     </section>
     <section class="tournament">
@@ -280,12 +280,13 @@ window.WABAM_GAME = 'all';
   const roomCodeInput=document.getElementById('roomCodeInput');
   const roomGameSelect=document.getElementById('roomGameSelect');
   const roomSetupFields=document.getElementById('roomSetupFields');
-  if(window.SON_INLINE_GAME && ['chess','ludo','xo','duel','guess','spy'].includes(window.SON_INLINE_GAME)){
-    roomGameSelect.value=window.SON_INLINE_GAME;
-    document.getElementById('roomGameActive').value=window.SON_INLINE_GAME;
+  const initialInlineGame=window.SON_INLINE_GAME||new URLSearchParams(location.search).get('game');
+  if(initialInlineGame && ['chess','ludo','xo','duel','guess','spy','yugioh'].includes(initialInlineGame)){
+    roomGameSelect.value=initialInlineGame;
+    document.getElementById('roomGameActive').value=initialInlineGame;
     document.getElementById('roomLanding').classList.add('hidden');
     roomSetupFields.classList.remove('hidden');
-    document.getElementById('roomName').placeholder='اسمك داخل غرفة '+({chess:'الشطرنج',ludo:'لودو',xo:'إكس أو',duel:'المبارزة',guess:'خمن',spy:'الجاسوس'}[window.SON_INLINE_GAME]);
+    document.getElementById('roomName').placeholder='اسمك داخل غرفة '+({chess:'الشطرنج',ludo:'لودو',xo:'إكس أو',duel:'المبارزة',guess:'خمن',spy:'الجاسوس',yugioh:'يوغي أوه'}[initialInlineGame]);
     document.getElementById('roomNotice').textContent='أنشئ غرفة وشارك رمزها مع اللاعبين؛ كل حركة ستظهر عند الجميع.';
   }
   const roomCodeLabel=document.getElementById('roomCode');
@@ -417,6 +418,11 @@ window.WABAM_GAME = 'all';
     }catch(error){console.warn('Voice description:',error.message);}
   }
   async function updateRoomGame(action,extra={}){if(!activeRoom)return;try{const result=await roomApi('/api/rooms/'+activeRoom.code+'/game',{peerId:roomPeerId,action,game:document.getElementById('roomGameActive')?.value,...extra});activeRoom.game=result.game;activeRoom.gameState=result.gameState;renderOnlineGame();}catch(error){roomNotice.textContent=error.message;}}
+  let onlineYugiohFrame=null;
+  function sendYugiohRoomState(){
+    if(!onlineYugiohFrame?.contentWindow||!activeRoom)return;
+    onlineYugiohFrame.contentWindow.postMessage({type:'son-yugioh-room',room:{code:activeRoom.code,peerId:roomPeerId,token:roomToken,role:roomRole,state:activeRoom.gameState}},'*');
+  }
   let onlineChessSelected=null;
   function onlineChessTargets(board,from){
     const piece=board[Math.floor(from/8)]?.[from%8];if(!piece||piece==='.')return [];
@@ -441,12 +447,31 @@ window.WABAM_GAME = 'all';
   function renderOnlineGame(){
     const status=document.getElementById('onlineGameStatus'),board=document.getElementById('onlineGameBoard'),start=document.getElementById('startOnlineGame'),roll=document.getElementById('rollOnlineGame');if(!status||!board||!activeRoom)return;
     const owner=activeRoom.ownerId===roomPeerId,game=activeRoom.game||'ludo',state=activeRoom.gameState,chooser=document.getElementById('roomGameActive');
-    const playing=Boolean(state&&(state.status==='playing'||(state.phase&&state.phase!=='finished')||(game==='ludo'&&!state.gameOver)));
+    const playing=Boolean(state&&(state.status==='playing'||(!state.status&&state.phase&&state.phase!=='finished')||(game==='ludo'&&!state.gameOver)));
     if(chooser){chooser.value=game;chooser.disabled=!owner||playing;}
-    const names={ludo:'لودو كلاسيكية',chess:'الشطرنج',xo:'إكس أو',duel:'المبارزة',guess:'خمن',spy:'الجاسوس',yugioh:'يوغي'};
-    status.textContent='اللعبة المختارة: '+(names[game]||game);board.replaceChildren();
+    const names={ludo:'لودو كلاسيكية',chess:'الشطرنج',xo:'إكس أو',duel:'المبارزة',guess:'خمن',spy:'الجاسوس',yugioh:'يوغي أوه'};
+    status.textContent='اللعبة المختارة: '+(names[game]||game);
     start.disabled=!navigator.onLine||!owner||playing;start.textContent=playing?'اللعبة جارية':'▶️ بدء اللعبة';
     roll.textContent='🎲 رمي النرد';roll.classList.toggle('hidden',game!=='ludo');
+    if(game==='yugioh'){
+      roll.disabled=true;
+      if(!onlineYugiohFrame||!onlineYugiohFrame.isConnected){
+        board.replaceChildren();
+        onlineYugiohFrame=el('iframe',{class:'yugioh-room-frame',title:'لوحة يوغي أوه الجماعية',src:'/yugioh.html?embedded=room',loading:'eager'});
+        onlineYugiohFrame.style.cssText='display:block;width:100%;height:min(78vh,900px);min-height:620px;border:0;border-radius:14px;background:#101522';
+        onlineYugiohFrame.onload=sendYugiohRoomState;
+        board.append(onlineYugiohFrame);
+      }
+      const submitted=state?.submittedPeerIds||[];
+      const ready=state?.status==='setup'&&submitted.length===2;
+      start.disabled=!navigator.onLine||!owner||playing||!ready;
+      start.textContent=playing?'المبارزة جارية':ready?'▶️ بدء مبارزة يوغي':'بانتظار تجهيز مجموعتي اللاعبين';
+      status.textContent=state?.status==='playing'?'🃏 مبارزة يوغي جارية — اللوحة متزامنة بين اللاعبين':state?.status==='finished'?'🏆 انتهت مبارزة يوغي':ready?'المجموعتان جاهزتان. صاحب الغرفة يستطيع بدء المبارزة.':'كل لاعب يجهّز مجموعة من 10 إلى 30 بطاقة داخل اللوحة.';
+      sendYugiohRoomState();
+      return;
+    }
+    if(onlineYugiohFrame){onlineYugiohFrame=null;}
+    board.replaceChildren();
     if(game==='ludo'){
       if(!state){status.textContent='لودو كلاسيكية: أربعة أحجار، خروج عند 6، ثلاث ستات متتالية تمرر الدور، التقاط، خانات آمنة ونهاية برمية دقيقة. بعض قواعد نسخ الطاولة (مثل الحواجز) تختلف. تحتاج لاعبين على الأقل.';roll.disabled=true;return;}
       const ring=[[6,1],[6,2],[6,3],[6,4],[6,5],[5,6],[4,6],[3,6],[2,6],[1,6],[0,6],[0,7],[0,8],[1,8],[2,8],[3,8],[4,8],[5,8],[6,9],[6,10],[6,11],[6,12],[6,13],[6,14],[7,14],[8,14],[8,13],[8,12],[8,11],[8,10],[8,9],[9,8],[10,8],[11,8],[12,8],[13,8],[14,8],[14,7],[14,6],[13,6],[12,6],[11,6],[10,6],[9,6],[8,5],[8,4],[8,3],[8,2],[8,1],[8,0],[7,0],[6,0]];

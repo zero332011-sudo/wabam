@@ -74,7 +74,7 @@ export async function gamesCommand(sock, m, text) {
     await sendGamesHtmlApp(sock, jid, m, 'duel');
     return true;
   }
-  if (cmd === '.يوغي') return startDuel(sock, m, opponent);
+  if (cmd === '.يوغي') { await sendGamesHtmlApp(sock, jid, m, 'yugioh'); return true; }
   if (cmd === '.تصويت' || cmd === '.كلمه') return false;
   if (trimmed === '.احزر شخصية' || trimmed.startsWith('.احزر شخصية ') || cmd === '.لهب' || cmd === '.خمن' || cmd === '.جمن') {
     await sendGamesHtmlApp(sock, jid, m, 'guess');
