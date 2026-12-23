@@ -47,9 +47,14 @@ export function buildGamesInlineHtml(html, game = '') {
     (selected === 'site'
       ? '<script>window.SON_INLINE_SITE=true;</script>'
       : '<script>window.SON_INLINE_GAME=' + JSON.stringify(selected) + ';window.SON_INLINE_MODE=true;document.documentElement.classList.add(\'son-whatsapp-inline\');</script>');
-  const head = html.match(/<head(?:\s[^>]*)?>/i);
+  // Keep the inline-game mode in HTML attributes as a fallback for WhatsApp
+  // clients that sanitize or fail to preserve the bootstrap script.
+  const sourceHtml = selected && selected !== 'site'
+    ? html.replace(/<html(\s[^>]*)?>/i, tag => tag.replace(/>$/, ' data-son-inline-mode="true" data-son-inline-game="' + selected + '">'))
+    : html;
+  const head = sourceHtml.match(/<head(?:\s[^>]*)?>/i);
   if (!head) throw new Error('ملف SON Games لا يحتوي على head صالح.');
-  const output = html.slice(0, head.index + head[0].length) + bootstrap + html.slice(head.index + head[0].length);
+  const output = sourceHtml.slice(0, head.index + head[0].length) + bootstrap + sourceHtml.slice(head.index + head[0].length);
   if (Buffer.byteLength(output, 'utf8') > MAX_INLINE_HTML_BYTES) throw new Error('ملف الألعاب أكبر من الحد الآمن للعرض داخل المحادثة.');
   return output;
 }
