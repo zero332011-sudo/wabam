@@ -256,9 +256,20 @@ export const SON_IMPLEMENTED_COMMANDS = new Set([
 const SON_COMMAND_NAMES = new Set([...SON_COMMAND_CATALOG.flatMap(section => section.commands), ...SON_COMPETITION_COMMANDS, ...SON_GROUP_COMMANDS, ...SON_SECURITY_COMMANDS, ...SON_MEDIA_COMMANDS, ...SON_DOWNLOAD_COMMANDS, ...SON_ANIME_COMMANDS, ...SON_AI_COMMANDS, ...SON_PRAYER_COMMANDS, ...SON_QURAN_COMMANDS, ...SON_DEVELOPER_COMMANDS, ...SON_PAIRING_COMMANDS]);
 const canonicalCommandNames = new Set(SON_COMMAND_CATALOG.flatMap(section => section.commands));
 const canonicalCommandRoots = new Set([...canonicalCommandNames].map(command => command.split(/\s+/)[0]));
+// These commands are still routed by the live WhatsApp game handler even when
+// they are not listed in the current section catalog.
+const ACTIVE_RUNTIME_COMMAND_ROOTS = new Set([
+  '.الألعاب', '.الالعاب', '.العاب', '.غرف', '.الغرف',
+  '.اكس اوه', '.اكس', '.كس', '.كس اوه', '.بكاسا', '.الجاسوس',
+  '.شطرنج', '.لودو', '.مبارزة', '.يوغي',
+  '.نهاء', '.انهاء', '.انسحب', '.مشارك', '.لعب',
+  '.احزر', '.لهب', '.خمن', '.جمن'
+]);
 export const SON_RETIRED_LEGACY_COMMANDS = new Set(
   [...new Set(LEGACY_COMMAND_SECTIONS.filter(section => !section.adminOnly && !section.developerOnly).flatMap(section => section.commands))]
-    .filter(command => !canonicalCommandNames.has(command) && !canonicalCommandRoots.has(command.split(/\s+/)[0]))
+    .filter(command => !canonicalCommandNames.has(command) &&
+      !canonicalCommandRoots.has(command.split(/\s+/)[0]) &&
+      !ACTIVE_RUNTIME_COMMAND_ROOTS.has(command.split(/\s+/)[0]))
 );
 export function isRetiredSonLegacyCommand(value) {
   const command = String(value || '').trim().split(/\s+/).slice(0, 4).join(' ');
