@@ -66,7 +66,7 @@ function verifyTelegramInitData(initData) {
 
 function sendJson(res, status, value) {
   if (res.headersSent) return res.end();
-  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' });
+  res.writeHead(status, { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store', 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type' });
   res.end(JSON.stringify(value));
 }
 function readBotTheme() {
@@ -476,6 +476,10 @@ function saveIncomingUpload(req, kind) {
 }
 
 const server = http.createServer(async (req, res) => {
+  if (req.method === 'OPTIONS') {
+    res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '600' });
+    return res.end();
+  }
   const url = new URL(req.url || '/', 'http://' + (req.headers.host || 'localhost'));
   if (url.pathname === '/health') return sendJson(res, 200, { ok: true, service: 'wabam-games', rooms: rooms.size });
 
@@ -502,7 +506,7 @@ const server = http.createServer(async (req, res) => {
     const file = path.join(dataRoot, 'anime-uploads', filename);
     return fs.stat(file, (error, stat) => {
       if (error || !stat.isFile()) return sendJson(res, 404, { ok: false, error: 'الملف غير موجود.' });
-      res.writeHead(200, { 'content-type': mimeTypes[path.extname(file).toLowerCase()] || 'application/octet-stream', 'content-length': stat.size, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff' });
+      res.writeHead(200, { 'content-type': mimeTypes[path.extname(file).toLowerCase()] || 'application/octet-stream', 'content-length': stat.size, 'cache-control': 'public, max-age=31536000, immutable', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*' });
       if (req.method === 'HEAD') return res.end();
       fs.createReadStream(file).pipe(res);
     });
@@ -1060,7 +1064,7 @@ const server = http.createServer(async (req, res) => {
     if (action === 'events' && req.method === 'GET') {
       if (!validPeerId(peerId) || !verifyRoomToken(room, peerId, url.searchParams.get('token'))) return sendJson(res, 403, { ok: false, error: 'جلسة الغرفة غير صالحة. انضم مرة أخرى.' });
       room.members.get(peerId).online = true; touch(room); persistRooms();
-      res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache, no-transform', connection: 'keep-alive', 'x-accel-buffering': 'no' });
+      res.writeHead(200, { 'content-type': 'text/event-stream; charset=utf-8', 'cache-control': 'no-cache, no-transform', connection: 'keep-alive', 'x-accel-buffering': 'no', 'access-control-allow-origin': '*' });
       res.write('retry: 2500\n\n');
       const client = { peerId, res }; room.clients.add(client);
       res.write('data: ' + JSON.stringify({ type: 'snapshot', room: roomSnapshot(room, peerId) }) + '\n\n');
@@ -1307,7 +1311,7 @@ const server = http.createServer(async (req, res) => {
   if (!file.startsWith(publicDir + path.sep)) return sendJson(res, 403, { ok: false });
   fs.readFile(file, (error, data) => {
     if (error) return sendJson(res, 404, { ok: false, error: 'الصفحة غير موجودة.' });
-    res.writeHead(200, { 'content-type': mimeTypes[path.extname(file)] || 'application/octet-stream', 'cache-control': path.extname(file) === '.html' ? 'no-cache' : 'public, max-age=86400, immutable', 'x-content-type-options': 'nosniff' });
+    res.writeHead(200, { 'content-type': mimeTypes[path.extname(file)] || 'application/octet-stream', 'cache-control': path.extname(file) === '.html' ? 'no-cache' : 'public, max-age=86400, immutable', 'x-content-type-options': 'nosniff', 'access-control-allow-origin': '*' });
     if (req.method === 'HEAD') return res.end();
     res.end(data);
   });
