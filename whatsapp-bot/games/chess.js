@@ -50,7 +50,19 @@ export function buildGamesInlineHtml(html, game = '') {
   // Keep the inline-game mode in HTML attributes as a fallback for WhatsApp
   // clients that sanitize or fail to preserve the bootstrap script.
   const sourceHtml = selected && selected !== 'site'
-    ? html.replace(/<html(\s[^>]*)?>/i, tag => tag.replace(/>$/, ' data-son-inline-mode="true" data-son-inline-game="' + selected + '">'))
+    ? html
+      // Set the inline state in ordinary markup as well as the bootstrap script.
+      // WhatsApp renderers may delay or omit scripts injected into the document head.
+      .replace(/<html(\s[^>]*)?>/i, tag => {
+        let next = tag.replace(/>$/, ' data-son-inline-mode="true" data-son-inline-game="' + selected + '">');
+        if (!/\bclass\s*=/.test(next)) next = next.replace(/>$/, ' class="son-whatsapp-inline">');
+        else next = next.replace(/class=(["'])(.*?)\1/i, (match, quote, value) => 'class=' + quote + (value + ' son-whatsapp-inline').trim() + quote);
+        return next;
+      })
+      .replace(/<body(\s[^>]*)?>/i, tag => {
+        if (/\bclass\s*=/.test(tag)) return tag.replace(/class=(["'])(.*?)\1/i, (match, quote, value) => 'class=' + quote + (value + ' authenticated').trim() + quote);
+        return tag.replace(/>$/, ' class="authenticated">');
+      })
     : html;
   const head = sourceHtml.match(/<head(?:\s[^>]*)?>/i);
   if (!head) throw new Error('ملف SON Games لا يحتوي على head صالح.');
