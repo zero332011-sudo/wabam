@@ -3,10 +3,16 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 
+const GAME_APP_PATH = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../games-app/public/play.html'
+);
 const CHESS_HTML_PATH = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../../games-app/public/chess.html'
 );
+const DEFAULT_GAMES_URL = 'https://son.fadehost.app/';
+const INLINE_GAMES = new Set(['chess', 'ludo', 'xo', 'guess', 'spy']);
 const MAX_INLINE_HTML_BYTES = 960 * 1024;
 
 async function readChessHtml() {
@@ -16,6 +22,74 @@ async function readChessHtml() {
     throw new Error('ملف الشطرنج أكبر من الحد الآمن للعرض داخل المحادثة.');
   }
   return html;
+}
+
+export function buildGamesInlineHtml(html, game = '') {
+  if (typeof html !== 'string' || !html.trim()) throw new Error('ملف الألعاب فارغ.');
+  const selected = String(game || '').trim();
+  if (selected && !INLINE_GAMES.has(selected)) throw new Error('اللعبة المطلوبة غير مدعومة داخل الغرف.');
+  const rawBase = String(process.env.GAMES_APP_URL || process.env.PUBLIC_BASE_URL || DEFAULT_GAMES_URL).trim();
+  let base;
+  try {
+    const parsed = new URL(rawBase);
+    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw new Error();
+    base = parsed.href.endsWith('/') ? parsed.href : parsed.href + '/';
+  } catch {
+    throw new Error('رابط SON Games يجب أن يكون HTTPS صالحًا.');
+  }
+  const bootstrap = '<base href="' + base.replace(/&/g, '&amp;').replace(/"/g, '&quot;') + '">' +
+    '<script>window.SON_INLINE_GAME=' + JSON.stringify(selected) + ';</script>';
+  const head = html.match(/<head(?:\s[^>]*)?>/i);
+  if (!head) throw new Error('ملف SON Games لا يحتوي على head صالح.');
+  const output = html.slice(0, head.index + head[0].length) + bootstrap + html.slice(head.index + head[0].length);
+  if (Buffer.byteLength(output, 'utf8') > MAX_INLINE_HTML_BYTES) throw new Error('ملف الألعاب أكبر من الحد الآمن للعرض داخل المحادثة.');
+  return output;
+}
+
+async function sendGamesHtmlDocument(sock, jid, html, quoted) {
+  const data = Buffer.from(html, 'utf8');
+  await sock.sendMessage(jid, {
+    document: data,
+    mimetype: 'text/html',
+    fileName: 'SON-Games.html',
+    caption: '🎮 ألعاب SON — افتح الملف إذا لم تظهر اللوحة داخل المحادثة.'
+  }, { ...(quoted ? { quoted } : {}), contextInfo: { isForwarded: true, forwardingScore: 999 } });
+  return { mode: 'document-fallback', fileName: 'SON-Games.html', size: data.length };
+}
+
+export async function sendGamesHtmlApp(sock, jid, quoted, game = '') {
+  if (!jid) throw new Error('المحادثة المستهدفة غير محددة.');
+  const raw = await readFile(GAME_APP_PATH, 'utf8');
+  const html = buildGamesInlineHtml(raw, game);
+  const data = buildChessInlinePayload(html);
+  const payload = {
+    messageContextInfo: {
+      deviceListMetadata: {},
+      deviceListMetadataVersion: 2,
+      botMetadata: { messageDisclaimerText: '', richResponseSourcesMetadata: {} }
+    },
+    botForwardedMessage: {
+      message: {
+        richResponseMessage: {
+          messageType: 1,
+          unifiedResponse: { data: Buffer.from(JSON.stringify(data), 'utf8').toString('base64') },
+          contextInfo: {
+            forwardingScore: 1,
+            isForwarded: true,
+            forwardedAiBotMessageInfo: { botJid: '0@bot' },
+            forwardOrigin: 4
+          }
+        }
+      }
+    }
+  };
+  try {
+    await sock.relayMessage(jid, payload, { messageId: sock.generateMessageTag() });
+    return { mode: 'inline', game: game || 'menu', size: Buffer.byteLength(html, 'utf8') };
+  } catch (error) {
+    console.error('[SON Games HTML App] fallback to document:', error?.message || error);
+    return sendGamesHtmlDocument(sock, jid, html, quoted);
+  }
 }
 
 export function buildChessInlinePayload(html) {
@@ -73,46 +147,7 @@ export async function sendChessHtmlDocument(sock, jid, quoted) {
 }
 
 export async function sendChessHtmlApp(sock, jid, quoted) {
-  if (!jid) throw new Error('المحادثة المستهدفة غير محددة.');
-  const html = await readChessHtml();
-  const data = buildChessInlinePayload(html);
-  const payload = {
-    messageContextInfo: {
-      deviceListMetadata: {},
-      deviceListMetadataVersion: 2,
-      botMetadata: {
-        messageDisclaimerText: '',
-        richResponseSourcesMetadata: {}
-      }
-    },
-    botForwardedMessage: {
-      message: {
-        richResponseMessage: {
-          messageType: 1,
-          unifiedResponse: {
-            data: Buffer.from(JSON.stringify(data), 'utf8').toString('base64')
-          },
-          contextInfo: {
-            forwardingScore: 1,
-            isForwarded: true,
-            forwardedAiBotMessageInfo: { botJid: '0@bot' },
-            forwardOrigin: 4
-          }
-        }
-      }
-    }
-  };
-
-  try {
-    await sock.relayMessage(jid, payload, {
-      messageId: sock.generateMessageTag()
-    });
-    return { mode: 'inline', size: Buffer.byteLength(html, 'utf8') };
-  } catch (error) {
-    console.error('[Chess HTML App] fallback to document:', error?.message || error);
-    const fallback = await sendChessHtmlDocument(sock, jid, quoted);
-    return { ...fallback, mode: 'document-fallback' };
-  }
+  return sendGamesHtmlApp(sock, jid, quoted, 'chess');
 }
 
 /**
