@@ -43,7 +43,7 @@ export function buildGamesInlineHtml(html, game = '') {
   }
   const escapedBase = base.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
   const siteUrl = new URL('/?auth=1', base).href;
-  const bootstrap = '<base href="' + escapedBase + '">' +
+  const bootstrap = (selected === 'chess' ? '' : '<base href="' + escapedBase + '">') +
     (selected === 'site'
       ? '<script>window.SON_INLINE_SITE=true;</script>'
       : '<script>window.SON_INLINE_GAME=' + JSON.stringify(selected) + ';window.SON_INLINE_MODE=true;document.documentElement.classList.add(\'son-whatsapp-inline\');</script>');
