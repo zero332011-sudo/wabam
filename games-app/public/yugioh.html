@@ -301,10 +301,10 @@ document.addEventListener('click',event=>{
  else if(id==='setSpell')actSet();else if(id==='attack')actAttack();else actEnd();
 },true);
 window.addEventListener('message',event=>{
- if(event.origin!==location.origin||event.data?.type!=='son-yugioh-room')return;
+ if(event.source!==parent||event.data?.type!=='son-yugioh-room')return;
  room=event.data.room||null;state=room?.state||null;paint();
 });
-window.parent.postMessage({type:'son-yugioh-ready'},location.origin);
+window.parent.postMessage({type:'son-yugioh-ready'},'*');
 })();
 </script>
 </body>
