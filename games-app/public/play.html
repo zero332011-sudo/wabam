@@ -872,7 +872,9 @@ window.WABAM_GAME = 'all';
   }
 
   if(initial!=='all'&&games[initial])show(initial);
-  fetch('/api/auth/me',{credentials:'same-origin'}).then(response=>response.ok?response.json():null).then(result=>{if(result?.ok&&result.user)enterGames(result.user.name,result.user.role||'player');else if(sessionStorage.getItem('son_guest')==='1')enterGames('ضيف','guest');}).catch(()=>{if(sessionStorage.getItem('son_guest')==='1')enterGames('ضيف','guest');});
+  if(!window.SON_INLINE_MODE){
+    fetch('/api/auth/me',{credentials:'same-origin'}).then(response=>response.ok?response.json():null).then(result=>{if(result?.ok&&result.user)enterGames(result.user.name,result.user.role||'player');else if(sessionStorage.getItem('son_guest')==='1')enterGames('ضيف','guest');}).catch(()=>{if(sessionStorage.getItem('son_guest')==='1')enterGames('ضيف','guest');});
+  }
   const tg=window.Telegram?.WebApp;
   if(tg){try{tg.ready();tg.expand();document.getElementById('status').textContent='تم فتح SON Games؛ الغرف تحفظ المحادثة حتى بعد نهاية المباراة.';}catch{}}
 })();
