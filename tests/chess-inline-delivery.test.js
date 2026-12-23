@@ -58,7 +58,7 @@ test('WhatsApp chess command falls back to the HTML document if relay fails', as
   const result = await sendChessHtmlApp(sock, '12345@s.whatsapp.net');
   assert.equal(result.mode, 'document-fallback');
   assert.equal(sent.length, 1);
-  assert.equal(sent[0].content.mimetype, 'application/octet-stream');
-  assert.equal(sent[0].content.fileName, 'الشطرنج.html');
+  assert.equal(sent[0].content.mimetype, 'text/html');
+  assert.equal(sent[0].content.fileName, 'SON-Games.html');
   assert.ok(Buffer.isBuffer(sent[0].content.document));
 });
