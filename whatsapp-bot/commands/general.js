@@ -282,11 +282,11 @@ function sonHubHeader(botName,count) {
 const SON_LEGACY_SECTION_ALIASES = [
   { alias: '.رئيسيه', id: 'section-1', label: '🌍 الرئيسية والخدمات' },
   { alias: '.شخصي', id: 'section-2', label: '👤 الملف الشخصي' },
-  { alias: '.مستويات', id: 'section-3', label: '⭐ الرتب والخبرة' },
+  { alias: '.الرتب', id: 'section-3', label: '⭐ الرتب والخبرة' },
   { alias: '.اقتصاد', id: 'section-4', label: '💰 الاقتصاد والبنك' },
   { alias: '.تسوق', id: 'section-5', label: '🛒 المتجر والمشتريات' },
-  { alias: '.عمل', id: 'section-6', label: '💼 الوظائف والعمل' },
-  { alias: '.زراعة', id: 'section-7', label: '🌴 المزرعة' },
+  { alias: '.وظيفه', id: 'section-6', label: '💼 الوظائف والعمل' },
+  { alias: '.المزرعه', id: 'section-7', label: '🌴 المزرعة' },
   { alias: '.العاب', id: 'section-8', label: '🎮 الألعاب' },
   { alias: '.مسابقات', id: 'section-9', label: '🏆 المسابقات والتحديات' },
   { alias: '.اداره', id: 'section-10', label: '🛡️ إدارة المجموعة' },
@@ -299,32 +299,49 @@ const SON_LEGACY_SECTION_ALIASES = [
   { alias: '.مواقيت', id: 'section-17', label: '🕌 الصلاة والخدمات الدينية' },
   { alias: '.ديني', id: 'section-18', label: '📖 القرآن والحديث' },
   { alias: '.مطور', id: 'section-19', label: '👑 المطور وإعدادات البوت' },
-  { alias: '.ارقام', id: 'section-20', label: '📱 تنصيب الأرقام' }
+  { alias: '.تنصيب', id: 'section-20', label: '📱 تنصيب الأرقام' }
 ];
 const sonSectionByAlias = new Map(SON_LEGACY_SECTION_ALIASES.map(item => [item.alias, item.id]));
 
 async function sendSonSections(sock,jid,access,quoted) {
-  // Show the complete 20-section catalog to every user. Permission checks
-  // remain enforced when a protected section is opened and when its commands run.
-  const available = SON_COMMAND_SECTIONS;
   const lines = [
-    currentBotAppearance().header,
-    '🌀 『 SON BOT — قائمة الأقسام 』',
+    '🐉━━━━━━━━━━━━━━━━━━━🐉',
+    '      🔥 𝗦𝗢𝗡 𝗕𝗢𝗧 🔥',
+    '    ⚡ 𝘿𝙍𝘼𝙂𝙊𝙉 𝘽𝘼𝙇𝙇 ⚡',
+    '🐉━━━━━━━━━━━━━━━━━━━🐉',
+    '',
+    '⭐ 『 𝙎𝙊𝙉 𝘽𝙊𝙏 — قائمة الأقسام 』 ⭐',
     '━━━━━━━━━━━━━━━━━━',
-    'اكتب أمر القسم لعرض أوامره:',
-    ''
+    '✦ اكتب أمر القسم لعرض أوامره ✦',
+    '',
+    '🟠 🌍 › .رئيسيه',
+    '🟠 👤 › .شخصي',
+    '🟠 ⭐ › .الرتب',
+    '🟠 💰 › .اقتصاد',
+    '🟠 🛒 › .تسوق',
+    '🟠 💼 › .وظيفه',
+    '🟠 🌴 › .المزرعه',
+    '🟠 🎮 › .العاب',
+    '🟠 🏆 › .مسابقات',
+    '🟠 🛡️ › .اداره',
+    '🟠 ⚔️ › .حماية',
+    '🟠 👥 › .أعضاء',
+    '🟠 📥 › .تحميلات',
+    '🟠 🎨 › .وسائط',
+    '🟠 🎌 › .أنميات',
+    '🟠 🤖 › .ذكاء',
+    '🟠 🕌 › .مواقيت',
+    '🟠 📖 › .ديني',
+    '🟠 👑 › .مطور',
+    '🟠 📱 › .تنصيب',
+    '',
+    '━━━━━━━━━━━━━━━━━━',
+    '💡 مثال : .رئيسيه',
+    '',
+    '💥 ═══ KAMEHAMEHA ═══ 💥',
+    '🐉 𝗦𝗢𝗡 𝗕𝗢𝗧 • 𝗗𝗥𝗔𝗚𝗢𝗡 𝗕𝗔𝗟𝗟 🐉'
   ];
-  for (const section of available) {
-    const alias = SON_LEGACY_SECTION_ALIASES.find(item => item.id === section.id);
-    if (!alias) continue;
-    const visibleCount = section.commands.filter(command =>
-      (!(section.developerCommands || []).includes(command) || access.isDeveloper) &&
-      (!(section.ownerCommands || []).includes(command) || access.isOwner)
-    ).length;
-    lines.push(alias.label + '  ' + alias.alias + '  (' + visibleCount + ' أمر)');
-  }
-  lines.push('', '━━━━━━━━━━━━━━━━━━', 'مثال: .رئيسيه أو .اداره أو .العاب', currentBotAppearance().footer);
-  await sock.sendMessage(jid, { text: withSonMessageLinks(lines.join('\n'), 'commands') }, { quoted });
+  await sock.sendMessage(jid, { text: withSonMessageLinks(lines.join('\\n'), 'commands') }, { quoted });
 }
 
 async function sendSonSection(sock,jid,id,access,quoted,page=0) {
