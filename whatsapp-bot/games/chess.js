@@ -85,7 +85,11 @@ async function sendGamesHtmlDocument(sock, jid, html, quoted, game = '') {
 export async function sendGamesHtmlApp(sock, jid, quoted, game = '') {
   if (!jid) throw new Error('المحادثة المستهدفة غير محددة.');
   const selected = String(game || '').trim();
-  const raw = await readFile(selected === 'site' ? SITE_APP_PATH : GAME_APP_PATH, 'utf8');
+  const raw = selected === 'site'
+    ? await readFile(SITE_APP_PATH, 'utf8')
+    : selected === 'chess'
+      ? await readChessHtml()
+      : await readFile(GAME_APP_PATH, 'utf8');
   const html = buildGamesInlineHtml(raw, selected);
   const siteBase = String(process.env.GAMES_APP_URL || process.env.PUBLIC_BASE_URL || DEFAULT_GAMES_URL).trim().replace(/\/+$/, '');
   const siteUrl = selected === 'site' ? siteBase + '/?auth=1' : '';
