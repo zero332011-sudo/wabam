@@ -257,7 +257,7 @@ async function actAttack(){try{await api('yugioh-attack',{slot:selectedMonster})
 async function actEnd(){try{await api('yugioh-end-turn');selectedHand=-1;selectedMonster=-1;}catch(e){status(e.message);}}
 function paintMatch(){
  $('builder').classList.add('hidden');$('duel').classList.remove('hidden');
- const me=state.myIndex,op=1-me,myTurn=me>=0&&state.turn===me&&room.role==='player'&&state.status==='playing';
+ const me=state.myIndex>=0?state.myIndex:0,op=1-me,myTurn=state.myIndex>=0&&state.turn===me&&room.role==='player'&&state.status==='playing';
  const mine=state.players[me]||{name:'مشاهد'},enemy=state.players[op]||{name:'الخصم'};
  $('p0Name').textContent=mine.name+' (أنت)';$('p1Name').textContent=enemy.name;
  $('p0LP').textContent=(state.lp[me]??0)+' نقطة حياة';$('p1LP').textContent=(state.lp[op]??0)+' نقطة حياة';
@@ -296,7 +296,7 @@ document.addEventListener('click',event=>{
  const id=event.target?.closest?.('button')?.id;
  if(!['summon','setSpell','attack','endTurn','restart'].includes(id))return;
  event.preventDefault();event.stopImmediatePropagation();
- if(id==='restart'){api('yugioh-rematch').catch(error=>status(error.message));return;}
+ if(id==='restart'){selectedHand=-1;selectedMonster=-1;api('yugioh-rematch').catch(error=>status(error.message));return;}
  if(id==='summon'){const slot=state?.monsters?.[state.myIndex]?.findIndex(x=>!x);if(slot>=0)actSummon(slot);}
  else if(id==='setSpell')actSet();else if(id==='attack')actAttack();else actEnd();
 },true);
