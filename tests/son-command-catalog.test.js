@@ -15,7 +15,8 @@ test('SON BOT command center uses the canonical 501-command catalogue', () => {
   assert.equal(SON_COMMAND_CATALOG.length, 20);
   assert.equal(SON_COMMAND_COUNT, 501);
   assert.equal(SON_COMMANDS.length, 501);
-  for (const section of SON_COMMAND_CATALOG) assert.equal(section.commands.length, 25, section.title);
+  assert.equal(SON_COMMAND_CATALOG[0].commands.length, 26, 'the new .الموقع command is retained in section 1');
+  for (const section of SON_COMMAND_CATALOG.slice(1)) assert.equal(section.commands.length, 25, section.title);
   assert.match(menuSource, /SON_COMMAND_CATALOG\.map/);
 });
 
