@@ -66,7 +66,10 @@ export function buildGamesInlineHtml(html, game = '') {
     : html;
   const head = sourceHtml.match(/<head(?:\s[^>]*)?>/i);
   if (!head) throw new Error('ملف SON Games لا يحتوي على head صالح.');
-  const output = sourceHtml.slice(0, head.index + head[0].length) + bootstrap + sourceHtml.slice(head.index + head[0].length);
+  const inlineOnly = selected && selected !== 'site'
+    ? '<style id="son-whatsapp-game-only">html.son-whatsapp-inline body>main>header,html.son-whatsapp-inline #home,html.son-whatsapp-inline #homeTop,html.son-whatsapp-inline #homeButton,html.son-whatsapp-inline #authPanel{display:none!important}html.son-whatsapp-inline body>main{padding-top:8px}html.son-whatsapp-inline #roomPanel{margin-top:0}html.son-whatsapp-inline #game{display:block!important}</style>'
+    : '';
+  const output = sourceHtml.slice(0, head.index + head[0].length) + bootstrap + inlineOnly + sourceHtml.slice(head.index + head[0].length);
   if (Buffer.byteLength(output, 'utf8') > MAX_INLINE_HTML_BYTES) throw new Error('ملف الألعاب أكبر من الحد الآمن للعرض داخل المحادثة.');
   return output;
 }
@@ -87,9 +90,7 @@ export async function sendGamesHtmlApp(sock, jid, quoted, game = '') {
   const selected = String(game || '').trim();
   const raw = selected === 'site'
     ? await readFile(SITE_APP_PATH, 'utf8')
-    : selected === 'chess'
-      ? await readChessHtml()
-      : await readFile(GAME_APP_PATH, 'utf8');
+    : await readFile(GAME_APP_PATH, 'utf8');
   const html = buildGamesInlineHtml(raw, selected);
   const siteBase = String(process.env.GAMES_APP_URL || process.env.PUBLIC_BASE_URL || DEFAULT_GAMES_URL).trim().replace(/\/+$/, '');
   const siteUrl = selected === 'site' ? siteBase + '/?auth=1' : '';
@@ -126,7 +127,10 @@ export async function sendGamesHtmlApp(sock, jid, quoted, game = '') {
       }, { ...(quoted ? { quoted } : {}) });
       return { mode: 'inline-unavailable', game: 'site', size: Buffer.byteLength(html, 'utf8') };
     }
-    return sendGamesHtmlDocument(sock, jid, html, quoted, selected);
+    await sock.sendMessage(jid, {
+      text: '⚠️ تعذر عرض لوحة اللعبة داخل واتساب على هذا الإصدار. لم أرسل رابطًا أو ملفًا يفتح الموقع أو المتصفح؛ حدّث واتساب وحاول مرة أخرى.'
+    }, { ...(quoted ? { quoted } : {}) });
+    return { mode: 'inline-unavailable', game: selected || 'menu', size: Buffer.byteLength(html, 'utf8') };
   }
 }
 
