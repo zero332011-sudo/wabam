@@ -281,6 +281,11 @@ window.WABAM_GAME = 'all';
   const roomGameSelect=document.getElementById('roomGameSelect');
   const roomSetupFields=document.getElementById('roomSetupFields');
   const initialInlineGame=window.SON_INLINE_GAME||new URLSearchParams(location.search).get('game');
+  if(window.SON_INLINE_MODE){
+    // WhatsApp inline game panels are guest sessions, not website account sessions.
+    // The original website login flow remains unchanged outside this embedded mode.
+    enterGames('لاعب واتساب','guest');
+  }
   if(initialInlineGame && ['chess','ludo','xo','duel','guess','spy','yugioh'].includes(initialInlineGame)){
     roomGameSelect.value=initialInlineGame;
     document.getElementById('roomGameActive').value=initialInlineGame;

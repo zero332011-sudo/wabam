@@ -46,7 +46,7 @@ export function buildGamesInlineHtml(html, game = '') {
   const bootstrap = '<base href="' + escapedBase + '">' +
     (selected === 'site'
       ? '<script>window.SON_INLINE_SITE=true;</script>'
-      : '<script>window.SON_INLINE_GAME=' + JSON.stringify(selected) + ';</script>');
+      : '<script>window.SON_INLINE_GAME=' + JSON.stringify(selected) + ';window.SON_INLINE_MODE=true;</script>');
   const head = html.match(/<head(?:\s[^>]*)?>/i);
   if (!head) throw new Error('ملف SON Games لا يحتوي على head صالح.');
   const output = html.slice(0, head.index + head[0].length) + bootstrap + html.slice(head.index + head[0].length);
