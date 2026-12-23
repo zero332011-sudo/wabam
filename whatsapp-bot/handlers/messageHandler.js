@@ -400,7 +400,7 @@ export async function messageHandler(sock, update) {
           sharedDeveloperContact = JSON.parse(await fs.readFile(path.join(process.env.SHARED_DATA_DIR || path.resolve(process.env.DATA_DIR || '.', '..', 'shared'), 'developer-contact.json'), 'utf8'));
         } catch {}
         const developerContactNumber = sharedDeveloperContact.number || privateDb.developerContactNumber || process.env.CONTACT_NUMBER || process.env.DEVELOPER_NUMBER || '01032219184';
-        const developerContactMessage = sharedDeveloperContact.message || privateDb.developerContactMessage || 'نتمنى لك تجربة ممتعة مع SON Malek 🍥';
+        const developerContactMessage = sharedDeveloperContact.message || privateDb.developerContactMessage || 'نتمنى لك تجربة ممتعة مع SON BOT 🌌';
         if (!privateDb.welcomedPrivateV2.includes(privateSender)) {
           try {
             const displayName = String(m.pushName || 'صديقنا').replace(/[\r\n@]/g, ' ').trim().slice(0, 40) || 'صديقنا';
