@@ -36,7 +36,22 @@ function getMentionedPlayers(m) {
 }
 
 async function showGamesMenu(sock, m) {
-  return sendGamesHtmlApp(sock, m.key.remoteJid, m, '');
+  const lines = GAME_ROWS.map(({ title, game }) => {
+    const commands = {
+      xo: '.اكس اوه',
+      chess: '.شطرنج',
+      ludo: '.لودو',
+      spy: '.الجاسوس',
+      guess: '.احزر شخصية',
+      duel: '.مبارزة',
+      yugioh: '.يوغي'
+    };
+    return title + '  ←  ' + commands[game];
+  });
+  await sock.sendMessage(m.key.remoteJid, {
+    text: '🐉━━━━━━━━━━━━━━━━━━━🐉\n       🔥 SON BOT — الألعاب 🔥\n🐉━━━━━━━━━━━━━━━━━━━🐉\n\nكل لعبة تفتح كلوحة مستقلة داخل محادثة واتساب، بدون صفحات الموقع أو تسجيل الدخول إليه.\n\n' + lines.join('\n') + '\n\nاكتب أمر اللعبة لفتح لوحتها.'
+  }, { quoted: m });
+  return true;
 }
 
 export async function gamesCommand(sock, m, text) {
@@ -107,7 +122,7 @@ export async function gamesCommand(sock, m, text) {
 
   if (cmd === 'انسحب' || cmd === 'مشارك' || cmd === 'لعب') {
     await sock.sendMessage(jid, {
-      text: '🎮 استخدم أزرار اللعبة الظاهرة في المحادثة، أو اكتب .الألعاب لفتح ألعاب الموقع.'
+      text: '🎮 استخدم أزرار اللعبة الظاهرة في المحادثة، أو اكتب .الألعاب لعرض أوامر ألعاب واتساب.'
     }, { quoted: m });
     return true;
   }
