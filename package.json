@@ -22,7 +22,7 @@
   ],
   "overrides": {
     "baileys": {
-      "libsignal": "^6.0.0"
+      "libsignal": "^7.0.1"
     }
   }
 }
