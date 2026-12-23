@@ -7,7 +7,10 @@ const GAME_APP_PATH = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../../games-app/public/play.html'
 );
-const SITE_LAUNCH_HTML = '<!doctype html><html lang="ar" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"></head><body style="margin:0;background:#101522;color:#fff;font-family:system-ui;text-align:center;padding:32px"><h2>🌐 SON MALEK</h2><p>جارٍ فتح الموقع داخل واتساب...</p><a href="/?auth=1" style="color:#70e1b0">اضغط هنا إذا لم يفتح تلقائيًا</a></body></html>';
+const SITE_APP_PATH = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../games-app/public/index.html'
+);
 const CHESS_HTML_PATH = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../../games-app/public/chess.html'
@@ -42,7 +45,7 @@ export function buildGamesInlineHtml(html, game = '') {
   const siteUrl = new URL('/?auth=1', base).href;
   const bootstrap = '<base href="' + escapedBase + '">' +
     (selected === 'site'
-      ? '<script>window.SON_INLINE_SITE=true;window.location.replace(' + JSON.stringify(siteUrl) + ');</script>'
+      ? '<script>window.SON_INLINE_SITE=true;</script>'
       : '<script>window.SON_INLINE_GAME=' + JSON.stringify(selected) + ';</script>');
   const head = html.match(/<head(?:\s[^>]*)?>/i);
   if (!head) throw new Error('ملف SON Games لا يحتوي على head صالح.');
@@ -65,7 +68,7 @@ async function sendGamesHtmlDocument(sock, jid, html, quoted, game = '') {
 export async function sendGamesHtmlApp(sock, jid, quoted, game = '') {
   if (!jid) throw new Error('المحادثة المستهدفة غير محددة.');
   const selected = String(game || '').trim();
-  const raw = selected === 'site' ? SITE_LAUNCH_HTML : await readFile(GAME_APP_PATH, 'utf8');
+  const raw = await readFile(selected === 'site' ? SITE_APP_PATH : GAME_APP_PATH, 'utf8');
   const html = buildGamesInlineHtml(raw, selected);
   const siteBase = String(process.env.GAMES_APP_URL || process.env.PUBLIC_BASE_URL || DEFAULT_GAMES_URL).trim().replace(/\/+$/, '');
   const siteUrl = selected === 'site' ? siteBase + '/?auth=1' : '';

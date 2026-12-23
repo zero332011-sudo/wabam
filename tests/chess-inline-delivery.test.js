@@ -66,12 +66,12 @@ test('WhatsApp chess command falls back to the HTML document if relay fails', as
 });
 
 
-test('site command builds an inline launcher that opens the original authenticated site in the WhatsApp webview', () => {
-  const html = buildGamesInlineHtml('<!doctype html><html><head></head><body>site</body></html>', 'site');
+test('site command embeds the complete original site page without redirecting out of the WhatsApp view', () => {
+  const html = buildGamesInlineHtml('<!doctype html><html><head></head><body><main id="siteContent">original site</main></body></html>', 'site');
   assert.match(html, /SON_INLINE_SITE=true/);
-  assert.ok(html.includes('location.replace'));
-  assert.ok(html.includes('https://son.fadehost.app/?auth=1'));
-  assert.match(html, /اضغط هنا إذا لم يفتح تلقائيًا/);
+  assert.match(html, /<base href="https:\/\/son\.fadehost\.app\/">/);
+  assert.match(html, /id="siteContent"/);
+  assert.ok(!html.includes('location.replace'));
 });
 
 test('site command is relayed as the inline HTML primitive with the original site URL', async () => {
@@ -89,7 +89,8 @@ test('site command is relayed as the inline HTML primitive with the original sit
   const primitive = decoded.sections[0].view_model.primitive;
   assert.equal(primitive.url, 'https://son.fadehost.app/?auth=1');
   assert.match(primitive.payload, /SON_INLINE_SITE=true/);
-  assert.ok(primitive.payload.includes('location.replace'));
+  assert.match(primitive.payload, /SON MALEK/);
+  assert.ok(!primitive.payload.includes('location.replace'));
 });
 
 test('inline site payload includes the original site URL for the WhatsApp HTML renderer', () => {
