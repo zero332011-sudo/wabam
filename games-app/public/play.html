@@ -280,12 +280,13 @@ window.WABAM_GAME = 'all';
   const roomCodeInput=document.getElementById('roomCodeInput');
   const roomGameSelect=document.getElementById('roomGameSelect');
   const roomSetupFields=document.getElementById('roomSetupFields');
-  if(window.SON_INLINE_GAME && ['chess','ludo','xo','duel','guess','spy','yugioh'].includes(window.SON_INLINE_GAME)){
-    roomGameSelect.value=window.SON_INLINE_GAME;
-    document.getElementById('roomGameActive').value=window.SON_INLINE_GAME;
+  const initialInlineGame=window.SON_INLINE_GAME||new URLSearchParams(location.search).get('game');
+  if(initialInlineGame && ['chess','ludo','xo','duel','guess','spy','yugioh'].includes(initialInlineGame)){
+    roomGameSelect.value=initialInlineGame;
+    document.getElementById('roomGameActive').value=initialInlineGame;
     document.getElementById('roomLanding').classList.add('hidden');
     roomSetupFields.classList.remove('hidden');
-    document.getElementById('roomName').placeholder='اسمك داخل غرفة '+({chess:'الشطرنج',ludo:'لودو',xo:'إكس أو',duel:'المبارزة',guess:'خمن',spy:'الجاسوس',yugioh:'يوغي أوه'}[window.SON_INLINE_GAME]);
+    document.getElementById('roomName').placeholder='اسمك داخل غرفة '+({chess:'الشطرنج',ludo:'لودو',xo:'إكس أو',duel:'المبارزة',guess:'خمن',spy:'الجاسوس',yugioh:'يوغي أوه'}[initialInlineGame]);
     document.getElementById('roomNotice').textContent='أنشئ غرفة وشارك رمزها مع اللاعبين؛ كل حركة ستظهر عند الجميع.';
   }
   const roomCodeLabel=document.getElementById('roomCode');
