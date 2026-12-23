@@ -1,5 +1,5 @@
 import test from 'node:test';
-import { gamesCommand } from '../whatsapp-bot/commands/games.js';
+import { gamesCommand, getGameMenuButtons } from '../whatsapp-bot/commands/games.js';
 import { generalCommand } from '../whatsapp-bot/commands/general.js';
 import assert from 'node:assert/strict';
 import {
@@ -186,4 +186,27 @@ test('active Yu-Gi-Oh command is routed before the retired-command guard', async
   const route = source.indexOf('if (await gamesCommand(sock, m, text)) return true;');
   const retired = source.indexOf('if (isRetiredSonLegacyCommand(sonText))');
   assert.ok(route >= 0 && retired > route, 'games route must run before retired-name check');
+});
+
+
+test('WhatsApp games menu is a command list and never opens the website game page', async () => {
+  const sent = [];
+  const sock = {
+    sendMessage: async (jid, content, options) => sent.push({ jid, content, options }),
+    relayMessage: async () => { throw new Error('game menu must not relay a website page'); }
+  };
+  const message = { key: { remoteJid: '12345@s.whatsapp.net' }, message: {} };
+  assert.equal(await gamesCommand(sock, message, '.الألعاب'), true);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].content.text, /لوحة مستقلة داخل محادثة واتساب/);
+  assert.doesNotMatch(sent[0].content.text, /son\.fadehost\.app|play\.html|موقع/);
+  for (const command of ['.شطرنج', '.لودو', '.يوغي']) {
+    assert.ok(sent[0].content.text.includes(command));
+  }
+});
+
+test('game menu button metadata uses WhatsApp commands instead of website URLs', () => {
+  const buttons = getGameMenuButtons();
+  assert.equal(buttons.length, 7);
+  assert.ok(buttons.every(button => typeof button.buttonId === 'string' && !('url' in button)));
 });
