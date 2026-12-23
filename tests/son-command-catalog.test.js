@@ -48,6 +48,32 @@ test('implemented SON feature families remain connected to their existing handle
   }
 });
 
+test('redundant catalogue entries are replaced by distinct commands with existing routes', () => {
+  const expected = [
+    '.توقيت','.وقتي','.زواج','.طلاق',
+    '.تعديل بروفايل','.لقبه','.تأكيد حذف بياناتي','.الساعة',
+    '.سجل ترقياتي','.المشاريع','.مشاريعي','.شراء مشروع','.اسم المشروع',
+    '.الجاسوس','.احزر شخصية','.مبارزة','.انهاء'
+  ];
+  for (const command of expected) assert.ok(SON_COMMANDS.includes(command), command + ' must be in the canonical catalogue');
+  for (const retired of [
+    '.الخدمات','.القائمة','.رجوع','.تحديث القائمة',
+    '.معلوماتي','.لقب','.تغيير لقبي','.تغيير صورتي','.المتصدرين',
+    '.مشتريات','.منتجات','.سوق','.مخزني',
+    '.لعب','.لعبة','.تخمين','.تدريب اللعبة'
+  ]) assert.equal(SON_COMMANDS.includes(retired), false, retired + ' must no longer take a separate catalogue slot');
+  const projects = fs.readFileSync(path.join(root, 'whatsapp-bot/system/projects.js'), 'utf8');
+  const games = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/games.js'), 'utf8');
+  const time = fs.readFileSync(path.join(root, 'whatsapp-bot/system/worldTime.js'), 'utf8');
+  const ranks = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/ranks.js'), 'utf8');
+  const catalog = fs.readFileSync(path.join(root, 'whatsapp-bot/system/catalogCommands.js'), 'utf8');
+  for (const command of ['.المشاريع','.مشاريعي','.شراء مشروع ','.اسم المشروع ']) assert.ok(projects.includes(command));
+  for (const command of ['.الجاسوس','.احزر شخصية','.مبارزة','.انهاء']) assert.ok(games.includes(command));
+  for (const command of ['.توقيت','.وقتي','.الساعة']) assert.ok(time.includes(command));
+  assert.match(ranks, /user\.rankHistory\.push/);
+  assert.ok(catalog.includes('.سجل ترقياتي'));
+});
+
 test('private group commands retain their originating group and expire stale menu context', () => {
   assert.match(handlerSource, /SON_MENU_ORIGIN_TTL/);
   assert.match(handlerSource, /SON_MENU_ORIGIN_MAX/);

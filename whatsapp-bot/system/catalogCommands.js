@@ -49,7 +49,7 @@ export async function catalogCommand(sock,message,rawText){
   }
  }
 
- if(['.معلوماتي','.حسابي','.رتبتي','.عمري','.بلدي','.مدينتي','.نبذة','.تعديل النبذة','.حذف النبذة','.خصوصيتي','.إخفاء ملفي','.إظهار ملفي','.حذف بياناتي','.نشاطي','.إنجازاتي','.أوسمتي','.بطاقتي','.تقييم حسابي','.تاريخ انضمامي','.صورتي','.تغيير صورتي'].includes(cmd)||cmd==='.تأكيد'){
+ if(['.معلوماتي','.حسابي','.رتبتي','.عمري','.بلدي','.مدينتي','.نبذة','.تعديل النبذة','.حذف النبذة','.خصوصيتي','.إخفاء ملفي','.إظهار ملفي','.حذف بياناتي','.نشاطي','.إنجازاتي','.أوسمتي','.بطاقتي','.تقييم حسابي','.تاريخ انضمامي','.صورتي','.تغيير صورتي','.تأكيد حذف بياناتي'].includes(cmd)||cmd==='.تأكيد'){
   if(cmd==='.معلوماتي'||cmd==='.حسابي'){await send('👤 ملف '+name+'\nالرتبة: '+rank+'\nالمستوى: '+level+'\nالخبرة: '+xp+'\nالبلد: '+(user.profile.country||'غير محدد')+'\nالمدينة: '+(user.profile.city||'غير محددة')+'\nالنبذة: '+(user.profile.bio||'لا توجد'));return true;}
   if(cmd==='.رتبتي'){await send('⭐ رتبتك الحالية: '+rank+'\nالمستوى: '+level+'\nالخبرة: '+xp);return true;}
   if(cmd==='.نشاطي'){
@@ -110,6 +110,12 @@ export async function catalogCommand(sock,message,rawText){
   }
   if(cmd==='.سجل الخبرة'||cmd==='.إنجازات الرتب'){await send('📜 سجل الخبرة\n'+(user.experienceLog||[]).slice(-12).reverse().map(x=>'• '+x.kind+' '+x.amount+' XP').join('\n').replace(/^$/,'لا توجد عمليات مسجلة.'));return true;}
   if(cmd==='.رتبة العضو'){const target=targetOf(message);if(!target){await send('اعمل ردًا على رسالة العضو أو منشنه.');return true;}const u=getUser(target);await send('⭐ رتبة العضو: '+Number(u.rank||1)+'\nالخبرة: '+Number(u.xp||0));return true;}
+ }
+
+ if(cmd==='.سجل ترقياتي'){
+  const history=Array.isArray(user.rankHistory)?user.rankHistory.slice(-15).reverse():[];
+  await send('📜 سجل ترقياتك\n'+(history.length?history.map((item,index)=>(index+1)+'. الرتبة '+item.from+' ← '+item.to+'\n   التاريخ: '+new Date(item.at).toLocaleString('ar-EG')).join('\n'):'لا توجد ترقيات مسجلة بعد. عند ترقية رتبتك سيظهر السجل هنا.'));
+  return true;
  }
 
  if(['.إيداع','.سحب','.رصيدي','.يومي','.أسبوعي','.شهري','.مكافآتي','.سجل المعاملات','.آخر تحويل','.أعلى رصيد','.ثروتي','.قرض','.طلب قرض','.سداد قرض','.قروضي','.فوائد البنك','.استلام الفوائد','.ميزانيتي','.مصروفاتي','.دخلي','.كشف حساب'].includes(cmd)){
