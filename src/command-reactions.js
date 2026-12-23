@@ -1,5 +1,4 @@
 const REACTION_COMMANDS = [
-  // Search commands get a search reaction regardless of the result source.
   { pattern: /^\.(?:بحث|مصادر|اسأل)(?:\s|$)/u, start: '🔎' },
   { pattern: /^\.(?:شرح|تلخيص|ترجمة|تصحيح|ذكاء)(?:\s|$)/u, start: '🤖' },
   { pattern: /^\.(?:فيديو)(?:\s|$)/u, start: '🎬' },
@@ -22,10 +21,10 @@ export function commandReactionEmoji(rawText) {
 }
 
 export async function reactToCommand(sock, message, emoji) {
-  if (!emoji || !message?.key?.id || !message?.key?.remoteJid) return false;
+  if (!message?.key?.id || !message?.key?.remoteJid) return false;
   try {
     await sock.sendMessage(message.key.remoteJid, {
-      react: { text: emoji, key: message.key }
+      react: { text: emoji || '', key: message.key }
     });
     return true;
   } catch (error) {
