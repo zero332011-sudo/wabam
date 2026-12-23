@@ -32,7 +32,7 @@ const MAX_ROOM_MEMBERS = 8;
 const MAX_ROOM_MESSAGES = 200;
 const ROOM_CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 const SPY_WORDS = ['السفينة','المدرسة','المطار','المستشفى','الحديقة','المكتبة','المطعم','الملعب','القطار','القمر','المتحف','المخبز'];
-const ROOM_GAMES = new Set(['ludo', 'chess', 'xo', 'guess', 'spy']);
+const ROOM_GAMES = new Set(['ludo', 'chess', 'xo', 'duel', 'guess', 'spy']);
 const guessImageDir = path.resolve(root, '..', 'whatsapp-bot', 'anime', 'images');
 const YUGIOH_PAGE_SIZE = 24;
 const YUGIOH_CACHE_TTL_MS = 48 * 60 * 60 * 1000;
@@ -340,6 +340,7 @@ function verifyRoomToken(room, peerId, token) {
 function roomGameView(state, peerId) {
   if (['spy', 'guess'].includes(state?.gameType)) return getRoomGameView(state, peerId);
   if (state?.gameType === 'ludo') return { ...state, legalMoves: getLegalLudoMoves(state, peerId) };
+  if (state?.gameType === 'duel') { const view = { ...state, submittedPeerIds: Object.keys(state.actions || {}) }; delete view.actions; return view; }
   return state || null;
 }
 function migrateSavedLudoState(state) {
@@ -414,7 +415,7 @@ function makeRoomCode() {
 }
 function roomSeatCapacity(game) {
   if (game === 'ludo') return 4;
-  if (game === 'chess' || game === 'xo') return 2;
+  if (game === 'chess' || game === 'xo' || game === 'duel') return 2;
   return MAX_ROOM_MEMBERS;
 }
 function isRoomGamePlaying(state) {
@@ -1013,7 +1014,7 @@ const server = http.createServer(async (req, res) => {
       if (!validPeerId(body.peerId)) return sendJson(res, 400, { ok: false, error: 'معرّف اللاعب غير صالح.' });
       cleanupRooms();
       const code = makeRoomCode(), now = new Date().toISOString();
-      const selectedGame = ['ludo','chess','xo','guess','spy'].includes(body.game) ? body.game : 'ludo';
+      const selectedGame = ['ludo','chess','xo','duel','guess','spy'].includes(body.game) ? body.game : 'ludo';
       const room = { code, ownerId: body.peerId, createdAt: now, updatedAt: Date.now(), members: new Map(), messages: [], game: selectedGame, gameState: null, clients: new Set() };
       room.members.set(body.peerId, { peerId: body.peerId, name: safeName(body.name), role: 'player', online: true, joinedAt: now });
       const memberToken = issueRoomToken(room, body.peerId);
@@ -1116,7 +1117,7 @@ const server = http.createServer(async (req, res) => {
           if (body.peerId !== room.ownerId) return sendJson(res, 403, { ok: false, error: 'صاحب الغرفة فقط يختار اللعبة.' });
           if ((member.role || 'player') !== 'player') return sendJson(res, 403, { ok: false, error: 'المشاهد لا يستطيع تغيير إعدادات اللعبة.' });
           if (isRoomGamePlaying(room.gameState)) return sendJson(res, 409, { ok: false, error: 'لا يمكن تغيير اللعبة أثناء المباراة.' });
-          if (!['ludo','chess','xo','guess','spy'].includes(body.game)) return sendJson(res, 400, { ok: false, error: 'اللعبة غير مدعومة داخل الغرف حتى الآن.' });
+          if (!['ludo','chess','xo','duel','guess','spy'].includes(body.game)) return sendJson(res, 400, { ok: false, error: 'اللعبة غير مدعومة داخل الغرف حتى الآن.' });
           const seatedPlayers = [...room.members.values()].filter(item => (item.role || 'player') === 'player').length;
           if (seatedPlayers > roomSeatCapacity(body.game)) return sendJson(res, 409, { ok: false, error: 'عدد اللاعبين الحالي يتجاوز سعة اللعبة المختارة. غيّر بعض الأعضاء إلى مشاهدين أولًا.' });
           room.game = body.game; room.gameState = null;
@@ -1132,6 +1133,9 @@ const server = http.createServer(async (req, res) => {
           } else if (room.game === 'xo') {
             if (players.length !== 2) return sendJson(res, 400, { ok: false, error: 'إكس أو تحتاج لاعبين اثنين بالضبط.' });
             room.gameState = { gameType:'xo', status:'playing', players:players.map((item,index)=>({peerId:item.peerId,name:item.name,mark:index===0?'X':'O'})), board:Array(9).fill(''), turn:'X', winnerId:null, revision:1 };
+          } else if (room.game === 'duel') {
+            if (players.length !== 2) return sendJson(res, 400, { ok:false, error:'المبارزة تحتاج لاعبين اثنين بالضبط.' });
+            room.gameState = { gameType:'duel', status:'playing', players:players.map(item=>({peerId:item.peerId,name:item.name})), hp:[20,20], actions:{}, round:1, winnerId:null, revision:1 };
           } else if (room.game === 'ludo') {
             const ludoPlayers=players.slice(0,4);
             if (ludoPlayers.length < 2) return sendJson(res, 400, { ok: false, error: 'تحتاج لودو إلى لاعبين على الأقل.' });
@@ -1177,6 +1181,25 @@ const server = http.createServer(async (req, res) => {
           if(kind==='p'&&(tr===0||tr===7))board[tr][tc]=own?'Q':'q';
           game.board=board.map(row=>row.join(''));game.turn=own?'black':'white';game.revision+=1;
           if(target.toLowerCase()==='k'){game.status='finished';game.winnerId=body.peerId;}
+        } else if (body.action === 'duel') {
+          const game = room.gameState;
+          if (room.game !== 'duel' || !game || game.status !== 'playing') return sendJson(res,409,{ok:false,error:'ابدأ مباراة المبارزة أولًا.'});
+          const playerIndex = game.players.findIndex(item => item.peerId === body.peerId);
+          if (playerIndex < 0) return sendJson(res,403,{ok:false,error:'أنت لست لاعبًا في هذه المباراة.'});
+          const choice = body.duelAction;
+          if (!['attack','defend','heal'].includes(choice)) return sendJson(res,400,{ok:false,error:'اختر هجومًا أو دفاعًا أو علاجًا.'});
+          if (game.actions[body.peerId]) return sendJson(res,409,{ok:false,error:'سجلت حركتك في هذه الجولة بالفعل.'});
+          game.actions[body.peerId] = choice;
+          if (game.players.every(item => game.actions[item.peerId])) {
+            const first = game.actions[game.players[0].peerId], second = game.actions[game.players[1].peerId];
+            const damage = (move, defense) => move === 'attack' ? (defense === 'defend' ? 2 : 5) : 0;
+            const healing = move => move === 'heal' ? 3 : 0;
+            game.hp[0] = Math.min(20, game.hp[0] + healing(first) - damage(second, first));
+            game.hp[1] = Math.min(20, game.hp[1] + healing(second) - damage(first, second));
+            if (game.hp.some(value => value <= 0)) { game.status='finished'; game.winnerId=game.hp[0]===game.hp[1]?null:(game.hp[0]>game.hp[1]?game.players[0].peerId:game.players[1].peerId); }
+            else { game.round += 1; game.actions = {}; }
+          }
+          game.revision += 1;
         } else if (body.action === 'xo-move') {
           const game = room.gameState;
           if (room.game !== 'xo' || !game || game.status !== 'playing') return sendJson(res, 409, { ok:false, error:'ابدأ مباراة إكس أو أولًا.' });
