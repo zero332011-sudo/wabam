@@ -199,7 +199,7 @@ test('WhatsApp games menu is a command list and never opens the website game pag
   assert.equal(await gamesCommand(sock, message, '.الألعاب'), true);
   assert.equal(sent.length, 1);
   assert.match(sent[0].content.text, /لوحة مستقلة داخل محادثة واتساب/);
-  assert.doesNotMatch(sent[0].content.text, /son\\.fadehost\\.app|play\\.html|موقع/);
+  assert.doesNotMatch(sent[0].content.text, /son\.fadehost\.app|play\.html|موقع/);
   for (const command of ['.شطرنج', '.لودو', '.يوغي']) {
     assert.ok(sent[0].content.text.includes(command));
   }
