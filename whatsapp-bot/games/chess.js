@@ -56,11 +56,11 @@ export function buildGamesInlineHtml(html, game = '') {
       .replace(/<html(\\s[^>]*)?>/i, tag => {
         let next = tag.replace(/>$/, ' data-son-inline-mode="true" data-son-inline-game="' + selected + '">');
         if (!/\\bclass\\s*=/.test(next)) next = next.replace(/>$/, ' class="son-whatsapp-inline">');
-        else next = next.replace(/class=(["'])(.*?)\\1/i, (match, quote, value) => 'class=' + quote + (value + ' son-whatsapp-inline').trim() + quote);
+        else next = next.replace(/class=(["'])(.*?)\1/i, (match, quote, value) => 'class=' + quote + (value + ' son-whatsapp-inline').trim() + quote);
         return next;
       })
       .replace(/<body(\\s[^>]*)?>/i, tag => {
-        if (/\\bclass\\s*=/.test(tag)) return tag.replace(/class=(["'])(.*?)\\1/i, (match, quote, value) => 'class=' + quote + (value + ' authenticated').trim() + quote);
+        if (/\\bclass\\s*=/.test(tag)) return tag.replace(/class=(["'])(.*?)\1/i, (match, quote, value) => 'class=' + quote + (value + ' authenticated').trim() + quote);
         return tag.replace(/>$/, ' class="authenticated">');
       })
     : html;
