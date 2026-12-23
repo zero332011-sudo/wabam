@@ -32,17 +32,19 @@ export function buildGamesInlineHtml(html, game = '') {
   if (typeof html !== 'string' || !html.trim()) throw new Error('ملف الألعاب فارغ.');
   const selected = String(game || '').trim();
   if (selected && !INLINE_GAMES.has(selected)) throw new Error('اللعبة المطلوبة غير مدعومة داخل الغرف.');
-  const rawBase = String(process.env.GAMES_APP_URL || process.env.PUBLIC_BASE_URL || DEFAULT_GAMES_URL).trim();
-  let base;
-  try {
-    const parsed = new URL(rawBase);
-    if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw new Error();
-    base = parsed.href.endsWith('/') ? parsed.href : parsed.href + '/';
-  } catch {
-    throw new Error('رابط SON Games يجب أن يكون HTTPS صالحًا.');
+  let base = '';
+  if (selected !== 'chess') {
+    const rawBase = String(process.env.GAMES_APP_URL || process.env.PUBLIC_BASE_URL || DEFAULT_GAMES_URL).trim();
+    try {
+      const parsed = new URL(rawBase);
+      if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw new Error();
+      base = parsed.href.endsWith('/') ? parsed.href : parsed.href + '/';
+    } catch {
+      throw new Error('رابط SON Games يجب أن يكون HTTPS صالحًا.');
+    }
   }
-  const escapedBase = base.replace(/&/g, '&amp;').replace(/"/g, '&quot;');
-  const siteUrl = new URL('/?auth=1', base).href;
+  const escapedBase = base ? base.replace(/&/g, '&amp;').replace(/"/g, '&quot;') : '';
+  const siteUrl = base ? new URL('/?auth=1', base).href : '';
   const bootstrap = (selected === 'chess' ? '' : '<base href="' + escapedBase + '">') +
     (selected === 'site'
       ? '<script>window.SON_INLINE_SITE=true;</script>'
