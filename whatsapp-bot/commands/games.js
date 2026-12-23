@@ -42,7 +42,7 @@ async function showGamesMenu(sock, m) {
 export async function gamesCommand(sock, m, text) {
   const trimmed = String(text || '').trim();
   const parts = trimmed.split(/\s+/);
-  const cmd = parts[0];
+  const cmd = parts[0].replace(/[.。]+$/, '');
   const jid = m.key.remoteJid;
   const sender = jid.endsWith('@g.us') ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid) : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
   const targets = getMentionedPlayers(m);
