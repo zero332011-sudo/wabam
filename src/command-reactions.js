@@ -33,15 +33,25 @@ export async function reactToCommand(sock, message, emoji) {
   }
 }
 
+const COMMAND_FAILED = Symbol('sonCommandFailed');
+
+export function markCommandFailure(message) {
+  if (message && typeof message === 'object') message[COMMAND_FAILED] = true;
+}
+
 export async function runWithCommandReactions(sock, message, rawText, callback) {
   const startEmoji = commandReactionEmoji(rawText);
   if (!startEmoji) return callback();
   await reactToCommand(sock, message, startEmoji);
+  if (message && typeof message === 'object') delete message[COMMAND_FAILED];
   try {
     const handled = await callback();
-    await reactToCommand(sock, message, handled ? '✅' : '❌');
+    const failed = Boolean(message?.[COMMAND_FAILED]);
+    if (message && typeof message === 'object') delete message[COMMAND_FAILED];
+    await reactToCommand(sock, message, handled && !failed ? '✅' : '❌');
     return handled;
   } catch (error) {
+    if (message && typeof message === 'object') delete message[COMMAND_FAILED];
     await reactToCommand(sock, message, '❌');
     throw error;
   }
