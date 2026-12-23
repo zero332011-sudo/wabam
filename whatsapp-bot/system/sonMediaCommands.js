@@ -60,6 +60,13 @@ async function imageFromMessage(m){
 }
 const send=(sock,jid,m,payload)=>sock.sendMessage(jid,payload,{quoted:m});
 async function sendSticker(sock,jid,m,buffer){await send(sock,jid,m,{sticker:buffer});}
+async function encodeSticker(image){
+ for(const [size,quality] of [[512,88],[512,76],[448,68],[384,58]]){
+  const output=await image.clone().resize(size,size,{fit:'cover'}).webp({quality,effort:4}).toBuffer();
+  if(output.length<=500*1024)return output;
+ }
+ throw new Error('STICKER_TOO_LARGE');
+}
 async function sendImage(sock,jid,m,buffer,mimetype='image/png',caption=''){await send(sock,jid,m,{image:buffer,mimetype,caption});}
 
 export async function sonMediaCommand(sock,m,rawText){
@@ -156,7 +163,7 @@ export async function sonMediaCommand(sock,m,rawText){
     const mask=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><circle cx="256" cy="256" r="250" fill="white"/></svg>');
     image=image.composite([{input:mask,blend:'dest-in'}]);
    }
-   await sendSticker(sock,jid,m,await image.webp({quality:88}).toBuffer());
+   await sendSticker(sock,jid,m,await encodeSticker(image));
    return true;
   }
   if(command==='.تحويل صورة'||command==='.ضغط صورة'||command==='.معلومات صورة'||command==='.قص صورة'||command==='.تدوير صورة'||command==='.إطار صورة'||command==='.كتابة صورة'){
