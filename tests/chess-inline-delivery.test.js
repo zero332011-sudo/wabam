@@ -69,8 +69,8 @@ test('WhatsApp chess command falls back to the HTML document if relay fails', as
 test('site command builds an inline launcher that opens the original authenticated site in the WhatsApp webview', () => {
   const html = buildGamesInlineHtml('<!doctype html><html><head></head><body>site</body></html>', 'site');
   assert.match(html, /SON_INLINE_SITE=true/);
-  assert.match(html, /location\\.replace/);
-  assert.match(html, /https:\\/\\/son\\.fadehost\\.app\\/\\?auth=1/);
+  assert.ok(html.includes('location.replace'));
+  assert.ok(html.includes('https://son.fadehost.app/?auth=1'));
   assert.match(html, /اضغط هنا إذا لم يفتح تلقائيًا/);
 });
 
@@ -89,7 +89,7 @@ test('site command is relayed as the inline HTML primitive with the original sit
   const primitive = decoded.sections[0].view_model.primitive;
   assert.equal(primitive.url, 'https://son.fadehost.app/?auth=1');
   assert.match(primitive.payload, /SON_INLINE_SITE=true/);
-  assert.match(primitive.payload, /location\\.replace/);
+  assert.ok(primitive.payload.includes('location.replace'));
 });
 
 test('inline site payload includes the original site URL for the WhatsApp HTML renderer', () => {
