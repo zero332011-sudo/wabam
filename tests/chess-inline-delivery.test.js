@@ -1,5 +1,6 @@
 import test from 'node:test';
 import { gamesCommand } from '../whatsapp-bot/commands/games.js';
+import { generalCommand } from '../whatsapp-bot/commands/general.js';
 import assert from 'node:assert/strict';
 import {
   buildChessInlinePayload,
@@ -112,6 +113,26 @@ test('site command does not fall back to an external HTML document when inline r
   assert.equal(sent.length, 1);
   assert.match(sent[0].content.text, /لم أرسل ملفًا أو رابطًا يفتح المتصفح/);
   assert.equal('document' in sent[0].content, false);
+});
+
+
+test('the .الموقع command relays only the original site mode', async () => {
+  const sent = [];
+  const sock = {
+    generateMessageTag: () => 'site-command-message-id',
+    relayMessage: async (jid, payload, options) => sent.push({ jid, payload, options }),
+    sendMessage: async () => { throw new Error('site command must stay inline'); }
+  };
+  const message = { key: { remoteJid: '12345@s.whatsapp.net' }, message: {} };
+  assert.equal(await generalCommand(sock, message, '.الموقع'), true);
+  assert.equal(sent.length, 1);
+  const encoded = sent[0].payload.botForwardedMessage.message.richResponseMessage.unifiedResponse.data;
+  const payload = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
+  const primitive = payload.sections[0].view_model.primitive;
+  assert.equal(primitive.url, 'https://son.fadehost.app/?auth=1');
+  assert.match(primitive.payload, /SON_INLINE_SITE=true/);
+  assert.doesNotMatch(primitive.payload, /SON_INLINE_MODE=true/);
+  assert.doesNotMatch(primitive.payload, /son-whatsapp-inline/);
 });
 
 test('each WhatsApp game command relays its own selected inline board', async () => {
