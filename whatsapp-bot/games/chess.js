@@ -12,7 +12,7 @@ const CHESS_HTML_PATH = path.resolve(
   '../../games-app/public/chess.html'
 );
 const DEFAULT_GAMES_URL = 'https://son.fadehost.app/';
-const INLINE_GAMES = new Set(['chess', 'ludo', 'xo', 'guess', 'spy']);
+const INLINE_GAMES = new Set(['chess', 'ludo', 'xo', 'duel', 'guess', 'spy']);
 const MAX_INLINE_HTML_BYTES = 960 * 1024;
 
 async function readChessHtml() {
