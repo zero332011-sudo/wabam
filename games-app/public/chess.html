@@ -12,9 +12,9 @@ html,body{width:100%;min-height:100%;background:#0f0f0f;color:#fff;font-family:A
 #room span{font-size:11px;background:#25D366;padding:3px 8px;border-radius:20px;color:#000;font-weight:bold}
 #player-top{background:#222;padding:5px 10px;display:flex;justify-content:space-between;font-size:12px}
 #status{text-align:center;padding:5px;font-size:13px;background:#111}
-#board{width:min(100vw, min(100%, 420px));max-width:420px;margin:0 auto;line-height:0;touch-action:manipulation}
+#board{width:min(100vw, 420px);max-width:420px;aspect-ratio:1;margin:0 auto;line-height:0;touch-action:manipulation}
 .part{width:100%;display:flex;margin:0;padding:0;line-height:0}
-.cell{width:12.5%;height:40px;display:flex;align-items:center;justify-content:center;font-size:26px;cursor:pointer;line-height:1}
+.cell{width:12.5%;height:auto;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:26px;cursor:pointer;line-height:1}
 .w{background:#ecd9b0;color:#000}
 .b{background:#a67c52;color:#000}
 .sel{background:#ffeb3b!important}
@@ -34,10 +34,10 @@ button.dark{background:#333;color:#fff}
 <div id="player-bottom"><span>⚪ الأبيض - أنت</span><span>دورك</span></div>
 <div id="control">
 <button id="newGame" type="button">🔄 غرفة جديدة</button>
-<button id="undoMove" class="dark" type="button">↩ تراجع</button>
+<button id="undoMove" class="dark" type="button">↩ تراجع</button><button id="soundToggle" class="dark" type="button" aria-pressed="false">🔇 الصوت</button>
 </div>
 <script>
-var B, turn, sel, history;
+var B, turn, sel, history, soundOn=false;
 var P={K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
 function start(){
   B=[["r","n","b","q","k","b","n","r"],["p","p","p","p","p","p","p","p"],["","","","","","","",""],["","","","","","","",""],["","","","","","","",""],["","","","","","","",""],["P","P","P","P","P","P","P","P"],["R","N","B","Q","K","B","N","R"]];
@@ -84,7 +84,7 @@ function draw(){
       if(sel&&sel[0]===r&&sel[1]===c)cell.classList.add("sel");
       for(var i=0;i<poss.length;i++)if(poss[i][0]===r&&poss[i][1]===c)cell.classList.add("ok");
       cell.textContent=P[B[r][c]]||"";
-      (function(rr,cc,button){button.onclick=function(){clickCell(rr,cc);};})(r,c,cell);
+      cell.dataset.row=String(r);cell.dataset.col=String(c);
       row.appendChild(cell);
     }
     board.appendChild(row);
@@ -114,8 +114,10 @@ function undo(){
   document.getElementById("status").innerHTML=turn==="w"?"دور الأبيض":"دور الأسود";
   draw();
 }
-document.getElementById("newGame").onclick=start;
-document.getElementById("undoMove").onclick=undo;
+document.getElementById("board").addEventListener("click",function(event){var cell=event.target.closest("button[data-row][data-col]");if(!cell)return;clickCell(Number(cell.dataset.row),Number(cell.dataset.col));});
+document.getElementById("newGame").addEventListener("click",start);
+document.getElementById("undoMove").addEventListener("click",undo);
+document.getElementById("soundToggle").addEventListener("click",function(){soundOn=!soundOn;this.textContent=soundOn?"🔊 الصوت":"🔇 الصوت";this.setAttribute("aria-pressed",String(soundOn));});
 start();
 </script>
 </body>
