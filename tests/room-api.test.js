@@ -421,6 +421,10 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
     assert.equal((await game(yugioh, yugioh.members[0], 'yugioh-end-turn')).status, 200);
     const nextTurn = await snapshot(yugioh, yugioh.members[1]);
     assert.equal(nextTurn.data.room.gameState.myHand.length, 6, 'the next player draws one card at the start of their turn');
+    const sseYugiohView = await readSseSnapshot(baseUrl, yugioh.code, yugioh.members[1], yugioh.tokens[yugioh.members[1]]);
+    assert.equal(Object.hasOwn(sseYugiohView.gameState, 'hands'), false, 'Yu-Gi-Oh SSE snapshots never expose raw hands');
+    assert.equal(Object.hasOwn(sseYugiohView.gameState, 'decks'), false, 'Yu-Gi-Oh SSE snapshots never expose raw decks');
+    assert.ok(sseYugiohView.gameState.myHand.every(card => secondDeck.some(own => own.id === card.id)), 'SSE sends only the connected player’s hand');
 
   } finally {
     if (child.exitCode === null) {
