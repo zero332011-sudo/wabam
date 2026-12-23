@@ -293,11 +293,9 @@ const SON_LEGACY_SECTION_ALIASES = [
 const sonSectionByAlias = new Map(SON_LEGACY_SECTION_ALIASES.map(item => [item.alias, item.id]));
 
 async function sendSonSections(sock,jid,access,quoted) {
-  const available = SON_COMMAND_SECTIONS.filter(section =>
-    section.commands.length > 0 &&
-    (!section.adminOnly || access.canAdmin) &&
-    (!section.developerOnly || access.isDeveloper || access.isOwner)
-  );
+  // Show the complete 20-section catalog to every user. Permission checks
+  // remain enforced when a protected section is opened and when its commands run.
+  const available = SON_COMMAND_SECTIONS;
   const lines = [
     currentBotAppearance().header,
     '🌀 『 SON BOT — قائمة الأقسام 』',
