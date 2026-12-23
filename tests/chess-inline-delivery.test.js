@@ -1,0 +1,64 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {
+  buildChessInlinePayload,
+  sendChessHtmlApp
+} from '../whatsapp-bot/games/chess.js';
+
+test('inline chess payload uses the supported single HTML section shape', () => {
+  const html = '<!doctype html><html><body>chess</body></html>';
+  const payload = buildChessInlinePayload(html);
+  assert.equal(payload.sections.length, 1);
+  assert.equal(
+    payload.sections[0].view_model.primitive.__typename,
+    'GenAIaeacdsnwHtmlPrimitive'
+  );
+  assert.equal(payload.sections[0].view_model.primitive.payload, html);
+  assert.equal(payload.sections[0].view_model.primitive.url, '');
+  assert.deepEqual(payload.sections[0].view_model.primitive.trusted_sources, []);
+  assert.deepEqual(payload.embedded_screens, []);
+});
+
+test('WhatsApp chess command relays the inline payload before any fallback', async () => {
+  const sent = [];
+  const sock = {
+    generateMessageTag: () => 'test-message-id',
+    relayMessage: async (jid, payload, options) => {
+      sent.push({ jid, payload, options });
+    },
+    sendMessage: async () => {
+      throw new Error('document fallback should not run');
+    }
+  };
+
+  const result = await sendChessHtmlApp(sock, '12345@s.whatsapp.net');
+  assert.equal(result.mode, 'inline');
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].jid, '12345@s.whatsapp.net');
+  assert.equal(sent[0].options.messageId, 'test-message-id');
+
+  const encoded = sent[0].payload.botForwardedMessage.message.richResponseMessage.unifiedResponse.data;
+  const decoded = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
+  assert.equal(decoded.sections[0].view_model.primitive.__typename, 'GenAIaeacdsnwHtmlPrimitive');
+  assert.ok(decoded.sections[0].view_model.primitive.payload.includes('<html'));
+});
+
+test('WhatsApp chess command falls back to the HTML document if relay fails', async () => {
+  const sent = [];
+  const sock = {
+    generateMessageTag: () => 'test-message-id',
+    relayMessage: async () => {
+      throw new Error('unsupported rich message');
+    },
+    sendMessage: async (jid, content, options) => {
+      sent.push({ jid, content, options });
+    }
+  };
+
+  const result = await sendChessHtmlApp(sock, '12345@s.whatsapp.net');
+  assert.equal(result.mode, 'document-fallback');
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0].content.mimetype, 'application/octet-stream');
+  assert.equal(sent[0].content.fileName, 'الشطرنج.html');
+  assert.ok(Buffer.isBuffer(sent[0].content.document));
+});
