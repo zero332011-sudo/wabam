@@ -156,7 +156,7 @@ test('each WhatsApp game command relays its own selected inline board', async ()
     if (game === 'chess') {
       assert.match(html, /♟️ غرفة شطرنج/);
       assert.doesNotMatch(html, /<base href=/);
-      assert.doesNotMatch(html, /son\\.fadehost\\.app/);
+      assert.doesNotMatch(html, /fadehost/);
       assert.match(html, /id="board"/);
       assert.doesNotMatch(html, /id="authPanel"/);
     } else {
