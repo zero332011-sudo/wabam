@@ -224,7 +224,9 @@ window.WABAM_GAME = 'all';
     }catch(error){authMessage.textContent=error.message;}
   });
 
-  const initial = window.SON_INLINE_GAME || (window.WABAM_GAME && window.WABAM_GAME !== 'all'
+  const inlineMode = Boolean(window.SON_INLINE_MODE || document.documentElement.dataset.sonInlineMode === 'true');
+  const inlineGame = window.SON_INLINE_GAME || document.documentElement.dataset.sonInlineGame || '';
+  const initial = inlineGame || (window.WABAM_GAME && window.WABAM_GAME !== 'all'
     ? window.WABAM_GAME : new URLSearchParams(location.search).get('game')) || 'all';
   const home=document.getElementById('home'), panel=document.getElementById('game');
   const area=document.getElementById('gameArea'), actions=document.getElementById('gameActions');
@@ -237,7 +239,7 @@ window.WABAM_GAME = 'all';
     spy:{title:'🕵️ الجاسوس',start:spy},
     ludo:{title:'🎲 لودو كلاسيكية',start:ludo},
     duel:{title:'⚔️ المبارزة',start:duel},
-    yugioh:{title:'🃏 SON Yu-Gi-Oh!',start:()=>{if(!window.SON_INLINE_MODE){location.href='yugioh.html';return;}const frame=el('iframe',{class:'game-frame',src:'yugioh.html?embedded=1',title:'لعبة يوغي أوه'});frame.setAttribute('allow','autoplay');frame.style.cssText='display:block;width:100%;height:min(78vh,900px);min-height:620px;border:0;border-radius:14px;background:#101522';area.append(frame);}},
+    yugioh:{title:'🃏 SON Yu-Gi-Oh!',start:()=>{if(!inlineMode){location.href='yugioh.html';return;}const frame=el('iframe',{class:'game-frame',src:'yugioh.html?embedded=1',title:'لعبة يوغي أوه'});frame.setAttribute('allow','autoplay');frame.style.cssText='display:block;width:100%;height:min(78vh,900px);min-height:620px;border:0;border-radius:14px;background:#101522';area.append(frame);}},
     chess:{title:'♟️ الشطرنج',start:()=>{const frame=el('iframe',{class:'game-frame',src:'chess.html?embedded=1',title:'لعبة الشطرنج'});frame.setAttribute('allow','microphone; autoplay');area.append(frame);}}
   };
   function el(tag,attrs={},text=''){
@@ -281,8 +283,8 @@ window.WABAM_GAME = 'all';
   const roomCodeInput=document.getElementById('roomCodeInput');
   const roomGameSelect=document.getElementById('roomGameSelect');
   const roomSetupFields=document.getElementById('roomSetupFields');
-  const initialInlineGame=window.SON_INLINE_GAME||new URLSearchParams(location.search).get('game');
-  if(window.SON_INLINE_MODE){
+  const initialInlineGame=inlineGame||new URLSearchParams(location.search).get('game');
+  if(inlineMode){
     // WhatsApp inline game panels are guest sessions, not website account sessions.
     // The original website login flow remains unchanged outside this embedded mode.
     enterGames('لاعب واتساب','guest');
