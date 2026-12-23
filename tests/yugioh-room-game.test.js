@@ -22,7 +22,7 @@ test('Yu-Gi-Oh is registered as a two-player synchronized room game', () => {
   assert.match(app, /<option value="yugioh">/);
   assert.match(app, /son-yugioh-room/);
   assert.match(bot, /'spy', 'yugioh'/);
-  assert.match(commands, /cmd === '\.يوغي'.*sendGamesHtmlApp/s);
+  assert.match(commands, /includes\\(cmd\\).*sendGamesHtmlApp\\(sock, jid, m, 'yugioh'\\)/s);
 });
 
 test('embedded Yu-Gi-Oh client keeps deck builder and uses room-authoritative actions', () => {
