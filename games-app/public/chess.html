@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
-<title>غرفة شطرنج</title>
+<title>لوحة تحكم الشطرنج</title>
 <style>
 *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none}
 html,body{width:100%;min-height:100%;background:#0f0f0f;color:#fff;font-family:Arial;overflow-x:hidden}body{overflow-y:auto;padding-bottom:8px}
@@ -23,17 +23,17 @@ html,body{width:100%;min-height:100%;background:#0f0f0f;color:#fff;font-family:A
 .dot{width:8px;height:8px;background:#25D366;border-radius:50%;display:inline-block}
 #control{background:#1a1a1a;padding:7px;display:flex;justify-content:center;gap:8px;border-top:2px solid #25D366}
 button{background:#25D366;border:0;padding:7px 14px;border-radius:20px;font-weight:bold;cursor:pointer;font-size:13px}.cell{background:transparent;border:0;padding:0;border-radius:0;width:12.5%;height:auto;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:26px;line-height:1;cursor:pointer;touch-action:manipulation;pointer-events:auto}.cell:focus-visible{outline:3px solid #ffeb3b;outline-offset:-3px}
-button.dark{background:#333;color:#fff}
+button.dark{background:#333;color:#fff}.cell.w{background:#ecd9b0!important;color:#fff!important}.cell.b{background:#a67c52!important;color:#fff!important}.cell{font-size:clamp(23px,7vw,34px)}
 </style>
 </head>
 <body>
-<div id="room"><b>♟️ غرفة شطرنج</b><span>● متصلة</span></div>
-<div id="player-top"><span>⚫ الأسود - لاعب 2</span><span><span class="dot"></span> في الغرفة</span></div>
+<div id="room"><b>♟️ لوحة تحكم الشطرنج</b><span>● لوحة محلية</span></div>
+<div id="player-top"><span>⚫ الأسود</span><span>الخصم</span></div>
 <div id="status">دور الأبيض</div>
 <div id="board"></div>
-<div id="player-bottom"><span>⚪ الأبيض - أنت</span><span>دورك</span></div>
+<div id="player-bottom"><span>⚪ الأبيض - أنت</span><span id="turnLabel">دورك</span></div>
 <div id="control">
-<button id="newGame" type="button">🔄 غرفة جديدة</button>
+<button id="newGame" type="button">🔄 لعبة جديدة</button>
 <button id="undoMove" class="dark" type="button">↩ تراجع</button>
 </div>
 <script>
@@ -84,6 +84,7 @@ function draw(){
       if(sel&&sel[0]===r&&sel[1]===c)cell.classList.add("sel");
       for(var i=0;i<poss.length;i++)if(poss[i][0]===r&&poss[i][1]===c)cell.classList.add("ok");
       cell.textContent=P[B[r][c]]||"";
+      if(B[r][c]!==""&&!isW(B[r][c])){cell.style.color="#101820";cell.style.webkitTextStroke="1px #f5ead4";cell.style.textShadow="0 1px 2px rgba(0,0,0,.9)";}else{cell.style.color="#fff";cell.style.textShadow="0 1px 2px rgba(0,0,0,.65)";}
       cell.dataset.row=String(r);cell.dataset.col=String(c);
       row.appendChild(cell);
     }
@@ -100,7 +101,7 @@ function clickCell(r,c){
       if(piece.toLowerCase()==="p"&&(r===0||r===7))piece=turn==="w"?"Q":"q";
       B[r][c]=piece;B[sel[0]][sel[1]]="";
       turn=turn==="w"?"b":"w";
-      document.getElementById("status").innerHTML=turn==="w"?"دور الأبيض":"دور الأسود";
+      document.getElementById("status").innerHTML=turn==="w"?"دور الأبيض":"دور الأسود";document.getElementById("turnLabel").textContent=turn==="w"?"دورك":"دور الأسود";
       sel=null;draw();return;
     }
   }
@@ -112,6 +113,7 @@ function undo(){
   var last=JSON.parse(history.pop());
   B=last.B;turn=last.turn;sel=null;
   document.getElementById("status").innerHTML=turn==="w"?"دور الأبيض":"دور الأسود";
+  document.getElementById("turnLabel").textContent=turn==="w"?"دورك":"دور الأسود";
   draw();
 }
 document.getElementById("board").addEventListener("click",function(event){var cell=event.target.closest("button[data-row][data-col]");if(!cell)return;clickCell(Number(cell.dataset.row),Number(cell.dataset.col));});

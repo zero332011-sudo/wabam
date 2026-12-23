@@ -66,12 +66,21 @@ export function buildGamesInlineHtml(html, game = '') {
         return tag.replace(/>$/, ' class="authenticated" data-son-inline-mode="true" data-son-inline-game="' + selected + '">');
       })
     : html;
-  const head = sourceHtml.match(/<head(?:\s[^>]*)?>/i);
+  const whatsappGameHtml = selected && selected !== 'site' && selected !== 'chess'
+    ? sourceHtml
+      .replace('<h2>🎙️ غرفة اللعب والمحادثة</h2>', '<h2>🎮 لوحة تحكم اللعبة</h2>')
+      .replace('الغرفة تظل مفتوحة بعد انتهاء المباراة؛ الشات والمايك لا يتوقفان إلا عند مغادرة الغرفة.', 'تحكم في جلسة اللعب واللاعبين والمشاهدين والحركات من هذه اللوحة داخل واتساب.')
+      .replace('رمز الغرفة', 'رمز الجلسة')
+      .replace('الموجودون داخل الغرفة', 'المشاركون في الجلسة')
+      .replace('👥 أعضاء الغرفة', '👥 اللاعبون')
+      .replace('🎲 اللعبة المشتركة', '🎮 لوحة اللعبة')
+    : sourceHtml;
+  const head = whatsappGameHtml.match(/<head(?:\s[^>]*)?>/i);
   if (!head) throw new Error('ملف SON Games لا يحتوي على head صالح.');
   const whatsappGameShell = selected && selected !== 'site' && selected !== 'chess'
-    ? '<style id="son-whatsapp-game-only">html.son-whatsapp-inline body>main>header,html.son-whatsapp-inline #authPanel,html.son-whatsapp-inline #home,html.son-whatsapp-inline #homeTop,html.son-whatsapp-inline #homeButton{display:none!important}html.son-whatsapp-inline body>main{padding:8px 8px 16px!important}html.son-whatsapp-inline #roomPanel{display:block!important;margin:0 0 10px!important}html.son-whatsapp-inline #game{margin:0!important}html.son-whatsapp-inline #game.hidden{display:none!important}</style>'
+    ? '<style id="son-whatsapp-game-only">html.son-whatsapp-inline body>main>header,html.son-whatsapp-inline #authPanel,html.son-whatsapp-inline #home,html.son-whatsapp-inline #homeTop,html.son-whatsapp-inline #homeButton{display:none!important}html.son-whatsapp-inline body>main{padding:6px 6px 12px!important;max-width:none!important}html.son-whatsapp-inline #roomPanel{display:block!important;margin:0!important;border:1px solid #303a46!important;border-radius:14px!important;background:#151a21!important;box-shadow:none!important}html.son-whatsapp-inline #roomPanel>h2{font-size:18px!important;margin:2px 0 6px!important}html.son-whatsapp-inline #roomPanel>p{font-size:12px!important;line-height:1.5!important}html.son-whatsapp-inline #roomPanel .room-controls{display:flex!important;flex-wrap:wrap!important;gap:6px!important}html.son-whatsapp-inline #roomPanel button{min-height:36px!important}html.son-whatsapp-inline #onlineGame{margin-top:10px!important}html.son-whatsapp-inline #game{margin:0!important}html.son-whatsapp-inline #game.hidden{display:none!important}</style>'
     : '';
-  const output = sourceHtml.slice(0, head.index + head[0].length) + bootstrap + whatsappGameShell + sourceHtml.slice(head.index + head[0].length);
+  const output = whatsappGameHtml.slice(0, head.index + head[0].length) + bootstrap + whatsappGameShell + whatsappGameHtml.slice(head.index + head[0].length);
   if (Buffer.byteLength(output, 'utf8') > MAX_INLINE_HTML_BYTES) throw new Error('ملف الألعاب أكبر من الحد الآمن للعرض داخل المحادثة.');
   return output;
 }

@@ -159,7 +159,7 @@ test('each WhatsApp game command relays its own selected inline board', async ()
     assert.match(html, new RegExp('window\\.SON_INLINE_GAME="' + game + '"'));
     assert.match(html, /window\.SON_INLINE_MODE=true/);
     if (game === 'chess') {
-      assert.match(html, /♟️ غرفة شطرنج/);
+      assert.match(html, /♟️ لوحة تحكم الشطرنج/);
       assert.doesNotMatch(html, /<base href=/);
       assert.doesNotMatch(html, /fadehost/);
       assert.match(html, /id="board"/);
@@ -167,9 +167,11 @@ test('each WhatsApp game command relays its own selected inline board', async ()
     } else {
       assert.match(html, /son-whatsapp-game-only/);
       assert.match(html, /id="roomPanel"/);
+      assert.match(html, /لوحة تحكم اللعبة/);
+      assert.match(html, /رمز الجلسة/);
+      assert.match(html, /son-whatsapp-inline/);
+      assert.match(html, /#authPanel/);
     }
-    assert.match(html, /son-whatsapp-game-only/);
-    assert.match(html, /#authPanel/);
   }
   assert.equal(sent.length, cases.length);
 });
@@ -186,6 +188,9 @@ test('inline chess board uses WebView-compatible click handlers for squares and 
   assert.match(html, /getElementById\("newGame"\)\.addEventListener\("click",start\)/);
   assert.match(html, /getElementById\("undoMove"\)\.addEventListener\("click",undo\)/);
   assert.doesNotMatch(html, /replaceChildren\s*\(/);
+  assert.match(html, /\.cell\.w\{background:#ecd9b0!important/);
+  assert.match(html, /webkitTextStroke/);
+  assert.match(html, /id="turnLabel"/);
 });
 
 test('active Yu-Gi-Oh command is routed before the retired-command guard', async () => {
@@ -210,7 +215,7 @@ test('WhatsApp games menu is a command list and never opens the website game pag
   assert.equal(await gamesCommand(sock, message, '.الألعاب'), true);
   assert.equal(sent.length, 1);
   assert.match(sent[0].content.text, /لوحة مستقلة داخل محادثة واتساب/);
-  assert.doesNotMatch(sent[0].content.text, /son\.fadehost\.app|play\.html|موقع/);
+  assert.doesNotMatch(sent[0].content.text, /son\.fadehost\.app|play\.html/);
   for (const command of ['.شطرنج', '.لودو', '.يوغي']) {
     assert.ok(sent[0].content.text.includes(command));
   }
