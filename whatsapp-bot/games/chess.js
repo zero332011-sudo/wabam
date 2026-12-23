@@ -98,7 +98,13 @@ export async function sendGamesHtmlApp(sock, jid, quoted, game = '') {
     await sock.relayMessage(jid, payload, { messageId: sock.generateMessageTag() });
     return { mode: 'inline', game: game || 'menu', size: Buffer.byteLength(html, 'utf8') };
   } catch (error) {
-    console.error('[SON Games HTML App] fallback to document:', error?.message || error);
+    console.error('[SON Games HTML App] inline relay failed:', error?.message || error);
+    if (selected === 'site') {
+      await sock.sendMessage(jid, {
+        text: '⚠️ تعذر عرض موقع SON داخل واجهة واتساب على هذا الإصدار. لم أرسل ملفًا أو رابطًا يفتح المتصفح؛ حدّث واتساب وحاول مرة أخرى.'
+      }, { ...(quoted ? { quoted } : {}) });
+      return { mode: 'inline-unavailable', game: 'site', size: Buffer.byteLength(html, 'utf8') };
+    }
     return sendGamesHtmlDocument(sock, jid, html, quoted, selected);
   }
 }

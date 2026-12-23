@@ -97,3 +97,18 @@ test('inline site payload includes the original site URL for the WhatsApp HTML r
   const payload = buildChessInlinePayload('<html>site</html>', 'https://son.fadehost.app/?auth=1');
   assert.equal(payload.sections[0].view_model.primitive.url, 'https://son.fadehost.app/?auth=1');
 });
+
+
+test('site command does not fall back to an external HTML document when inline relay fails', async () => {
+  const sent = [];
+  const sock = {
+    generateMessageTag: () => 'site-failed-message-id',
+    relayMessage: async () => { throw new Error('unsupported rich message'); },
+    sendMessage: async (jid, content, options) => sent.push({ jid, content, options })
+  };
+  const result = await sendGamesHtmlApp(sock, '12345@s.whatsapp.net', null, 'site');
+  assert.equal(result.mode, 'inline-unavailable');
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].content.text, /لم أرسل ملفًا أو رابطًا يفتح المتصفح/);
+  assert.equal('document' in sent[0].content, false);
+});
