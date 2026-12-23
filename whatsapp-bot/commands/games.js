@@ -4,7 +4,7 @@ import { endXO, startXO } from '../games/xo.js';
 import { endSpy, startSpy } from '../games/spy.js';
 import { endLudo, startLudo } from '../games/ludo.js';
 import { endDuel, startDuel } from '../games/duel.js';
-import { sendChessHtmlDocument } from '../games/chess.js';
+import { sendChessHtmlApp } from '../games/chess.js';
 
 const GAME_ROWS = [
   { title: '⭕ إكس أو', game: 'xo' },
@@ -62,7 +62,7 @@ export async function gamesCommand(sock, m, text) {
   }
   if (cmd === '.بكاسا' || cmd === '.الجاسوس') return startSpy(sock, m);
   if (cmd === '.شطرنج' || trimmed === 'شطرنج') {
-    await sendChessHtmlDocument(sock, jid, m);
+    await sendChessHtmlApp(sock, jid, m);
     return true;
   }
   if (cmd === '.لودو') return startLudo(sock, m, targets);
