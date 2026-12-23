@@ -492,7 +492,7 @@ window.WABAM_GAME = 'all';
       const myIndex=state.players.findIndex(player=>player.peerId===roomPeerId),opponent=state.players[1-myIndex];
       status.textContent=state.status==='finished'?(state.winnerId?'🏆 الفائز: '+(state.players.find(player=>player.peerId===state.winnerId)?.name||''):'🤝 تعادل!'):'الجولة '+state.round+' — '+(submitted?'تم تسجيل حركتك، انتظر الخصم.':'اختر حركتك السرية.');
       state.players.forEach((player,index)=>board.append(el('div',{class:'trackrow'},(index===myIndex?'أنت: ':'الخصم: ')+player.name+' — ❤️ '+state.hp[index]+'/20')));
-      if(state.status==='playing'&&!submitted){[['⚔️ هجوم','attack'],['🛡️ دفاع','defend'],['💚 علاج','heal']].forEach(([label,choice])=>board.append(button(label,()=>updateRoomGame('duel',{duelAction:choice}),true)));}
+      if(state.status==='playing'&&me&&roomRole==='player'&&!submitted){[['⚔️ هجوم','attack'],['🛡️ دفاع','defend'],['💚 علاج','heal']].forEach(([label,choice])=>board.append(button(label,()=>updateRoomGame('duel',{duelAction:choice}),true)));}
       return;
     }
     if(game==='xo'){
