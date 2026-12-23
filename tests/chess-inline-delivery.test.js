@@ -47,7 +47,7 @@ test('WhatsApp chess command relays the inline payload before any fallback', asy
   assert.ok(decoded.sections[0].view_model.primitive.payload.includes('<html'));
 });
 
-test('WhatsApp chess command falls back to the HTML document if relay fails', async () => {
+test('WhatsApp game command never falls back to a downloadable site or HTML document if relay fails', async () => {
   const sent = [];
   const sock = {
     generateMessageTag: () => 'test-message-id',
@@ -60,11 +60,10 @@ test('WhatsApp chess command falls back to the HTML document if relay fails', as
   };
 
   const result = await sendChessHtmlApp(sock, '12345@s.whatsapp.net');
-  assert.equal(result.mode, 'document-fallback');
+  assert.equal(result.mode, 'inline-unavailable');
   assert.equal(sent.length, 1);
-  assert.equal(sent[0].content.mimetype, 'text/html');
-  assert.equal(sent[0].content.fileName, 'SON-Games.html');
-  assert.ok(Buffer.isBuffer(sent[0].content.document));
+  assert.match(sent[0].content.text, /لم أرسل رابطًا أو ملفًا/);
+  assert.equal('document' in sent[0].content, false);
 });
 
 
@@ -159,6 +158,8 @@ test('each WhatsApp game command relays its own selected inline board', async ()
     const html = payload.sections[0].view_model.primitive.payload;
     assert.match(html, new RegExp('window\\.SON_INLINE_GAME="' + game + '"'));
     assert.match(html, /window\.SON_INLINE_MODE=true/);
+    assert.match(html, /son-whatsapp-game-only/);
+    assert.match(html, /#home\{display:none!important\}/);
   }
   assert.equal(sent.length, cases.length);
 });
@@ -186,4 +187,16 @@ test('active Yu-Gi-Oh command is routed before the retired-command guard', async
   const route = source.indexOf('if (await gamesCommand(sock, m, text)) return true;');
   const retired = source.indexOf('if (isRetiredSonLegacyCommand(sonText))');
   assert.ok(route >= 0 && retired > route, 'games route must run before retired-name check');
+});
+
+
+test('the .الألعاب command lists WhatsApp commands instead of opening the website home page', async () => {
+  const sent = [];
+  const sock = { sendMessage: async (jid, content, options) => sent.push({ jid, content, options }) };
+  const message = { key: { remoteJid: '12345@s.whatsapp.net' }, message: {} };
+  assert.equal(await gamesCommand(sock, message, '.الألعاب'), true);
+  assert.equal(sent.length, 1);
+  assert.match(sent[0].content.text, /\.شطرنج/);
+  assert.match(sent[0].content.text, /\.يوغي/);
+  assert.match(sent[0].content.text, /بدون صفحات الموقع/);
 });
