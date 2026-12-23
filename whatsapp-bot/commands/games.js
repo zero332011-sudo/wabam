@@ -16,12 +16,8 @@ const GAME_ROWS = [
   { title: '🃏 يوغي', game: 'yugioh' }
 ];
 
-export function getGameMenuButtons(base = process.env.GAMES_APP_URL || process.env.PUBLIC_BASE_URL || 'https://son.fadehost.app') {
-  const root = String(base).replace(/\/+$/, '');
-  return GAME_ROWS.map(({ title, game }) => ({
-    displayText: title,
-    url: root + '/play.html?game=' + encodeURIComponent(game)
-  }));
+export function getGameMenuButtons() {
+  return GAME_ROWS.map(({ title, game }) => ({ displayText: title, command: game }));
 }
 
 function getMentionedPlayers(m) {
