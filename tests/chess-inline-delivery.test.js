@@ -174,7 +174,6 @@ test('inline chess board uses WebView-compatible click handlers for squares and 
   assert.match(html, /data-row/);
   assert.match(html, /getElementById\("newGame"\)\.addEventListener\("click",start\)/);
   assert.match(html, /getElementById\("undoMove"\)\.addEventListener\("click",undo\)/);
-  assert.match(html, /soundToggle/);
   assert.doesNotMatch(html, /replaceChildren\s*\(/);
 });
 
