@@ -477,12 +477,14 @@ export async function messageHandler(sock, update) {
       }
       if (text && await replyToGreeting(sock, m, text, privateSender)) continue;
       // Handle an active publisher password prompt before other text/numeric flows and filters.
-      if (text && await runWithCommandReplyFormatting(() => runWithCommandReactions(sock, m, text, () => animeMessage(sock, m, text)), text.trim().startsWith('.'))) continue;
-      if (text && await runWithCommandReplyFormatting(() => runWithCommandReactions(sock, m, text, () => sonIslamicCommand(sock, m, text)), text.trim().startsWith('.'))) continue;
-      if (text && await runWithCommandReplyFormatting(() => runWithCommandReactions(sock, m, text, () => islamicMessage(sock, m, text)), text.trim().startsWith('.'))) continue;
-      // Route dot-commands before content filters and game input handlers so group commands
-      // cannot be swallowed by a game session or another message-specific handler.
-      if (text && await runWithCommandReplyFormatting(() => runWithCommandReactions(sock, m, text, () => commandHandler(sock, m, text)), text.trim().startsWith('.'))) continue;
+      // Keep command dispatch inside one reaction lifecycle to avoid duplicate reactions
+      // when an earlier handler declines a command.
+      if (text && await runWithCommandReplyFormatting(() => runWithCommandReactions(sock, m, text, async () => {
+        if (await animeMessage(sock, m, text)) return true;
+        if (await sonIslamicCommand(sock, m, text)) return true;
+        if (await islamicMessage(sock, m, text)) return true;
+        return commandHandler(sock, m, text);
+      }), text.trim().startsWith('.'))) continue;
       if (await filterMessage(sock, m, text)) continue;
       if (text && await ludoMessage(sock, m, text)) continue;
       if (text && await duelMessage(sock, m, text)) continue;
