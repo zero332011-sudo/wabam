@@ -92,6 +92,8 @@ export function formatWhatsAppCommandContent(content, theme = {}, active = isCom
   const header = plainText(theme.messageHeader, 180) || (botName ? `🐉 ${botName}` : DRAGON_BALL_HEADER);
   const footer = plainText(theme.messageFooter, 180) || TELEGRAM_FOOTER;
   if (!header && !footer) return content;
+  const menuText = typeof content.text === 'string' ? content.text : typeof content.caption === 'string' ? content.caption : '';
+  if (menuText.startsWith('🐉━━━━━━━━━━━━━━━━━━━🐉')) return content;
   const next = { ...content };
   for (const key of ['text', 'caption']) {
     if (typeof next[key] !== 'string' || !next[key].trim()) continue;
