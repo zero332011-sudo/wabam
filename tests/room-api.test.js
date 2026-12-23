@@ -256,7 +256,7 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
     assert.equal(savedAnimeLibrary.sections[0].animes[0].episodes[0].number, '1', 'pre-existing root episode was not lost');
     assert.equal(savedAnimeLibrary.sections[0].animes[0].sections[0].episodes[0].number, '2', 'pre-existing nested episode was not lost');
 
-    const unsupportedGame = await create('unsupported-xo-owner', 'لاعب محلي', 'xo');
+    const unsupportedGame = await create('unsupported-game-owner', 'لاعب محلي', 'not-a-game');
     assert.equal(unsupportedGame.game, 'ludo', 'unsupported room games fall back to a supported game');
 
     const spy = await create('spy-owner-0001', 'صاحب الغرفة', 'spy');
