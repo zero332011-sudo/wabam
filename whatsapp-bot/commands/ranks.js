@@ -427,6 +427,9 @@ export async function rankCommand(sock, m, text) {
       });
       return true;
     }
+    user.rankHistory = Array.isArray(user.rankHistory) ? user.rankHistory : [];
+    user.rankHistory.push({ from: oldRank, to: number, by: sender, at: Date.now() });
+    if (user.rankHistory.length > 50) user.rankHistory = user.rankHistory.slice(-50);
     user.rank = number;
     db.users[userKey] = user;
     saveDB(db);
