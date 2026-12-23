@@ -2,7 +2,7 @@ import { getDB, saveDB } from '../database/db.js';
 import { config } from '../config/settings.js';
 import { isDeveloper, isOwner } from '../utils/permissions.js';
 import { getTargetJid, jidNumber } from '../utils/helpers.js';
-import { SON_COMMAND_COUNT } from '../commands/commandCatalog.js';
+import { SON_COMMAND_COUNT, SON_COMMAND_CATALOG } from '../commands/commandCatalog.js';
 import { SON_IMPLEMENTED_COMMANDS } from '../commands/general.js';
 
 const COMMANDS=['.لوحة المطور','.إحصائيات المطور','.إعدادات البوت','.حالة الاستضافة','.فحص البوت','.فحص الأوامر','.قائمة المطورين','.إضافة مطور','.حذف مطور','.عرض','.مطور'];
@@ -50,7 +50,7 @@ export async function sonDeveloperCommand(sock,m,rawText){
   return true;
  }
  if(command==='.فحص الأوامر'){
-  const sections=SON_COMMAND_COUNT/25;
+  const sections=SON_COMMAND_CATALOG.length;
   await reply(sock,jid,m,'🔎 فحص كتالوج SON BOT\nالأوامر المحددة في المواصفات: '+SON_COMMAND_COUNT+
    '\nالأوامر الموصولة حاليًا: '+SON_IMPLEMENTED_COMMANDS.size+
    '\nالأقسام: '+sections+
