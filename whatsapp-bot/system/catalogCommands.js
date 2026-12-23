@@ -112,6 +112,12 @@ export async function catalogCommand(sock,message,rawText){
   if(cmd==='.رتبة العضو'){const target=targetOf(message);if(!target){await send('اعمل ردًا على رسالة العضو أو منشنه.');return true;}const u=getUser(target);await send('⭐ رتبة العضو: '+Number(u.rank||1)+'\nالخبرة: '+Number(u.xp||0));return true;}
  }
 
+ if(cmd==='.سجل ترقياتي'){
+  const history=Array.isArray(user.rankHistory)?user.rankHistory.slice(-15).reverse():[];
+  await send('📜 سجل ترقياتك\n'+(history.length?history.map((item,index)=>(index+1)+'. الرتبة '+item.from+' ← '+item.to+'\n   التاريخ: '+new Date(item.at).toLocaleString('ar-EG')).join('\n'):'لا توجد ترقيات مسجلة بعد. عند ترقية رتبتك سيظهر السجل هنا.'));
+  return true;
+ }
+
  if(['.إيداع','.سحب','.رصيدي','.يومي','.أسبوعي','.شهري','.مكافآتي','.سجل المعاملات','.آخر تحويل','.أعلى رصيد','.ثروتي','.قرض','.طلب قرض','.سداد قرض','.قروضي','.فوائد البنك','.استلام الفوائد','.ميزانيتي','.مصروفاتي','.دخلي','.كشف حساب'].includes(cmd)){
   if(cmd==='.رصيدي'||cmd==='.ثروتي'||cmd==='.كشف حساب'){await send('💰 كشف الحساب\nالمحفظة: '+money(user.wallet)+'\nالبنك: '+money(user.bank)+'\nالإجمالي: '+money(Number(user.wallet||0)+Number(user.bank||0))+'\nالمعاملات المسجلة: '+(user.transactions||[]).length);return true;}
   if(cmd==='.إيداع'||cmd==='.سحب'){
