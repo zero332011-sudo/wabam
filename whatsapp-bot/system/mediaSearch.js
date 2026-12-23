@@ -9,6 +9,7 @@ import { execFile } from 'node:child_process';
 import { promisify } from 'node:util';
 import { stripSearchUrls } from './webSearchFallback.js';
 import { getDB } from '../database/db.js';
+import { markCommandFailure } from '../../src/command-reactions.js';
 
 const execFileAsync = promisify(execFile);
 const API = 'https://commons.wikimedia.org/w/api.php';
@@ -366,6 +367,7 @@ export function formatMediaAttribution(item) {
 }
 export async function mediaSearchCommand(sock, m, text) {
   const jid = m.key.remoteJid;
+  const markFailed = () => markCommandFailure(m);
   const trimmed = String(text || '').trim();
   const [command, ...rest] = trimmed.split(/\s+/);
   const aliases = { '.صوت': 'audio', '.ص': 'audio', '.فيديو': 'video', '.فديو': 'video', '.ف': 'video' };
@@ -378,24 +380,29 @@ export async function mediaSearchCommand(sock, m, text) {
       'صورة': 'image', 'صور': 'image', 'صوره': 'image', image: 'image' })[type];
     query = rest.join(' ').trim();
     if (!kind) {
+      markFailed();
       await sock.sendMessage(jid, { text: '📎 حدد نوع الوسائط أولًا:\n.وسائط صوت اسم المقطع\n.وسائط فيديو وصف الفيديو\n.وسائط صورة وصف الصورة\nالاختصار: .و' }, { quoted: m });
       return true;
     }
   } else if (!kind) return false;
   if (query.length < 2) {
+    markFailed();
     await sock.sendMessage(jid, { text: '🔎 اكتب اسم أو وصف ما تبحث عنه بعد الأمر. مثال: ' + command + ' أصوات الطبيعة' }, { quoted: m });
     return true;
   }
   if (query.length > 140) {
+    markFailed();
     await sock.sendMessage(jid, { text: '⚠️ اجعل عبارة البحث أقل من 140 حرفًا.' }, { quoted: m });
     return true;
   }
   if (restrictedQuery.test(query)) {
+    markFailed();
     await sock.sendMessage(jid, { text: '⛔ لا أستطيع البحث عن هذا النوع من المحتوى.' }, { quoted: m });
     return true;
   }
   const last = cooldowns.get(jid) || 0;
   if (Date.now() - last < COOLDOWN_MS) {
+    markFailed();
     await sock.sendMessage(jid, { text: '⏳ انتظر قليلًا قبل البحث عن وسائط أخرى.' }, { quoted: m });
     return true;
   }
@@ -405,8 +412,9 @@ export async function mediaSearchCommand(sock, m, text) {
   await sock.sendMessage(jid, { text: '🔎 أبحث عن ' + kindLabel(kind) + ' مناسبة: ' + query }, { quoted: m });
   try {
     const results = await searchMediaProviders(query, kind);
-    if (job.cancelled) { activeSearches.delete(jid); await sock.sendMessage(jid, { text: '⏹️ تم إلغاء البحث قبل تنزيل الملف.' }, { quoted: m }); return true; }
+    if (job.cancelled) { markFailed(); activeSearches.delete(jid); await sock.sendMessage(jid, { text: '⏹️ تم إلغاء البحث قبل تنزيل الملف.' }, { quoted: m }); return true; }
     if (!results.length) {
+      markFailed();
       activeSearches.delete(jid);
       await sock.sendMessage(jid, { text: 'لم أعثر على ملف مناسب قابل للإرسال من المصادر المتاحة. جرّب وصفًا أوضح، أو أعد المحاولة لاحقًا.' }, { quoted: m });
       return true;
@@ -417,10 +425,10 @@ export async function mediaSearchCommand(sock, m, text) {
     const quality = getDB().users?.[sender]?.downloadQuality || 'auto';
     const ordered = [...results].sort((a, b) => quality === 'high' ? b.size - a.size : quality === 'low' ? a.size - b.size : 0);
     for (const item of ordered.slice(0, 5)) {
-      if (job.cancelled) { activeSearches.delete(jid); await sock.sendMessage(jid, { text: '⏹️ تم إلغاء البحث/التحميل.' }, { quoted: m }); return true; }
+      if (job.cancelled) { markFailed(); activeSearches.delete(jid); await sock.sendMessage(jid, { text: '⏹️ تم إلغاء البحث/التحميل.' }, { quoted: m }); return true; }
       try {
         const buffer = await downloadMedia(item, kind);
-        if (job.cancelled) { activeSearches.delete(jid); await sock.sendMessage(jid, { text: '⏹️ تم إلغاء العملية قبل إرسال الملف.' }, { quoted: m }); return true; }
+        if (job.cancelled) { markFailed(); activeSearches.delete(jid); await sock.sendMessage(jid, { text: '⏹️ تم إلغاء العملية قبل إرسال الملف.' }, { quoted: m }); return true; }
         const attribution = '📎 ' + item.title.slice(0, 180) + (item.creator ? '\n👤 المنشئ: ' + item.creator.slice(0, 120) : '') + (item.license ? '\n⚖️ الترخيص: ' + item.license.toUpperCase() : '') + '\n📚 المصدر: ' + (()=>{try{return new URL(item.pageUrl).hostname.replace(/^www\./,'')}catch{return 'مكتبة وسائط مفتوحة'}})() + '\n🪪 راجع اسم المصدر لمعرفة شروط الترخيص والإسناد.';
         if (kind === 'image') await sock.sendMessage(jid, { image: buffer, caption: attribution }, { quoted: m });
         else if (kind === 'audio') {
@@ -440,10 +448,12 @@ export async function mediaSearchCommand(sock, m, text) {
     }
     activeSearches.delete(jid);
     if (!sent) {
+      markFailed();
       console.error('WABAM media search could not send a result:', lastError?.name || 'send failed');
       await sock.sendMessage(jid, { text: 'وجدت نتائج، لكن لم أتمكن من إرسالها بصيغة واتساب المدعومة. جرّب عبارة بحث أخرى.' }, { quoted: m });
     }
   } catch (error) {
+    markFailed();
     activeSearches.delete(jid);
     console.error('WABAM media search:', error?.name || 'request failed');
     await sock.sendMessage(jid, { text: '❌ تعذر البحث في مكتبة الوسائط الآن. حاول مرة أخرى لاحقًا.' }, { quoted: m });
