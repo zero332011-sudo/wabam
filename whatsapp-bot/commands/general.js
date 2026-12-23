@@ -218,7 +218,7 @@ const SON_PAIRING_COMMANDS = [
   '.تعيين مجموعة الرقم','.تعيين استقبال الرقم','.مزامنة الأرقام',
   '.تقرير الأرقام','.مساعدة التنصيب'
 ];
-const SON_GENERAL_UTILITY_COMMANDS = ['.توقيت','.وقتي','.زواج','.طلاق'];
+const SON_GENERAL_UTILITY_COMMANDS = ['.توقيت','.وقتي','.زواج','.طلاق','.الموقع'];
 const SON_PROFILE_EXTRA_COMMANDS = ['.تعديل بروفايل','.لقبه','.تأكيد حذف بياناتي','.الساعة'];
 const SON_RANK_EXTRA_COMMANDS = ['.سجل ترقياتي'];
 const SON_PROJECT_COMMANDS = ['.المشاريع','.مشاريعي','.شراء مشروع','.اسم المشروع'];
