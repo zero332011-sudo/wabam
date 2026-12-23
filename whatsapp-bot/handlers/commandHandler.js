@@ -110,6 +110,9 @@ export async function commandHandler(sock, m, text) {
   // Keep the SON command center in the user's private chat. Group-specific
   // commands themselves remain bound to their original group context.
   const sonText = String(text || '').trim();
+  // Active game commands must be routed before the retired legacy-name guard.
+  // In particular, .يوغي is a current inline-game command, not a retired alias.
+  if (await gamesCommand(sock, m, text)) return true;
   if (isRetiredSonLegacyCommand(sonText)) {
     await sock.sendMessage(jid, { text: 'ℹ️ هذا اسم أمر قديم وتم إيقافه. اكتب .اوامر لعرض الأقسام والأوامر المتاحة.' }, { quoted: m });
     return true;
@@ -320,7 +323,6 @@ export async function commandHandler(sock, m, text) {
     () => economyCommand(sock, m, text),
     () => rankCommand(sock, m, text.startsWith('.تغيير لقبي') ? '.لقبي' + text.slice('.تغيير لقبي'.length) : text.startsWith('.صورتي') ? '.بروفايل' : text.startsWith('.تغيير صورتي') ? '.تعديل بروفايل' + text.slice('.تغيير صورتي'.length) : text),
     () => animeCommand(sock, m, text),
-    () => gamesCommand(sock, m, text),
     () => sonCommunityCommand(sock, m, text),
     () => trimmed.startsWith('.') ? catalogCommand(sock, m, text) : false,
     () => marriageCommand(sock, m, ({ 'الزواج': 'زواج', 'الطلاق': 'طلاق' })[cmd.slice(1)] || cmd.slice(1)),
