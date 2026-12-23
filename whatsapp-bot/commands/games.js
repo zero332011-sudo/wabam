@@ -34,7 +34,7 @@ function getMentionedPlayers(m) {
 async function showGamesMenu(sock, m) {
   const lines = GAME_ROWS.map(({ title, game }) => title + '  ›  .' + ({chess:'شطرنج',ludo:'لودو',xo:'اكس اوه',spy:'الجاسوس',guess:'خمن',duel:'مبارزة',yugioh:'يوغي'}[game]));
   await sock.sendMessage(m.key.remoteJid, {
-    text: '🎮 *SON BOT — ألعاب واتساب*\\n━━━━━━━━━━━━━━\\n' + lines.join('\\n') + '\\n━━━━━━━━━━━━━━\\nكل لعبة تفتح كلوحة مستقلة داخل محادثة واتساب، بدون صفحات الموقع أو تسجيل دخوله.'
+    text: '🎮 *SON BOT — ألعاب واتساب*\n━━━━━━━━━━━━━━\n' + lines.join('\n') + '\n━━━━━━━━━━━━━━\nكل لعبة تفتح كلوحة مستقلة داخل محادثة واتساب، بدون صفحات الموقع أو تسجيل دخوله.'
   }, { quoted: m });
   return true;
 }
