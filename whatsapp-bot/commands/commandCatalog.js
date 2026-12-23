@@ -400,7 +400,19 @@ export const SON_COMMAND_CATALOG = [
       ".حجم الملف",
       ".إلغاء التحميل",
       ".سجل التحميلات",
-      ".مصادر التحميل"
+      ".مصادر التحميل",
+      ".صوت انمي",
+      ".صوت دراغون بول",
+      ".صوت ألعاب",
+      ".صوت كرتون",
+      ".صوت مضحك",
+      ".صوت رعب",
+      ".صوت طبيعة",
+      ".صوت مطر",
+      ".صوت بحر",
+      ".صوت ريح",
+      ".صوت حيوانات",
+      ".صوت تنبيه"
     ]
   },
   {
@@ -431,7 +443,19 @@ export const SON_COMMAND_CATALOG = [
       ".صورة شخصية",
       ".تحويل صوت",
       ".معلومات صوت",
-      ".تنسيق وسائط"
+      ".تنسيق وسائط",
+      ".ملصق أبيض وأسود",
+      ".ملصق بني",
+      ".ملصق ساطع",
+      ".ملصق داكن",
+      ".ملصق معكوس",
+      ".ملصق مرآة",
+      ".ملصق ضبابي",
+      ".ملصق حاد",
+      ".ملصق بارد",
+      ".ملصق دافئ",
+      ".ملصق ناعم",
+      ".ملصق ألوان"
     ]
   },
   {
@@ -624,4 +648,4 @@ export const SON_COMMAND_CATALOG = [
 export const SON_COMMAND_COUNT = SON_COMMAND_CATALOG.reduce((n,s)=>n+s.commands.length,0);
 export const SON_COMMANDS = [...new Set(SON_COMMAND_CATALOG.flatMap(s=>s.commands))];
 export function findSonCommand(input) { const text=String(input||'').trim().replace(/\s+/g,' '); return SON_COMMAND_CATALOG.flatMap(section=>section.commands.map(command=>({command,section:section.id}))).filter(x=>text===x.command||text.startsWith(x.command+' ')).sort((a,b)=>b.command.length-a.command.length)[0]||null; }
-if(SON_COMMAND_COUNT!==501||SON_COMMANDS.length!==501) throw new Error('SON BOT catalog must contain 501 unique commands');
+if(SON_COMMAND_COUNT!==525||SON_COMMANDS.length!==525) throw new Error('SON BOT catalog must contain 525 unique commands');

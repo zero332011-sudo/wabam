@@ -11,19 +11,19 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const menuSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/general.js'), 'utf8');
 const handlerSource = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/commandHandler.js'), 'utf8');
 
-test('SON BOT command center uses the canonical 501-command catalogue', () => {
+test('SON BOT command center uses the canonical 525-command catalogue', () => {
   assert.equal(SON_COMMAND_CATALOG.length, 20);
-  assert.equal(SON_COMMAND_COUNT, 501);
-  assert.equal(SON_COMMANDS.length, 501);
+  assert.equal(SON_COMMAND_COUNT, 525);
+  assert.equal(SON_COMMANDS.length, 525);
   assert.equal(SON_COMMAND_CATALOG[0].commands.length, 26, 'the new .الموقع command is retained in section 1');
-  for (const section of SON_COMMAND_CATALOG.slice(1)) assert.equal(section.commands.length, 25, section.title);
+  for (const [index, section] of SON_COMMAND_CATALOG.slice(1).entries()) assert.equal(section.commands.length, index === 11 || index === 12 ? 37 : 25, section.title);
   assert.match(menuSource, /SON_COMMAND_CATALOG\.map/);
 });
 
 test('SON menus expose only commands connected to implemented handlers', () => {
   const visible = SON_COMMAND_SECTIONS.flatMap(section => section.commands);
   assert.equal(new Set(visible).size, SON_COMMAND_COUNT);
-  assert.ok(SON_COMMANDS.every(command => visible.includes(command)), 'all 501 canonical commands must be visible');
+  assert.ok(SON_COMMANDS.every(command => visible.includes(command)), 'all 525 canonical commands must be visible');
   assert.ok(SON_COMMANDS.every(command => SON_IMPLEMENTED_COMMANDS.has(command)), 'all 501 canonical commands must be registered to handlers');
   assert.ok(visible.includes('.مسابقة'));
   assert.ok(visible.includes('.تحدي صديق'));
@@ -110,9 +110,9 @@ test('SON command menu is restored to the legacy plain-text section flow with no
   assert.equal(handlerSource.includes("sonText.startsWith('.soncommand:')"), false);
 });
 
-test('SON text command sections expose all 501 unique command entries', () => {
+test('SON text command sections expose all 525 unique command entries', () => {
   const visible = SON_COMMAND_SECTIONS.flatMap(section => section.commands);
-  assert.equal(new Set(visible).size, 501);
+  assert.equal(new Set(visible).size, 525);
   assert.ok(visible.includes('.تنصيب رقم'));
 });
 

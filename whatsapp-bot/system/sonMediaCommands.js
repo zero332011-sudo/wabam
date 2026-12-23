@@ -12,8 +12,14 @@ import { createVideoSticker } from './media.js';
 
 const execFileAsync=promisify(execFile);
 const dataRoot=process.env.WABAM_DATA_DIR||process.env.DATA_DIR||path.resolve(process.cwd(),'data');
+export const SON_STICKER_EFFECTS = [
+ '.ملصق أبيض وأسود','.ملصق بني','.ملصق ساطع','.ملصق داكن',
+ '.ملصق معكوس','.ملصق مرآة','.ملصق ضبابي','.ملصق حاد',
+ '.ملصق بارد','.ملصق دافئ','.ملصق ناعم','.ملصق ألوان'
+];
 const COMMANDS=[
  '.ملصق','.ملصق متحرك','.ملصق نص','.ملصق دائري','.ملصق مربع',
+ ...SON_STICKER_EFFECTS,
  '.إضافة ملصق','.حذف ملصق','.ملصقات','.ملصقاتي','.حزمة ملصقات',
  '.إيموجي','.إيموجي صورة','.تحويل صورة','.ضغط صورة','.معلومات صورة',
  '.قص صورة','.تدوير صورة','.دمج صور','.إطار صورة','.كتابة صورة',
@@ -54,6 +60,13 @@ async function imageFromMessage(m){
 }
 const send=(sock,jid,m,payload)=>sock.sendMessage(jid,payload,{quoted:m});
 async function sendSticker(sock,jid,m,buffer){await send(sock,jid,m,{sticker:buffer});}
+async function encodeSticker(image){
+ for(const [size,quality] of [[512,88],[512,76],[448,68],[384,58]]){
+  const output=await image.clone().resize(size,size,{fit:'cover'}).webp({quality,effort:4}).toBuffer();
+  if(output.length<=500*1024)return output;
+ }
+ throw new Error('STICKER_TOO_LARGE');
+}
 async function sendImage(sock,jid,m,buffer,mimetype='image/png',caption=''){await send(sock,jid,m,{image:buffer,mimetype,caption});}
 
 export async function sonMediaCommand(sock,m,rawText){
@@ -130,14 +143,27 @@ export async function sonMediaCommand(sock,m,rawText){
    await sendSticker(sock,jid,m,await sharp(svgText(args)).webp({quality:88}).toBuffer());
    return true;
   }
-  if(command==='.ملصق'||command==='.ملصق مربع'||command==='.ملصق دائري'){
+  if(command==='.ملصق'||command==='.ملصق مربع'||command==='.ملصق دائري'||SON_STICKER_EFFECTS.includes(command)){
    const input=await imageFromMessage(m);
    let image=sharp(input).rotate().resize(512,512,{fit:'cover'});
+   const effect=command;
+   if(effect==='.ملصق أبيض وأسود')image=image.grayscale();
+   else if(effect==='.ملصق بني')image=image.recomb([[0.393,0.769,0.189],[0.349,0.686,0.168],[0.272,0.534,0.131]]);
+   else if(effect==='.ملصق ساطع')image=image.modulate({brightness:1.25,saturation:1.15});
+   else if(effect==='.ملصق داكن')image=image.modulate({brightness:0.72});
+   else if(effect==='.ملصق معكوس')image=image.negate();
+   else if(effect==='.ملصق مرآة')image=image.flop();
+   else if(effect==='.ملصق ضبابي')image=image.blur(2);
+   else if(effect==='.ملصق حاد')image=image.sharpen();
+   else if(effect==='.ملصق بارد')image=image.tint({r:170,g:205,b:255});
+   else if(effect==='.ملصق دافئ')image=image.tint({r:255,g:205,b:150});
+   else if(effect==='.ملصق ناعم')image=image.modulate({saturation:0.72,brightness:1.08});
+   else if(effect==='.ملصق ألوان')image=image.modulate({saturation:1.8});
    if(command==='.ملصق دائري'){
     const mask=Buffer.from('<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512"><circle cx="256" cy="256" r="250" fill="white"/></svg>');
     image=image.composite([{input:mask,blend:'dest-in'}]);
    }
-   await sendSticker(sock,jid,m,await image.webp({quality:88}).toBuffer());
+   await sendSticker(sock,jid,m,await encodeSticker(image));
    return true;
   }
   if(command==='.تحويل صورة'||command==='.ضغط صورة'||command==='.معلومات صورة'||command==='.قص صورة'||command==='.تدوير صورة'||command==='.إطار صورة'||command==='.كتابة صورة'){
