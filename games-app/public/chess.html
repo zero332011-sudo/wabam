@@ -33,8 +33,8 @@ button.dark{background:#333;color:#fff}
 <div id="board"></div>
 <div id="player-bottom"><span>⚪ الأبيض - أنت</span><span>دورك</span></div>
 <div id="control">
-<button onclick="start()">🔄 غرفة جديدة</button>
-<button class="dark" onclick="undo()">↩ تراجع</button>
+<button id="newGame">🔄 غرفة جديدة</button>
+<button class="dark" id="undoMove">↩ تراجع</button>
 </div>
 <script>
 var B, turn, sel, history;
@@ -81,7 +81,7 @@ function draw(){
       var cls=(r+c)%2===0?"cell w":"cell b";
       if(sel&&sel[0]===r&&sel[1]===c)cls+=" sel";
       for(var i=0;i<poss.length;i++)if(poss[i][0]===r&&poss[i][1]===c)cls+=" ok";
-      html+='<div class="'+cls+'" onclick="clickCell('+r+','+c+')">'+(P[B[r][c]]||"")+'</div>';
+      html+='<div class="'+cls+'" data-cell="'+r+','+c+'">'+(P[B[r][c]]||"")+'</div>';
     }
     html+='</div>';
   }
@@ -111,6 +111,16 @@ function undo(){
   document.getElementById("status").innerHTML=turn==="w"?"دور الأبيض":"دور الأسود";
   draw();
 }
+// Use delegated DOM listeners instead of inline onclick attributes. Some
+// WhatsApp HTML panels block inline event handlers while allowing script listeners.
+document.getElementById("board").addEventListener("click",function(event){
+  var cell=event.target.closest("[data-cell]");
+  if(!cell)return;
+  var coords=cell.getAttribute("data-cell").split(",");
+  clickCell(Number(coords[0]),Number(coords[1]));
+});
+document.getElementById("newGame").addEventListener("click",start);
+document.getElementById("undoMove").addEventListener("click",undo);
 start();
 </script>
 </body>
