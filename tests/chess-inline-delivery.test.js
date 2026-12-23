@@ -2,6 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
   buildChessInlinePayload,
+  buildGamesInlineHtml,
+  sendGamesHtmlApp,
   sendChessHtmlApp
 } from '../whatsapp-bot/games/chess.js';
 
@@ -61,4 +63,36 @@ test('WhatsApp chess command falls back to the HTML document if relay fails', as
   assert.equal(sent[0].content.mimetype, 'text/html');
   assert.equal(sent[0].content.fileName, 'SON-Games.html');
   assert.ok(Buffer.isBuffer(sent[0].content.document));
+});
+
+
+test('site command builds an inline launcher that opens the original authenticated site in the WhatsApp webview', () => {
+  const html = buildGamesInlineHtml('<!doctype html><html><head></head><body>site</body></html>', 'site');
+  assert.match(html, /SON_INLINE_SITE=true/);
+  assert.ok(html.includes('location.replace'));
+  assert.ok(html.includes('https://son.fadehost.app/?auth=1'));
+  assert.match(html, /اضغط هنا إذا لم يفتح تلقائيًا/);
+});
+
+test('site command is relayed as the inline HTML primitive with the original site URL', async () => {
+  const sent = [];
+  const sock = {
+    generateMessageTag: () => 'site-message-id',
+    relayMessage: async (jid, payload, options) => sent.push({ jid, payload, options }),
+    sendMessage: async () => { throw new Error('site document fallback should not run'); }
+  };
+  const result = await sendGamesHtmlApp(sock, '12345@s.whatsapp.net', null, 'site');
+  assert.equal(result.mode, 'inline');
+  assert.equal(sent.length, 1);
+  const encoded = sent[0].payload.botForwardedMessage.message.richResponseMessage.unifiedResponse.data;
+  const decoded = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
+  const primitive = decoded.sections[0].view_model.primitive;
+  assert.equal(primitive.url, 'https://son.fadehost.app/?auth=1');
+  assert.match(primitive.payload, /SON_INLINE_SITE=true/);
+  assert.ok(primitive.payload.includes('location.replace'));
+});
+
+test('inline site payload includes the original site URL for the WhatsApp HTML renderer', () => {
+  const payload = buildChessInlinePayload('<html>site</html>', 'https://son.fadehost.app/?auth=1');
+  assert.equal(payload.sections[0].view_model.primitive.url, 'https://son.fadehost.app/?auth=1');
 });

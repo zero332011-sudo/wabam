@@ -6,6 +6,7 @@ import { getTargetJid } from '../utils/helpers.js';
 import { ranks, config } from '../config/settings.js';
 import { isDeveloper, hasRankPermission, isOwner } from '../utils/permissions.js';
 import { showMedia, createVideoSticker, extractAudioFromVideo } from '../system/media.js';
+import { sendGamesHtmlApp } from '../games/chess.js';
 import { mediaSearchCommand } from '../system/mediaSearch.js';
 import { getPrayerSchedule } from '../system/prayer.js';
 import { sendProfile } from '../system/profile.js';
@@ -483,9 +484,7 @@ export async function generalCommand(sock, m, text) {
   }
   if (trimmed === '.معلومات البوت') { await sendSonInfo(sock,jid,m); return true; }
   if (trimmed === '.الموقع') {
-    const siteBase = String(process.env.GAMES_APP_URL || process.env.PUBLIC_BASE_URL || 'https://son.fadehost.app').trim().replace(/\/+$/, '');
-    const siteUrl = siteBase + '/?auth=1';
-    await sock.sendMessage(jid, { text: '🌐 『 SON BOT — الموقع الرسمي 』\n\n🎮 افتح لوحة موقع SON GAME وSON Anime.\n🔐 سجّل الدخول بحسابك: لاعب أو مطور أو ناشر.\n\n' + siteUrl }, { quoted: m });
+    await sendGamesHtmlApp(sock, jid, m, 'site');
     return true;
   }
   if (trimmed === '.رابط وب' || trimmed === '.رابط الموقع') {
