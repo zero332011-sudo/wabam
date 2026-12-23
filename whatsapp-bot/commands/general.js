@@ -6,6 +6,7 @@ import { getTargetJid } from '../utils/helpers.js';
 import { ranks, config } from '../config/settings.js';
 import { isDeveloper, hasRankPermission, isOwner } from '../utils/permissions.js';
 import { showMedia, createVideoSticker, extractAudioFromVideo } from '../system/media.js';
+import { sendGamesHtmlApp } from '../games/chess.js';
 import { mediaSearchCommand } from '../system/mediaSearch.js';
 import { getPrayerSchedule } from '../system/prayer.js';
 import { sendProfile } from '../system/profile.js';
