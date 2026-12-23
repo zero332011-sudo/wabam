@@ -41,8 +41,9 @@ async function showGamesMenu(sock, m) {
 
 export async function gamesCommand(sock, m, text) {
   const trimmed = String(text || '').trim();
-  const parts = trimmed.split(/\s+/);
-  const cmd = parts[0].replace(/^[.。]+/, '').replace(/[.。]+$/, '');
+  const parts = trimmed.split(/\\s+/);
+  const commandToken = String(parts[0] || '').normalize('NFKC').replace(/[\\u064B-\\u065F\\u0670]/g, '').replace(/^[.。]+/, '').replace(/[.。]+$/, '').toLowerCase();
+  const cmd = commandToken;
   const jid = m.key.remoteJid;
   const sender = jid.endsWith('@g.us') ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid) : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
   const targets = getMentionedPlayers(m);
@@ -74,7 +75,10 @@ export async function gamesCommand(sock, m, text) {
     await sendGamesHtmlApp(sock, jid, m, 'duel');
     return true;
   }
-  if (cmd === 'يوغي' || cmd === 'yugioh') { await sendGamesHtmlApp(sock, jid, m, 'yugioh'); return true; }
+  if (['يوغي', 'يوجي', 'يوغيأوه', 'yugioh', 'yu-gi-oh'].includes(cmd) || /^يوغي\\s+أوه$/u.test(trimmed.replace(/^[.。]+/, '').trim())) {
+    await sendGamesHtmlApp(sock, jid, m, 'yugioh');
+    return true;
+  }
   if (cmd === '.تصويت' || cmd === '.كلمه') return false;
   if (trimmed === '.احزر شخصية' || trimmed.startsWith('.احزر شخصية ') || cmd === '.لهب' || cmd === '.خمن' || cmd === '.جمن') {
     await sendGamesHtmlApp(sock, jid, m, 'guess');
