@@ -55,7 +55,7 @@ export async function gamesCommand(sock, m, text) {
   }
 
   if (trimmed === '.اكس اوه' || trimmed.startsWith('.اكس اوه ') ||
-      cmd === '.اكس' || cmd === '.كس' || cmd === '.كس اوه') {
+      cmd === 'اكس' || cmd === 'كس' || cmd === 'كس اوه') {
     await sendGamesHtmlApp(sock, jid, m, 'xo');
     return true;
   }
@@ -79,13 +79,13 @@ export async function gamesCommand(sock, m, text) {
     await sendGamesHtmlApp(sock, jid, m, 'yugioh');
     return true;
   }
-  if (cmd === '.تصويت' || cmd === '.كلمه') return false;
-  if (trimmed === '.احزر شخصية' || trimmed.startsWith('.احزر شخصية ') || cmd === '.لهب' || cmd === '.خمن' || cmd === '.جمن') {
+  if (cmd === 'تصويت' || cmd === 'كلمه') return false;
+  if (trimmed === '.احزر شخصية' || trimmed.startsWith('.احزر شخصية ') || cmd === 'لهب' || cmd === 'خمن' || cmd === 'جمن') {
     await sendGamesHtmlApp(sock, jid, m, 'guess');
     return true;
   }
 
-  if (cmd === '.نهاء' || cmd === '.انهاء') {
+  if (cmd === 'نهاء' || cmd === 'انهاء') {
     const results = [
       endGuess(jid, sender), endXO(jid, sender), endSpy(jid, sender),
       endLudo(jid, sender), endDuel(jid, sender)
@@ -105,7 +105,7 @@ export async function gamesCommand(sock, m, text) {
     return true;
   }
 
-  if (cmd === '.انسحب' || cmd === '.مشارك' || cmd === '.لعب') {
+  if (cmd === 'انسحب' || cmd === 'مشارك' || cmd === 'لعب') {
     await sock.sendMessage(jid, {
       text: '🎮 استخدم أزرار اللعبة الظاهرة في المحادثة، أو اكتب .الألعاب لفتح ألعاب الموقع.'
     }, { quoted: m });
