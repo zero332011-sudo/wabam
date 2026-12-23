@@ -2,6 +2,7 @@ import { getDB, saveDB } from '../database/db.js';
 import { isDeveloper } from '../utils/permissions.js';
 import { canUseDeveloperTools } from '../utils/groupAdmin.js';
 import { searchWebFallback, isSearchAllowed, formatFallbackSearchReply } from './webSearchFallback.js';
+import { reactToCommand } from '../../src/command-reactions.js';
 
 const MODEL = process.env.GEMINI_MODEL || 'gemini-3.8-flash';
 const API_URL = 'https://generativelanguage.googleapis.com/v1beta/interactions';
@@ -92,12 +93,14 @@ export function formatReply(result) {
   return ('🌀 SON Malek AI\n\n' + stripSearchLinks(result?.text) + sources).slice(0, 6500);
 }
 
-async function sendAI(sock, jid, prompt, useSearch, quoted) {
+async function sendAI(sock, jid, prompt, useSearch, quoted, message = null) {
+  if (useSearch && message) await reactToCommand(sock, message, '🔍');
   await sock.sendMessage(jid, { text: useSearch ? '🔎 جاري البحث وتجهيز الإجابة...' : '🤖 جاري التفكير...' }, quoted ? { quoted } : {});
   try {
     console.log(useSearch ? 'WABAM search request started.' : 'SON Malek AI request started.');
     const result = await askGemini(prompt, useSearch);
     await sock.sendMessage(jid, { text: formatReply(result, useSearch) }, quoted ? { quoted } : {});
+    if (useSearch && message) await reactToCommand(sock, message, '✅');
     return;
   } catch (error) {
     console.error(useSearch ? 'WABAM Gemini search failed:' : 'WABAM Gemini:', error?.name || 'request failed');
@@ -105,6 +108,7 @@ async function sendAI(sock, jid, prompt, useSearch, quoted) {
       try {
         const fallbackResult = await searchWebFallback(prompt);
         await sock.sendMessage(jid, { text: formatFallbackSearchReply(fallbackResult) }, quoted ? { quoted } : {});
+        if (message) await reactToCommand(sock, message, '✅');
         return;
       } catch (fallbackError) {
         console.error('WABAM web search fallback:', fallbackError?.name || 'provider failure');
@@ -113,6 +117,7 @@ async function sendAI(sock, jid, prompt, useSearch, quoted) {
           ? '⚠️ محركات البحث غير متاحة حاليًا، ولم أتمكن من الوصول إلى نتائج موثوقة. جرّب صياغة أبسط أو أعد المحاولة لاحقًا.'
           : '⚠️ لم أجد نتائج مناسبة لهذا البحث. جرّب كلمات أوضح أو موضوعًا أكثر تحديدًا.';
         await sock.sendMessage(jid, { text: userMessage }, quoted ? { quoted } : {});
+        if (message) await reactToCommand(sock, message, '❌');
         return;
       }
     }
@@ -122,6 +127,7 @@ async function sendAI(sock, jid, prompt, useSearch, quoted) {
         ? '❌ Gemini رفض الطلب: ' + error.message.replace('GEMINI_API_ERROR: ', '').slice(0, 350)
         : '❌ تعذر الحصول على رد من الذكاء الاصطناعي الآن. حاول لاحقًا.';
     await sock.sendMessage(jid, { text: message }, quoted ? { quoted } : {});
+    if (useSearch && message) await reactToCommand(sock, message, '❌');
   }
 }
 
@@ -220,7 +226,7 @@ export async function aiCommand(sock, m, text) {
       }
       groupCooldowns.set(jid, Date.now());
     }
-    await sendAI(sock, jid, instruction + prompt, useSearch, m);
+    await sendAI(sock, jid, instruction + prompt, useSearch, m, m);
     return true;
   }
 
@@ -246,7 +252,7 @@ export async function aiCommand(sock, m, text) {
       return true;
     }
     groupCooldowns.set(jid, Date.now());
-    await sendAI(sock, jid, query, true, m);
+    await sendAI(sock, jid, query, true, m, m);
     return true;
   }
   return false;
@@ -266,7 +272,7 @@ export async function aiMessage(sock, m, text) {
   const last = groupCooldowns.get(jid) || 0;
   if (Date.now() - last < COOLDOWN_MS) return true;
   groupCooldowns.set(jid, Date.now());
-  await sendAI(sock, jid, prompt, false, m);
+  await sendAI(sock, jid, prompt, false, m, m);
   return true;
 }
 
