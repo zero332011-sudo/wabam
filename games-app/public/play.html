@@ -31,7 +31,7 @@ input,select{width:100%;padding:12px;border:1px solid #52617b;border-radius:12px
 .hidden{display:none!important}.big{font-size:32px;font-weight:800;text-align:center;padding:12px}
 #notice{color:#c7d4e8;line-height:1.7;font-size:13px;margin-top:12px}
 body:not(.authenticated) main>header,body:not(.authenticated) #roomPanel,body:not(.authenticated) #home,body:not(.authenticated) #game{display:none!important}
-html.son-whatsapp-inline #authPanel{display:none!important}
+html.son-whatsapp-inline #authPanel,html[data-son-inline-mode="true"] #authPanel{display:none!important}
 #authPanel{max-width:440px;margin:8vh auto 0;text-align:center;border:1px solid #52617b;border-radius:24px;padding:24px;background:linear-gradient(145deg,#26395b,#192337);box-shadow:0 18px 55px #0007}
 #authPanel h1{font-size:30px;margin-bottom:8px}#authPanel .auth-actions{display:grid;gap:10px;margin-top:18px}
 #authPanel .auth-actions button{min-height:48px;font-weight:700}#authPanel .auth-form{text-align:right;margin-top:16px}
@@ -225,8 +225,8 @@ window.WABAM_GAME = 'all';
     }catch(error){authMessage.textContent=error.message;}
   });
 
-  const inlineMode = Boolean(window.SON_INLINE_MODE || document.documentElement.dataset.sonInlineMode === 'true');
-  const inlineGame = window.SON_INLINE_GAME || document.documentElement.dataset.sonInlineGame || '';
+  const inlineMode = Boolean(window.SON_INLINE_MODE || document.documentElement.dataset.sonInlineMode === 'true' || document.body.dataset.sonInlineMode === 'true');
+  const inlineGame = window.SON_INLINE_GAME || document.documentElement.dataset.sonInlineGame || document.body.dataset.sonInlineGame || '';
   const initial = inlineGame || (window.WABAM_GAME && window.WABAM_GAME !== 'all'
     ? window.WABAM_GAME : new URLSearchParams(location.search).get('game')) || 'all';
   const home=document.getElementById('home'), panel=document.getElementById('game');
@@ -284,7 +284,7 @@ window.WABAM_GAME = 'all';
   const roomCodeInput=document.getElementById('roomCodeInput');
   const roomGameSelect=document.getElementById('roomGameSelect');
   const roomSetupFields=document.getElementById('roomSetupFields');
-  const initialInlineGame=inlineGame||new URLSearchParams(location.search).get('game');
+  const initialInlineGame=inlineGame||document.body.dataset.sonInlineGame||new URLSearchParams(location.search).get('game');
   if(inlineMode){
     // WhatsApp inline game panels are guest sessions, not website account sessions.
     // The original website login flow remains unchanged outside this embedded mode.
