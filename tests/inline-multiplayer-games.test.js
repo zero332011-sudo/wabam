@@ -10,7 +10,8 @@ test('inline game HTML resolves app resources against the hosted SON Games origi
 });
 
 test('inline game HTML only accepts synchronized room game identifiers', () => {
-  assert.throws(() => buildGamesInlineHtml('<html><head></head><body></body></html>', 'yugioh'), /غير مدعومة/);
+  assert.match(buildGamesInlineHtml('<html><head></head><body></body></html>', 'yugioh'), /window\\.SON_INLINE_GAME="yugioh"/);
+  assert.throws(() => buildGamesInlineHtml('<html><head></head><body></body></html>', 'not-a-game'), /غير مدعومة/);
   assert.throws(() => buildGamesInlineHtml('<html><body></body></html>', 'chess'), /head صالح/);
 });
 
