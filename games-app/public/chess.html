@@ -113,6 +113,7 @@ function undo(){
   var last=JSON.parse(history.pop());
   B=last.B;turn=last.turn;sel=null;
   document.getElementById("status").innerHTML=turn==="w"?"دور الأبيض":"دور الأسود";
+  document.getElementById("turnLabel").textContent=turn==="w"?"دورك":"دور الأسود";
   draw();
 }
 document.getElementById("board").addEventListener("click",function(event){var cell=event.target.closest("button[data-row][data-col]");if(!cell)return;clickCell(Number(cell.dataset.row),Number(cell.dataset.col));});
