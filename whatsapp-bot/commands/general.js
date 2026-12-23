@@ -217,6 +217,12 @@ const SON_PAIRING_COMMANDS = [
   '.تعيين مجموعة الرقم','.تعيين استقبال الرقم','.مزامنة الأرقام',
   '.تقرير الأرقام','.مساعدة التنصيب'
 ];
+const SON_GENERAL_UTILITY_COMMANDS = ['.توقيت','.وقتي','.زواج','.طلاق'];
+const SON_PROFILE_EXTRA_COMMANDS = ['.تعديل بروفايل','.لقبه','.تأكيد حذف بياناتي','.صورة شخصية'];
+const SON_RANK_EXTRA_COMMANDS = ['.ترقيه'];
+const SON_PROJECT_COMMANDS = ['.المشاريع','.مشاريعي','.شراء مشروع','.اسم المشروع'];
+const SON_GAME_EXTRA_COMMANDS = ['.الجاسوس','.احزر شخصية','.مبارزة','.انهاء'];
+
 const SON_STATS_COMMANDS = [
   '.الأعضاء','.عضو','.المشرفين','.المالك','.المطورين','.إحصائيات',
   '.نشاط المجموعة','.أكثر الأعضاء نشاطًا','.أقل الأعضاء نشاطًا','.نشاطي في المجموعة',
@@ -239,7 +245,12 @@ export const SON_IMPLEMENTED_COMMANDS = new Set([
   ...SON_QURAN_COMMANDS,
   ...SON_DEVELOPER_COMMANDS,
   ...SON_PAIRING_COMMANDS,
-  ...SON_STATS_COMMANDS
+  ...SON_STATS_COMMANDS,
+  ...SON_GENERAL_UTILITY_COMMANDS,
+  ...SON_PROFILE_EXTRA_COMMANDS,
+  ...SON_RANK_EXTRA_COMMANDS,
+  ...SON_PROJECT_COMMANDS,
+  ...SON_GAME_EXTRA_COMMANDS
 ]);
 const SON_COMMAND_NAMES = new Set([...SON_COMMAND_CATALOG.flatMap(section => section.commands), ...SON_COMPETITION_COMMANDS, ...SON_GROUP_COMMANDS, ...SON_SECURITY_COMMANDS, ...SON_MEDIA_COMMANDS, ...SON_DOWNLOAD_COMMANDS, ...SON_ANIME_COMMANDS, ...SON_AI_COMMANDS, ...SON_PRAYER_COMMANDS, ...SON_QURAN_COMMANDS, ...SON_DEVELOPER_COMMANDS, ...SON_PAIRING_COMMANDS]);
 const canonicalCommandNames = new Set(SON_COMMAND_CATALOG.flatMap(section => section.commands));
@@ -255,7 +266,7 @@ export function isRetiredSonLegacyCommand(value) {
 export const SON_COMMAND_SECTIONS = SON_COMMAND_CATALOG.map((section,index) => ({
   ...section,
   title: SON_COMMAND_ICONS[index] + ' ' + section.title,
-  commands: [...new Set([...section.commands.filter(command => SON_IMPLEMENTED_COMMANDS.has(command)), ...(index === 8 ? SON_COMPETITION_COMMANDS.filter(command => section.commands.includes(command)) : []), ...(index === 9 ? SON_GROUP_COMMANDS : []), ...(index === 10 ? SON_SECURITY_COMMANDS : []), ...(index === 12 ? SON_DOWNLOAD_COMMANDS : []), ...(index === 13 ? SON_MEDIA_COMMANDS : []), ...(index === 14 ? SON_ANIME_COMMANDS : []), ...(index === 15 ? SON_AI_COMMANDS : []), ...(index === 16 ? SON_PRAYER_COMMANDS : []), ...(index === 17 ? SON_QURAN_COMMANDS : []), ...(index === 11 ? SON_STATS_COMMANDS : []), ...(index === 18 ? SON_DEVELOPER_COMMANDS : []), ...(index === 19 ? SON_PAIRING_COMMANDS : [])])],
+  commands: [...new Set([...section.commands.filter(command => SON_IMPLEMENTED_COMMANDS.has(command)), ...(index === 0 ? SON_GENERAL_UTILITY_COMMANDS : []), ...(index === 1 ? SON_PROFILE_EXTRA_COMMANDS : []), ...(index === 2 ? SON_RANK_EXTRA_COMMANDS : []), ...(index === 4 ? SON_PROJECT_COMMANDS : []), ...(index === 7 ? SON_GAME_EXTRA_COMMANDS : []), ...(index === 8 ? SON_COMPETITION_COMMANDS.filter(command => section.commands.includes(command)) : []), ...(index === 9 ? SON_GROUP_COMMANDS : []), ...(index === 10 ? SON_SECURITY_COMMANDS : []), ...(index === 12 ? SON_DOWNLOAD_COMMANDS : []), ...(index === 13 ? SON_MEDIA_COMMANDS : []), ...(index === 14 ? SON_ANIME_COMMANDS : []), ...(index === 15 ? SON_AI_COMMANDS : []), ...(index === 16 ? SON_PRAYER_COMMANDS : []), ...(index === 17 ? SON_QURAN_COMMANDS : []), ...(index === 11 ? SON_STATS_COMMANDS : []), ...(index === 18 ? SON_DEVELOPER_COMMANDS : []), ...(index === 19 ? SON_PAIRING_COMMANDS : [])])],
   adminOnly: index === 9 || index === 10,
   developerOnly: index === 18,
   ownerCommands: index === 18 ? ['.تحديث البوت','.تغير الصلاحيات','.صوره رساله'] : index === 19 ? ['.تحديد الرقم الأساسي','.تحديد لقب الرقم','.تعديل صلاحيات الرقم','.إيقاف الرقم','.تشغيل الرقم','.فصل الرقم','.تأكيد التنصيب','.إعادة ربط الرقم'] : [],
