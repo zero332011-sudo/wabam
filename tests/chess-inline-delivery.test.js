@@ -162,3 +162,27 @@ test('each WhatsApp game command relays its own selected inline board', async ()
   }
   assert.equal(sent.length, cases.length);
 });
+
+
+test('inline chess board uses WebView-compatible click handlers for squares and controls', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { fileURLToPath } = await import('node:url');
+  const { dirname, resolve } = await import('node:path');
+  const file = resolve(dirname(fileURLToPath(import.meta.url)), '../games-app/public/chess.html');
+  const html = await readFile(file, 'utf8');
+  assert.match(html, /button\.onclick\s*=\s*function\(\)\s*\{\s*clickCell\(rr,cc\);\s*\}/);
+  assert.match(html, /getElementById\("newGame"\)\.onclick\s*=\s*start/);
+  assert.match(html, /getElementById\("undoMove"\)\.onclick\s*=\s*undo/);
+  assert.doesNotMatch(html, /replaceChildren\s*\(/);
+});
+
+test('active Yu-Gi-Oh command is routed before the retired-command guard', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { fileURLToPath } = await import('node:url');
+  const { dirname, resolve } = await import('node:path');
+  const file = resolve(dirname(fileURLToPath(import.meta.url)), '../whatsapp-bot/handlers/commandHandler.js');
+  const source = await readFile(file, 'utf8');
+  const route = source.indexOf('if (await gamesCommand(sock, m, text)) return true;');
+  const retired = source.indexOf('if (isRetiredSonLegacyCommand(sonText))');
+  assert.ok(route >= 0 && retired > route, 'games route must run before retired-name check');
+});

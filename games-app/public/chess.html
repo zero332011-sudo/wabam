@@ -75,7 +75,7 @@ function moves(r,c){
 }
 function draw(){
   var board=document.getElementById("board"),poss=sel?moves(sel[0],sel[1]):[];
-  board.replaceChildren();
+  board.innerHTML="";
   for(var r=0;r<8;r++){
     var row=document.createElement("div");row.className="part";row.id="part-"+r;
     for(var c=0;c<8;c++){
@@ -84,7 +84,7 @@ function draw(){
       if(sel&&sel[0]===r&&sel[1]===c)cell.classList.add("sel");
       for(var i=0;i<poss.length;i++)if(poss[i][0]===r&&poss[i][1]===c)cell.classList.add("ok");
       cell.textContent=P[B[r][c]]||"";
-      (function(rr,cc){cell.addEventListener("click",function(){clickCell(rr,cc);});})(r,c);
+      (function(rr,cc,button){button.onclick=function(){clickCell(rr,cc);};})(r,c,cell);
       row.appendChild(cell);
     }
     board.appendChild(row);
@@ -114,8 +114,8 @@ function undo(){
   document.getElementById("status").innerHTML=turn==="w"?"دور الأبيض":"دور الأسود";
   draw();
 }
-document.getElementById("newGame").addEventListener("click",start);
-document.getElementById("undoMove").addEventListener("click",undo);
+document.getElementById("newGame").onclick=start;
+document.getElementById("undoMove").onclick=undo;
 start();
 </script>
 </body>
