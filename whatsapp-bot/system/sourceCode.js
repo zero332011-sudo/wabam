@@ -9,7 +9,7 @@ const ALLOWED_EXTENSIONS = new Set([
   '.js','.mjs','.cjs','.ts','.jsx','.tsx','.json','.html','.css','.md','.yml','.yaml',
   '.xml','.txt','.sh','.py','.sql','.toml','.conf'
 ]);
-const BLOCKED_SEGMENTS = /^(?:\.git|node_modules|vendor|coverage|dist|build|\.cache|\.next|\.turbo|data|auth|sessions?|creds?|credentials|secrets?|private|uploads?|logs?|backups?|\.github)$/i;
+const BLOCKED_SEGMENTS = /^(?:\.git|node_modules|vendor|coverage|dist|build|\.cache|\.next|\.turbo|data|auth|sessions?|creds?|credentials|secrets?|private|uploads?|logs?|backups? )$/i;
 const BLOCKED_NAMES = /(?:^|[._-])(?:\.env|env|secret|credential|token|password|private.?key|apikey|api.?key|session|auth|creds?|database|\.sqlite|\.db|backup|dump|log)(?:[._-]|$)/i;
 
 const CODE_ENTRIES = [
@@ -61,7 +61,7 @@ export function resolveCodeEntry(query) {
 function isSafeRelativeFile(relativePath) {
   const normalized = String(relativePath || '').replaceAll('\\', '/');
   const parts = normalized.split('/');
-  if (!normalized || normalized.startsWith('/') || parts.some(part => !part || part === '.' || part === '..' || BLOCKED_SEGMENTS.test(part))) return false;
+  if (!normalized || normalized.startsWith('/') || parts.some(part => !part || part === '.' || part === '..' || BLOCKED_SEGMENTS.test(part) || BLOCKED_NAMES.test(part))) return false;
   const name = parts.at(-1);
   return ALLOWED_EXTENSIONS.has(path.extname(name).toLowerCase()) && !BLOCKED_NAMES.test(name);
 }
