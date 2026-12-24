@@ -187,6 +187,13 @@ export async function messageHandler(sock, update) {
         : resolvedSender;
       if (!privateCommandSender || !isDeveloper(privateCommandSender)) continue;
     }
+    // Private dot commands are restricted to developers; group commands are unchanged.
+    if ((jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid')) && text.trim().startsWith('.')) {
+      const privateCommandSender = m.key.fromMe
+        ? await resolveSenderJid(sock, sock.user?.id || sock.user?.lid || '')
+        : resolvedSender;
+      if (!privateCommandSender || !isDeveloper(privateCommandSender)) continue;
+    }
     if (await captureSonDeveloperMedia(sock, m)) continue;
     const lidIdentity = [
       m.key.participantAlt, m.key.participant, m.key.remoteJidAlt,
