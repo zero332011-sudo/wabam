@@ -99,7 +99,8 @@ test('redundant catalogue entries are replaced by distinct commands with existin
   const ranks = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/ranks.js'), 'utf8');
   const catalog = fs.readFileSync(path.join(root, 'whatsapp-bot/system/catalogCommands.js'), 'utf8');
   for (const command of ['.المشاريع','.مشاريعي','.شراء مشروع ','.اسم المشروع ']) assert.ok(projects.includes(command));
-  for (const command of ['.الجاسوس','.احزر شخصية','.مبارزة']) assert.ok(games.includes(command));
+  for (const command of ['.الجاسوس','.احزر شخصية']) assert.ok(games.includes(command));
+  assert.match(games, /cmd === 'مبارزة' \|\| cmd === 'مبارزه'/, 'the .مبارزة command must remain routed');
   assert.match(games, /cmd === 'انهاء'/, '.انهاء must remain routed through the normalized command token');
   for (const command of ['.توقيت','.وقتي','.الساعة']) assert.ok(time.includes(command));
   for (const alias of ['.تقدم العمل','.خبرة العمل','.تقييم العمل','.موعد الراتب','.دورات','.رفض وظيفة','.طلبات التوظيف','.شهادة']) assert.ok(jobs.includes(alias), alias + ' remains a working shortcut');
