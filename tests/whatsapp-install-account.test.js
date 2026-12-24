@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import vm from 'node:vm';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -57,6 +58,13 @@ test('website pairing can be retried only by the authenticated owner of the pend
   assert.match(route, /resendWebWhatsAppPairing\(String\(body\.requestId \|\| ''\), current\.hash/);
   assert.match(install, /id="resendCode"/);
   assert.match(install, /\/api\/whatsapp\/install\/resend/);
+});
+
+
+test('install page inline JavaScript parses after adding account controls', () => {
+  const script = install.match(/<script>([\\s\\S]*?)<\\/script>/)?.[1];
+  assert.ok(script);
+  assert.doesNotThrow(() => new vm.Script(script));
 });
 
 test('install page requires account sign-in and offers Google sign-in', () => {
