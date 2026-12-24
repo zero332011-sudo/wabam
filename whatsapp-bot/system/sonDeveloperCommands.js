@@ -18,7 +18,7 @@ export async function sonDeveloperCommand(sock,m,rawText){
  const command=commandOf(text);
  if(!command)return false;
  if(!isDeveloper(sender)){
-  await reply(sock,jid,m,'⛔ هذه الأدوات متاحة للمطورين المعتمدين فقط.');
+  await reply(sock,jid,m,'> _⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_\n\n⛔ استعمل الأمر وأنت مطور، أيها العبد.');
   return true;
  }
  const db=getDB();
