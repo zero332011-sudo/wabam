@@ -335,11 +335,13 @@ async function sendSonSections(sock,jid,access,quoted) {
     ...entries.map((e,i) => sectionEmoji(e.section.title)+' '+String(i+1)+'. '+e.section.title+' — '+(e.alias || '.قسم '+e.section.id)),
     '', '━━━━━━━━━━━━', '', currentBotAppearance().footer
   ];
-  await sock.sendMessage(jid, { text: withSonMessageLinks(lines.join('\n'), 'commands') }, { quoted });
-  for (let offset=0; offset<entries.length; offset+=10) {
-    const rows=entries.slice(offset,offset+10).map(({section},i)=>({title:sectionEmoji(section.title)+' '+String(offset+i+1)+'. '+section.title.slice(0,20),rowId:'.قسم '+section.id}));
-    try { await sock.sendMessage(jid,{text:'📚 الأقسام المتاحة',buttonText:'الأقسام',sections:[{title:'الأقسام المتاحة',rows}]},{quoted}); }
-    catch (error) { console.warn('Section list unavailable:',error?.message); break; }
+  const rows=entries.map(({section},i)=>({title:sectionEmoji(section.title)+' '+String(i+1)+'. '+section.title.slice(0,20),rowId:'.قسم '+section.id}));
+  const text=withSonMessageLinks(lines.join('\n'), 'commands');
+  try {
+    await sock.sendMessage(jid, { text, buttonText:'الأقسام', sections:[{title:'الأقسام المتاحة',rows:rows.slice(0,10)}] }, { quoted });
+  } catch (error) {
+    console.warn('Section list unavailable:',error?.message);
+    await sock.sendMessage(jid, { text }, { quoted });
   }
 }
 
