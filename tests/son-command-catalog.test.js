@@ -58,7 +58,7 @@ test('redundant catalogue entries are replaced by distinct commands with existin
     '.الجاسوس','.احزر شخصية','.مبارزة','.انهاء'
   ];
   for (const command of expected) assert.ok(SON_COMMANDS.includes(command), command + ' must be in the canonical catalogue');
-  for (const alias of ['.الاوامر','.رئيسيه','.مساعدة','.الساعة','.тقدم العمل','.خبرة العمل','.تقييم العمل','.موعد الراتب','.دورات','.رفض وظيفة','.طلبات التوظيف','.شهادة','.تغيير المدينة','.دعاء عشوائي','.دعاء اليوم','.أعلى متفاعل','.ترتيب النشاط']) assert.equal(SON_COMMANDS.includes(alias), false, alias + ' is kept as a handler alias, not a separate catalogue entry');
+  for (const alias of ['.الاوامر','.رئيسيه','.مساعدة','.الساعة','.تقدم العمل','.خبرة العمل','.تقييم العمل','.موعد الراتب','.دورات','.رفض وظيفة','.طلبات التوظيف','.شهادة','.تغيير المدينة','.دعاء عشوائي','.دعاء اليوم','.أعلى متفاعل','.ترتيب النشاط']) assert.equal(SON_COMMANDS.includes(alias), false, alias + ' is kept as a handler alias, not a separate catalogue entry');
   for (const retired of [
     '.الخدمات','.القائمة','.رجوع','.تحديث القائمة',
     '.معلوماتي','.لقب','.تغيير لقبي','.تغيير صورتي','.المتصدرين',
@@ -66,6 +66,9 @@ test('redundant catalogue entries are replaced by distinct commands with existin
     '.لعب','.لعبة','.تخمين','.تدريب اللعبة'
   ]) assert.equal(SON_COMMANDS.includes(retired), false, retired + ' must no longer take a separate catalogue slot');
   const projects = fs.readFileSync(path.join(root, 'whatsapp-bot/system/projects.js'), 'utf8');
+  const jobs = fs.readFileSync(path.join(root, 'whatsapp-bot/system/jobs.js'), 'utf8');
+  const islamic = fs.readFileSync(path.join(root, 'whatsapp-bot/system/sonIslamicCommands.js'), 'utf8');
+  const community = fs.readFileSync(path.join(root, 'whatsapp-bot/system/sonCommunityCommands.js'), 'utf8');
   const games = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/games.js'), 'utf8');
   const time = fs.readFileSync(path.join(root, 'whatsapp-bot/system/worldTime.js'), 'utf8');
   const ranks = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/ranks.js'), 'utf8');
@@ -74,6 +77,9 @@ test('redundant catalogue entries are replaced by distinct commands with existin
   for (const command of ['.الجاسوس','.احزر شخصية','.مبارزة']) assert.ok(games.includes(command));
   assert.match(games, /cmd === 'انهاء'/, '.انهاء must remain routed through the normalized command token');
   for (const command of ['.توقيت','.وقتي','.الساعة']) assert.ok(time.includes(command));
+  for (const alias of ['.تقدم العمل','.خبرة العمل','.تقييم العمل','.موعد الراتب','.دورات','.رفض وظيفة','.طلبات التوظيف','.شهادة']) assert.ok(jobs.includes(alias), alias + ' remains a working shortcut');
+  for (const alias of ['.تغيير المدينة','.دعاء عشوائي']) assert.ok(islamic.includes(alias), alias + ' remains a working shortcut');
+  for (const alias of ['.أعلى متفاعل','.ترتيب النشاط']) assert.ok(community.includes(alias), alias + ' remains a working shortcut');
   assert.match(ranks, /user\.rankHistory\.push/);
   assert.ok(catalog.includes('.سجل ترقياتي'));
 });
