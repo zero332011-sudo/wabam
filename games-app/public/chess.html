@@ -85,7 +85,9 @@ function draw(){
       cell.className="cell "+((r+c)%2===0?"w":"b");
       if(sel&&sel[0]===r&&sel[1]===c)cell.classList.add("sel");
       for(var i=0;i<poss.length;i++)if(poss[i][0]===r&&poss[i][1]===c)cell.classList.add("ok");
-      cell.textContent=P[B[r][c]]||"";\n      cell.setAttribute("aria-label","abcdefgh"[c]+(8-r)+" "+(B[r][c]||"empty"));\n      if(B[r][c])cell.classList.add("occupied");
+      cell.textContent=P[B[r][c]]||"";
+      cell.setAttribute("aria-label","abcdefgh"[c]+(8-r)+" "+(B[r][c]||"empty"));
+      if(B[r][c])cell.classList.add("occupied");
       if(B[r][c]!==""&&!isW(B[r][c])){cell.style.color="#171717";cell.style.webkitTextStroke="0.5px #f5ead4";}else{cell.style.color="#fffdf4";cell.style.webkitTextStroke="1px #29231d";}
       cell.dataset.row=String(r);cell.dataset.col=String(c);
       row.appendChild(cell);
