@@ -443,7 +443,8 @@ const whatsappInstanceControlsKeyboard = items => {
   for (const item of items.slice(0, 20)) {
     kb.text('▶️ تشغيل +' + item.number, 'wa:instance:start:' + item.number)
       .text('⏹ إيقاف', 'wa:instance:stop:' + item.number)
-      .text('🔄 إعادة', 'wa:instance:restart:' + item.number).row();
+      .text('🔄 إعادة', 'wa:instance:restart:' + item.number).row()
+      .text('🔓 إلغاء ربط الرقم +' + item.number, 'wa:unlink:select:' + item.number).row();
   }
   kb.text('↩️ إدارة واتساب', 'admin:whatsapp');
   return kb;
