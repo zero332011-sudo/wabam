@@ -45,7 +45,38 @@ export const SON_COMMAND_CATALOG = [
       ".تحويل الأرقام",
       ".حساب",
       ".نسبة",
-      ".مقارنة نصين"
+      ".مقارنة نصين",
+      ".استخراج الروابط",
+      ".استخراج الأرقام",
+      ".استخراج الإيميلات",
+      ".استخراج الهاشتاقات",
+      ".استخراج المنشنات",
+      ".استخراج الإيموجي",
+      ".حذف الإيموجي",
+      ".عكس ترتيب الكلمات",
+      ".ترتيب الكلمات",
+      ".حذف الكلمات المكررة",
+      ".عد الكلمات المكررة",
+      ".أطول كلمة",
+      ".أقصر كلمة",
+      ".تحويل النص لأحرف كبيرة",
+      ".تحويل النص لأحرف صغيرة",
+      ".تبديل حالة الأحرف",
+      ".حذف علامات الترقيم",
+      ".تنسيق قائمة",
+      ".حذف التكرار من قائمة",
+      ".ترتيب أرقام",
+      ".جمع أرقام",
+      ".متوسط أرقام",
+      ".وسيط أرقام",
+      ".منوال أرقام",
+      ".أكبر رقم",
+      ".أصغر رقم",
+      ".مدى الأرقام",
+      ".تحويل حرارة",
+      ".تحويل طول",
+      ".تحويل وزن",
+      ".تحويل بيانات"
     ]
   },
   {
@@ -685,4 +716,4 @@ export const SON_COMMAND_CATALOG = [
 export const SON_COMMAND_COUNT = SON_COMMAND_CATALOG.reduce((n,s)=>n+s.commands.length,0);
 export const SON_COMMANDS = [...new Set(SON_COMMAND_CATALOG.flatMap(s=>s.commands))];
 export function findSonCommand(input) { const text=String(input||'').trim().replace(/\s+/g,' '); return SON_COMMAND_CATALOG.flatMap(section=>section.commands.map(command=>({command,section:section.id}))).filter(x=>text===x.command||text.startsWith(x.command+' ')).sort((a,b)=>b.command.length-a.command.length)[0]||null; }
-if(SON_COMMAND_COUNT!==562||SON_COMMANDS.length!==562) throw new Error('SON BOT catalog must contain 562 unique commands');
+if(SON_COMMAND_COUNT!==593||SON_COMMANDS.length!==593) throw new Error('SON BOT catalog must contain 562 unique commands');
