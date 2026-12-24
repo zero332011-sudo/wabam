@@ -1,0 +1,53 @@
+name: Build SON apps
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ['son-apps/**', '.github/workflows/son-apps.yml']
+permissions:
+  contents: write
+jobs:
+  android:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: gradle -p son-apps/android :app:assembleDebug
+      - run: cp son-apps/android/app/build/outputs/apk/debug/app-debug.apk SON-Android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: android
+          path: SON-Android.apk
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - run: dotnet publish son-apps/windows/SON.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -o out
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: out/SON.exe
+  release:
+    needs: [android, windows]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          gh release create "son-apps-${GITHUB_RUN_NUMBER}" dist/android/SON-Android.apk dist/windows/SON.exe --title "SON Apps ${GITHUB_RUN_NUMBER}" --notes "Android debug APK and Windows x64 executable. Windows requires WebView2 Runtime." --latest
