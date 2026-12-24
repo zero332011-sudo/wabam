@@ -15,6 +15,7 @@ const CHESS_HTML_PATH = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
   '../../games-app/public/chess.html'
 );
+const XO_HTML_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../games-app/public/xo-computer.html');
 const DEFAULT_GAMES_URL = 'https://son.fadehost.app/';
 const INLINE_GAMES = new Set(['chess', 'ludo', 'xo', 'duel', 'guess', 'spy', 'yugioh', 'site']);
 const MAX_INLINE_HTML_BYTES = 960 * 1024;
@@ -94,7 +95,9 @@ export async function sendGamesHtmlApp(sock, jid, quoted, game = '') {
     ? await readFile(SITE_APP_PATH, 'utf8')
     : selected === 'chess'
       ? await readChessHtml()
-      : await readFile(GAME_APP_PATH, 'utf8');
+      : selected === 'xo'
+        ? await readFile(XO_HTML_PATH, 'utf8')
+        : await readFile(GAME_APP_PATH, 'utf8');
   const html = buildGamesInlineHtml(raw, selected);
   const siteBase = String(process.env.GAMES_APP_URL || process.env.PUBLIC_BASE_URL || DEFAULT_GAMES_URL).trim().replace(/\/+$/, '');
   const siteUrl = selected === 'site' ? siteBase + '/?auth=1' : '';
