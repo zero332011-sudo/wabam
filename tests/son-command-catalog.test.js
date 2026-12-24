@@ -14,9 +14,9 @@ const extraToolsSource = fs.readFileSync(path.join(root, 'whatsapp-bot/system/ex
 
 test('SON BOT command center uses the canonical 562-command catalogue', () => {
   assert.equal(SON_COMMAND_CATALOG.length, 20);
-  assert.equal(SON_COMMAND_COUNT, 562);
-  assert.equal(SON_COMMANDS.length, 562);
-  assert.equal(SON_COMMAND_CATALOG[0].commands.length, 43, 'the new .الموقع command is retained in section 1');
+  assert.equal(SON_COMMAND_COUNT, 593);
+  assert.equal(SON_COMMANDS.length, 593);
+  assert.equal(SON_COMMAND_CATALOG[0].commands.length, 74, 'the new text and numeric utilities are retained in section 1');
   const expectedSectionLengths = [45,25,25,25,17,25,27,27,25,25,23,40,37,26,25,23,24,30,25];
   for (const [index, section] of SON_COMMAND_CATALOG.slice(1).entries()) assert.equal(section.commands.length, expectedSectionLengths[index], section.title);
   assert.match(menuSource, /SON_COMMAND_CATALOG\.map/);
@@ -58,6 +58,18 @@ test('new text and personal productivity commands have real handlers', () => {
   assert.match(extraToolsSource, /sonTextUtility/);
   assert.match(extraToolsSource, /sonPersonalTools/);
   assert.match(extraToolsSource, /jid\.endsWith\('@g\.us'\)/, 'personal notes and tasks must stay private');
+});
+
+test('31 extended text and numeric utilities are catalogued and routed to real handlers', () => {
+  const commands = [".استخراج الروابط",".استخراج الأرقام",".استخراج الإيميلات",".استخراج الهاشتاقات",".استخراج المنشنات",".استخراج الإيموجي",".حذف الإيموجي",".عكس ترتيب الكلمات",".ترتيب الكلمات",".حذف الكلمات المكررة",".عد الكلمات المكررة",".أطول كلمة",".أقصر كلمة",".تحويل النص لأحرف كبيرة",".تحويل النص لأحرف صغيرة",".تبديل حالة الأحرف",".حذف علامات الترقيم",".تنسيق قائمة",".حذف التكرار من قائمة",".ترتيب أرقام",".جمع أرقام",".متوسط أرقام",".وسيط أرقام",".منوال أرقام",".أكبر رقم",".أصغر رقم",".مدى الأرقام",".تحويل حرارة",".تحويل طول",".تحويل وزن",".تحويل بيانات"];
+  const source = fs.readFileSync(path.join(root, 'whatsapp-bot/system/extraTools.js'), 'utf8');
+  for (const command of commands) {
+    assert.ok(SON_COMMANDS.includes(command), command + ' must be in the catalogue');
+    assert.ok(SON_IMPLEMENTED_COMMANDS.has(command), command + ' must be registered');
+    assert.ok(source.includes(command), command + ' must have an implementation route');
+  }
+  assert.match(source, /sonExtendedTextUtility/);
+  assert.match(source, /sonExtendedNumbers/);
 });
 
 test('implemented SON feature families remain connected to their existing handlers', () => {
@@ -146,7 +158,7 @@ test('SON command menu is restored to the legacy plain-text section flow with no
 
 test('SON text command sections expose all 562 unique command entries', () => {
   const visible = SON_COMMAND_SECTIONS.flatMap(section => section.commands);
-  assert.equal(new Set(visible).size, 562);
+  assert.equal(new Set(visible).size, 593);
   assert.ok(visible.includes('.تنصيب رقم'));
 });
 
