@@ -46,8 +46,7 @@ function cairoDateKey(date = new Date()) {
 const menuFrame = (title, subtitle, sections, botName = 'SON BOT') => {
   const appearance = currentBotAppearance();
   return [
-    appearance.header,
-    `${appearance.emblem} ${botName}`,
+    `✨ ${botName}`,
     '',
     `📌 ${title}`,
     subtitle ? `💬 ${subtitle}` : '',
@@ -58,7 +57,6 @@ const menuFrame = (title, subtitle, sections, botName = 'SON BOT') => {
       ...(index < sections.length - 1 ? [''] : [])
     ]),
     '',
-    appearance.footer
   ].filter(Boolean).join('\n');
 };
 
@@ -321,20 +319,26 @@ function sonMenuClock(count) {
   return ['╭━━━ 🌒 SON ━━━╮', '✨ '+greeting, '🕒 الوقت: '+time, '📅 التاريخ: '+date, '📜 عدد الأوامر: '+count, '👑 المطور: SON', '⏱️ مدة التشغيل: '+duration, '╰━━━━━━━━━━━━╯'];
 }
 
+function commandEmoji(value) {
+  const t=String(value);
+  const pairs=[[/يوغي|مبارزه/, '🃏'],[/شطرنج/,'♟️'],[/لعب|العاب|ألعاب/,'🎮'],[/انمي|أنمي/,'🎞️'],[/بحث|تخمين/,'🔎'],[/اداره|مشرف|حظر|ايقاف/,'🛡️'],[/صلاه|صلاة|قرآن|قران/,'📖'],[/بنك|مال|رصيد/,'💰'],[/صوره|ستيكر|وسائط/,'🖼️'],[/صوت|اغنيه/,'🎵'],[/مطور|اعداد|مظهر/,'⚙️'],[/معلومات|معلومات|لقبي/,'ℹ️'],[/جاسوس/,'🕵️'],[/رئيسيه/,'🏠'],[/رابط/,'🔗']];
+  return pairs.find(([re])=>re.test(t))?.[1] || '🔹';
+}
+function sectionEmoji(title){return commandEmoji(title);}
 async function sendSonSections(sock,jid,access,quoted) {
   const available = SON_COMMAND_SECTIONS.filter(s => (!s.adminOnly || access.canAdmin) && (!s.developerOnly || access.isDeveloper || access.isOwner));
   const entries = available.map(s => ({ section: s, alias: SON_LEGACY_SECTION_ALIASES.find(a => a.id === s.id)?.alias }));
   const clock = sonMenuClock(countHubCommands(available, access));
   const lines = [
-    '🌀 SON BOT', '------------------------------',
+    '📚 *قائمة الأقسام*', '━━━━━━━━━━━━',
     ...clock.slice(1,-1), '', 'قائمة الأقسام — اكتب أمر القسم لعرض أوامره', '',
-    ...entries.map((e,i) => String(i+1)+'. '+(e.alias || '.قسم '+e.section.id)),
-    '', '------------------------------', currentBotAppearance().footer
+    ...entries.map((e,i) => sectionEmoji(e.section.title)+' '+String(i+1)+'. '+e.section.title+' — '+(e.alias || '.قسم '+e.section.id)),
+    '', '━━━━━━━━━━━━'
   ];
   await sock.sendMessage(jid, { text: withSonMessageLinks(lines.join('\n'), 'commands') }, { quoted });
   for (let offset=0; offset<entries.length; offset+=10) {
-    const rows=entries.slice(offset,offset+10).map(({section},i)=>({title:String(offset+i+1)+'. '+section.title.slice(0,20),rowId:'.قسم '+section.id}));
-    try { await sock.sendMessage(jid,{text:'📂 اختيار القسم',buttonText:'الأقسام',sections:[{title:'الأقسام المتاحة',rows}]},{quoted}); }
+    const rows=entries.slice(offset,offset+10).map(({section},i)=>({title:sectionEmoji(section.title)+' '+String(offset+i+1)+'. '+section.title.slice(0,20),rowId:'.قسم '+section.id}));
+    try { await sock.sendMessage(jid,{text:'📚 الأقسام المتاحة',buttonText:'الأقسام',sections:[{title:'الأقسام المتاحة',rows}]},{quoted}); }
     catch (error) { console.warn('Section list unavailable:',error?.message); break; }
   }
 }
@@ -363,17 +367,17 @@ async function sendSonSection(sock,jid,id,access,quoted,page=0) {
   const alias = SON_LEGACY_SECTION_ALIASES.find(item => item.id === id)?.alias;
   const lines = [
     ...sonMenuClock(countHubCommands(SON_COMMAND_SECTIONS.filter(s => (!s.adminOnly || access.canAdmin) && (!s.developerOnly || access.isDeveloper || access.isOwner)), access)),
-    'SON BOT — ' + section.title,
+    sectionEmoji(section.title)+' *'+section.title+'*',
     '------------------------------',
     'الأوامر المتاحة — صفحة ' + (current + 1) + ' من ' + pages,
     '',
-    ...commands.map((command, index) => String(current * pageSize + index + 1) + '. ' + command)
+    ...commands.map((command, index) => commandEmoji(command) + ' ' + String(current * pageSize + index + 1) + '. ' + command)
   ];
   if (current > 0) lines.push('', '⬅️ الصفحة السابقة: .قائمة أوامر ' + id + ' ' + (current - 1));
   if (current < pages - 1) lines.push('➡️ الصفحة التالية: .قائمة أوامر ' + id + ' ' + (current + 1));
   lines.push('', '↩️ قائمة الأقسام: .اوامر');
   if (alias) lines.push('📌 أمر القسم: ' + alias);
-  lines.push('', currentBotAppearance().footer);
+  
   await sock.sendMessage(jid, { text: withSonMessageLinks(lines.join('\n'), 'commands') }, { quoted });
 }
 
