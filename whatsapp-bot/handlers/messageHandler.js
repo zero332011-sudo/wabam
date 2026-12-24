@@ -1,3 +1,4 @@
+import { sendGamesHtmlApp } from '../games/chess.js';
 import { getText } from '../utils/helpers.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -530,6 +531,10 @@ export async function messageHandler(sock, update) {
         return commandHandler(sock, m, text);
       }), text.trim().startsWith('.'))) continue;
       if (await filterMessage(sock, m, text)) continue;
+      if (text && ['.لودو كمبيوتر', '.خمن الشخصية'].includes(text.trim())) {
+        await sendGamesHtmlApp(sock, m.key.remoteJid, m, text.trim() === '.لودو كمبيوتر' ? 'ludo' : 'guess');
+        continue;
+      }
       if (text && await ludoMessage(sock, m, text)) continue;
       if (text && await duelMessage(sock, m, text)) continue;
       if (text && await spyMessage(sock, m, text)) continue;
