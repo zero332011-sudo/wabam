@@ -63,10 +63,8 @@ input{width:100%;min-height:42px;background:#101a2b;color:white;border:1px solid
 <script>
 (()=>{
 'use strict';
-const $=id=>document.getElementById(id),deck=[],results=$('results');window.SON_WHATSAPP_YUGIOH_DECK=deck;
+const $=id=>document.getElementById(id),deck=[];window.SON_WHATSAPP_YUGIOH_DECK=deck;
 let duel=null,mode='cpu',selectedHand=-1,selectedMonster=-1,lastMode='cpu',selectedPreset='yugi';
-let searchQuery='',searchOffset=0,searchHasMore=false,searchLoading=false,searchRequest=0;
-const PAGE_SIZE=24;
 const presets={
   yugi:{label:'مجموعة يوغي',queries:['Dark Magician','Summoned Skull','Gaia The Fierce Knight','Kuriboh','Dark Magician Girl']},
   kaiba:{label:'مجموعة كايبا',queries:['Blue-Eyes White Dragon','Lord of D.','Kaiser Sea Horse','Vorse Raider','Crush Card Virus']},
