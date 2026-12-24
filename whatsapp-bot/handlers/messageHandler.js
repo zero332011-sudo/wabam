@@ -196,7 +196,8 @@ export async function messageHandler(sock, update) {
     }
     // Save code only on an explicit developer command, never execute it.
     if (text.trim().split(/\s+/).slice(0, 2).join(' ') === '.حفظ كود') {
-      if (!isDeveloper(resolvedSender)) {
+      const codeSender = m.key.fromMe ? await resolveSenderJid(sock, sock.user?.id || sock.user?.lid || '') : resolvedSender;
+      if (!codeSender || !isDeveloper(codeSender)) {
         await sock.sendMessage(jid, { text: '⛔ الأمر للمطورين فقط.' }, { quoted: m });
         continue;
       }
