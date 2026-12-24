@@ -281,7 +281,7 @@ async function startBot() {
       if (outgoingContent && typeof outgoingContent === 'object') {
         for (const field of ['text', 'caption']) {
           if (typeof outgoingContent[field] === 'string' && outgoingContent[field].trim()) {
-            outgoingContent[field] += '\\n\\n' + developerSignature;
+            outgoingContent[field] += '\n\n' + developerSignature;
           }
         }
       }
