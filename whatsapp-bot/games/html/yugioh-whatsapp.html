@@ -39,8 +39,8 @@ input{width:100%;min-height:42px;background:#101a2b;color:white;border:1px solid
 #log{max-height:140px;overflow:auto;background:#101a2b;padding:8px;border-radius:9px;font-size:12px;line-height:1.7}
 @media(max-width:560px){main{padding:6px}header,.panel{padding:9px;border-radius:12px;margin-bottom:8px}h1{font-size:17px}h2{font-size:15px}.muted{font-size:11px;line-height:1.45}.presets{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.presets button{min-height:40px;padding:6px;font-size:11px}.deck-view,.search-results{grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:5px}.card{padding:4px;border-radius:7px}.card img{height:72px}.card b{font-size:9px}.card small{font-size:8px}.duel-head{grid-template-columns:1fr auto 1fr;gap:4px}.lp-box{padding:5px;border-radius:8px;font-size:10px}.lp{font-size:16px}.turn-badge{font-size:9px;padding:5px 6px}.board{gap:5px;margin:6px 0}.side{padding:5px;border-radius:9px}.side-title{font-size:10px}.field-label{font-size:9px;margin:3px 0}.zones{gap:2px}.zone{min-height:60px;padding:2px;font-size:8px;border-radius:5px}.zone img{height:37px}.hand{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}.hand .card img{height:58px}.control-panel{padding:7px}.control-panel .row{gap:4px}.control-panel .row button{min-width:0;padding:6px 4px;font-size:10px}.status,#log{font-size:10px;line-height:1.45}button,input{font-size:12px;padding:7px 8px}main{max-width:100%}}
 </style></head><body><main>
-<header><h1>🃏 SON — لوحة يوغي أوه</h1><p class="muted">مبارزة مستقلة داخل واتساب ضد الكمبيوتر. لا تحتاج إلى الموقع أو تسجيل الدخول أو اتصال بالإنترنت.</p></header>
-<section id="builder" class="panel"><h2>🃏 مجموعات جاهزة</h2><p class="muted">اختر مجموعة من شخصيات الجيل الأول وابدأ مبارزة محلية مبسطة ضد الكمبيوتر. بيانات البطاقات مدمجة داخل اللوحة.</p><div class="presets"><button data-preset="yugi">يوغي</button><button data-preset="kaiba">كايبا</button><button data-preset="joey">جوي</button><button data-preset="bakura">باكورا</button><button data-preset="darkbakura">باكورا المظلمة</button></div><p id="builderStatus" role="status"></p><h3>مجموعتك <span id="deckCount">0</span></h3><div id="deck" class="deck-view"></div><button id="cpuBtn" class="primary">ابدأ ضد الكمبيوتر</button><button id="localBtn" hidden disabled>محلي</button></section>
+<header><h1>🃏 SON — لوحة يوغي أوه</h1><p class="muted">مبارزة مستقلة داخل واتساب ضد الكمبيوتر. لا تحتاج إلى تسجيل الدخول. صور البطاقات تحتاج اتصالاً بالإنترنت؛ القواعد مبسطة.</p></header>
+<section id="builder" class="panel"><h2>🃏 مجموعات جاهزة</h2><p class="muted">اختر مجموعة من شخصيات الجيل الأول وابدأ مبارزة محلية مبسطة ضد الكمبيوتر. بيانات البطاقات مدمجة داخل اللوحة، والصور تُحمّل عند الحاجة.</p><div class="presets"><button data-preset="yugi">يوغي — الآلهة وهرم الضوء</button><button data-preset="kaiba">كايبا</button><button data-preset="joey">جوي</button><button data-preset="bakura">باكورا</button><button data-preset="darkbakura">باكورا المظلمة</button></div><p id="builderStatus" role="status"></p><h3>مجموعتك <span id="deckCount">0</span></h3><div id="deck" class="deck-view"></div><button id="cpuBtn" class="primary">ابدأ ضد الكمبيوتر</button><button id="localBtn" hidden disabled>محلي</button></section>
 <section id="duel" class="panel hidden">
   <div class="duel-head">
     <div class="lp-box"><b id="p0Name">أنت</b><div class="lp" id="p0LP">4000 نقطة حياة</div><small id="p0Deck">المجموعة: 0</small></div>
@@ -89,7 +89,7 @@ function cardType(type){
   }
   return 'بطاقة';
 }
-function cardImageUrl(value){return '';}
+function cardImageUrl(value){return Number.isInteger(value)&&value>0?'https://images.ygoprodeck.com/images/cards_small/'+value+'.jpg':'';}
 function cardNode(c,click,animate=false){
   const n=document.createElement('article');n.className='card'+(animate?' card-enter':'');
   const image=cardImageUrl(c.image);if(image){const img=document.createElement('img');img.loading='lazy';img.src=image;img.alt='';img.decoding='async';n.append(img);}
@@ -104,9 +104,17 @@ function updateDeck(){
 }
 function loadPreset(key){
  const preset=presets[key];if(!preset)return;selectedPreset=key;
- const stats={yugi:[2500,2500,2300,300,2000],kaiba:[3000,1200,1700,1900,2000],joey:[2400,1800,500,1800,2300],bakura:[2200,1600,1500,1450,1500],darkbakura:[2700,2200,2450,1800,1500]};
- deck.splice(0,deck.length,...Array.from({length:20},(_,i)=>{const j=i%5,atk=stats[key][j];return {id:key+'-'+i,name:preset.queries[j],type:'Monster',atk,def:Math.max(500,atk-500)};}));
- updateDeck();$('builderStatus').textContent=preset.label+' — 20 بطاقة مبسطة';
+ const sets={
+ yugi:[['Dark Magician',46986414,2500,2100,7],['Dark Magician Girl',38033121,2000,1700,6],['Kuriboh',40640057,300,200,1],['Gaia The Fierce Knight',6368038,2300,2100,7],['Summoned Skull',70781052,2500,1200,6],['Slifer the Sky Dragon',10000020,0,0,10],['Obelisk the Tormentor',10000000,4000,4000,10],['The Winged Dragon of Ra',10000010,0,0,10]],
+ kaiba:[['Blue-Eyes White Dragon',89631139,3000,2500,8],['Vorse Raider',81480460,1900,1200,4],['Kaiser Sea Horse',95125968,1700,1650,4]],
+ joey:[['Red-Eyes Black Dragon',74677422,2400,2000,7],['Flame Swordsman',45231177,1800,1600,5],['Jinzo',77585513,2400,1500,6]],
+ bakura:[['Dark Necrofear',31829185,2200,2800,8],['Headless Knight',4431860,1450,1700,4]],
+ darkbakura:[['Dark Necrofear',31829185,2200,2800,8],['Dark Ruler Ha Des',96570609,2450,1600,6]]
+ };
+ const monsters=sets[key].map(([name,image,atk,def,level])=>({name,image,atk,def,level,type:'Monster'}));
+ const spells=[{name:'Monster Reborn',image:83764718,type:'Spell',effect:'revive'},{name:'Pyramid of Light',image:71143015,type:'Trap',effect:'pyramid'},{name:'Dark Hole',image:53129443,type:'Spell',effect:'wipe'},{name:'Pot of Greed',image:55144522,type:'Spell',effect:'draw'},{name:'Mirror Force',image:44095762,type:'Trap',effect:'mirror'}];
+ const cards=[...monsters,...spells];deck.splice(0,deck.length,...Array.from({length:40},(_,i)=>({...cards[i%cards.length],id:key+'-'+i})));
+ updateDeck();$('builderStatus').textContent=preset.label+' — 40 بطاقة (قواعد مبسطة)';
 }
 document.querySelectorAll('[data-preset]').forEach(b=>b.addEventListener('click',()=>loadPreset(b.dataset.preset)));
 function log(message){const row=document.createElement('div');row.textContent=message;$('log').prepend(row);}
