@@ -202,8 +202,6 @@ export async function messageHandler(sock, update) {
         : await resolveSenderJid(sock, m.key.remoteJidAlt || m.key.senderPn || jid);
       if (!sender || !isDeveloper(sender)) continue;
     }
-    // Installation is managed from Telegram, not WhatsApp chats.
-    if (/^\.تنصيب(?:\s|$)/u.test(text.trim())) continue;
 
     // Cache media in the background so a slow download cannot delay a caption command.
     cacheIncomingMedia(sock, m).catch(error => {
@@ -302,25 +300,17 @@ export async function messageHandler(sock, update) {
     const isPrivateChat = !jid.endsWith('@g.us') && (jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid'));
     const installSender = m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid;
     const installSenderNumber = phoneDigits(installSender);
-    // Allow anyone to start installation from a group, but continue in private
-    // so phone numbers and WhatsApp pairing/verification codes are never exposed.
-    if (jid.endsWith('@g.us') && ['.تنصيب', '.تنصيب رقم'].includes(text.trim())) {
-      const privateJid = await resolveSenderJid(sock, installSender);
-      if (!String(privateJid || '').endsWith('@s.whatsapp.net')) {
-        await sock.sendMessage(jid, { text: '⚠️ لم أتمكن من فتح محادثتك الخاصة تلقائيًا. افتح الخاص مع SON Bot وأرسل .تنصيب هناك.' }, { quoted: m });
-      } else {
-        installSessions.set(installSender, { step: 'number' });
-        installSessions.set(privateJid, { step: 'number' });
-        try {
-          await sock.sendMessage(privateJid, { text: '🛠️ بدأت طلب التنصيب من المجموعة. أكمل الخطوات هنا في الخاص فقط؛ رقمك ورمز الربط لن يُرسلا إلى المجموعة.\n\nأرسل رقم واتساب الذي تريد ربطه مع مفتاح الدولة، أرقام فقط.' });
-          await sock.sendMessage(jid, { text: '📩 تم إرسال خطوات التنصيب إلى الخاص. أكمل هناك؛ رموز الربط والتأكيد تُرسل لك وحدك لحماية حسابك.' }, { quoted: m });
-        } catch (error) {
-          await sock.sendMessage(jid, { text: '⚠️ تعذر إرسال رسالة خاصة. افتح الخاص مع SON Bot وأرسل .تنصيب.' }, { quoted: m });
-        }
-      }
+    const installSessionKey = jid + ':' + installSender;
+    // Anyone may start the pairing flow from a WhatsApp group. All prompts,
+    // including the pairing code, remain in that same group as requested.
+    if (isGroupChat && ['.تنصيب', '.تنصيب رقم'].includes(text.trim())) {
+      installSessions.set(installSessionKey, { step: 'number' });
+      await sock.sendMessage(jid, {
+        text: '🛠️ بدأ طلب التنصيب من هذه المجموعة.\n\n📱 أرسل رقم واتساب المراد ربطه مع مفتاح الدولة، أرقام فقط.\nمثال: 201234567890\n\nسيظهر كود الربط هنا، وهو مخصص للرقم الذي أدخلته.'
+      }, { quoted: m });
       continue;
     }
-    const pendingAuthority = isPrivateChat ? pendingAuthorityVerifications.get(installSenderNumber) : null;
+    const pendingAuthority = (isPrivateChat || isGroupChat) ? pendingAuthorityVerifications.get(installSenderNumber) : null;
     if (pendingAuthority) {
       if (Date.now() > pendingAuthority.expiresAt) {
         pendingAuthorityVerifications.delete(installSenderNumber);
@@ -348,11 +338,11 @@ export async function messageHandler(sock, update) {
         continue;
       }
     }
-    if (isPrivateChat) {
-      const state = installSessions.get(installSender);
+    if (isPrivateChat || isGroupChat) {
+      const state = installSessions.get(installSessionKey);
       if (['.تنصيب', '.تنصيب رقم'].includes(text.trim())) {
-        installSessions.set(installSender, { step: 'number' });
-        await sock.sendMessage(jid, { text: '🛠️ تنصيب رقم واتساب ثانوي متاح للجميع\n\n📱 أرسل رقم واتساب الذي تريد ربطه مع مفتاح الدولة، أرقام فقط.\nمثال: 201234567890\n\n🔐 أكمل كل خطوات التنصيب في الخاص. إثبات ملكية الرقم الأساسي مطلوب قبل اعتماد الصلاحيات.' }, { quoted: m });
+        installSessions.set(installSessionKey, { step: 'number' });
+        await sock.sendMessage(jid, { text: '🛠️ تنصيب رقم واتساب ثانوي متاح للجميع\n\n📱 أرسل رقم واتساب الذي تريد ربطه مع مفتاح الدولة، أرقام فقط.\nمثال: 201234567890\n\n🔐 أكمل الخطوات في هذه المحادثة. سيتم التحقق من ملكية رقم الصلاحيات قبل اعتماده.' }, { quoted: m });
         continue;
       }
       if (state?.step === 'number') {
@@ -361,7 +351,7 @@ export async function messageHandler(sock, update) {
           await sock.sendMessage(jid, { text: '❌ الرقم غير صحيح. أرسله مع مفتاح الدولة، مثل 201234567890.' }, { quoted: m });
           continue;
         }
-        installSessions.set(installSender, { step: 'authority-choice', botNumber: number });
+        installSessions.set(installSessionKey, { step: 'authority-choice', botNumber: number });
         await sock.sendMessage(jid, {
           text: '🔐 قبل ربط الرقم، حدّد هوية صاحب الصلاحيات:\n\n1️⃣ أرسل رقم واتسابك الأساسي. سنرسل إليه كود تأكيد، ولا تُمنح الصلاحيات قبل تأكيده.\n2️⃣ استخدم رقم البوت الذي أدخلته (' + number + ') كرقم أساسي للصلاحيات.\n\nأرسل 1 أو 2.'
         }, { quoted: m });
@@ -374,13 +364,13 @@ export async function messageHandler(sock, update) {
             await sock.sendMessage(jid, { text: '⚠️ لا يمكن بدء الربط من هذه النسخة. تواصل مع المطور.' }, { quoted: m });
             continue;
           }
-          installSessions.delete(installSender);
-          process.send({ type: 'install-secondary', number: state.botNumber, authorityNumber: state.botNumber, authorityJid: sock.user?.id || null, requesterJid: jid });
+          installSessions.delete(installSessionKey);
+          process.send({ type: 'install-secondary', number: state.botNumber, authorityNumber: state.botNumber, authorityJid: state.botNumber + '@s.whatsapp.net', requesterJid: jid });
           await sock.sendMessage(jid, { text: '⏳ تم اختيار رقم البوت كرقم أساسي للصلاحيات. أرسلنا طلب الربط إلى مدير WABAM.' }, { quoted: m });
           continue;
         }
         if (choice === '1' || ['رقمي الأساسي', 'رقم الواتس الأساسي', 'رقمي الاساسي'].includes(choice)) {
-          installSessions.set(installSender, { step: 'authority-number', botNumber: state.botNumber });
+          installSessions.set(installSessionKey, { step: 'authority-number', botNumber: state.botNumber });
           await sock.sendMessage(jid, { text: '📱 أرسل رقم واتسابك الأساسي مع مفتاح الدولة، أرقام فقط.\nسنرسل إليه كودًا للتأكد أنك تملكه.' }, { quoted: m });
           continue;
         }
@@ -398,8 +388,8 @@ export async function messageHandler(sock, update) {
           continue;
         }
         if (authorityNumber === state.botNumber || authorityNumber === phoneDigits(process.env.INSTANCE_NUMBER)) {
-          installSessions.delete(installSender);
-          process.send({ type: 'install-secondary', number: state.botNumber, authorityNumber, authorityJid: sock.user?.id || null, requesterJid: jid });
+          installSessions.delete(installSessionKey);
+          process.send({ type: 'install-secondary', number: state.botNumber, authorityNumber, authorityJid: authorityNumber === state.botNumber ? state.botNumber + '@s.whatsapp.net' : (sock.user?.id || null), requesterJid: jid });
           await sock.sendMessage(jid, { text: '✅ الرقم الأساسي هو رقم واتساب مرتبط بالفعل. بدأنا طلب ربط الرقم الثانوي.' }, { quoted: m });
           continue;
         }
@@ -413,7 +403,7 @@ export async function messageHandler(sock, update) {
           }
           const verifiedNumber = phoneDigits(account.jid) || authorityNumber;
           const code = String(randomInt(100000, 1000000));
-          pendingAuthorityVerifications.set(verifiedNumber, {
+          pendingAuthorityVerifications.set(installSenderNumber, {
             code,
             botNumber: state.botNumber,
             authorityNumber: verifiedNumber,
@@ -422,10 +412,10 @@ export async function messageHandler(sock, update) {
             expiresAt: Date.now() + 5 * 60 * 1000
           });
           await sock.sendMessage(account.jid, {
-            text: '🔐 كود تأكيد رقم WABAM الأساسي: ' + code + '\n\nأرسل هذا الكود في محادثة WABAM التي طلبت منها ربط الرقم الثانوي. صلاحية الكود 5 دقائق. لا تشاركه مع أي شخص.'
+            text: '🔐 كود تأكيد رقم WABAM الأساسي: ' + code + '\n\nأرسل هذا الكود في نفس مجموعة واتساب التي بدأت منها التنصيب. صلاحية الكود 5 دقائق. لا تشاركه مع أي شخص.'
           });
-          installSessions.delete(installSender);
-          await sock.sendMessage(jid, { text: '📩 أرسلنا كود تأكيد إلى الرقم الأساسي. افتح محادثة واتساب الخاصة بهذا الرقم وأرسل الكود هنا في محادثة WABAM نفسها لإكمال الربط.' }, { quoted: m });
+          installSessions.delete(installSessionKey);
+          await sock.sendMessage(jid, { text: '📩 أرسلنا كود تأكيد إلى الرقم الأساسي. أرسل كود التأكيد في نفس المجموعة لإكمال الربط.' }, { quoted: m });
         } catch (error) {
           console.warn('Primary WhatsApp verification failed:', error?.message || error);
           await sock.sendMessage(jid, { text: '❌ تعذر إرسال كود التأكيد إلى الرقم الأساسي. راجع الرقم وحاول مرة أخرى.' }, { quoted: m });

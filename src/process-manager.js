@@ -98,13 +98,9 @@ function logLine(number, line) {
   const chatId = pairingChats.get(number);
   if (match && chatId) {
     if (typeof chatId === 'object' && chatId.channel === 'whatsapp') {
-      if (String(chatId.requesterJid || '').endsWith('@g.us')) {
-        console.error('Blocked pairing-code delivery to a WhatsApp group.');
-        return;
-      }
       const source = children.get(chatId.viaNumber);
       if (source?.connected) {
-        // Short delay requested by the user; delivery remains private to the requester.
+        // Short delay requested by the user; deliver to the original requesting chat.
         const timer = setTimeout(() => {
           const activeSource = children.get(chatId.viaNumber);
           if (activeSource?.connected) activeSource.send({ type: 'pairing-code-to-wa', target: chatId.requesterJid, code: match[1], number });
