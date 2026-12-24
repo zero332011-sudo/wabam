@@ -146,8 +146,15 @@ async function publisherChoices(sock, jid, title, choices) {
   await sock.sendMessage(jid, { text: fallback });
 }
 async function startPublisher(sock, jid, sender) {
-  selections.set(jid + ':' + sender, { step: 'publisher-menu' });
-  await publisherChoices(sock, jid, '📤 إدارة رفع الأنمي', ['رفع حلقات','عرض الأنميات']);
+  const key = jid + ':' + sender;
+  const names = Object.keys(getTargetLibrary() || {});
+  if (!names.length) {
+    selections.delete(key);
+    await sock.sendMessage(jid, { text: '📁 مكتبة الأنمي فارغة. أضف أنمي أولًا من لوحة الإدارة.' });
+    return;
+  }
+  selections.set(key, { step: 'publisher-anime', names });
+  await publisherChoices(sock, jid, '📤 رفع الحلقات — اختر الأنمي', names);
 }
 export async function animeCommand(sock, m, text) {
   const jid = m.key.remoteJid, sender = animeSenderId(m);
@@ -496,12 +503,12 @@ export async function animeMessage(sock, m, text) {
     if (state.step === 'publisher-section') {
       const section = state.sections[n-1]; if (!section) { await say('رقم القسم غير صحيح.'); return true; }
       selections.set(key, { ...state, step: 'publisher-quality', section });
-      await publisherChoices(sock, jid, '🎞️ اختر جودة الرفع', qualityList); return true;
+      await publisherChoices(sock, jid, '🎞️ اختر جودة الرفع — '+anime+' / '+section, qualityList); return true;
     }
     if (state.step === 'publisher-quality') {
       const quality = qualityList[n-1]; if (!quality) { await say('اختر رقم جودة من القائمة.'); return true; }
       selections.set(key, { ...state, step: 'publisher-mode', quality });
-      await publisherChoices(sock, jid, '📤 طريقة الرفع', ['حلقة واحدة','عدد حلقات']); return true;
+      await publisherChoices(sock, jid, '📤 الجودة: '+quality+'\nاختر طريقة الرفع', ['حلقة واحدة','عدد حلقات']); return true;
     }
     if (state.step === 'publisher-mode') {
       if (n !== 1 && n !== 2) { await say('اختر 1 أو 2.'); return true; }
