@@ -77,6 +77,12 @@ body{background:#10141e}
 #tributePanel{padding:8px;border:1px solid #c9a95f;border-radius:8px;background:#302a22;margin:6px 0}
 #tributePanel button{min-height:34px;font-size:12px}
 #duel .hand{padding:5px 0}
+.board{padding:10px;border:2px solid #806c48;border-radius:18px;background:repeating-linear-gradient(45deg,#26354a 0 12px,#223044 12px 24px);box-shadow:inset 0 0 22px #080c18}
+.board .side:first-child{border-color:#9c6d9d;background:#251c35}.board .side:last-child{border-color:#b49b60;background:#172b3b}
+.board .zone{border:1px solid #8a795c;background:linear-gradient(145deg,#34445c,#182537);min-height:100px}
+.board .zone.spell{border-color:#6b9b93;background:linear-gradient(145deg,#294b49,#192c39)}
+.board .side-title{color:#f1d58b}.board .field-label{font-weight:700;color:#e3d3ad}
+@media(max-width:480px){.board{padding:5px}.board .zone{min-height:65px}.board .zone img{height:45px}}
 </style></head><body><main>
 <header><h1>🃏 SON — لوحة يوغي أوه</h1><p class="muted">مبارزة مستقلة داخل واتساب ضد باكورا. لا تحتاج إلى تسجيل الدخول. صور البطاقات تحتاج اتصالاً بالإنترنت؛ القواعد مبسطة.</p></header>
 <section id="builder" class="panel"><h2>🃏 مجموعات جاهزة</h2><p class="muted">اختر مجموعة من شخصيات الجيل الأول وابدأ مبارزة محلية مبسطة ضد الكمبيوتر. بيانات البطاقات مدمجة داخل اللوحة، والصور تُحمّل عند الحاجة.</p><div class="presets"><button data-preset="yugi">يوغي — الآلهة وهرم الضوء</button><button data-preset="kaiba">كايبا</button><button data-preset="joey">جوي</button><button data-preset="bakura">باكورا</button><button data-preset="darkbakura">باكورا المظلمة</button></div><p id="builderStatus" role="status"></p><h3>مجموعتك <span id="deckCount">0</span></h3><div id="deck" class="deck-view"></div><button id="cpuBtn" class="primary">ابدأ ضد الكمبيوتر</button><button id="localBtn" hidden disabled>محلي</button></section>
@@ -87,15 +93,15 @@ body{background:#10141e}
     <div class="lp-box"><b id="p1Name">الخصم</b><div class="lp" id="p1LP">4000 نقطة حياة</div><small id="p1Deck">المجموعة: 0</small></div>
   </div>
   <div class="board">
-    <div class="side"><div class="side-title"><b>منطقة الخصم</b><span id="enemyGrave">المقبرة: 0</span></div><div class="field-label">السحر والفخ</div><div id="enemySpell" class="zones"></div><div class="field-label">الوحوش</div><div id="enemyMonster" class="zones"></div></div>
-    <div class="side"><div class="side-title"><b>منطقتك</b><span id="myGrave">المقبرة: 0</span></div><div class="field-label">الوحوش</div><div id="myMonster" class="zones"></div><div class="field-label">السحر والفخ</div><div id="mySpell" class="zones"></div></div>
+    <div class="side"><div class="side-title"><b>🌑 منطقة الخصم</b><span id="enemyGrave">⚰️ المقبرة: 0</span></div><div class="field-label">✨ السحر والفخ</div><div id="enemySpell" class="zones"></div><div class="field-label">🐉 الوحوش</div><div id="enemyMonster" class="zones"></div></div>
+    <div class="side"><div class="side-title"><b>🔆 منطقتك</b><span id="myGrave">⚰️ المقبرة: 0</span></div><div class="field-label">🐉 الوحوش</div><div id="myMonster" class="zones"></div><div class="field-label">✨ السحر والفخ</div><div id="mySpell" class="zones"></div></div>
   </div>
   <div class="side"><div class="side-title"><b id="handTitle">يد اللاعب</b><span id="phase">مرحلة اللعب</span></div><div id="hand" class="hand"></div></div>
-  <div class="control-panel"><b>لوحة التحكم</b><p id="selectedCard" class="muted">اختر بطاقة من يدك أو وحشًا من الملعب.</p>
-    <div class="row"><button id="summon" disabled>استدعاء وحش</button><button id="setSpell" disabled>وضع بطاقة سحر أو فخ</button><button id="attack" disabled>هجوم</button><button id="stance" disabled>تغيير الوضع</button><button id="endTurn" class="primary">إنهاء الدور</button></div>
+  <div class="control-panel"><b>🎛️ لوحة التحكم</b><p id="selectedCard" class="muted">اختر بطاقة من يدك أو وحشًا من الملعب.</p>
+    <div class="row"><button id="summon" disabled>🐲 استدعاء وحش</button><button id="setSpell" disabled>وضع بطاقة سحر أو فخ</button><button id="attack" disabled>⚔️ هجوم</button><button id="stance" disabled>🔄 تغيير الوضع</button><button id="endTurn" class="primary">⏭️ إنهاء الدور</button></div>
     <div id="tributePanel" hidden><p id="tributeText"></p><div id="tributeChoices" class="row"></div><button id="tributeCancel">إلغاء</button></div><p id="duelStatus" class="status" role="status" aria-live="polite"></p>
   </div>
-  <h3>سجل المبارزة</h3><div id="log" aria-live="polite"></div>
+  <h3>📜 سجل المبارزة</h3><div id="log" aria-live="polite"></div>
   <div class="row" style="margin-top:10px"><button id="restart">إعادة المبارزة</button><button id="backBuilder">العودة إلى المجموعات</button></div>
 </section>
 </main>
@@ -133,7 +139,7 @@ function cardNode(c,click,animate=false){
   const n=document.createElement('article');n.className='card'+(animate?' card-enter':'');
   const image=cardImageUrl(c.image);if(image){const img=document.createElement('img');img.loading='lazy';img.src=image;img.alt='';img.decoding='async';n.append(img);}
   const name=document.createElement('b');name.textContent=String(c.name||'بطاقة بلا اسم');n.append(name);
-  const details=document.createElement('small');const stats=isMonster(c)?`\nالهجوم ${c.atk??'—'} / الدفاع ${c.def??'—'}`:'';details.textContent=cardType(c.type)+stats;n.append(details);
+  const details=document.createElement('small');const stats=isMonster(c)?`\nال⚔️ هجوم ${c.atk??'—'} / الدفاع ${c.def??'—'}`:'';details.textContent=cardType(c.type)+stats;n.append(details);
   if(click){n.tabIndex=0;n.setAttribute('role','button');n.addEventListener('click',click);n.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();click();}});}
   return n;
 }
@@ -182,7 +188,7 @@ function renderZones(id,arr,kind,p){
 }
 let renderedTurn=null;
 function render(){
-  if(!duel)return;duel.monsters.forEach((field,p)=>field.forEach(c=>{if(c&&c.name==='Slifer the Sky Dragon')c.atk=c.def=1000*duel.hands[p].length;}));const p=duel.turn,o=1-p;$('p0Name').textContent=presets[selectedPreset].label;$('p1Name').textContent=mode==='cpu'?'الكمبيوتر':'اللاعب الثاني';$('p0LP').textContent=duel.lp[0]+' نقطة حياة';$('p1LP').textContent=duel.lp[1]+' نقطة حياة';$('p0Deck').textContent='بطاقات في المجموعة: '+duel.decks[0].length;$('p1Deck').textContent='بطاقات في المجموعة: '+duel.decks[1].length;$('myGrave').textContent='المقبرة: '+duel.grave[0].length;$('enemyGrave').textContent='المقبرة: '+duel.grave[1].length;
+  if(!duel)return;duel.monsters.forEach((field,p)=>field.forEach(c=>{if(c&&c.name==='Slifer the Sky Dragon')c.atk=c.def=1000*duel.hands[p].length;}));const p=duel.turn,o=1-p;$('p0Name').textContent=presets[selectedPreset].label;$('p1Name').textContent=mode==='cpu'?'الكمبيوتر':'اللاعب الثاني';$('p0LP').textContent=duel.lp[0]+' نقطة حياة';$('p1LP').textContent=duel.lp[1]+' نقطة حياة';$('p0Deck').textContent='بطاقات في المجموعة: '+duel.decks[0].length;$('p1Deck').textContent='بطاقات في المجموعة: '+duel.decks[1].length;$('myGrave').textContent='⚰️ المقبرة: '+duel.grave[0].length;$('enemyGrave').textContent='⚰️ المقبرة: '+duel.grave[1].length;
   const badge=$('turnBadge');badge.textContent=duel.over?'انتهت المبارزة':'الدور: '+(p===0?'اللاعب الأول':mode==='cpu'?'الكمبيوتر':'اللاعب الثاني');if(renderedTurn!==null&&renderedTurn!==p){badge.classList.remove('turn-flip');void badge.offsetWidth;badge.classList.add('turn-flip');}renderedTurn=p;
   $('phase').textContent=duel.over?'نهاية المبارزة':'مرحلة اللعب';$('handTitle').textContent=mode==='cpu'?'يدك':'يد '+(p===0?'اللاعب الأول':'اللاعب الثاني');
   renderZones('enemyMonster',duel.monsters[1],'monster',1);renderZones('myMonster',duel.monsters[0],'monster',0);renderZones('enemySpell',duel.spells[1],'spell',1);renderZones('mySpell',duel.spells[0],'spell',0);
@@ -191,7 +197,7 @@ function render(){
   $('summon').disabled=duel.over||(p!==0&&mode==='cpu')||!c||!isMonster(c)||duel.summoned[p]||(duel.monsters[p].every(Boolean)&&Number(c.level||4)<5);
   $('setSpell').disabled=duel.over||(mode==='cpu'&&p!==0)||!c||(!isSpell(c)&&!isTrap(c))||duel.spells[p].every(Boolean);
   $('stance').disabled=duel.over||p!==0||selectedMonster<0||!duel.monsters[p][selectedMonster]||duel.monsters[p][selectedMonster].changed===duel.round;$('attack').disabled=duel.over||selectedMonster<0||duel.attacked[p].includes(selectedMonster)||!duel.monsters[p][selectedMonster]||duel.monsters[p][selectedMonster].defense;$('endTurn').disabled=duel.over||(mode==='cpu'&&p===1);
-  $('duelStatus').textContent=duel.over?'انتهت المبارزة.':p===0?'دور اللاعب الأول — اختر حركة من لوحة التحكم.':mode==='cpu'?'دور الكمبيوتر…':'دور اللاعب الثاني — بانتظار انتقال الدور.';
+  $('duelStatus').textContent=duel.over?'انتهت المبارزة.':p===0?'دور اللاعب الأول — اختر حركة من 🎛️ لوحة التحكم.':mode==='cpu'?'دور الكمبيوتر…':'دور اللاعب الثاني — بانتظار انتقال الدور.';
 }
 let pendingTribute=null;
 function summon(slot){
@@ -220,7 +226,7 @@ function commitSummon(slot,chosen){
  duel.summoned[p]=true;selectedHand=-1;selectedMonster=slot;log('استُدعي '+c.name+' — التضحية: '+chosen.length);render();
 }
 $('summon').addEventListener('click',()=>{const slot=duel.monsters[duel.turn].findIndex(x=>!x);summon(slot<0?0:slot);});
-$('setSpell').addEventListener('click',()=>{const p=duel.turn,c=duel.hands[p][selectedHand];if(!c||(!isSpell(c)&&!isTrap(c)))return;const slot=duel.spells[p].findIndex(x=>!x);if(slot<0)return;duel.hands[p].splice(selectedHand,1);duel.spells[p][slot]=c;c.setRound=duel.round;selectedHand=-1;log('وُضعت بطاقة '+String(c.name||'')+' في منطقة السحر والفخ. اضغط عليها لتفعيل السحر.');render();});
+$('setSpell').addEventListener('click',()=>{const p=duel.turn,c=duel.hands[p][selectedHand];if(!c||(!isSpell(c)&&!isTrap(c)))return;const slot=duel.spells[p].findIndex(x=>!x);if(slot<0)return;duel.hands[p].splice(selectedHand,1);duel.spells[p][slot]=c;c.setRound=duel.round;selectedHand=-1;log('وُضعت بطاقة '+String(c.name||'')+' في منطقة ✨ السحر والفخ. اضغط عليها لتفعيل السحر.');render();});
 function activateSpell(){
  const p=duel.turn,c=duel.spells[p][selectedMonster];if(!c||!isSpell(c))return;
  if(c.effect==='pyramid'){if(c.setRound>=duel.round){log('لا يمكن تفعيل الفخ في نفس الدور.');return;}for(let q=0;q<2;q++){duel.monsters[q].forEach((m,i)=>{if(m&&['Slifer the Sky Dragon','Obelisk the Tormentor','The Winged Dragon of Ra'].includes(m.name)){duel.grave[q].push(m);duel.monsters[q][i]=null;}});}}
