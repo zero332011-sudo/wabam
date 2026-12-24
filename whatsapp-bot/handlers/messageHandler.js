@@ -412,7 +412,7 @@ export async function messageHandler(sock, update) {
             expiresAt: Date.now() + 5 * 60 * 1000
           });
           await sock.sendMessage(account.jid, {
-            text: '🔐 كود تأكيد رقم WABAM الأساسي: ' + code + '\n\nأرسل هذا الكود في محادثة WABAM التي طلبت منها ربط الرقم الثانوي. صلاحية الكود 5 دقائق. لا تشاركه مع أي شخص.'
+            text: '🔐 كود تأكيد رقم WABAM الأساسي: ' + code + '\n\nأرسل هذا الكود في نفس مجموعة واتساب التي بدأت منها التنصيب. صلاحية الكود 5 دقائق. لا تشاركه مع أي شخص.'
           });
           installSessions.delete(installSessionKey);
           await sock.sendMessage(jid, { text: '📩 أرسلنا كود تأكيد إلى الرقم الأساسي. أرسل كود التأكيد في نفس المجموعة لإكمال الربط.' }, { quoted: m });
