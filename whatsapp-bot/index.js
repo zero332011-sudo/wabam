@@ -276,6 +276,15 @@ async function startBot() {
         ? formatWhatsAppCommandContent(content, readBotMessageTheme(sharedDataDir, process.env.INSTANCE_NUMBER))
         : content;
       const outgoingContent = prepareOutgoingContent(formattedContent);
+      // Preserve the developer signature's decorative Unicode after normalization.
+      const developerSignature = '_⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_';
+      if (outgoingContent && typeof outgoingContent === 'object') {
+        for (const field of ['text', 'caption']) {
+          if (typeof outgoingContent[field] === 'string' && outgoingContent[field].trim()) {
+            outgoingContent[field] += '\\n\\n' + developerSignature;
+          }
+        }
+      }
       const task = sendQueue.then(async () => {
         if (Date.now() < sendPausedUntil) {
           throw new Error('إرسال واتساب متوقف مؤقتًا بعد استجابة تحديد المعدل؛ لن تتم إعادة المحاولة تلقائيًا خلال فترة التهدئة.');
