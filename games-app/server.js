@@ -307,6 +307,7 @@ function createSession(res, user) {
   sessions.set(hash, { hash, user, createdAt: Date.now(), expiresAt: Date.now() + SESSION_TTL_MS });
   persistSessions();
   res.setHeader('Set-Cookie', 'son_session=' + token + '; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=' + Math.floor(SESSION_TTL_MS/1000));
+  return hash;
 }
 function clearSession(req, res) {
   const current = currentSession(req); if (current) sessions.delete(current.hash);
@@ -948,14 +949,14 @@ const server = http.createServer(async (req, res) => {
 
 
   if (url.pathname === '/api/whatsapp/install/request' && req.method === 'POST') {
-    const current = currentSession(req);
-    if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'لوحة ربط أرقام واتساب متاحة لحساب المطور فقط.' });
     if (!sameOriginRequest(req)) return sendJson(res, 403, { ok: false, error: 'مصدر الطلب غير موثوق.' });
-    if (webInstallRateLimited(current.hash + ':' + clientAddress(req))) return sendJson(res, 429, { ok: false, error: 'طلبات ربط كثيرة. انتظر 10 دقائق قبل المحاولة التالية.' });
+    const current = currentSession(req);
+    const ownerHash = current?.hash || createSession(res, { name: 'SON Install Visitor', role: 'install' });
+    if (webInstallRateLimited(clientAddress(req))) return sendJson(res, 429, { ok: false, error: 'طلبات ربط كثيرة من هذا الاتصال. انتظر 10 دقائق قبل المحاولة التالية.' });
     try {
       const body = await readBody(req, 4_000);
       const requestId = crypto.randomUUID();
-      const started = await requestWebWhatsAppPairing(body.number, requestId, current.hash, config);
+      const started = await requestWebWhatsAppPairing(body.number, requestId, ownerHash, config);
       return sendJson(res, 202, { ok: true, requestId, number: started.number, status: started.status });
     } catch (error) {
       return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر بدء طلب الربط.' });
@@ -964,7 +965,7 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/api/whatsapp/install/status' && req.method === 'GET') {
     const current = currentSession(req);
-    if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'لوحة ربط أرقام واتساب متاحة لحساب المطور فقط.' });
+    if (!current) return sendJson(res, 401, { ok: false, error: 'ابدأ طلب التنصيب من هذه الصفحة أولاً.' });
     const requestId = String(url.searchParams.get('id') || '');
     const status = await getWebWhatsAppPairingStatus(requestId, current.hash, config);
     if (!status) return sendJson(res, 404, { ok: false, error: 'طلب الربط غير موجود في جلستك.' });
@@ -973,12 +974,15 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/api/whatsapp/install/role' && req.method === 'POST') {
     const current = currentSession(req);
-    if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'لوحة ربط أرقام واتساب متاحة لحساب المطور فقط.' });
+    if (!current) return sendJson(res, 401, { ok: false, error: 'جلسة التنصيب غير موجودة. ابدأ طلبًا جديدًا.' });
     if (!sameOriginRequest(req)) return sendJson(res, 403, { ok: false, error: 'مصدر الطلب غير موثوق.' });
     try {
       const body = await readBody(req, 4_000);
+      if (body.role === 'bot' && current.session.user?.role !== 'developer') {
+        return sendJson(res, 403, { ok: false, error: 'تعيين الرقم الأساسي محجوز للمطور؛ يمكنك ربط رقمك كرقم إضافي.' });
+      }
       const result = await finishWebWhatsAppPairing(body.requestId, current.hash, body.role, config);
-      return sendJson(res, 200, { ok: true, ...result });
+      return sendJson(res, 200, { ok: true, number: result.number, role: result.role });
     } catch (error) {
       return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر حفظ اختيار الرقم.' });
     }
