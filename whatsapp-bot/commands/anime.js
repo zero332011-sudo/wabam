@@ -296,16 +296,16 @@ export async function animeCommand(sock, m, text) {
     selections.set(jid + ':' + sender, { step: 'anime', animeNames: names });
     await sock.sendMessage(jid, {
       text: [
-        '🌌═══════════════════════',
-        '                       🌀 SON BOT',
-        '         🖥️ مكتبة الأنمي',
-        '🌐 موقع المكتبة: https://son.fadehost.app/anime.html',
-        ' ═══════════════════════',
+        'مكتبة الأنمي',
+        'الموقع: https://son.fadehost.app/anime.html',
         '',
-        '🖥️ ── الأنميات المتاحة ──',
-        ...names.map((name, i) => `┊ ${i + 1}. 🖥️ ${name}`),
         '',
-        '🔢 أرسل رقم الأنمي الذي تريده.',
+        '',
+        '',
+        'الأنميات المتاحة:',
+        ...names.map((name, i) => `${i + 1}. ${name}`),
+        '',
+        'أرسل رقم الأنمي الذي تريده.',
         '',
         ' ═══════════════════════'
       ].join('\n')
@@ -323,8 +323,8 @@ export async function animeCommand(sock, m, text) {
     if (cmd === '.حلقات') {
       const list = episodes.map(e => typeof e === 'string' ? path.basename(e) : '🎬 الحلقة ' + e.number).join('\n');
       const caption = list
-        ? ['🌌═══════════════════════', '                       ✨ SON BOT ✨', '          📺 قائمة الحلقات', ' ═══════════════════════', '', '🖥️ ── ' + anime + ' ──', '📁 القسم: ' + section, ...list.split('\n').map(line => '┊ ' + line), '', '🔢 اختر الحلقة بالأمر: .حلقه ' + anime + '|' + section + '|رقم الحلقة', '', ' ═══════════════════════'].join('\n')
-        : '🌌═══════════════════════\n                       ✨ SON BOT ✨\n          📺 قائمة الحلقات\n ═══════════════════════\n\nلا توجد حلقات مضافة لهذا القسم.\n\n ═══════════════════════';
+        ? ['قائمة الحلقات', 'الأنمي: ' + anime, 'القسم: ' + section, ...list.split('\n'), '', 'لاختيار حلقة أرسل: .حلقه ' + anime + '|' + section + '|رقم الحلقة'].join('\n')
+        : 'قائمة الحلقات\nالأنمي: ' + anime + '\nالقسم: ' + section + '\nلا توجد حلقات مضافة لهذا القسم.';
       await sock.sendMessage(jid, { text: caption });
       return true;
     }
@@ -475,15 +475,15 @@ export async function animeMessage(sock, m, text) {
     if (!sections.length) { selections.delete(key); await sock.sendMessage(jid, { text: '📁 لا توجد أقسام لهذا الأنمي حتى الآن.' }); return true; }
     selections.set(key, { step: 'section', anime: name, sections });
     const caption = [
-      '🌌═══════════════════════',
-      '                       ✨ SON BOT ✨',
-      `         🖥️ ${name}`,
+      'الأقسام المتاحة',
+      '',
+      `الأنمي: ${name}`, 
       ' ═══════════════════════',
       '',
-      '📁 ── الأقسام المتاحة ──',
-      ...sections.map(([s], i) => `┊ ${i + 1}. 📁 ${s}`),
       '',
-      '🔢 أرسل رقم القسم.',
+      ...sections.map(([s], i) => `${i + 1}. ${s}`),
+      '',
+      'أرسل رقم القسم.',
       '',
       ' ═══════════════════════'
     ].join('\n');
@@ -501,14 +501,14 @@ export async function animeMessage(sock, m, text) {
     const caption = [
       '🌌═══════════════════════',
       '                       ✨ SON BOT ✨',
-      `         📺 ${state.anime}`,
-      `         📁 ${selected[0]}`,
+      `الأنمي: ${state.anime}`, 
+      `القسم: ${selected[0]}`, 
       ' ═══════════════════════',
       '',
-      '🎬 ── الحلقات المتاحة ──',
-      ...episodes.map((e, i) => `┊ ${i + 1}. ▶️ الحلقة ${e.number}`),
+      'الحلقات المتاحة',
+      ...episodes.map((e, i) => `${i + 1}. الحلقة ${e.number}`),
       '',
-      '🔢 أرسل رقم الحلقة.',
+      'أرسل رقم الحلقة.',
       '',
       ' ═══════════════════════'
     ].join('\n');
