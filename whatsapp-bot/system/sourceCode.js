@@ -13,13 +13,14 @@ const BLOCKED_SEGMENTS = /^(?:\.git|node_modules|vendor|coverage|dist|build|\.ca
 const BLOCKED_NAMES = /(?:^|[._-])(?:\.env|env|secret|credential|token|password|private.?key|apikey|api.?key|session|auth|creds?|database|\.sqlite|\.db|backup|dump|log)(?:[._-]|$)/i;
 
 const CODE_ENTRIES = [
-  { key: 'شطرنج', title: '♟️ الشطرنج', description: 'واجهة HTML وقواعد لعبة الشطرنج وأمر تشغيلها.', files: ['games-app/public/chess.html', 'whatsapp-bot/games/chess.js', 'whatsapp-bot/commands/games.js'] },
+  { key: 'شطرنج', title: '♟️ الشطرنج', description: 'لوحة الشطرنج وقواعدها وأمر تشغيلها داخل واتساب.', files: ['games-app/public/chess.html', 'whatsapp-bot/games/html/chess.html', 'whatsapp-bot/games/chess.js', 'whatsapp-bot/commands/games.js', 'tests/chess-inline-delivery.test.js'] },
   { key: 'لودو', title: '🎲 لودو', description: 'محرك لودو وواجهة اللعب وكود إدارة اللعبة.', files: ['games-app/public/ludo-engine.js', 'games-app/public/play.html', 'whatsapp-bot/games/ludo.js', 'whatsapp-bot/commands/games.js'] },
   { key: 'اكس او', aliases: ['اكس اوه', 'xo'], title: '⭕ إكس أو', description: 'منطق اللعبة وأوامر تشغيلها.', files: ['whatsapp-bot/games/xo.js', 'whatsapp-bot/commands/games.js'] },
   { key: 'الجاسوس', aliases: ['بكاسا', 'spy'], title: '🕵️ الجاسوس', description: 'التسجيل وتوزيع الأدوار والتصويت.', files: ['whatsapp-bot/games/spy.js', 'whatsapp-bot/commands/games.js'] },
   { key: 'خمن شخصية', aliases: ['خمن', 'لهب', 'احزر شخصية'], title: '🧩 خمن شخصية', description: 'جولات التخمين والتلميحات وقائمة الشخصيات.', files: ['whatsapp-bot/games/guess.js', 'whatsapp-bot/commands/games.js'] },
-  { key: 'مبارزة', aliases: ['يوغي', 'duel'], title: '⚔️ المبارزة', description: 'منطق المبارزة وربطها بأوامر الألعاب.', files: ['whatsapp-bot/games/duel.js', 'whatsapp-bot/commands/games.js', 'games-app/public/yugioh.html'] },
-  { key: 'الألعاب', aliases: ['الالعاب', 'العاب'], title: '🎮 نظام الألعاب', description: 'قائمة الألعاب وأزرارها وعناصر التحكم وإدارة الجلسات.', files: ['whatsapp-bot/commands/games.js', 'whatsapp-bot/games/controls.js', 'whatsapp-bot/system/gameManager.js', 'games-app/public/play.html'] },
+  { key: 'مبارزة', aliases: ['duel'], title: '⚔️ المبارزة', description: 'منطق المبارزة وربطها بأوامر الألعاب.', files: ['whatsapp-bot/games/duel.js', 'whatsapp-bot/commands/games.js'] },
+  { key: 'يوغي', aliases: ['يوجي', 'yugioh', 'يو غي'], title: '🃏 يوغي — لوحة واتساب', description: 'لوحة يوغي المستقلة داخل واتساب وملف تشغيل أمر اللعبة.', files: ['whatsapp-bot/games/html/yugioh-whatsapp.html', 'whatsapp-bot/games/chess.js', 'whatsapp-bot/commands/games.js', 'tests/yugioh-whatsapp-inline.test.js'] },
+  { key: 'الألعاب', aliases: ['الالعاب', 'العاب'], title: '🎮 نظام الألعاب', description: 'قائمة الألعاب وأزرارها وعناصر التحكم وإدارة الجلسات.', files: ['whatsapp-bot/commands/games.js', 'whatsapp-bot/games/controls.js', 'whatsapp-bot/system/gameManager.js', 'whatsapp-bot/games/chess.js', 'whatsapp-bot/games/ludo.js', 'whatsapp-bot/games/xo.js', 'whatsapp-bot/games/duel.js', 'whatsapp-bot/games/html/yugioh-whatsapp.html', 'games-app/public/play.html'] },
   { key: 'المتجر', aliases: ['مشتريات', 'شراء'], title: '🛒 المتجر والمشتريات', description: 'كتالوج المنتجات والشراء والبيع والممتلكات.', files: ['whatsapp-bot/system/store.js'] },
   { key: 'الاقتصاد', aliases: ['البنك', 'محفظة'], title: '💰 الاقتصاد والبنك', description: 'المحفظة والتحويلات والأرصدة.', files: ['whatsapp-bot/commands/economy.js', 'whatsapp-bot/database/db.js'] },
   { key: 'المجموعات', aliases: ['جروبات', 'مجموعة'], title: '👥 المجموعات', description: 'ميزات المجموعة وسجل المجموعات.', files: ['whatsapp-bot/commands/groupFeatures.js', 'whatsapp-bot/system/groupDirectory.js'] },
@@ -32,7 +33,9 @@ const CODE_ENTRIES = [
   { key: 'الرتب', aliases: ['رتب', 'خبرة'], title: '⭐ الرتب والخبرة', description: 'أوامر الرتب ونظام التقدم والخبرة.', files: ['whatsapp-bot/commands/ranks.js', 'whatsapp-bot/system/rankProgression.js'] },
   { key: 'المسابقات', aliases: ['مسابقة', 'تحدي'], title: '🏆 المسابقات', description: 'إدارة المسابقات والإجابات والنتائج.', files: ['whatsapp-bot/system/competition.js'] },
   { key: 'الزواج', aliases: ['زواج'], title: '💍 الزواج', description: 'نظام الزواج والطلاق داخل البوت.', files: ['whatsapp-bot/system/marriage.js'] },
-  { key: 'النشاط', aliases: ['تقارير', 'تقرير'], title: '📊 النشاط والتقارير', description: 'تجميع نشاط المجموعات وإصدار التقارير.', files: ['whatsapp-bot/system/activityReport.js'] }
+  { key: 'النشاط', aliases: ['تقارير', 'تقرير'], title: '📊 النشاط والتقارير', description: 'تجميع نشاط المجموعات وإصدار التقارير.', files: ['whatsapp-bot/system/activityReport.js'] },
+  { key: 'ربط واتساب', aliases: ['تنصيب', 'الربط', 'حسابات'], title: '📱 ربط أرقام واتساب والحسابات', description: 'صفحة الربط، تسجيل الدخول، الحصة اليومية، والتحكم في الأرقام.', files: ['games-app/public/install.html', 'games-app/server.js', 'src/install-account-policy.js', 'src/process-manager.js', 'src/bot.js', 'tests/install-account-policy.test.js'] },
+  { key: 'الموقع', aliases: ['son', 'الموقع الالكتروني'], title: '🌐 موقع SON', description: 'خادم الموقع والصفحات الرئيسية وصفحة ربط واتساب.', files: ['games-app/server.js', 'games-app/public/index.html', 'games-app/public/install.html', 'games-app/bot-portal.js'] }
 ];
 
 export function normalizeCodeKey(value) {
@@ -117,28 +120,36 @@ export async function sourceCodeCommand(sock, message, text, sender) {
   const query = trimmed.slice('.كود'.length).trim();
   const files = await listSourceFiles();
   if (!query) {
-    const pageFiles = files.slice(0, PAGE_SIZE);
-    const lines = ['SON BOT — فهرس ملفات المشروع', 'عدد الملفات البرمجية والوثائق الآمنة: ' + files.length, 'الصفحة 1 من ' + Math.max(1, Math.ceil(files.length / PAGE_SIZE)), ''];
-    pageFiles.forEach((file, index) => lines.push((index + 1) + '. ' + file));
-    if (files.length > PAGE_SIZE) lines.push('', 'للتنقل: .كود صفحة 2', 'لفتح ملف: .كود ملف 1 أو .كود whatsapp-bot/system/store.js');
-    else lines.push('', 'لفتح ملف: .كود ملف 1 أو .كود whatsapp-bot/system/store.js');
-    lines.push('', 'ملاحظة: ملفات الأسرار والجلسات وقواعد البيانات الحية والملفات الخاصة مستبعدة لحماية الحسابات والبيانات.');
+    const entries = getCodeEntries();
+    const pages = Math.max(1, Math.ceil(entries.length / PAGE_SIZE));
+    const lines = ['🗂️ SON BOT — فهرس أقسام الأكواد', 'اختر اسم القسم واكتبه بعد .كود:', 'الصفحة 1 من ' + pages, ''];
+    entries.slice(0, PAGE_SIZE).forEach((entry, index) => lines.push((index + 1) + '. ' + entry.title + ' — .كود ' + entry.key));
+    if (pages > 1) lines.push('', 'للتنقل: .كود صفحة 2');
+    lines.push('', 'مثال: .كود الألعاب | .كود شطرنج | .كود يوغي', 'لعرض فهرس الملفات البرمجية: .كود ملفات',
+      'ملاحظة: ملفات الأسرار والجلسات وقواعد البيانات الحية والملفات الخاصة مستبعدة.');
     await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted: message });
     return true;
   }
   const pageMatch = query.match(/^صفحة\s+(\d+)$/);
   if (pageMatch) {
-    const page = Number(pageMatch[1]);
-    const pages = Math.max(1, Math.ceil(files.length / PAGE_SIZE));
+    const page = Number(pageMatch[1]), entries = getCodeEntries();
+    const pages = Math.max(1, Math.ceil(entries.length / PAGE_SIZE));
     if (!Number.isInteger(page) || page < 1 || page > pages) {
       await sock.sendMessage(jid, { text: '⚠️ رقم الصفحة غير صحيح. عدد الصفحات: ' + pages }, { quoted: message });
       return true;
     }
-    const lines = ['SON BOT — ملفات المشروع', 'الصفحة ' + page + ' من ' + pages, ''];
-    files.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).forEach((file, index) => lines.push(((page - 1) * PAGE_SIZE + index + 1) + '. ' + file));
+    const lines = ['🗂️ SON BOT — أقسام الأكواد', 'الصفحة ' + page + ' من ' + pages, ''];
+    entries.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).forEach((entry, index) => lines.push(((page - 1) * PAGE_SIZE + index + 1) + '. ' + entry.title + ' — .كود ' + entry.key));
     if (page > 1) lines.push('', 'السابق: .كود صفحة ' + (page - 1));
     if (page < pages) lines.push('التالي: .كود صفحة ' + (page + 1));
-    lines.push('', 'لفتح ملف: .كود ملف رقم_الملف أو .كود مسار/الملف');
+    lines.push('', 'مثال: .كود الألعاب | .كود شطرنج | .كود يوغي');
+    await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted: message });
+    return true;
+  }
+  if (normalizeCodeKey(query) === 'ملفات') {
+    const lines = ['📄 فهرس الملفات البرمجية الآمنة', 'عدد الملفات: ' + files.length, ''];
+    files.slice(0, PAGE_SIZE).forEach((file, index) => lines.push((index + 1) + '. ' + file));
+    lines.push('', 'للمزيد: .كود صفحة 2 (أقسام الأكواد) أو افتح ملفًا بالمسار.');
     await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted: message });
     return true;
   }

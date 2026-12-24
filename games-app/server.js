@@ -7,7 +7,8 @@ import { commandPreviewGroups, hiddenOtherPreview } from './command-previews.js'
 import { createLudoState, getLegalLudoMoves, rollLudo, moveLudoToken } from './public/ludo-engine.js';
 import { createSpyGame, createGuessGame, getRoomGameView, applySpyAction, applyGuessAction } from './room-games.js';
 import { config } from '../src/config.js';
-import { requestWebWhatsAppPairing, getWebWhatsAppPairingStatus, finishWebWhatsAppPairing, listWhatsAppInstances } from '../src/process-manager.js';
+import { requestWebWhatsAppPairing, getWebWhatsAppPairingStatus, finishWebWhatsAppPairing, listWhatsAppInstances, startWhatsAppNumber, stopWhatsAppNumber, restartWhatsAppNumber, setPrimaryWhatsApp, stopWhatsApp, restartWhatsApp } from '../src/process-manager.js';
+import { DAILY_WHATSAPP_LINK_LIMIT, getDailyLinkUsage, recordSuccessfulWhatsAppLink } from '../src/install-account-policy.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(root, 'public');
@@ -26,6 +27,8 @@ const developerContactFile = path.join(dataRoot, 'shared', 'developer-contact.js
 let links = [];
 let users = {};
 const sessions = new Map();
+const googleOAuthStates = new Map();
+const pendingInstallByAccount = new Map();
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const authAttempts = new Map();
 const webInstallAttempts = new Map();
@@ -260,6 +263,30 @@ function readBody(req, limit = 16_000) {
 }
 function safeName(value) { return String(value || 'لاعب').trim().replace(/[\u0000-\u001f<>]/g, '').slice(0, 32) || 'لاعب'; }
 function normalizeAccountName(value) { return safeName(value).toLocaleLowerCase('en-US'); }
+function accountKeyForUser(user) {
+  if (user?.role === 'developer') return '__developer__';
+  return String(user?.accountKey || normalizeAccountName(user?.name || ''));
+}
+function accountRecordForUser(user) {
+  const key = accountKeyForUser(user);
+  if (!key) return null;
+  if (!users[key] && user?.role === 'developer') users[key] = { name: 'SON Developer', createdAt: new Date().toISOString() };
+  return users[key] || null;
+}
+function dailyUsageForUser(user) { return getDailyLinkUsage(accountRecordForUser(user)); }
+function googleRedirectUri(req) {
+  const configured = String(process.env.GOOGLE_REDIRECT_URI || '').trim();
+  if (configured) return configured;
+  const rawBase = String(process.env.PUBLIC_BASE_URL || '').trim();
+  const base = rawBase.endsWith('/') ? rawBase.slice(0, -1) : rawBase;
+  return base ? base + '/api/auth/google/callback' : '';
+}
+function redirectInstall(res, error = '', returnTo = '/install.html') {
+  const target = returnTo === '/' ? '/' : '/install.html';
+  const suffix = error ? '?auth_error=' + encodeURIComponent(error) : '';
+  res.writeHead(302, { location: target + suffix, 'cache-control': 'no-store' });
+  res.end();
+}
 function loadUsers() {
   try { const saved = JSON.parse(fs.readFileSync(usersFile, 'utf8')); if (saved && typeof saved === 'object' && !Array.isArray(saved)) users = saved; }
   catch (error) { if (error.code !== 'ENOENT') console.error('Could not load game accounts:', error.message); }
@@ -951,13 +978,24 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/whatsapp/install/request' && req.method === 'POST') {
     if (!sameOriginRequest(req)) return sendJson(res, 403, { ok: false, error: 'مصدر الطلب غير موثوق.' });
     const current = currentSession(req);
-    const ownerHash = current?.hash || createSession(res, { name: 'SON Install Visitor', role: 'install' });
+    if (!current || !['player', 'developer'].includes(current.session.user?.role)) {
+      return sendJson(res, 401, { ok: false, error: 'يجب تسجيل الدخول إلى حساب SON قبل ربط رقم واتساب.' });
+    }
+    const accountKey = accountKeyForUser(current.session.user);
+    const account = accountRecordForUser(current.session.user);
+    if (!account) return sendJson(res, 401, { ok: false, error: 'حساب SON غير موجود. سجّل الدخول مرة أخرى.' });
+    const usage = getDailyLinkUsage(account);
+    if (usage.remaining <= 0) return sendJson(res, 429, { ok: false, error: 'وصلت إلى الحد اليومي: 3 أرقام مرتبطة بنجاح. تتجدد الحصة حسب توقيت القاهرة، والأيام غير المستخدمة لا تُرحّل.' });
+    const pending = pendingInstallByAccount.get(accountKey);
+    if (pending && pending.expiresAt > Date.now()) return sendJson(res, 409, { ok: false, error: 'لديك عملية ربط قيد التنفيذ. أكملها أولًا أو انتظر انتهاء صلاحيتها.' });
+    if (pending) pendingInstallByAccount.delete(accountKey);
     if (webInstallRateLimited(clientAddress(req))) return sendJson(res, 429, { ok: false, error: 'طلبات ربط كثيرة من هذا الاتصال. انتظر 10 دقائق قبل المحاولة التالية.' });
     try {
       const body = await readBody(req, 4_000);
       const requestId = crypto.randomUUID();
-      const started = await requestWebWhatsAppPairing(body.number, requestId, ownerHash, config);
-      return sendJson(res, 202, { ok: true, requestId, number: started.number, status: started.status });
+      const started = await requestWebWhatsAppPairing(body.number, requestId, current.hash, config);
+      pendingInstallByAccount.set(accountKey, { requestId, expiresAt: Date.now() + 10 * 60_000 });
+      return sendJson(res, 202, { ok: true, requestId, number: started.number, status: started.status, usage });
     } catch (error) {
       return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر بدء طلب الربط.' });
     }
@@ -969,6 +1007,10 @@ const server = http.createServer(async (req, res) => {
     const requestId = String(url.searchParams.get('id') || '');
     const status = await getWebWhatsAppPairingStatus(requestId, current.hash, config);
     if (!status) return sendJson(res, 404, { ok: false, error: 'طلب الربط غير موجود في جلستك.' });
+    if (status.status === 'expired') {
+      const key = accountKeyForUser(current.session.user);
+      if (pendingInstallByAccount.get(key)?.requestId === requestId) pendingInstallByAccount.delete(key);
+    }
     return sendJson(res, 200, { ok: true, ...status });
   }
 
@@ -981,8 +1023,18 @@ const server = http.createServer(async (req, res) => {
       if (body.role === 'bot' && current.session.user?.role !== 'developer') {
         return sendJson(res, 403, { ok: false, error: 'تعيين الرقم الأساسي محجوز للمطور؛ يمكنك ربط رقمك كرقم إضافي.' });
       }
+      if (!['player', 'developer'].includes(current.session.user?.role)) return sendJson(res, 403, { ok: false, error: 'يلزم حساب SON فعّال لإكمال الربط.' });
+      const accountKey = accountKeyForUser(current.session.user);
+      const account = accountRecordForUser(current.session.user);
+      if (!account) return sendJson(res, 401, { ok: false, error: 'تعذر تحديد حساب SON الحالي.' });
+      const usage = getDailyLinkUsage(account);
+      if (usage.remaining <= 0) return sendJson(res, 429, { ok: false, error: 'انتهت حصتك اليومية قبل إكمال الربط. لم يتم حفظ الرقم.' });
       const result = await finishWebWhatsAppPairing(body.requestId, current.hash, body.role, config);
-      return sendJson(res, 200, { ok: true, number: result.number, role: result.role });
+      recordSuccessfulWhatsAppLink(account, result.number);
+      account.updatedAt = new Date().toISOString();
+      persistUsers();
+      if (pendingInstallByAccount.get(accountKey)?.requestId === body.requestId) pendingInstallByAccount.delete(accountKey);
+      return sendJson(res, 200, { ok: true, number: result.number, role: result.role, usage: getDailyLinkUsage(account) });
     } catch (error) {
       return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر حفظ اختيار الرقم.' });
     }
@@ -990,8 +1042,119 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/api/whatsapp/install/linked' && req.method === 'GET') {
     const current = currentSession(req);
-    if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'لوحة ربط أرقام واتساب متاحة لحساب المطور فقط.' });
-    return sendJson(res, 200, { ok: true, primaryNumber: listWhatsAppInstances(config).find(item => item.primary)?.number || '', instances: listWhatsAppInstances(config).map(item => ({ number: item.number, primary: item.primary, running: item.running })) });
+    if (!current || !['player', 'developer'].includes(current.session.user?.role)) return sendJson(res, 401, { ok: false, error: 'سجّل الدخول إلى حساب SON أولًا.' });
+    const all = listWhatsAppInstances(config);
+    const isDeveloper = current.session.user.role === 'developer';
+    const account = accountRecordForUser(current.session.user);
+    const ownedNumbers = new Set(Array.isArray(account?.whatsappNumbers) ? account.whatsappNumbers : []);
+    const instances = (isDeveloper ? all : all.filter(item => ownedNumbers.has(item.number)))
+      .map(item => ({ number: item.number, primary: item.primary, running: item.running, enabled: item.enabled }));
+    return sendJson(res, 200, {
+      ok: true, canControl: isDeveloper,
+      primaryNumber: instances.find(item => item.primary)?.number || '',
+      instances, usage: getDailyLinkUsage(account)
+    });
+  }
+
+  if (url.pathname === '/api/whatsapp/install/control' && req.method === 'POST') {
+    const current = currentSession(req);
+    if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'التحكم في أرقام واتساب متاح للمطور فقط.' });
+    if (!sameOriginRequest(req)) return sendJson(res, 403, { ok: false, error: 'مصدر الطلب غير موثوق.' });
+    try {
+      const body = await readBody(req, 4_000);
+      const action = String(body.action || '');
+      const number = String(body.number || '');
+      let affected = 0;
+      if (action === 'startAll') {
+        for (const item of listWhatsAppInstances(config)) { await startWhatsAppNumber(item.number, config); affected++; }
+      } else if (action === 'stopAll') {
+        affected = await stopWhatsApp() ? listWhatsAppInstances(config).length : 0;
+      } else if (action === 'restartAll') {
+        affected = await restartWhatsApp(config);
+      } else if (/^[0-9]{7,15}$/.test(number) && action === 'start') {
+        await startWhatsAppNumber(number, config); affected = 1;
+      } else if (/^[0-9]{7,15}$/.test(number) && action === 'stop') {
+        await stopWhatsAppNumber(number, config); affected = 1;
+      } else if (/^[0-9]{7,15}$/.test(number) && action === 'restart') {
+        await restartWhatsAppNumber(number, config); affected = 1;
+      } else if (/^[0-9]{7,15}$/.test(number) && action === 'primary') {
+        await setPrimaryWhatsApp(number, config); affected = 1;
+      } else {
+        return sendJson(res, 400, { ok: false, error: 'طلب تحكم غير صالح.' });
+      }
+      return sendJson(res, 200, { ok: true, affected, instances: listWhatsAppInstances(config).map(item => ({ number: item.number, primary: item.primary, running: item.running, enabled: item.enabled })) });
+    } catch (error) {
+      return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر تنفيذ التحكم.' });
+    }
+  }
+
+  if (url.pathname === '/api/auth/google' && req.method === 'GET') {
+    const clientId = String(process.env.GOOGLE_CLIENT_ID || '').trim();
+    const redirectUri = googleRedirectUri(req);
+    const returnTo = url.searchParams.get('next') === '/' ? '/' : '/install.html';
+    if (!clientId || !String(process.env.GOOGLE_CLIENT_SECRET || '').trim() || !redirectUri) return redirectInstall(res, 'google_not_configured', returnTo);
+    const state = crypto.randomBytes(32).toString('hex');
+    const verifier = crypto.randomBytes(32).toString('base64url');
+    const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
+    googleOAuthStates.set(state, { verifier, returnTo, createdAt: Date.now(), expiresAt: Date.now() + 10 * 60_000 });
+    for (const [key, value] of googleOAuthStates) if (value.expiresAt <= Date.now()) googleOAuthStates.delete(key);
+    const target = new URL('https://accounts.google.com/o/oauth2/v2/auth');
+    target.searchParams.set('client_id', clientId);
+    target.searchParams.set('redirect_uri', redirectUri);
+    target.searchParams.set('response_type', 'code');
+    target.searchParams.set('scope', 'openid email profile');
+    target.searchParams.set('state', state);
+    target.searchParams.set('code_challenge', challenge);
+    target.searchParams.set('code_challenge_method', 'S256');
+    target.searchParams.set('prompt', 'select_account');
+    res.writeHead(302, { location: target.href, 'cache-control': 'no-store' });
+    return res.end();
+  }
+
+  if (url.pathname === '/api/auth/google/callback' && req.method === 'GET') {
+    const state = String(url.searchParams.get('state') || '');
+    const pending = googleOAuthStates.get(state);
+    googleOAuthStates.delete(state);
+    if (!pending || pending.expiresAt <= Date.now()) return redirectInstall(res, 'google_login_failed');
+    if (!url.searchParams.get('code')) return redirectInstall(res, 'google_login_failed', pending.returnTo);
+    try {
+      const clientId = String(process.env.GOOGLE_CLIENT_ID || '').trim();
+      const clientSecret = String(process.env.GOOGLE_CLIENT_SECRET || '').trim();
+      const redirectUri = googleRedirectUri(req);
+      const tokenResponse = await fetch('https://oauth2.googleapis.com/token', {
+        method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' },
+        body: new URLSearchParams({
+          code: String(url.searchParams.get('code')), client_id: clientId, client_secret: clientSecret,
+          redirect_uri: redirectUri, grant_type: 'authorization_code', code_verifier: pending.verifier
+        }), signal: AbortSignal.timeout(15_000)
+      });
+      const tokens = await tokenResponse.json();
+      if (!tokenResponse.ok || !tokens.id_token) throw new Error('Google token exchange failed.');
+      const verifyResponse = await fetch('https://oauth2.googleapis.com/tokeninfo?id_token=' + encodeURIComponent(tokens.id_token), { signal: AbortSignal.timeout(15_000) });
+      const identity = await verifyResponse.json();
+      const validIssuer = ['accounts.google.com', 'https://accounts.google.com'].includes(identity.iss);
+      const verifiedEmail = identity.email_verified === true || identity.email_verified === 'true';
+      if (!verifyResponse.ok || identity.aud !== clientId || !validIssuer || Number(identity.exp) * 1000 <= Date.now() ||
+          !verifiedEmail || !identity.sub || !identity.email) throw new Error('Google identity could not be verified.');
+      let accountKey = Object.keys(users).find(key => users[key]?.googleSub === String(identity.sub));
+      if (!accountKey) {
+        const baseName = safeName(identity.name || String(identity.email).split('@')[0]);
+        let candidate = baseName;
+        let suffix = 1;
+        while (users[normalizeAccountName(candidate)]) {
+          candidate = safeName(baseName.slice(0, 25) + ' ' + suffix++);
+        }
+        accountKey = normalizeAccountName(candidate);
+        users[accountKey] = { name: candidate, email: String(identity.email).toLowerCase(), googleSub: String(identity.sub), createdAt: new Date().toISOString() };
+        persistUsers();
+      }
+      const account = users[accountKey];
+      createSession(res, { name: account.name, role: 'player', accountKey, authProvider: 'google' });
+      return redirectInstall(res, '', pending.returnTo);
+    } catch (error) {
+      console.warn('Google sign-in failed:', error?.message || error);
+      return redirectInstall(res, 'google_login_failed', pending.returnTo);
+    }
   }
 
   if (url.pathname === '/api/auth/developer' && req.method === 'POST') {
@@ -1006,7 +1169,7 @@ const server = http.createServer(async (req, res) => {
       const expected = Buffer.from(configuredPassword, 'utf8');
       const valid = supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
       if (!valid) return sendJson(res, 401, { ok: false, error: 'رقم المطور غير صحيح.' });
-      const user = { name: 'SON Developer', role: 'developer' }; createSession(res, user);
+      const user = { name: 'SON Developer', role: 'developer', accountKey: '__developer__' }; createSession(res, user);
       return sendJson(res, 200, { ok: true, user });
     } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر تنفيذ الطلب.' }); }
   }
@@ -1043,12 +1206,12 @@ const server = http.createServer(async (req, res) => {
         if (users[normalized]) return sendJson(res, 409, { ok: false, error: 'الاسم مستخدم بالفعل. اختر اسمًا آخر أو سجّل الدخول.' });
         users[normalized] = { name, ...passwordRecord(password), createdAt: new Date().toISOString() };
         persistUsers();
-        const user = { name: users[normalized].name, role: 'player' }; createSession(res, user);
+        const user = { name: users[normalized].name, role: 'player', accountKey: normalized, authProvider: 'password' }; createSession(res, user);
         return sendJson(res, 201, { ok: true, user });
       }
       const account = users[normalized];
       if (!account || !verifyPassword(password, account)) return sendJson(res, 401, { ok: false, error: 'الاسم أو كلمة السر غير صحيحة.' });
-      const user = { name: account.name, role: 'player' }; createSession(res, user);
+      const user = { name: account.name, role: 'player', accountKey: normalized, authProvider: account.googleSub ? 'google' : 'password' }; createSession(res, user);
       return sendJson(res, 200, { ok: true, user });
     } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر تنفيذ الطلب.' }); }
   }

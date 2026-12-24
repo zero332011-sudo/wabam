@@ -39,3 +39,11 @@ test('only the configured original developer can export source files', () => {
   assert.equal(isRootCodeDeveloper('201001234567@s.whatsapp.net', ''), false);
   assert.equal(normalizeDeveloperNumber('00201001234567'), '201001234567');
 });
+
+test('Arabic game code shortcuts resolve to the correct dedicated source sections', () => {
+  assert.equal(resolveCodeEntry('الألعاب').key, 'الألعاب');
+  assert.equal(resolveCodeEntry('شطرنج').key, 'شطرنج');
+  assert.equal(resolveCodeEntry('يوغي').key, 'يوغي');
+  assert.ok(resolveCodeEntry('يوغي').files.includes('whatsapp-bot/games/html/yugioh-whatsapp.html'));
+  assert.ok(getCodeEntries().every(entry => /[\u0600-\u06FF]/.test(entry.title)));
+});
