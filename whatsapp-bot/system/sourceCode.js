@@ -9,7 +9,7 @@ const ALLOWED_EXTENSIONS = new Set([
   '.js','.mjs','.cjs','.ts','.jsx','.tsx','.json','.html','.css','.md','.yml','.yaml',
   '.xml','.txt','.sh','.py','.sql','.toml','.conf'
 ]);
-const BLOCKED_SEGMENTS = /^(?:\.git|node_modules|vendor|coverage|dist|build|\.cache|\.next|\.turbo|data|auth|sessions?|creds?|credentials|secrets?|private|uploads?|logs?|backups? )$/i;
+const BLOCKED_SEGMENTS = /^(?:\.git|node_modules|vendor|coverage|dist|build|\.cache|\.next|\.turbo|data|auth|sessions?|creds?|credentials|secrets?|private|uploads?|logs?|backups?)$/i;
 const BLOCKED_NAMES = /(?:^|[._-])(?:\.env|env|secret|credential|token|password|private.?key|apikey|api.?key|session|auth|creds?|database|\.sqlite|\.db|backup|dump|log)(?:[._-]|$)/i;
 
 const CODE_ENTRIES = [
