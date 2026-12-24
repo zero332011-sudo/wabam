@@ -6,19 +6,37 @@ button:disabled{opacity:.55}
 #status,#score,#hint{padding:8px;color:#f5cf83}
 .game-tools{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:10px 0;direction:rtl}
 #board{width:100%;margin:auto}
-</style><main><h2>🎲 لودو ضد الكمبيوتر</h2><div id="board"></div><div class="game-tools"><label>المستوى <select id="difficulty"><option value="1">سهل</option><option value="2" selected>متوسط</option><option value="3">محترف</option></select></label></div><p id="status"></p><button id="roll">ارمِ النرد</button><div id="pieces"></div><button id="reset">لعبة جديدة</button></main><script>
+</style><main><h2>🎲 لودو ضد الكمبيوتر</h2><div id="board"></div><div class="game-tools"><label>المستوى <select id="difficulty"><option value="1">سهل</option><option value="2" selected>متوسط</option><option value="3">محترف</option></select></label></div><p id="status"></p><button id="roll">ارمِ النرد</button><div id="pieces"></div><button id="reset">لعبة جديدة</button></main><style>
+#board{display:grid!important;grid-template-columns:repeat(11,minmax(0,1fr));gap:1px;direction:ltr;aspect-ratio:1;background:#0d101b;padding:3px;border-radius:12px}
+#board .sq{position:relative;display:flex;align-items:center;justify-content:center;flex-wrap:wrap;min-width:0;background:#20192c;border-radius:3px}
+#board .track{background:#e5d9c4;color:#31243a}
+#board .red{background:#e05062}#board .blue{background:#4b89ef}
+#board .lane0{background:#e87b88}#board .lane1{background:#79a5f2}
+#board .token{display:inline-flex;align-items:center;justify-content:center;width:42%;height:42%;border-radius:50%;font-size:clamp(7px,2.4vw,14px);color:white;border:1px solid white;box-shadow:0 1px 3px #111;font-weight:bold}
+#board .token0{background:#a91338}#board .token1{background:#154fbd}
+#pieces button:disabled{opacity:.45}#pieces button:not(:disabled){outline:2px solid #f5cf83}
+</style><script>
+const el=id=>document.getElementById(id);
 const path=[];for(let x=0;x<11;x++)path.push([0,x]);for(let y=1;y<11;y++)path.push([y,10]);for(let x=9;x>=0;x--)path.push([10,x]);for(let y=9;y>0;y--)path.push([y,0]);
-const el=id=>document.getElementById(id);let pieces,turn,die,phase,epoch=0;
+const lanes=[[[1,1],[2,2],[3,3],[4,4],[5,5]],[[9,9],[8,8],[7,7],[6,6],[5,5]]];
+const homes=[[[2,1],[3,1],[4,1],[5,1]],[[8,9],[7,9],[6,9],[5,9]]];
+let pieces,turn,die,phase,epoch=0;
+function pos(p,n){return n<0?null:n<40?path[(n+20*p)%40]:lanes[p][n-40];}
+function safe(n){return n===0||n===20}
+function valid(p){return pieces[p].map((n,i)=>(n===-1?die===6:n<44&&n+die<=44)?i:-1).filter(i=>i>=0)}
+function move(p,i){if(phase!=='pick'||p!==turn||!valid(p).includes(i))return;let n=pieces[p][i];n=n<0?0:n+die;pieces[p][i]=n;
+if(n<40){let at=(n+20*p)%40;if(!safe(at))pieces[1-p]=pieces[1-p].map(v=>v>=0&&v<40&&(v+20*(1-p))%40===at?-1:v)}
+if(pieces[p].every(v=>v===44)){phase='end';render();return}
+if(die!==6)turn=1-p;phase='roll';render();schedule();}
+function roll(){if(phase!=='roll')return;die=1+Math.floor(Math.random()*6);phase='pick';if(!valid(turn).length){turn=1-turn;phase='roll';render();schedule();return}render();schedule();}
+function schedule(){if(turn!==1||phase==='end')return;let e=epoch;setTimeout(()=>{if(e!==epoch||turn!==1||phase==='end')return;if(phase==='roll')roll();else if(phase==='pick'){let a=valid(1);if(a.length)move(1,choose(a));}},400)}
+function choose(a){let d=Number(el('difficulty').value);if(d===1)return a[Math.floor(Math.random()*a.length)];function value(i){let n=pieces[1][i],next=n<0?0:n+die,at=(next+20)%40;return (next===44?100:0)+(next<40&&!safe(at)&&pieces[0].some(v=>v===at)?(d===3?70:25):0)+(n<0?12:next)}return a.slice().sort((i,j)=>value(j)-value(i))[0]}
+function render(){let board=el('board');board.replaceChildren();let cells=[];
+for(let y=0;y<11;y++)for(let x=0;x<11;x++){let c=document.createElement('div');c.className='sq';let idx=path.findIndex(v=>v[0]===y&&v[1]===x);if(idx>=0){c.classList.add('track');if(idx===0)c.classList.add('red');if(idx===20)c.classList.add('blue');}for(let p=0;p<2;p++)if(lanes[p].some(v=>v[0]===y&&v[1]===x))c.classList.add('lane'+p);cells.push(c);board.append(c)}
+for(let p=0;p<2;p++)pieces[p].forEach((n,i)=>{let [y,x]=n<0?homes[p][i]:pos(p,n);let t=document.createElement('span');t.className='token token'+p;t.textContent=i+1;cells[y*11+x].append(t)});
+el('status').textContent=phase==='end'?(turn?'الكمبيوتر فاز':'أنت فزت!'):(turn?'دور الكمبيوتر':'دورك')+(die?' — النرد: '+die:'');el('roll').disabled=turn!==0||phase!=='roll';el('pieces').replaceChildren();pieces[0].forEach((n,i)=>{let b=document.createElement('button');b.textContent='قطعة '+(i+1)+(n===44?' ✓':n<0?' (بيت)':'');b.disabled=turn!==0||phase!=='pick'||!valid(0).includes(i);b.onclick=()=>move(0,i);el('pieces').append(b)})}
 function reset(){epoch++;pieces=[Array(4).fill(-1),Array(4).fill(-1)];turn=0;die=0;phase='roll';render()}
-function pos(p,n){if(n<0||n>=40)return -1;return (n+(p?20:0))%40}
-function valid(p){return pieces[p].map((n,i)=>(n===-1?die===6:n+die<=40)?i:-1).filter(i=>i>=0)}
-function move(p,i){let n=pieces[p][i];n=n<0?0:n+die;pieces[p][i]=n;let at=pos(p,n);if(at>=0&&at!==0&&at!==20)pieces[1-p]=pieces[1-p].map(v=>pos(1-p,v)===at?-1:v);if(pieces[p].every(v=>v===40)){phase='end';render();return}if(die!==6)turn=1-p;phase='roll';render();if(turn===1)bot()}
-function roll(){if(phase!=='roll')return;die=1+Math.floor(Math.random()*6);phase='pick';let a=valid(turn);if(!a.length){turn=1-turn;phase='roll';render();if(turn===1)bot();return}render();if(turn===1)bot()}
-function choosePiece(a){let d=Number(el('difficulty').value);if(d===1)return a[Math.floor(Math.random()*a.length)];return a.slice().sort((i,j)=>{function value(k){let n=pieces[1][k],next=n<0?0:n+die,at=pos(1,next);return (next===40?100:0)+(at>0&&at!==20&&pieces[0].some(v=>pos(0,v)===at)?(d===3?70:25):0)+(n<0?12:next)}return value(j)-value(i)})[0]}
-function bot(){let e=epoch;setTimeout(()=>{if(e!==epoch||turn!==1||phase==='end')return;if(phase==='roll')roll();else if(phase==='pick'){let a=valid(1);if(a.length)move(1,choosePiece(a))}},350)}
-function render(){let board=el('board');board.replaceChildren();for(let y=0;y<11;y++)for(let x=0;x<11;x++){let c=document.createElement('div');c.className='sq';let idx=path.findIndex(v=>v[0]===y&&v[1]===x);if(idx>=0){c.classList.add('track');if(idx===0)c.classList.add('red');if(idx===20)c.classList.add('blue');for(let p=0;p<2;p++)pieces[p].forEach((n,i)=>{if(pos(p,n)===idx){let t=document.createElement('span');t.className='token '+(p?'blue':'red');t.textContent=i+1;c.append(t)}})}else if((y===2||y===8)&&x>1&&x<9){c.classList.add(y===2?'blue':'red')}board.append(c)}
-el('status').textContent=phase==='end'?(turn?'الكمبيوتر فاز':'أنت فزت!'):(turn?'دور الكمبيوتر':'دورك')+(die?' — النرد: '+die:'');el('roll').disabled=turn!==0||phase!=='roll';el('pieces').replaceChildren();pieces[0].forEach((n,i)=>{let b=document.createElement('button');b.textContent='قطعة '+(i+1)+(n===40?' ✓':n<0?' (بيت)':'');b.disabled=turn!==0||phase!=='pick'||!valid(0).includes(i);b.onclick=()=>move(0,i);el('pieces').append(b)})}
-el('difficulty').onchange=reset;el('roll').onclick=roll;el('reset').onclick=reset;reset();
+el('difficulty').onchange=reset;el('roll').onclick=()=>{if(turn===0)roll()};el('reset').onclick=reset;reset();
 </script><script>
 (function(){
 var ctx=null,muted=false;
