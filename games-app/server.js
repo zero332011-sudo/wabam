@@ -966,7 +966,7 @@ const server = http.createServer(async (req, res) => {
     const current = currentSession(req);
     if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'لوحة ربط أرقام واتساب متاحة لحساب المطور فقط.' });
     const requestId = String(url.searchParams.get('id') || '');
-    const status = getWebWhatsAppPairingStatus(requestId, current.hash);
+    const status = await getWebWhatsAppPairingStatus(requestId, current.hash, config);
     if (!status) return sendJson(res, 404, { ok: false, error: 'طلب الربط غير موجود في جلستك.' });
     return sendJson(res, 200, { ok: true, ...status });
   }
