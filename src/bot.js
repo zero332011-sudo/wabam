@@ -909,6 +909,9 @@ bot.hears(/^(?:\.تنصيب|\/install)$/u, async ctx => {
     return ctx.reply('📩 افتح المحادثة الخاصة مع البوت واكتب .تنصيب لإكمال ربط رقمك بأمان.');
   }
   const now = Date.now();
+  for (const [userId, pending] of publicInstallWaitingForNumber) if (pending.expiresAt <= now) publicInstallWaitingForNumber.delete(userId);
+  for (const [chatId, expiry] of publicInstallPairingChats) if (expiry <= now) publicInstallPairingChats.delete(chatId);
+  if (publicInstallCooldowns.size > 2000) publicInstallCooldowns.clear();
   const last = publicInstallCooldowns.get(ctx.from.id) || 0;
   if (now - last < 60_000) return ctx.reply('⏳ انتظر دقيقة قبل بدء طلب تنصيب جديد.');
   if (publicInstallWaitingForNumber.size >= 20 && !publicInstallWaitingForNumber.has(ctx.from.id)) {
@@ -923,6 +926,7 @@ bot.command('admin', showAdmin);
 bot.command('cancel', async ctx => {
   pendingInput.delete(ctx.from.id);
   waitingForNumber.delete(ctx.from.id);
+  publicInstallWaitingForNumber.delete(ctx.from.id);
   publishSelections.delete(ctx.from.id);
   await ctx.reply('تم إلغاء العملية.');
 });
