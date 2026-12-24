@@ -7,7 +7,7 @@ import { commandPreviewGroups, hiddenOtherPreview } from './command-previews.js'
 import { createLudoState, getLegalLudoMoves, rollLudo, moveLudoToken } from './public/ludo-engine.js';
 import { createSpyGame, createGuessGame, getRoomGameView, applySpyAction, applyGuessAction } from './room-games.js';
 import { config } from '../src/config.js';
-import { requestWebWhatsAppPairing, getWebWhatsAppPairingStatus, finishWebWhatsAppPairing, listWhatsAppInstances, startWhatsAppNumber, stopWhatsAppNumber, restartWhatsAppNumber, setPrimaryWhatsApp, stopWhatsApp, restartWhatsApp } from '../src/process-manager.js';
+import { requestWebWhatsAppPairing, getWebWhatsAppPairingStatus, finishWebWhatsAppPairing, resendWebWhatsAppPairing, listWhatsAppInstances, startWhatsAppNumber, stopWhatsAppNumber, restartWhatsAppNumber, setPrimaryWhatsApp, unlinkWhatsApp, stopWhatsApp, restartWhatsApp } from '../src/process-manager.js';
 import { DAILY_WHATSAPP_LINK_LIMIT, getDailyLinkUsage, recordSuccessfulWhatsAppLink } from '../src/install-account-policy.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -1050,7 +1050,7 @@ const server = http.createServer(async (req, res) => {
     const instances = (isDeveloper ? all : all.filter(item => ownedNumbers.has(item.number)))
       .map(item => ({ number: item.number, primary: item.primary, running: item.running, enabled: item.enabled }));
     return sendJson(res, 200, {
-      ok: true, canControl: isDeveloper,
+      ok: true, canControl: true, isDeveloper,
       primaryNumber: instances.find(item => item.primary)?.number || '',
       instances, usage: getDailyLinkUsage(account)
     });
@@ -1058,33 +1058,65 @@ const server = http.createServer(async (req, res) => {
 
   if (url.pathname === '/api/whatsapp/install/control' && req.method === 'POST') {
     const current = currentSession(req);
-    if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'التحكم في أرقام واتساب متاح للمطور فقط.' });
+    if (!current || !['player', 'developer'].includes(current.session.user?.role)) {
+      return sendJson(res, 401, { ok: false, error: 'سجّل الدخول إلى حساب SON أولًا.' });
+    }
     if (!sameOriginRequest(req)) return sendJson(res, 403, { ok: false, error: 'مصدر الطلب غير موثوق.' });
     try {
       const body = await readBody(req, 4_000);
       const action = String(body.action || '');
       const number = String(body.number || '');
+      const account = accountRecordForUser(current.session.user);
+      const ownedNumbers = new Set(Array.isArray(account?.whatsappNumbers) ? account.whatsappNumbers : []);
+      const all = listWhatsAppInstances(config);
+      const allowed = current.session.user.role === 'developer' ? all : all.filter(item => ownedNumbers.has(item.number));
+      const allowedNumbers = new Set(allowed.map(item => item.number));
       let affected = 0;
-      if (action === 'startAll') {
-        for (const item of listWhatsAppInstances(config)) { await startWhatsAppNumber(item.number, config); affected++; }
-      } else if (action === 'stopAll') {
-        affected = await stopWhatsApp() ? listWhatsAppInstances(config).length : 0;
-      } else if (action === 'restartAll') {
-        affected = await restartWhatsApp(config);
-      } else if (/^[0-9]{7,15}$/.test(number) && action === 'start') {
+      if (['startAll', 'stopAll', 'restartAll'].includes(action)) {
+        for (const item of allowed) {
+          if (action === 'startAll') await startWhatsAppNumber(item.number, config);
+          else if (action === 'stopAll') await stopWhatsAppNumber(item.number, config);
+          else if (item.enabled === false) await startWhatsAppNumber(item.number, config);
+          else await restartWhatsAppNumber(item.number, config);
+          affected++;
+        }
+      } else if (/^[0-9]{7,15}$/.test(number) && allowedNumbers.has(number) && action === 'start') {
         await startWhatsAppNumber(number, config); affected = 1;
-      } else if (/^[0-9]{7,15}$/.test(number) && action === 'stop') {
+      } else if (/^[0-9]{7,15}$/.test(number) && allowedNumbers.has(number) && action === 'stop') {
         await stopWhatsAppNumber(number, config); affected = 1;
-      } else if (/^[0-9]{7,15}$/.test(number) && action === 'restart') {
+      } else if (/^[0-9]{7,15}$/.test(number) && allowedNumbers.has(number) && action === 'restart') {
         await restartWhatsAppNumber(number, config); affected = 1;
-      } else if (/^[0-9]{7,15}$/.test(number) && action === 'primary') {
+      } else if (/^[0-9]{7,15}$/.test(number) && ownedNumbers.has(number) && action === 'unlink') {
+        await unlinkWhatsApp(number, config);
+        account.whatsappNumbers = account.whatsappNumbers.filter(value => value !== number);
+        account.updatedAt = new Date().toISOString();
+        persistUsers();
+        affected = 1;
+      } else if (/^[0-9]{7,15}$/.test(number) && current.session.user.role === 'developer' && allowedNumbers.has(number) && action === 'primary') {
         await setPrimaryWhatsApp(number, config); affected = 1;
       } else {
-        return sendJson(res, 400, { ok: false, error: 'طلب تحكم غير صالح.' });
+        return sendJson(res, 403, { ok: false, error: 'العملية غير مسموحة لهذا الحساب أو أن الرقم ليس مرتبطًا به.' });
       }
-      return sendJson(res, 200, { ok: true, affected, instances: listWhatsAppInstances(config).map(item => ({ number: item.number, primary: item.primary, running: item.running, enabled: item.enabled })) });
+      const latest = listWhatsAppInstances(config);
+      const visible = current.session.user.role === 'developer' ? latest : latest.filter(item => ownedNumbers.has(item.number));
+      return sendJson(res, 200, { ok: true, affected, instances: visible.map(item => ({ number: item.number, primary: item.primary, running: item.running, enabled: item.enabled })) });
     } catch (error) {
       return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر تنفيذ التحكم.' });
+    }
+  }
+
+  if (url.pathname === '/api/whatsapp/install/resend' && req.method === 'POST') {
+    const current = currentSession(req);
+    if (!current || !['player', 'developer'].includes(current.session.user?.role)) {
+      return sendJson(res, 401, { ok: false, error: 'سجّل الدخول إلى حساب SON أولًا.' });
+    }
+    if (!sameOriginRequest(req)) return sendJson(res, 403, { ok: false, error: 'مصدر الطلب غير موثوق.' });
+    try {
+      const body = await readBody(req, 4_000);
+      const result = await resendWebWhatsAppPairing(String(body.requestId || ''), current.hash, config);
+      return sendJson(res, 200, { ok: true, ...result });
+    } catch (error) {
+      return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر إعادة إرسال كود الربط.' });
     }
   }
 
