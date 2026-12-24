@@ -1070,11 +1070,11 @@ const server = http.createServer(async (req, res) => {
         affected = await restartWhatsApp(config);
       } else if (/^[0-9]{7,15}$/.test(number) && action === 'start') {
         await startWhatsAppNumber(number, config); affected = 1;
-      } else if (/^\\d{7,15}$/.test(number) && action === 'stop') {
+      } else if (/^[0-9]{7,15}$/.test(number) && action === 'stop') {
         await stopWhatsAppNumber(number, config); affected = 1;
-      } else if (/^\\d{7,15}$/.test(number) && action === 'restart') {
+      } else if (/^[0-9]{7,15}$/.test(number) && action === 'restart') {
         await restartWhatsAppNumber(number, config); affected = 1;
-      } else if (/^\\d{7,15}$/.test(number) && action === 'primary') {
+      } else if (/^[0-9]{7,15}$/.test(number) && action === 'primary') {
         await setPrimaryWhatsApp(number, config); affected = 1;
       } else {
         return sendJson(res, 400, { ok: false, error: 'طلب تحكم غير صالح.' });
