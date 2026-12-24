@@ -814,7 +814,7 @@ export async function getWebWhatsAppPairingStatus(requestId, ownerHash, config =
     await discardExpiredWebPairing(request, config);
     return { requestId: request.requestId, number: request.number, status: 'expired', code: '' };
   }
-  return { requestId: request.requestId, number: request.number, status: request.status, code: request.code || '' };
+  return { requestId: request.requestId, number: request.number, status: request.status, code: request.code || '', failure: request.failure || '' };
 }
 
 export async function finishWebWhatsAppPairing(requestId, ownerHash, role, config = activeConfig) {
