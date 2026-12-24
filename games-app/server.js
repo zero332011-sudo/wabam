@@ -7,7 +7,7 @@ import { commandPreviewGroups, hiddenOtherPreview } from './command-previews.js'
 import { createLudoState, getLegalLudoMoves, rollLudo, moveLudoToken } from './public/ludo-engine.js';
 import { createSpyGame, createGuessGame, getRoomGameView, applySpyAction, applyGuessAction } from './room-games.js';
 import { config } from '../src/config.js';
-import { requestWebWhatsAppPairing, getWebWhatsAppPairingStatus, finishWebWhatsAppPairing, listWhatsAppInstances, startWhatsAppNumber, stopWhatsAppNumber, restartWhatsAppNumber, setPrimaryWhatsApp, stopWhatsApp, restartWhatsApp } from '../src/process-manager.js';
+import { requestWebWhatsAppPairing, getWebWhatsAppPairingStatus, finishWebWhatsAppPairing, resendWebWhatsAppPairing, cancelWebWhatsAppPairing, unlinkWhatsApp, listWhatsAppInstances, startWhatsAppNumber, stopWhatsAppNumber, restartWhatsAppNumber, setPrimaryWhatsApp, stopWhatsApp, restartWhatsApp } from '../src/process-manager.js';
 import { DAILY_WHATSAPP_LINK_LIMIT, getDailyLinkUsage, recordSuccessfulWhatsAppLink } from '../src/install-account-policy.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
@@ -1040,6 +1040,30 @@ const server = http.createServer(async (req, res) => {
     }
   }
 
+  if (url.pathname === '/api/whatsapp/install/resend' && req.method === 'POST') {
+    const current = currentSession(req);
+    if (!current || !['player', 'developer'].includes(current.session.user?.role)) return sendJson(res, 401, { ok: false, error: 'سجّل الدخول إلى حساب SON أولًا.' });
+    if (!sameOriginRequest(req)) return sendJson(res, 403, { ok: false, error: 'مصدر الطلب غير موثوق.' });
+    try {
+      const body = await readBody(req, 4_000);
+      const result = await resendWebWhatsAppPairing(String(body.requestId || ''), current.hash, config);
+      return sendJson(res, 200, { ok: true, ...result });
+    } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر إعادة إرسال الكود.' }); }
+  }
+
+  if (url.pathname === '/api/whatsapp/install/cancel' && req.method === 'POST') {
+    const current = currentSession(req);
+    if (!current || !['player', 'developer'].includes(current.session.user?.role)) return sendJson(res, 401, { ok: false, error: 'سجّل الدخول إلى حساب SON أولًا.' });
+    if (!sameOriginRequest(req)) return sendJson(res, 403, { ok: false, error: 'مصدر الطلب غير موثوق.' });
+    try {
+      const body = await readBody(req, 4_000);
+      const result = await cancelWebWhatsAppPairing(String(body.requestId || ''), current.hash, config);
+      const key = accountKeyForUser(current.session.user);
+      if (pendingInstallByAccount.get(key)?.requestId === body.requestId) pendingInstallByAccount.delete(key);
+      return sendJson(res, 200, { ok: true, ...result });
+    } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر إلغاء طلب الربط.' }); }
+  }
+
   if (url.pathname === '/api/whatsapp/install/linked' && req.method === 'GET') {
     const current = currentSession(req);
     if (!current || !['player', 'developer'].includes(current.session.user?.role)) return sendJson(res, 401, { ok: false, error: 'سجّل الدخول إلى حساب SON أولًا.' });
@@ -1079,6 +1103,12 @@ const server = http.createServer(async (req, res) => {
         await restartWhatsAppNumber(number, config); affected = 1;
       } else if (/^[0-9]{7,15}$/.test(number) && action === 'primary') {
         await setPrimaryWhatsApp(number, config); affected = 1;
+      } else if (/^[0-9]{7,15}$/.test(number) && action === 'unlink') {
+        await unlinkWhatsApp(number, config);
+        const account = accountRecordForUser(current.session.user);
+        if (Array.isArray(account?.whatsappNumbers)) account.whatsappNumbers = account.whatsappNumbers.filter(item => item !== number);
+        if (account) { account.updatedAt = new Date().toISOString(); persistUsers(); }
+        affected = 1;
       } else {
         return sendJson(res, 400, { ok: false, error: 'طلب تحكم غير صالح.' });
       }
