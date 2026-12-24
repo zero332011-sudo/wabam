@@ -325,13 +325,9 @@ function commandEmoji(value) {
   return pairs.find(([re])=>re.test(t))?.[1] || '🔹';
 }
 function sectionEmoji(title){return commandEmoji(title);}
-async function sendSonSections(sock,jid,access,quoted,page=0) {
+async function sendSonSections(sock,jid,access,quoted) {
   const available = SON_COMMAND_SECTIONS.filter(s => (!s.adminOnly || access.canAdmin) && (!s.developerOnly || access.isDeveloper || access.isOwner));
   const entries = available.map(s => ({ section: s, alias: SON_LEGACY_SECTION_ALIASES.find(a => a.id === s.id)?.alias }));
-  const pageSize = 9;
-  const pages = Math.max(1, Math.ceil(entries.length / pageSize));
-  const current = Math.max(0, Math.min(pages - 1, Number(page) || 0));
-  const pageEntries = entries.slice(current * pageSize, (current + 1) * pageSize);
   const clock = sonMenuClock(countHubCommands(available, access));
   const lines = [
     '📚 *قائمة الأقسام*', '━━━━━━━━━━━━',
@@ -339,18 +335,9 @@ async function sendSonSections(sock,jid,access,quoted,page=0) {
     ...entries.map((e,i) => sectionEmoji(e.section.title)+' '+String(i+1)+'. '+e.section.title+' — '+(e.alias || '.قسم '+e.section.id)),
     '', '━━━━━━━━━━━━', '', currentBotAppearance().footer
   ];
-  const rows=pageEntries.map(({section},i)=>({title:sectionEmoji(section.title)+' '+String(current * pageSize + i + 1)+'. '+section.title.slice(0,20),rowId:'.قسم '+section.id}));
-  if (current > 0) rows.push({title:'⬅️ الأقسام السابقة',rowId:'.اقسام_صفحه '+(current - 1)});
-  if (current < pages - 1) rows.push({title:'➡️ باقي الأقسام ('+(current + 2)+'/'+pages+')',rowId:'.اقسام_صفحه '+(current + 1)});
-  const text=withSonMessageLinks(lines.join('\n'), 'commands');
-  try {
-    await sock.sendMessage(jid, { text, buttonText:current === 0 ? 'الأقسام' : 'باقي الأقسام', sections:[{title:'الأقسام المتاحة — صفحة '+(current+1)+' من '+pages,rows}] }, { quoted });
-  } catch (error) {
-    console.warn('Section list unavailable:',error?.message);
-    await sock.sendMessage(jid, { text }, { quoted });
-  }
+  const text = withSonMessageLinks(lines.join('\\n'), 'commands');
+  await sock.sendMessage(jid, { text }, { quoted });
 }
-
 async function sendSonSection(sock,jid,id,access,quoted,page=0) {
   const section = SON_COMMAND_SECTIONS.find(item => item.id === id);
   if (!section ||
@@ -471,15 +458,6 @@ export async function generalCommand(sock, m, text) {
   }
   if (trimmed === '.قائمة أقسام' || trimmed.startsWith('.قائمة أقسام ')) {
     await sendSonSections(sock,jid,await hubAccess(),m);
-    return true;
-  }
-  if (trimmed.startsWith('.اقسام_صفحه ')) {
-    const page = Number(trimmed.slice('.اقسام_صفحه '.length).trim());
-    if (!Number.isInteger(page) || page < 0) {
-      await sock.sendMessage(jid,{text:'⚠️ رقم صفحة الأقسام غير صحيح.'},{quoted:m});
-      return true;
-    }
-    await sendSonSections(sock,jid,await hubAccess(),m,page);
     return true;
   }
   if (trimmed.startsWith('.قسم ')) {
