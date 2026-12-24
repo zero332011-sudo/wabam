@@ -179,6 +179,14 @@ export async function messageHandler(sock, update) {
           : (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid))
       : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
     const resolvedSender = await resolveSenderJid(sock, rawSender);
+    // Private dot commands are developer-only. Group commands are unaffected.
+    // For messages sent by the linked account, the chat JID is the recipient.
+    if ((jid.endsWith('@s.whatsapp.net') || jid.endsWith('@lid')) && text.trim().startsWith('.')) {
+      const privateCommandSender = m.key.fromMe
+        ? await resolveSenderJid(sock, sock.user?.id || sock.user?.lid || '')
+        : resolvedSender;
+      if (!privateCommandSender || !isDeveloper(privateCommandSender)) continue;
+    }
     if (await captureSonDeveloperMedia(sock, m)) continue;
     const lidIdentity = [
       m.key.participantAlt, m.key.participant, m.key.remoteJidAlt,
