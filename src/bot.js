@@ -36,6 +36,9 @@ bot.use(async (ctx, next) => {
 
 configureWhatsApp(config);
 const waitingForNumber = new Set();
+const publicInstallWaitingForNumber = new Map();
+const publicInstallPairingChats = new Map();
+const publicInstallCooldowns = new Map();
 const publishSelections = new Map();
 const pendingInput = new Map();
 const libraryFile = path.resolve(config.dataDir, 'shared', 'anime-library.json');
@@ -392,7 +395,7 @@ const mainKeyboard = (isOwner = false) => {
 };
 const whatsappKeyboard = () => new InlineKeyboard()
   .text('✏️ تغيير الاسم', 'admin:rename-bot').text('➕ ربط رقم', 'wa:pair').row()
-  .text('🔑 كلمة سر التنصيب', 'admin:install-codes').text('🔐 كود المعلومات', 'admin:info-codes').row()
+  .text('🔐 كود المعلومات', 'admin:info-codes').row()
   .text('📱 الأرقام المرتبطة', 'wa:list').text('🔓 إلغاء ربط', 'wa:unlink').row()
   .text('⭐ اختيار الأساسي', 'wa:primary:choose').row()
   .text('📊 الحالة', 'wa:status').text('📜 السجلات', 'wa:logs').row()
@@ -853,13 +856,17 @@ async function handleAdminMedia(ctx) {
 
 const pairingResendAt = new Map();
 setPairingNotifier(async (chatId, code, number) => {
-  if (String(chatId) !== String(config.ownerId)) {
-    console.error('Blocked pairing-code delivery outside the configured Telegram owner chat.');
+  const key = String(chatId);
+  const publicExpiry = Number(publicInstallPairingChats.get(key) || 0);
+  const isPublicInstall = publicExpiry > Date.now();
+  if (key !== String(config.ownerId) && !isPublicInstall) {
+    console.error('Blocked pairing-code delivery to an unapproved Telegram chat.');
     return;
   }
   await bot.api.sendMessage(chatId, frameMessage('🔐 رمز ربط الرقم +' + number + ':\n\n' + code + '\n\nافتح واتساب ← الأجهزة المرتبطة ← ربط جهاز ← الربط باستخدام رقم الهاتف. أدخل الرمز كما هو. لا تشاركه مع أحد.'), {
-    reply_markup: new InlineKeyboard().text('🔄 إعادة إرسال رمز الربط', 'wa:pair:resend:' + number)
+    ...(isPublicInstall ? {} : { reply_markup: new InlineKeyboard().text('🔄 إعادة إرسال رمز الربط', 'wa:pair:resend:' + number) })
   });
+  if (isPublicInstall) publicInstallPairingChats.delete(key);
 });
 
 bot.callbackQuery(/^wa:pair:resend:(\d{7,15})$/, async ctx => {
@@ -896,6 +903,21 @@ bot.use(async (ctx, next) => {
   await showSubscriptionGate(ctx, result);
 });
 
+bot.hears(/^(?:\.تنصيب|\/install)$/u, async ctx => {
+  if (!ctx.from) return;
+  if (ctx.chat?.type !== 'private') {
+    return ctx.reply('📩 افتح المحادثة الخاصة مع البوت واكتب .تنصيب لإكمال ربط رقمك بأمان.');
+  }
+  const now = Date.now();
+  const last = publicInstallCooldowns.get(ctx.from.id) || 0;
+  if (now - last < 60_000) return ctx.reply('⏳ انتظر دقيقة قبل بدء طلب تنصيب جديد.');
+  if (publicInstallWaitingForNumber.size >= 20 && !publicInstallWaitingForNumber.has(ctx.from.id)) {
+    return ctx.reply('⚠️ يوجد عدد كبير من طلبات التنصيب حاليًا. حاول لاحقًا.');
+  }
+  publicInstallCooldowns.set(ctx.from.id, now);
+  publicInstallWaitingForNumber.set(ctx.from.id, { chatId: ctx.chat.id, expiresAt: now + 5 * 60_000 });
+  await ctx.reply('🛠️ تنصيب واتساب متاح للجميع بدون كلمة سر.\n\n📱 أرسل رقم واتساب المراد ربطه مع مفتاح الدولة، أرقام فقط.\nمثال: 201234567890\n\nسيُرسل كود الربط في هذه المحادثة الخاصة، وهو مخصص للرقم الذي أدخلته. اكتب /cancel للإلغاء.');
+});
 bot.command(['start', 'help'], showHome);
 bot.command('admin', showAdmin);
 bot.command('cancel', async ctx => {
@@ -1485,6 +1507,28 @@ bot.on('message:text', async (ctx, next) => {
 });
 
 bot.on('message', async ctx => {
+  const publicInstall = publicInstallWaitingForNumber.get(ctx.from?.id);
+  if (publicInstall) {
+    if (Date.now() > publicInstall.expiresAt) {
+      publicInstallWaitingForNumber.delete(ctx.from.id);
+      return ctx.reply('⌛ انتهت مهلة طلب التنصيب. اكتب .تنصيب للبدء من جديد.');
+    }
+    if (ctx.chat?.type !== 'private') return ctx.reply('📩 أرسل رقم واتساب في المحادثة الخاصة مع البوت.');
+    const value = ctx.message.text?.trim() || '';
+    let normalizedNumber;
+    try { normalizedNumber = normalizeInternationalNumber(value); }
+    catch (error) { return ctx.reply('❌ ' + error.message + '\nأرسل الرقم مع مفتاح الدولة، مثل +48 729 755 267.'); }
+    publicInstallWaitingForNumber.delete(ctx.from.id);
+    publicInstallPairingChats.set(String(ctx.chat.id), Date.now() + 10 * 60_000);
+    try {
+      await startWhatsApp(normalizedNumber, ctx.chat.id, config);
+      await ctx.reply('⏳ بدأ تشغيل جلسة واتساب للرقم +' + normalizedNumber + '. سيظهر كود الربط هنا فور صدوره.');
+    } catch (error) {
+      publicInstallPairingChats.delete(String(ctx.chat.id));
+      await ctx.reply('❌ تعذر بدء التنصيب: ' + (error?.message || error));
+    }
+    return;
+  }
   if (!ownerOnly(ctx)) {
     if (pendingInput.has(ctx.from.id) || waitingForNumber.has(ctx.from.id)) return ownerDeny(ctx);
     return;
