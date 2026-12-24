@@ -25,7 +25,27 @@ export const SON_COMMAND_CATALOG = [
       ".انجليزي",
       ".معلومات الحساب",
       ".سياسة البوت",
-      ".نسخة الأوامر"
+      ".نسخة الأوامر",
+      ".عدد الكلمات",
+      ".عدد الحروف",
+      ".عدد الأسطر",
+      ".عكس النص",
+      ".تنظيف النص",
+      ".إزالة التشكيل",
+      ".ترقيم الأسطر",
+      ".ترتيب الأسطر",
+      ".عكس ترتيب الأسطر",
+      ".حذف الأسطر المكررة",
+      ".دمج الأسطر",
+      ".تقسيم النص",
+      ".تكرار النص",
+      ".اختصار النص",
+      ".ترميز نص",
+      ".فك ترميز نص",
+      ".تحويل الأرقام",
+      ".حساب",
+      ".نسبة",
+      ".مقارنة نصين"
     ]
   },
   {
@@ -55,7 +75,28 @@ export const SON_COMMAND_CATALOG = [
       ".خصوصيتي",
       ".إخفاء ملفي",
       ".إظهار ملفي",
-      ".حذف بياناتي"
+      ".حذف بياناتي",
+      ".ملاحظاتي",
+      ".ملاحظة",
+      ".حذف ملاحظة",
+      ".تعديل ملاحظة",
+      ".بحث ملاحظة",
+      ".تثبيت ملاحظة",
+      ".إلغاء تثبيت ملاحظة",
+      ".نسخ ملاحظة",
+      ".إحصائيات ملاحظاتي",
+      ".مسح ملاحظاتي",
+      ".تأكيد مسح ملاحظاتي",
+      ".مهامي",
+      ".مهمة",
+      ".إنجاز مهمة",
+      ".حذف مهمة",
+      ".تعديل مهمة",
+      ".أولوية مهمة",
+      ".مهام مكتملة",
+      ".بحث مهمة",
+      ".مسح المهام المكتملة",
+      ".إحصائيات مهامي"
     ]
   },
   {
@@ -631,4 +672,4 @@ export const SON_COMMAND_CATALOG = [
 export const SON_COMMAND_COUNT = SON_COMMAND_CATALOG.reduce((n,s)=>n+s.commands.length,0);
 export const SON_COMMANDS = [...new Set(SON_COMMAND_CATALOG.flatMap(s=>s.commands))];
 export function findSonCommand(input) { const text=String(input||'').trim().replace(/\s+/g,' '); return SON_COMMAND_CATALOG.flatMap(section=>section.commands.map(command=>({command,section:section.id}))).filter(x=>text===x.command||text.startsWith(x.command+' ')).sort((a,b)=>b.command.length-a.command.length)[0]||null; }
-if(SON_COMMAND_COUNT!==508||SON_COMMANDS.length!==508) throw new Error('SON BOT catalog must contain 508 unique commands');
+if(SON_COMMAND_COUNT!==549||SON_COMMANDS.length!==549) throw new Error('SON BOT catalog must contain 549 unique commands');
