@@ -133,7 +133,11 @@ export async function sonMediaCommand(sock,m,rawText){
    saveDB(db);await reply('🗑️ تم حذف الملصق المحدد.');return true;
   }
   if(command==='.حزمة ملصقات'){
-   const list=(db.users?.[sender]?.stickers||[]).slice(-10);
+   const requested=args.trim() ? Number(args.trim().split(/\s+/).at(-1)) : 10;
+   if(!Number.isInteger(requested)||requested<1||requested>30){
+    await reply('استخدم .حزمة أو .حزمة 20 (من 1 إلى 30 ملصقًا).');return true;
+   }
+   const list=(db.users?.[sender]?.stickers||[]).slice(-requested);
    if(!list.length){await reply('لا توجد ملصقات محفوظة. استخدم .إضافة ملصق لحفظ ملصق.');return true;}
    for(const item of list){try{await sendSticker(sock,jid,m,await fs.readFile(item.file));}catch{}}
    return true;
