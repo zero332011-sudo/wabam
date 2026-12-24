@@ -982,7 +982,9 @@ const server = http.createServer(async (req, res) => {
       return sendJson(res, 401, { ok: false, error: 'يجب تسجيل الدخول إلى حساب SON قبل ربط رقم واتساب.' });
     }
     const accountKey = accountKeyForUser(current.session.user);
-    const usage = dailyUsageForUser(current.session.user);
+    const account = accountRecordForUser(current.session.user);
+    if (!account) return sendJson(res, 401, { ok: false, error: 'حساب SON غير موجود. سجّل الدخول مرة أخرى.' });
+    const usage = getDailyLinkUsage(account);
     if (usage.remaining <= 0) return sendJson(res, 429, { ok: false, error: 'وصلت إلى الحد اليومي: 3 أرقام مرتبطة بنجاح. تتجدد الحصة حسب توقيت القاهرة، والأيام غير المستخدمة لا تُرحّل.' });
     const pending = pendingInstallByAccount.get(accountKey);
     if (pending && pending.expiresAt > Date.now()) return sendJson(res, 409, { ok: false, error: 'لديك عملية ربط قيد التنفيذ. أكملها أولًا أو انتظر انتهاء صلاحيتها.' });
