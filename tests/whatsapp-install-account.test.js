@@ -52,6 +52,7 @@ test('install page requires account sign-in and offers Google sign-in', () => {
   assert.match(install, /id="googleLogin"/);
   assert.match(install, /\/api\/auth\/google/);
   assert.ok(install.indexOf('id="authPanel"') < install.indexOf('id="installPanel"'));
+  assert.equal(install.includes('\\\\n  <div id="numberStep">'), false);
 });
 
 test('Telegram developer panel has start, stop, restart, and per-number controls', () => {
