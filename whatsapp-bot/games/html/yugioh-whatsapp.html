@@ -131,7 +131,7 @@ function renderZones(id,arr,kind,p){
     const zone=document.createElement('button');zone.type='button';zone.className='zone '+(kind==='spell'?'spell ':'')+(selectedMonster===i&&p===duel.turn&&kind==='monster'?'selected':'');zone.disabled=duel.over||p!==duel.turn;
     if(c){const image=cardImageUrl(c.image);if(image){const img=document.createElement('img');img.src=image;img.alt='';img.loading='lazy';zone.append(img);}const label=document.createElement('span');label.textContent=String(c.name||'بطاقة بلا اسم');zone.append(label);}
     else{const label=document.createElement('span');label.textContent=kind==='monster'?'منطقة وحش':'منطقة سحر أو فخ';zone.append(label);}
-    zone.addEventListener('click',()=>{if(!c&&kind==='monster'&&selectedHand>=0&&isMonster(duel.hands[p][selectedHand]))summon(i);else if(c&&kind==='monster'){selectedMonster=i;selectedHand=-1;render();}else if(c&&kind==='spell'&&isSpell(c)){selectedMonster=i;selectedHand=-1;activateSpell();}});host.append(zone);
+    zone.addEventListener('click',()=>{if(!c&&kind==='monster'&&selectedHand>=0&&isMonster(duel.hands[p][selectedHand]))summon(i);else if(c&&kind==='monster'){selectedMonster=i;selectedHand=-1;render();}else if(c&&kind==='spell'&&(isSpell(c)||c.effect==='pyramid')){selectedMonster=i;selectedHand=-1;activateSpell();}});host.append(zone);
   });
 }
 let renderedTurn=null;
@@ -151,8 +151,9 @@ function summon(slot){const p=duel.turn,c=duel.hands[p][selectedHand];if(duel.ov
 $('summon').addEventListener('click',()=>{const slot=duel.monsters[duel.turn].findIndex(x=>!x);if(slot>=0)summon(slot);});
 $('setSpell').addEventListener('click',()=>{const p=duel.turn,c=duel.hands[p][selectedHand];if(!c||(!isSpell(c)&&!isTrap(c)))return;const slot=duel.spells[p].findIndex(x=>!x);if(slot<0)return;duel.hands[p].splice(selectedHand,1);duel.spells[p][slot]=c;selectedHand=-1;log('وُضعت بطاقة '+String(c.name||'')+' في منطقة السحر والفخ. اضغط عليها لتفعيل السحر.');render();});
 function activateSpell(){
- const p=duel.turn,c=duel.spells[p][selectedMonster];if(!c||!isSpell(c))return;
- if(c.effect==='draw'){draw(p);if(!duel.over)draw(p);}
+ const p=duel.turn,c=duel.spells[p][selectedMonster];if(!c||(!isSpell(c)&&c.effect!=='pyramid'))return;
+ if(c.effect==='pyramid'){for(let q=0;q<2;q++){duel.monsters[q].forEach((m,i)=>{if(m&&['Slifer the Sky Dragon','Obelisk the Tormentor','The Winged Dragon of Ra'].includes(m.name)){duel.grave[q].push(m);duel.monsters[q][i]=null;}});}}
+ else if(c.effect==='draw'){draw(p);if(!duel.over)draw(p);}
  else if(c.effect==='wipe'){for(let q=0;q<2;q++){duel.monsters[q].forEach(m=>{if(m)duel.grave[q].push(m)});duel.monsters[q].fill(null);}}
  else if(c.effect==='revive'){const slot=duel.monsters[p].findIndex(x=>!x),idx=duel.grave[p].findIndex(isMonster);if(slot<0||idx<0){log('لا يوجد وحش مناسب في المقبرة.');return;}duel.monsters[p][slot]=duel.grave[p].splice(idx,1)[0];}
  else return;
