@@ -1076,6 +1076,7 @@ const server = http.createServer(async (req, res) => {
         for (const item of allowed) {
           if (action === 'startAll') await startWhatsAppNumber(item.number, config);
           else if (action === 'stopAll') await stopWhatsAppNumber(item.number, config);
+          else if (item.enabled === false) await startWhatsAppNumber(item.number, config);
           else await restartWhatsAppNumber(item.number, config);
           affected++;
         }
