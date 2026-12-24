@@ -22,7 +22,7 @@ export async function sonGroupManagementCommand(sock,m,rawText) {
   if(!command)return false;
   if(!jid.endsWith('@g.us')){await reply(sock,jid,m,'👥 هذا الأمر متاح داخل مجموعة واتساب.');return true;}
   if(['.رابط الأساسي','.تغير الاسم','.قبول','.قبول الكل','.إبقاء','.رسالة المجموعة','.إعدادات المجموعة'].includes(command)&&!await isAdmin(sock,jid,sender)){
-    await reply(sock,jid,m,'⛔ استعمل الأمر وأنت أدمن، أيها العبد.');return true;
+    await reply(sock,jid,m,'> _⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_\n\n⛔ استعمل الأمر وأنت أدمن، أيها العبد.');return true;
   }
   const db=getDB();db.groups||={};db.groups[jid]||={};const group=db.groups[jid];
   if(command==='.رابط الأساسي'){
