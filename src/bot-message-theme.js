@@ -75,7 +75,7 @@ function plainText(value, limit = 180) {
 }
 
 export function formatTelegramMessage(value, theme = {}) {
-  const content = String(value ?? '').normalize('NFKC').replace(/^\\s*>\\s?/gm, '').trim();
+  const content = String(value ?? '').replace(/^\\s*>\\s?/gm, '').trim();
   if (!content || content.startsWith(TELEGRAM_BORDER)) return content;
   const applyLiveFormatting = theme.applyLiveFormatting !== false;
   const botName = plainText(theme.botName, 32);
@@ -98,7 +98,7 @@ export function formatWhatsAppCommandContent(content, theme = {}, active = isCom
   const next = { ...content };
   for (const key of ['text', 'caption']) {
     if (typeof next[key] !== 'string' || !next[key].trim()) continue;
-    const body = next[key].normalize('NFKC').trim();
+    const body = next[key].split(TELEGRAM_FOOTER).join('').split(TELEGRAM_FOOTER.normalize('NFKC')).join('').trim();
     const parts = [];
     if (header && !body.startsWith(header)) parts.push(header, '');
     parts.push(body);
