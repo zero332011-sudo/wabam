@@ -3,7 +3,6 @@ import { endGuess, startGuess } from '../games/guess.js';
 import { endXO, startXO } from '../games/xo.js';
 import { endSpy, startSpy } from '../games/spy.js';
 import { endLudo, startLudo } from '../games/ludo.js';
-import { endDuel, startDuel } from '../games/duel.js';
 import { sendGamesHtmlApp } from '../games/chess.js';
 
 const GAME_ROWS = [
@@ -12,7 +11,6 @@ const GAME_ROWS = [
   { title: '🎲 لودو', game: 'ludo' },
   { title: '🕵️ الجاسوس', game: 'spy' },
   { title: '🧩 خمن شخصية', game: 'guess' },
-  { title: '⚔️ المبارزة', game: 'duel' },
   { title: '🃏 يوغي', game: 'yugioh' }
 ];
 
@@ -23,7 +21,6 @@ export function getGameMenuButtons() {
     ludo: '.لودو',
     spy: '.الجاسوس',
     guess: '.احزر شخصية',
-    duel: '.مبارزة',
     yugioh: '.يوغي'
   };
   return GAME_ROWS.map(({ title, game }) => ({
@@ -51,8 +48,7 @@ async function showGamesMenu(sock, m) {
       ludo: '.لودو',
       spy: '.الجاسوس',
       guess: '.احزر شخصية',
-      duel: '.مبارزة',
-      yugioh: '.يوغي'
+        yugioh: '.يوغي'
     };
     return title + '  ←  ' + commands[game];
   });
@@ -94,8 +90,8 @@ export async function gamesCommand(sock, m, text) {
     await sendGamesHtmlApp(sock, jid, m, 'ludo');
     return true;
   }
-  if (cmd === 'مبارزة') {
-    await sendGamesHtmlApp(sock, jid, m, 'duel');
+  if (cmd === 'مبارزة' || cmd === 'مبارزه') {
+    await sock.sendMessage(jid, { text: 'ℹ️ تم إلغاء لعبة المبارزة. اكتب .الألعاب لعرض الألعاب المتاحة.' }, { quoted: m });
     return true;
   }
   if (['يوغي', 'يوجي', 'يوغيأوه', 'yugioh', 'yu-gi-oh'].includes(cmd) || /^يوغي\s+أوه$/u.test(trimmed.replace(/^[.。]+/, '').trim())) {
@@ -103,7 +99,7 @@ export async function gamesCommand(sock, m, text) {
     return true;
   }
   if (cmd === 'تصويت' || cmd === 'كلمه') return false;
-  if (trimmed === '.احزر شخصية' || trimmed.startsWith('.احزر شخصية ') || cmd === 'لهب' || cmd === 'خمن' || cmd === 'جمن') {
+  if (trimmed === '.احزر شخصية' || trimmed.startsWith('.احزر شخصية ') || cmd === 'لهب' || cmd === 'خمن' || cmd === 'خمن' || cmd === 'جمن') {
     await sendGamesHtmlApp(sock, jid, m, 'guess');
     return true;
   }
@@ -111,7 +107,7 @@ export async function gamesCommand(sock, m, text) {
   if (cmd === 'نهاء' || cmd === 'انهاء') {
     const results = [
       endGuess(jid, sender), endXO(jid, sender), endSpy(jid, sender),
-      endLudo(jid, sender), endDuel(jid, sender)
+      endLudo(jid, sender)
     ];
     const ended = results.filter(result => result === 'ended').length;
     const denied = results.includes('denied');
