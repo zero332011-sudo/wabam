@@ -1,11 +1,12 @@
 import { getDB, saveDB } from '../database/db.js';
+import fs from 'node:fs/promises';
 import { config } from '../config/settings.js';
 import { isDeveloper, isOwner } from '../utils/permissions.js';
 import { getTargetJid, jidNumber } from '../utils/helpers.js';
 import { SON_COMMAND_COUNT, SON_COMMAND_CATALOG } from '../commands/commandCatalog.js';
 import { SON_IMPLEMENTED_COMMANDS } from '../commands/general.js';
 
-const COMMANDS=['.لوحة المطور','.إحصائيات المطور','.إعدادات البوت','.حالة الاستضافة','.فحص البوت','.فحص الأوامر','.قائمة المطورين','.إضافة مطور','.حذف مطور','.عرض','.مطور'];
+const COMMANDS=['.لوحة المطور','.إحصائيات المطور','.إعدادات البوت','.حالة الاستضافة','.فحص البوت','.فحص الأوامر','.قائمة المطورين','.إضافة مطور','.حذف مطور','.عرض','.مطور','.تست','.بنج','.ram'];
 const commandOf=text=>COMMANDS.slice().sort((a,b)=>b.length-a.length).find(x=>text===x||text.startsWith(x+' '));
 const mention=id=>'@'+String(id||'').split('@')[0].split(':')[0];
 const formatUptime=seconds=>{const s=Math.floor(seconds||0);return Math.floor(s/86400)+' يوم، '+Math.floor(s%86400/3600)+' ساعة، '+Math.floor(s%3600/60)+' دقيقة';};
@@ -22,10 +23,31 @@ export async function sonDeveloperCommand(sock,m,rawText){
   return true;
  }
  const db=getDB();
- if(command==='.حالة الاستضافة'){
+ if(command==='.حالة الاستضافة'||command==='.تست'){
+  const started=process.hrtime.bigint();
   const memory=process.memoryUsage();
-  await reply(sock,jid,m,'🖥️ حالة استضافة SON BOT\nمدة التشغيل: '+formatUptime(process.uptime())+
-   '\nإصدار Node.js: '+process.version+'\nاستهلاك الذاكرة: '+(memory.rss/1024/1024).toFixed(1)+' MB\nالمنصة: '+process.platform+'\nحالة العملية: تعمل.');
+  let storage='غير متاح';
+  try {
+   const disk=await fs.statfs(process.cwd());
+   const total=Number(disk.blocks)*Number(disk.bsize);
+   const free=Number(disk.bavail)*Number(disk.bsize);
+   storage=(total/1024/1024/1024).toFixed(2)+' GB إجمالي، '+(free/1024/1024/1024).toFixed(2)+' GB متاح';
+  } catch {}
+  const ping=(Number(process.hrtime.bigint()-started)/1e6).toFixed(2);
+  await reply(sock,jid,m,'🖥️ فحص SON BOT\nمدة التشغيل: '+formatUptime(process.uptime())+
+   '\nالبنج: '+ping+' ms\nRAM: '+(memory.rss/1024/1024).toFixed(1)+' MB مستخدم\nHeap: '+(memory.heapUsed/1024/1024).toFixed(1)+' / '+(memory.heapTotal/1024/1024).toFixed(1)+' MB'+
+   '\nالمساحة: '+storage+'\nإصدار Node.js: '+process.version+'\nالمنصة: '+process.platform+'\nالحالة: تعمل.');
+  return true;
+ }
+ if(command==='.بنج'){
+  const started=process.hrtime.bigint();
+  await new Promise(resolve=>setImmediate(resolve));
+  await reply(sock,jid,m,'🏓 بنج SON BOT: '+(Number(process.hrtime.bigint()-started)/1e6).toFixed(2)+' ms');
+  return true;
+ }
+ if(command==='.ram'){
+  const memory=process.memoryUsage();
+  await reply(sock,jid,m,'🧠 استهلاك RAM\nRSS: '+(memory.rss/1024/1024).toFixed(1)+' MB\nHeap مستخدم: '+(memory.heapUsed/1024/1024).toFixed(1)+' MB\nHeap إجمالي: '+(memory.heapTotal/1024/1024).toFixed(1)+' MB\nExternal: '+(memory.external/1024/1024).toFixed(1)+' MB');
   return true;
  }
  if(command==='.إعدادات البوت'){
