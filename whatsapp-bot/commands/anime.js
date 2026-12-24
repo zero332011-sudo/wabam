@@ -135,6 +135,12 @@ async function sendEpisode(sock, jid, anime, section, episode) {
   return true;
 }
 
+const publisherMenu = '📤 إدارة رفع الأنمي\n1. رفع حلقات\n2. عرض الأنميات\nأرسل الرقم أو إلغاء.';
+const qualityList = ['240p','360p','480p','720p','1080p'];
+async function startPublisher(sock, jid, sender) {
+  selections.set(jid + ':' + sender, { step: 'publisher-menu' });
+  await sock.sendMessage(jid, { text: publisherMenu });
+}
 export async function animeCommand(sock, m, text) {
   const jid = m.key.remoteJid, sender = animeSenderId(m);
   const parts = text.trim().split(/\s+/), cmd = parts[0], db = getDB();
@@ -280,7 +286,7 @@ export async function animeCommand(sock, m, text) {
     if (isDeveloper(sender)) {
       selections.delete(jid + ':' + sender);
       animePublisherSessions.set(String(sender), Date.now() + 30 * 60 * 1000);
-      await sock.sendMessage(jid, { text: '👑 تم فتح صلاحية نشر الأنمي للمطور مباشرة دون كلمة سر. الصلاحية لمدة 30 دقيقة.\n\nإضافة أنمي: .اضافه انمي اسم الأنمي\nإضافة قسم: .اضافه قسم اسم الأنمي|اسم القسم\nإضافة حلقة: .اضافه حلقه اسم الأنمي|اسم القسم|رقم الحلقة|الرابط|عنوان اختياري|رابط صورة اختياري\nيمكن إرفاق فيديو بدل الرابط، واترك خانة الرابط فارغة عند الإرفاق.' }, { quoted: m });
+      await startPublisher(sock, jid, sender);
       return true;
     }
     selections.set(jid + ':' + sender, { step: 'anime-publisher-password' });
@@ -452,8 +458,78 @@ export async function animeMessage(sock, m, text) {
     }
     selections.delete(key);
     animePublisherSessions.set(String(sender), Date.now() + 30 * 60 * 1000);
-    await sock.sendMessage(jid, { text: '✅ تم التحقق من كلمة السر. صلاحية النشر لمدة 30 دقيقة.\n\nإضافة أنمي: .اضافه انمي اسم الأنمي\nإضافة قسم: .اضافه قسم اسم الأنمي|اسم القسم\nإضافة حلقة: .اضافه حلقه اسم الأنمي|اسم القسم|رقم الحلقة|الرابط|عنوان اختياري|رابط صورة اختياري\nيمكن إرفاق فيديو بدل الرابط، واترك خانة الرابط فارغة عند الإرفاق.' });
+    await startPublisher(sock, jid, sender);
     return true;
+  }
+  if (state.step.startsWith('publisher-')) {
+    if (!isDeveloper(sender) && !hasAnimePublisherSession(sender)) {
+      selections.delete(key); await sock.sendMessage(jid, { text: 'انتهت صلاحية النشر. أرسل .انمي ن من جديد.' }); return true;
+    }
+    const input = String(text).trim().replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)));
+    const say = body => sock.sendMessage(jid, { text: body });
+    if (['إلغاء','الغاء','cancel'].includes(input.toLowerCase())) { selections.delete(key); await say('تم إلغاء الرفع.'); return true; }
+    const n = Number(input);
+    const library = getTargetLibrary();
+    if (state.step === 'publisher-menu') {
+      if (n === 2) { selections.delete(key); await say('الأنميات المتاحة:\\n' + (Object.keys(library).join('\\n') || 'المكتبة فارغة')); return true; }
+      if (n !== 1) { await say(publisherMenu); return true; }
+      const names = Object.keys(library);
+      if (!names.length) { selections.delete(key); await say('المكتبة فارغة. أضف أنمي أولًا بأمر .اضافه انمي اسم الأنمي'); return true; }
+      selections.set(key, { step: 'publisher-anime', names });
+      await say('🎌 اختر الأنمي برقم:\\n' + names.map((v,i)=>(i+1)+'. '+v).join('\\n')); return true;
+    }
+    if (state.step === 'publisher-anime') {
+      const anime = state.names[n-1]; if (!anime || !library[anime]) { await say('رقم الأنمي غير صحيح.'); return true; }
+      const sections = Object.keys(library[anime].sections || {});
+      if (!sections.length) { selections.delete(key); await say('لا توجد أقسام. أضف قسمًا بأمر .اضافه قسم اسم الأنمي|اسم القسم'); return true; }
+      selections.set(key, { step: 'publisher-section', anime, sections });
+      await say('📁 أقسام '+anime+':\\n'+sections.map((v,i)=>(i+1)+'. '+v).join('\\n')); return true;
+    }
+    if (state.step === 'publisher-section') {
+      const section = state.sections[n-1]; if (!section) { await say('رقم القسم غير صحيح.'); return true; }
+      selections.set(key, { ...state, step: 'publisher-quality', section });
+      await say('🎞️ اختر جودة الرفع:\\n'+qualityList.map((v,i)=>(i+1)+'. '+v).join('\\n')); return true;
+    }
+    if (state.step === 'publisher-quality') {
+      const quality = qualityList[n-1]; if (!quality) { await say('اختر رقم جودة من القائمة.'); return true; }
+      selections.set(key, { ...state, step: 'publisher-mode', quality });
+      await say('📤 طريقة الرفع:\\n1. حلقة واحدة\\n2. عدد حلقات'); return true;
+    }
+    if (state.step === 'publisher-mode') {
+      if (n !== 1 && n !== 2) { await say('اختر 1 أو 2.'); return true; }
+      if (n === 2) { selections.set(key, { ...state, step: 'publisher-count' }); await say('اكتب عدد الحلقات (من 1 إلى 100).'); return true; }
+      selections.set(key, { ...state, step: 'publisher-number', count: 1 }); await say('اكتب رقم الحلقة.'); return true;
+    }
+    if (state.step === 'publisher-count') {
+      if (!Number.isInteger(n) || n < 1 || n > 100) { await say('اكتب عددًا من 1 إلى 100.'); return true; }
+      selections.set(key, { ...state, step: 'publisher-number', count: n }); await say('اكتب رقم أول حلقة.'); return true;
+    }
+    if (state.step === 'publisher-number') {
+      if (!Number.isInteger(n) || n < 1 || n > 9999) { await say('اكتب رقم حلقة صحيحًا.'); return true; }
+      selections.set(key, { ...state, step: 'publisher-url', number: n, remaining: state.count });
+      await say('أرسل رابط الفيديو المباشر للحلقة '+n+' بجودة '+state.quality+'.'); return true;
+    }
+    if (state.step === 'publisher-url') {
+      let url; try { url = new URL(input); } catch {}
+      if (!url || !['http:','https:'].includes(url.protocol)) { await say('أرسل رابط فيديو مباشر يبدأ بـ https:// أو http://.'); return true; }
+      try {
+        const lib = readSharedLibrary();
+        const existing = library[state.anime]?.sections?.[state.section]?.episodes?.find(e => String(e.number) === String(state.number));
+        const result = addSharedAnimeEpisode(lib, state.anime, state.section, state.number, existing?.url || existing?.languages?.original?.url || url.href, { title: existing?.title, thumbnailUrl: existing?.thumbnailUrl });
+        if (!result.ok) { await say('⚠️ '+result.error); return true; }
+        const ep = result.episode;
+        if (existing) Object.assign(ep, existing);
+        ep.languages ||= { original: { url: ep.url || '', qualities: ep.qualities || {} } };
+        ep.languages.original ||= { url: '', qualities: {} };
+        ep.languages.original.qualities ||= {};
+        ep.languages.original.qualities[state.quality] = url.href;
+        writeSharedLibrary(result.library);
+        const remaining = state.remaining - 1;
+        if (!remaining) { selections.delete(key); await say('✅ تم حفظ الحلقة/الحلقات بنجاح.'); }
+        else { selections.set(key, { ...state, number: state.number + 1, remaining }); await say('✅ تم حفظ الحلقة '+state.number+'. أرسل رابط الحلقة '+(state.number+1)+' ('+remaining+' متبقية).'); }
+      } catch (error) { await say('❌ تعذر الحفظ: '+String(error.message || error).slice(0,120)); }
+      return true;
+    }
   }
   if (['الغاء', 'إلغاء', 'cancel'].includes(text.trim().toLowerCase())) {
     selections.delete(key);
