@@ -60,6 +60,23 @@ main{max-width:760px;padding:5px}
 #duel .hand .card{flex:0 0 72px}
 #duel .hand .card img{height:65px}
 #duel .side-title{font-size:11px}
+
+/* Dedicated WhatsApp duel mat */
+body{background:#10141e}
+#duel{background:linear-gradient(180deg,#26354a,#151d2b 43%,#47352b 50%,#182a36 57%,#263d42);border:2px solid #a48a61;padding:6px;box-shadow:none}
+#duel .board{position:relative;background:repeating-linear-gradient(90deg,transparent 0 19%,#c9ac7020 19% 20%),linear-gradient(180deg,#17263b,#303143 48%,#8d744d 49%,#8d744d 51%,#244044 52%,#182c35);padding:5px 3px;border:2px solid #b29561;box-shadow:inset 0 0 18px #0008}
+#duel .side{background:transparent}
+#duel .zone{background:linear-gradient(145deg,#46536c,#1c283c);border:1px solid #d1ad71;min-height:clamp(54px,17vw,105px);box-shadow:inset 0 0 0 2px #121a2a}
+#duel .zone.spell{background:linear-gradient(145deg,#34685e,#183c37);border-color:#80b5a2;min-height:clamp(40px,11vw,70px)}
+#duel .zone.selected{outline:2px solid #ffdc7b;background:#695737}
+#duel .zone img{height:clamp(38px,12vw,80px)}
+#duel .zone span{font-size:clamp(8px,2vw,12px)}
+#duel .side-title{color:#ffe0a2}
+#duel .field-label{color:#e1d4b8}
+#duel .control-panel{background:#202635;border-color:#a48a61}
+#tributePanel{padding:8px;border:1px solid #c9a95f;border-radius:8px;background:#302a22;margin:6px 0}
+#tributePanel button{min-height:34px;font-size:12px}
+#duel .hand{padding:5px 0}
 </style></head><body><main>
 <header><h1>🃏 SON — لوحة يوغي أوه</h1><p class="muted">مبارزة مستقلة داخل واتساب ضد الكمبيوتر. لا تحتاج إلى تسجيل الدخول. صور البطاقات تحتاج اتصالاً بالإنترنت؛ القواعد مبسطة.</p></header>
 <section id="builder" class="panel"><h2>🃏 مجموعات جاهزة</h2><p class="muted">اختر مجموعة من شخصيات الجيل الأول وابدأ مبارزة محلية مبسطة ضد الكمبيوتر. بيانات البطاقات مدمجة داخل اللوحة، والصور تُحمّل عند الحاجة.</p><div class="presets"><button data-preset="yugi">يوغي — الآلهة وهرم الضوء</button><button data-preset="kaiba">كايبا</button><button data-preset="joey">جوي</button><button data-preset="bakura">باكورا</button><button data-preset="darkbakura">باكورا المظلمة</button></div><p id="builderStatus" role="status"></p><h3>مجموعتك <span id="deckCount">0</span></h3><div id="deck" class="deck-view"></div><button id="cpuBtn" class="primary">ابدأ ضد الكمبيوتر</button><button id="localBtn" hidden disabled>محلي</button></section>
@@ -76,7 +93,7 @@ main{max-width:760px;padding:5px}
   <div class="side"><div class="side-title"><b id="handTitle">يد اللاعب</b><span id="phase">مرحلة اللعب</span></div><div id="hand" class="hand"></div></div>
   <div class="control-panel"><b>لوحة التحكم</b><p id="selectedCard" class="muted">اختر بطاقة من يدك أو وحشًا من الملعب.</p>
     <div class="row"><button id="summon" disabled>استدعاء وحش</button><button id="setSpell" disabled>وضع بطاقة سحر أو فخ</button><button id="attack" disabled>هجوم</button><button id="stance" disabled>تغيير الوضع</button><button id="endTurn" class="primary">إنهاء الدور</button></div>
-    <p id="duelStatus" class="status" role="status" aria-live="polite"></p>
+    <div id="tributePanel" hidden><p id="tributeText"></p><div id="tributeChoices" class="row"></div><button id="tributeCancel">إلغاء</button></div><p id="duelStatus" class="status" role="status" aria-live="polite"></p>
   </div>
   <h3>سجل المبارزة</h3><div id="log" aria-live="polite"></div>
   <div class="row" style="margin-top:10px"><button id="restart">إعادة المبارزة</button><button id="backBuilder">العودة إلى المجموعات</button></div>
@@ -141,6 +158,7 @@ function loadPreset(key){
 document.querySelectorAll('[data-preset]').forEach(b=>b.addEventListener('click',()=>loadPreset(b.dataset.preset)));
 function log(message){const row=document.createElement('div');row.textContent=message;$('log').prepend(row);}
 function start(nextMode){
+  pendingTribute=null;$('tributePanel').hidden=true;
   if(deck.length<10)return;$('builder').style.removeProperty('display');selectedHand=-1;selectedMonster=-1;$('builder').classList.add('hidden');$('duel').classList.remove('hidden');mode=nextMode;lastMode=nextMode;
   const shuffled=a=>{const b=a.map(c=>({...c}));for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;},mine=shuffled(deck);
   const enemy=shuffled(deck);
@@ -170,26 +188,31 @@ function render(){
   $('stance').disabled=duel.over||p!==0||selectedMonster<0||!duel.monsters[p][selectedMonster]||duel.monsters[p][selectedMonster].changed===duel.round;$('attack').disabled=duel.over||selectedMonster<0||duel.attacked[p].includes(selectedMonster)||!duel.monsters[p][selectedMonster]||duel.monsters[p][selectedMonster].defense;$('endTurn').disabled=duel.over||(mode==='cpu'&&p===1);
   $('duelStatus').textContent=duel.over?'انتهت المبارزة.':p===0?'دور اللاعب الأول — اختر حركة من لوحة التحكم.':mode==='cpu'?'دور الكمبيوتر…':'دور اللاعب الثاني — بانتظار انتقال الدور.';
 }
+let pendingTribute=null;
 function summon(slot){
  const p=duel.turn,c=duel.hands[p][selectedHand];if(duel.over||!c||!isMonster(c)||duel.summoned[p])return;
  const level=Number(c.level||4),need=level>=10?3:level>=7?2:level>=5?1:0;
  const candidates=duel.monsters[p].map((m,i)=>m?i:-1).filter(i=>i>=0);
  if(candidates.length<need){log('تحتاج '+need+' وحوش للتضحية.');return;}
- if(duel.monsters[p][slot]&&need===0)return;
- let chosen=candidates.slice(0,need);
- if(need>0&&!(mode==='cpu'&&p===1)){
-  const choices=candidates.map(i=>(i+1)+': '+duel.monsters[p][i].name).join(' | ');
-  const answer=window.prompt('اختار '+need+' وحش للتضحية بأرقام الخانات مفصولة بفاصلة: '+choices,'');
-  if(answer===null)return;
-  chosen=answer.trim().split(/[,،\s]+/).map(n=>Number(n)-1);
-  if(chosen.length!==need||new Set(chosen).size!==need||chosen.some(i=>!candidates.includes(i))){log('اختيار غير صحيح: اختار '+need+' خانات مختلفة فيها وحوش.');return;}
- }
+ if(!need){commitSummon(slot,[]);return;}
+ if(mode==='cpu'&&p===1){commitSummon(slot,candidates.slice(0,need));return;}
+ pendingTribute={slot,need,chosen:[],p,hand:selectedHand};showTributes();
+}
+function showTributes(){
+ const t=pendingTribute;if(!t)return;
+ $('tributePanel').hidden=false;$('tributeText').textContent='اختار '+t.need+' وحوش للتضحية ('+t.chosen.length+'/'+t.need+')';
+ const host=$('tributeChoices');host.replaceChildren();
+ duel.monsters[t.p].forEach((m,i)=>{if(!m)return;const b=document.createElement('button');b.textContent=(t.chosen.includes(i)?'✓ ':'')+m.name;b.onclick=()=>{t.chosen=t.chosen.includes(i)?t.chosen.filter(x=>x!==i):[...t.chosen,i];if(t.chosen.length===t.need){pendingTribute=null;$('tributePanel').hidden=true;commitSummon(t.slot,t.chosen);}else showTributes();};host.append(b);});
+}
+$('tributeCancel').onclick=()=>{pendingTribute=null;$('tributePanel').hidden=true;};
+function commitSummon(slot,chosen){
+ const p=duel.turn,c=duel.hands[p][selectedHand];if(!c||duel.over)return;
  chosen.forEach(i=>{duel.grave[p].push(duel.monsters[p][i]);duel.monsters[p][i]=null;});
- if(duel.monsters[p][slot])slot=duel.monsters[p].findIndex(x=>!x);if(slot<0)return;
+ if(slot<0||duel.monsters[p][slot])slot=duel.monsters[p].findIndex(x=>!x);if(slot<0)return;
  duel.hands[p].splice(selectedHand,1);duel.monsters[p][slot]=c;c.defense=false;c.changed=duel.round;
  if(c.name==='Slifer the Sky Dragon')c.atk=c.def=1000*duel.hands[p].length;
  if(c.name==='The Winged Dragon of Ra')c.atk=c.def=0;
- duel.summoned[p]=true;selectedHand=-1;selectedMonster=slot;log('استُدعي '+c.name+' — التضحية: '+need);render();
+ duel.summoned[p]=true;selectedHand=-1;selectedMonster=slot;log('استُدعي '+c.name+' — التضحية: '+chosen.length);render();
 }
 $('summon').addEventListener('click',()=>{const slot=duel.monsters[duel.turn].findIndex(x=>!x);summon(slot<0?0:slot);});
 $('setSpell').addEventListener('click',()=>{const p=duel.turn,c=duel.hands[p][selectedHand];if(!c||(!isSpell(c)&&!isTrap(c)))return;const slot=duel.spells[p].findIndex(x=>!x);if(slot<0)return;duel.hands[p].splice(selectedHand,1);duel.spells[p][slot]=c;c.setRound=duel.round;selectedHand=-1;log('وُضعت بطاقة '+String(c.name||'')+' في منطقة السحر والفخ. اضغط عليها لتفعيل السحر.');render();});
@@ -206,7 +229,7 @@ function attack(){const p=duel.turn,o=1-p,attacker=duel.monsters[p][selectedMons
 $('attack').addEventListener('click',attack);
 $('stance').addEventListener('click',()=>{if(!duel||duel.over||duel.turn!==0)return;const c=duel.monsters[0][selectedMonster];if(!c||c.changed===duel.round)return;c.defense=!c.defense;c.changed=duel.round;log('تم تغيير وضع '+c.name);render();});
 function cpuTurn(){if(duel.over)return;duel.turn=1;duel.round++;draw(1);if(duel.over)return;let hand=duel.hands[1],idx=hand.findIndex(isMonster),slot=duel.monsters[1].findIndex(x=>!x);if(idx>=0&&!duel.summoned[1]){const legal=hand.map((c,i)=>({c,i})).filter(({c})=>isMonster(c)&&duel.monsters[1].filter(Boolean).length>=(c.level>=10?3:c.level>=7?2:c.level>=5?1:0)).sort((a,b)=>b.c.atk-a.c.atk);if(legal.length){selectedHand=legal[0].i;const free=duel.monsters[1].findIndex(x=>!x);summon(free<0?0:free);selectedHand=-1;}}for(let i=0;i<5&&!duel.over;i++){if(duel.monsters[1][i]){selectedMonster=i;attack();}}if(!duel.over){duel.turn=0;duel.round++;duel.summoned=[false,false];duel.attacked=[[],[]];selectedHand=-1;selectedMonster=-1;draw(0);render();}}
-function endTurn(){if(duel.over)return;const old=duel.turn;if(mode==='cpu'&&old===0){duel.summoned[0]=false;duel.attacked[0]=[];selectedHand=-1;selectedMonster=-1;cpuTurn();return;}duel.turn=1-old;duel.round++;duel.summoned[duel.turn]=false;duel.attacked[duel.turn]=[];selectedHand=-1;selectedMonster=-1;draw(duel.turn);render();}
+function endTurn(){if(duel.over||pendingTribute)return;const old=duel.turn;if(mode==='cpu'&&old===0){duel.summoned[0]=false;duel.attacked[0]=[];selectedHand=-1;selectedMonster=-1;cpuTurn();return;}duel.turn=1-old;duel.round++;duel.summoned[duel.turn]=false;duel.attacked[duel.turn]=[];selectedHand=-1;selectedMonster=-1;draw(duel.turn);render();}
 $('endTurn').addEventListener('click',endTurn);$('cpuBtn').addEventListener('click',()=>start('cpu'));$('localBtn').addEventListener('click',()=>start('local'));$('restart').addEventListener('click',()=>start(lastMode));$('backBuilder').textContent='تغيير المجموعة';$('backBuilder').addEventListener('click',()=>{duel=null;renderedTurn=null;$('duel').classList.add('hidden');$('builder').classList.remove('hidden');$('builder').style.setProperty('display','block','important');});
 loadPreset('yugi');
 start('cpu');
