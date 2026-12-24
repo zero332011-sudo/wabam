@@ -100,7 +100,7 @@ function logLine(number, line) {
     if (typeof chatId === 'object' && chatId.channel === 'whatsapp') {
       const source = children.get(chatId.viaNumber);
       if (source?.connected) {
-        // Short delay requested by the user; delivery remains private to the requester.
+        // Short delay requested by the user; deliver to the original requesting chat.
         const timer = setTimeout(() => {
           const activeSource = children.get(chatId.viaNumber);
           if (activeSource?.connected) activeSource.send({ type: 'pairing-code-to-wa', target: chatId.requesterJid, code: match[1], number });
