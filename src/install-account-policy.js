@@ -17,8 +17,8 @@ export function getDailyLinkUsage(account, value = Date.now()) {
 
 export function recordSuccessfulWhatsAppLink(account, number, value = Date.now()) {
   if (!account || typeof account !== 'object') throw new TypeError('A SON account is required.');
-  const normalized = String(number || '').replace(/\\D/g, '');
-  if (!/^\\d{7,15}$/.test(normalized)) throw new TypeError('A valid international WhatsApp number is required.');
+  const normalized = String(number || '').replace(/[^0-9]/g, '');
+  if (!/^[0-9]{7,15}$/.test(normalized)) throw new TypeError('A valid international WhatsApp number is required.');
   account.whatsappNumbers = Array.isArray(account.whatsappNumbers) ? account.whatsappNumbers : [];
   if (account.whatsappNumbers.includes(normalized)) return getDailyLinkUsage(account, value);
   const usage = getDailyLinkUsage(account, value);
