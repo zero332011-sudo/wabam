@@ -21,7 +21,7 @@ export function buildSonWelcomeMessage({
   const uptimeText = [Math.floor(uptime / 3600), Math.floor((uptime % 3600) / 60), uptime % 60]
     .map(value => String(value).padStart(2, '0')).join(':');
   const count = Math.max(0, Math.floor(Number(commandCount) || 0));
-  const name = safeText(displayName, 'صديقنا', 40);
+  const name = safeText(displayName, 'صديقنا', 40).replace(/^[\s\p{P}\p{M}]+$/u, 'صديقنا');
   const developer = safeText(developerName, 'SON TEAM', 60);
   const contact = safeText(developerContactNumber, '', 40);
   const contactMessage = safeText(developerContactMessage, 'نتمنى لك تجربة ممتعة مع SON BOT 🌌', 180);
