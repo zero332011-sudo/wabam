@@ -40,11 +40,11 @@ button{border:0;font:inherit;cursor:pointer}
 <script>
 var level=2, muted=false, audio=null;
 function beep(freq){if(muted)return;try{var C=window.AudioContext||window.webkitAudioContext;if(!C)return;if(!audio)audio=new C();if(audio.state==="suspended")audio.resume();var o=audio.createOscillator(),g=audio.createGain();o.frequency.value=freq;g.gain.setValueAtTime(.08,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.09);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.1);}catch(e){}}
-var B, turn, sel, moveHistory, pending, ended, generation=0;
+var B, turn, sel, moveHistory, pending, ended, generation=0, rights, ep;
 var P={K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
 function start(){
   B=[["r","n","b","q","k","b","n","r"],["p","p","p","p","p","p","p","p"],["","","","","","","",""],["","","","","","","",""],["","","","","","","",""],["","","","","","","",""],["P","P","P","P","P","P","P","P"],["R","N","B","Q","K","B","N","R"]];
-  generation++; pending=false; ended=false; turn="w"; sel=null; moveHistory=[];
+  rights={K:true,Q:true,k:true,q:true}; ep=null; generation++; pending=false; ended=false; turn="w"; sel=null; moveHistory=[];
   document.getElementById("status").innerHTML="دور الأبيض";
   draw();
 }
@@ -67,11 +67,17 @@ function moves(r,c){
     }
     for(var i=-1;i<=1;i+=2){
       var cr=r+d,cc=c+i;
-      if(cr>=0&&cr<8&&cc>=0&&cc<8&&B[cr][cc]!==""&&isW(B[cr][cc])!==w)m.push([cr,cc]);
+      if(cr>=0&&cr<8&&cc>=0&&cc<8&&((B[cr][cc]!==""&&isW(B[cr][cc])!==w)||(ep&&ep[0]===cr&&ep[1]===cc&&B[cr][cc]===""&&B[r][cc]===(w?"p":"P"))))m.push([cr,cc]);
     }
   }
   if(t==="n"){var a=[[-2,-1],[-2,1],[-1,-2],[-1,2],[1,-2],[1,2],[2,-1],[2,1]];for(var k=0;k<a.length;k++)add(r+a[k][0],c+a[k][1]);}
-  if(t==="k"){for(var dr=-1;dr<=1;dr++)for(var dc=-1;dc<=1;dc++)if(dr||dc)add(r+dr,c+dc);}
+  if(t==="k"){for(var dr=-1;dr<=1;dr++)for(var dc=-1;dc<=1;dc++)if(dr||dc)add(r+dr,c+dc);
+    var home=w?7:0;
+    if(r===home&&c===4){
+      if(rights[w?"K":"k"]&&B[r][7]===(w?"R":"r")&&!B[r][5]&&!B[r][6])m.push([r,6]);
+      if(rights[w?"Q":"q"]&&B[r][0]===(w?"R":"r")&&!B[r][1]&&!B[r][2]&&!B[r][3])m.push([r,2]);
+    }
+  }
   if(t==="r"||t==="q"){var ds=[[1,0],[-1,0],[0,1],[0,-1]];for(var k=0;k<4;k++)for(var j=1;j<8;j++)if(!add(r+ds[k][0]*j,c+ds[k][1]*j))break;}
   if(t==="b"||t==="q"){var ds2=[[1,1],[1,-1],[-1,1],[-1,-1]];for(var k=0;k<4;k++)for(var j=1;j<8;j++)if(!add(r+ds2[k][0]*j,c+ds2[k][1]*j))break;}
   return m;
@@ -110,7 +116,13 @@ function legal(r,c){
   var p=B[r][c];if(!p)return [];
   return moves(r,c).filter(function(m){
     var a=m[0],b=m[1],q=B[a][b];if(q.toLowerCase()==="k")return false;
-    B[a][b]=p;B[r][c]="";var ok=!attacked(isW(p));B[r][c]=p;B[a][b]=q;return ok;
+    if(p.toLowerCase()==="k"&&Math.abs(b-c)===2){
+      if(attacked(isW(p)))return false;
+      var mid=(b+c)/2;B[r][c]="";B[r][mid]=p;var bad=attacked(isW(p));B[r][mid]="";B[r][c]=p;if(bad)return false;
+    }
+    var er=-1,ec=-1,ev="";
+    if(p.toLowerCase()==="p"&&c!==b&&!q&&ep&&ep[0]===a&&ep[1]===b){er=r;ec=b;ev=B[er][ec];B[er][ec]="";}
+    B[a][b]=p;B[r][c]="";var ok=!attacked(isW(p));B[r][c]=p;B[a][b]=q;if(er>=0)B[er][ec]=ev;return ok;
   });
 }
 function options(w){
@@ -123,6 +135,18 @@ function status(){
   if(!options(w).length){ended=true;document.getElementById("status").textContent=attacked(w)?(w?"فاز الكمبيوتر — كش مات":"فزت — كش مات"):"تعادل — لا توجد نقلة";document.getElementById("turnLabel").textContent="انتهت";return false;}
   document.getElementById("status").textContent=attacked(w)?"كش!":(w?"دور الأبيض":"دور الكمبيوتر");
   document.getElementById("turnLabel").textContent=w?"دورك":"انتظر";return true;
+}
+function snapshot(){return JSON.stringify({B:B,turn:turn,rights:rights,ep:ep});}
+function execute(r,c,a,b){
+  var p=B[r][c],q=B[a][b],w=isW(p);
+  function revoke(row,col){if(row===7&&col===0)rights.Q=false;if(row===7&&col===7)rights.K=false;if(row===0&&col===0)rights.q=false;if(row===0&&col===7)rights.k=false;}
+  if(p.toLowerCase()==="k"){rights[w?"K":"k"]=false;rights[w?"Q":"q"]=false;}
+  if(p.toLowerCase()==="r")revoke(r,c);
+  if(q.toLowerCase()==="r")revoke(a,b);
+  if(p.toLowerCase()==="p"&&c!==b&&!q&&ep&&ep[0]===a&&ep[1]===b)B[r][b]="";
+  if(p.toLowerCase()==="k"&&Math.abs(b-c)===2){var rf=b>c?7:0,rt=b>c?b-1:b+1;B[r][rt]=B[r][rf];B[r][rf]="";}
+  ep=p.toLowerCase()==="p"&&Math.abs(a-r)===2?[(a+r)/2,c]:null;
+  B[r][c]="";B[a][b]=p.toLowerCase()==="p"&&(a===0||a===7)?(w?"Q":"q"):p;
 }
 function computer(){
   var a=options(false);if(!a.length){pending=false;status();return;}
@@ -142,7 +166,7 @@ function computer(){
     if(v>best){best=v;chosen=m;}
   });
   var m=chosen,p=B[m[0]][m[1]];
-  B[m[0]][m[1]]="";B[m[2]][m[3]]=p==="p"&&m[2]===7?"q":p;
+  execute(m[0],m[1],m[2],m[3]);
   beep(330);turn="w";pending=false;status();draw();
 }
 function clickCell(r,c){
@@ -151,10 +175,9 @@ function clickCell(r,c){
   if(sel){
     var ms=legal(sel[0],sel[1]);
     for(var i=0;i<ms.length;i++)if(ms[i][0]===r&&ms[i][1]===c){
-      moveHistory.push(JSON.stringify({B:JSON.parse(JSON.stringify(B)),turn:turn}));
+      moveHistory.push(snapshot());
       var piece=B[sel[0]][sel[1]];
-      if(piece.toLowerCase()==="p"&&(r===0||r===7))piece=turn==="w"?"Q":"q";
-      B[r][c]=piece;B[sel[0]][sel[1]]="";beep(480);
+      execute(sel[0],sel[1],r,c);beep(480);
       turn=turn==="w"?"b":"w";
       document.getElementById("status").innerHTML=turn==="w"?"دور الأبيض":"دور الأسود";document.getElementById("turnLabel").textContent=turn==="w"?"دورك":"دور الأسود";
       sel=null;if(status()){pending=true;var g=generation;setTimeout(function(){if(g===generation&&pending)computer();},250);}draw();return;
@@ -167,7 +190,7 @@ function undo(){
   if(moveHistory.length===0)return;
   generation++;pending=false;ended=false;
   var last=JSON.parse(moveHistory.pop());
-  B=last.B;turn=last.turn;sel=null;
+  B=last.B;turn=last.turn;rights=last.rights;ep=last.ep;sel=null;
   status();
   draw();
 }
