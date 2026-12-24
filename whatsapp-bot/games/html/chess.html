@@ -5,59 +5,25 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>لوحة تحكم الشطرنج</title>
 <style>
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none}
-html,body{width:100%;min-height:100%;background:#0f0f0f;color:#fff;font-family:Arial;overflow-x:hidden}body{overflow-y:auto;padding-bottom:8px}
-#room{background:#1a1a1a;padding:7px;display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #25D366}
-#room b{font-size:14px}
-#room span{font-size:11px;background:#25D366;padding:3px 8px;border-radius:20px;color:#000;font-weight:bold}
-#player-top{background:#222;padding:5px 10px;display:flex;justify-content:space-between;font-size:12px}
-#status{text-align:center;padding:5px;font-size:13px;background:#111}
-#board{width:min(100vw, 420px);max-width:420px;aspect-ratio:1;margin:0 auto;line-height:0;touch-action:manipulation}
-.part{width:100%;display:flex;margin:0;padding:0;line-height:0}
-.cell{width:12.5%;height:auto;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:26px;cursor:pointer;line-height:1}
-.w{background:#ecd9b0;color:#000}
-.b{background:#a67c52;color:#000}
-.sel{background:#ffeb3b!important}
-.ok{background:#81c784!important}
-#player-bottom{background:#222;padding:5px 10px;display:flex;justify-content:space-between;font-size:12px;border-top:1px solid #333}
-.dot{width:8px;height:8px;background:#25D366;border-radius:50%;display:inline-block}
-#control{background:#1a1a1a;padding:7px;display:flex;justify-content:center;gap:8px;border-top:2px solid #25D366}
-button{background:#25D366;border:0;padding:7px 14px;border-radius:20px;font-weight:bold;cursor:pointer;font-size:13px}.cell{background:transparent;border:0;padding:0;border-radius:0;width:12.5%;height:auto;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:26px;line-height:1;cursor:pointer;touch-action:manipulation;pointer-events:auto}.cell:focus-visible{outline:3px solid #ffeb3b;outline-offset:-3px}
-button.dark{background:#333;color:#fff}.cell.w{background:#ecd9b0!important;color:#fff!important}.cell.b{background:#a67c52!important;color:#fff!important}.cell{font-size:clamp(23px,7vw,34px)}
-
-/* Fit the complete board to the available chat width; never crop rows. */
-html,body{width:100%;height:auto;min-height:0;overflow:visible}
-body{padding:4px;direction:ltr}
-#board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));width:100%;max-width:360px;aspect-ratio:1;margin:0 auto;overflow:hidden}
-#board .part{display:contents}
-#board .cell{width:100%;height:100%;min-width:0;min-height:0;aspect-ratio:1;font-size:clamp(16px,6vw,30px);line-height:1;display:flex;align-items:center;justify-content:center}
-#board .cell.w{background:#ecd9b0!important}
-#board .cell.b{background:#a67c52!important}
-#board .cell.sel{background:#ffeb3b!important}
-#board .cell.ok{background:#81c784!important}
-#room,#player-top,#player-bottom,#control{direction:rtl}
-/* Keep the board square and the legal destinations visible on touch. */
-#board{height:auto;aspect-ratio:1 / 1;direction:ltr;grid-template-rows:repeat(8,minmax(0,1fr))}
-#board .cell{aspect-ratio:auto;position:relative;touch-action:manipulation;overflow:hidden}
-#board .cell.sel{background:#ffcf52!important;box-shadow:inset 0 0 0 3px #8b5200}
-#board .cell.ok{background:#83ce91!important;box-shadow:inset 0 0 0 2px #236b38}
-#board .cell.ok:after{content:"";position:absolute;width:25%;height:25%;border-radius:50%;background:#24643b;pointer-events:none}
-#board .cell.ok.occupied:after{width:88%;height:88%;background:transparent;border:3px solid #24643b}
-
-/* Explicit square dimensions for renderers without CSS aspect-ratio support. */
-html,body{margin:0!important;padding:0!important;width:100%!important}
-#board{display:block!important;width:100%!important;max-width:none!important;height:auto!important;aspect-ratio:auto!important;overflow:visible!important;margin:0!important}
-#board .part{display:flex!important;width:100%!important;height:var(--sq,40px)!important;direction:ltr!important}
-#board .cell{display:flex!important;flex:0 0 12.5%!important;width:12.5%!important;height:var(--sq,40px)!important;min-height:0!important;aspect-ratio:auto!important;font-size:var(--piece,30px)!important;padding:0!important;border:0!important}
-
-html,body{width:100%!important;margin:0!important;padding:0!important}
-#board{width:100%!important;max-width:none!important;display:block!important;line-height:0}
-#board .part{display:flex!important;direction:ltr!important;width:100%!important;height:12.5vw!important;height:var(--sq,12.5vw)!important}
-#board .cell{flex:0 0 12.5%!important;width:12.5%!important;height:100%!important;min-height:0!important;aspect-ratio:auto!important;font-size:var(--piece,9vw)!important}
-#room,#player-top,#player-bottom,#control{direction:rtl}
-#levels{display:flex;justify-content:center;gap:6px;padding:8px;direction:rtl;background:#21152d}
-#levels button{background:#393047;color:white;padding:6px 12px}
-#levels button.active{background:#f5ae35;color:#17101e}
+*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;background:#130a1c;color:#fff;font-family:Arial,sans-serif}
+body{direction:ltr}
+#room,#player-top,#player-bottom,#control,#levels,#status{direction:rtl}
+#room{background:#21152d;padding:10px;display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #f5ae35}
+#room b{font-size:15px}#room span{font-size:11px;background:#f5ae35;padding:5px 8px;border-radius:20px;color:#17101e}
+#levels,#control{display:flex;justify-content:center;gap:6px;padding:8px;flex-wrap:wrap;background:#21152d}
+button{border:0;font:inherit;cursor:pointer}
+#levels button,#control button{background:#393047;color:white;padding:8px 12px;border-radius:10px;font-weight:bold}
+#levels button.active,#newGame{background:#f5ae35!important;color:#17101e!important}
+#player-top,#player-bottom{background:#281c33;padding:8px 12px;display:flex;justify-content:space-between;font-size:13px}
+#status{text-align:center;padding:7px;background:#180f20;color:#f5cf83}
+#board{width:100%;max-width:600px;margin:0 auto;direction:ltr;display:block;line-height:0}
+#board .part{display:flex;direction:ltr;width:100%;height:var(--sq,40px)}
+#board .cell{position:relative;display:flex;align-items:center;justify-content:center;flex:0 0 12.5%;width:12.5%;height:100%;min-width:0;min-height:0;border:0;border-radius:0;font-size:var(--piece,30px);line-height:1;touch-action:manipulation}
+#board .cell.w{background:#f0d9b5}#board .cell.b{background:#b58863}
+#board .cell.sel{background:#f5ae35;box-shadow:inset 0 0 0 3px #8b5200}
+#board .cell.ok:after{content:"";position:absolute;width:26%;height:26%;border-radius:50%;background:#286d42;pointer-events:none}
+#board .cell.ok.occupied:after{width:85%;height:85%;background:transparent;border:3px solid #286d42}
 </style>
 </head>
 <body>
@@ -210,16 +176,17 @@ document.getElementById("newGame").addEventListener("click",start);
 document.getElementById("undoMove").addEventListener("click",undo);
 function fitBoard(){
   var board=document.getElementById("board");
-  var width=board.getBoundingClientRect().width || document.documentElement.clientWidth;
+  var width=board.clientWidth;
   if(width>0){
     var square=width/8;
     board.style.setProperty("--sq",square+"px");
-    board.style.setProperty("--piece",Math.floor(square*0.78)+"px");
+    board.style.setProperty("--piece",Math.floor(square*.78)+"px");
   }
 }
 document.querySelectorAll("#levels [data-level]").forEach(function(b){b.onclick=function(){level=Number(b.dataset.level);document.querySelectorAll("#levels [data-level]").forEach(function(x){x.classList.toggle("active",x===b);});start();};});
 document.getElementById("sound").onclick=function(){muted=!muted;this.textContent=muted?"🔇":"🔊";if(!muted)beep(440);};
 window.addEventListener("resize",fitBoard);
+if(window.ResizeObserver){new ResizeObserver(fitBoard).observe(document.getElementById('board'));}
 start();
 fitBoard();
 </script>
