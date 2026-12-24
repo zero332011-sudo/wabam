@@ -274,7 +274,9 @@ export const SON_COMMAND_CATALOG = [
       ".نقاط الألعاب",
       ".مكافآت الألعاب",
       ".انهاء",
-      ".قواعد اللعبة"
+      ".قواعد اللعبة",
+      ".يوغي",
+      ".خمن"
     ]
   },
   {
@@ -305,7 +307,9 @@ export const SON_COMMAND_CATALOG = [
       ".تحديات المجموعة",
       ".مشاركة النتيجة",
       ".إحصائيات التحديات",
-      ".قوانين المسابقة"
+      ".قوانين المسابقة",
+      ".سؤال",
+      ".اجابة"
     ]
   },
   {
@@ -439,7 +443,10 @@ export const SON_COMMAND_CATALOG = [
       ".صوت بحر",
       ".صوت ريح",
       ".صوت حيوانات",
-      ".صوت تنبيه"
+      ".صوت تنبيه",
+      ".مكتبة وسائط",
+      ".بحث وسائط",
+      ".وسائط"
     ]
   },
   {
@@ -513,7 +520,8 @@ export const SON_COMMAND_CATALOG = [
       ".تقدم المشاهدة",
       ".استكمال المشاهدة",
       ".معلومات الحلقة",
-      ".طلب انمي"
+      ".طلب انمي",
+      ".انمي ن"
     ]
   },
   {
@@ -573,7 +581,7 @@ export const SON_COMMAND_CATALOG = [
       ".أذكار الصباح",
       ".أذكار المساء",
       ".أذكار النوم",
-      ".دعاء",
+      ".دعاء"
     ]
   },
   {
@@ -634,7 +642,12 @@ export const SON_COMMAND_CATALOG = [
       ".عرض",
       ".جروبات",
       ".استخرج",
-      ".استخرجها"
+      ".استخرجها",
+      ".أخطاء",
+      ".تست",
+      ".بنج",
+      ".ram",
+      ".كود"
     ]
   },
   {
@@ -672,4 +685,4 @@ export const SON_COMMAND_CATALOG = [
 export const SON_COMMAND_COUNT = SON_COMMAND_CATALOG.reduce((n,s)=>n+s.commands.length,0);
 export const SON_COMMANDS = [...new Set(SON_COMMAND_CATALOG.flatMap(s=>s.commands))];
 export function findSonCommand(input) { const text=String(input||'').trim().replace(/\s+/g,' '); return SON_COMMAND_CATALOG.flatMap(section=>section.commands.map(command=>({command,section:section.id}))).filter(x=>text===x.command||text.startsWith(x.command+' ')).sort((a,b)=>b.command.length-a.command.length)[0]||null; }
-if(SON_COMMAND_COUNT!==549||SON_COMMANDS.length!==549) throw new Error('SON BOT catalog must contain 549 unique commands');
+if(SON_COMMAND_COUNT!==562||SON_COMMANDS.length!==562) throw new Error('SON BOT catalog must contain 562 unique commands');
