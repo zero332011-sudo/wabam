@@ -27,6 +27,7 @@ import { buildSonWelcomeMessage } from '../../src/son-welcome.js';
 import { SON_COMMAND_SECTIONS } from '../commands/general.js';
 import { captureSonDeveloperMedia } from '../system/sonMissingCommands.js';
 import { recordDragonBallMissionProgress } from '../system/dragonBallMissions.js';
+import { replyToGreeting } from '../system/autoReplies.js';
 
 // Bounded, process-local failure history; never expose message contents or credentials.
 const recentFailures = [];
@@ -55,7 +56,6 @@ async function diagnosticText(command) {
   return '📊 حالة عملية واتساب\n⚡ تأخير حلقة الأحداث: ' + ping.toFixed(2) + ' ms (ليس بنج الشبكة)\n🧠 RAM RSS: ' + (mem.rss / 1048576).toFixed(1) + ' MB\n📦 Heap: ' + (mem.heapUsed / 1048576).toFixed(1) + ' MB\n💾 مساحة القرص: ' + disk + '\n⏱️ مدة التشغيل: ' + Math.floor(process.uptime()) + ' ثانية';
 }
 const installSessions = new Map();
-const greetingCooldowns = new Map();
 const pendingAuthorityVerifications = new Map();
 const phoneDigits = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
 
@@ -141,34 +141,6 @@ async function resolveSenderJid(sock, jid) {
     console.warn('تعذر تحويل هوية LID إلى رقم الهاتف:', error?.message || error);
     return jid;
   }
-}
-
-function greetingReply(value) {
-  const normalized = String(value || '').normalize('NFKC').toLocaleLowerCase('ar')
-    .replace(/[ًٌٍَُِّْـ]/g, '').replace(/[أإآ]/g, 'ا')
-    .replace(/[؟?!،,.؛:ـ]/g, '').replace(/\s+/g, ' ').trim();
-  const replies = [
-    [/^(السلام عليكم|سلام عليكم|السلام عليكم ورحمه الله وبركاته|السلام عليكم ورحمة الله وبركاته)$/, 'وعليكم السلام ورحمة الله وبركاته 🌿'],
-    [/^(صباح الخير|صباح النور)$/, 'صباح النور والسرور، جعل الله يومك خيرًا وبركة ☀️'],
-    [/^(مساء الخير|مساء النور)$/, 'مساء النور، أسأل الله أن يجعل مساءك طيبًا 🌙'],
-    [/^(مرحبا|مرحباً|اهلا|اهلا وسهلا|اهلين|هلا|يا هلا)$/, 'أهلًا وسهلًا بك 🌸'],
-    [/^(جزاك الله خيرا|جزاك الله خير|بارك الله فيك)$/, 'وإياك، بارك الله فيك ونفع بك 🤲'],
-    [/^(جمعه مباركه|جمعة مباركة)$/, 'بارك الله فيك، وجعلها جمعة خير ورحمة 🌿']
-  ];
-  return replies.find(([pattern]) => pattern.test(normalized))?.[1] || null;
-}
-
-async function replyToGreeting(sock, m, text, sender) {
-  if (!text || text.trim().startsWith('.')) return false;
-  const reply = greetingReply(text);
-  if (!reply) return false;
-  const key = m.key.remoteJid + ':' + String(sender || '');
-  const last = greetingCooldowns.get(key) || 0;
-  if (Date.now() - last < 10 * 60 * 1000) return true;
-  await sock.sendMessage(m.key.remoteJid, { text: reply }, { quoted: m });
-  greetingCooldowns.set(key, Date.now());
-  if (greetingCooldowns.size > 3000) greetingCooldowns.clear();
-  return true;
 }
 
 function activityPeriods(date = new Date()) {
