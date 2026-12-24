@@ -37,13 +37,26 @@ test('Google OAuth uses state, PKCE, and verified Google identity claims', () =>
   assert.match(server, /GOOGLE_CLIENT_ID/);
 });
 
-test('website controls require the developer role and expose individual plus bulk actions', () => {
+test('website controls are limited to the signed-in account and expose unlink plus bulk actions', () => {
   const control = server.slice(server.indexOf("if (url.pathname === '/api/whatsapp/install/control'"), server.indexOf("if (url.pathname === '/api/auth/google'"));
-  assert.match(control, /role !== 'developer'/);
-  for (const action of ['startAll', 'stopAll', 'restartAll', 'start', 'stop', 'restart', 'primary']) assert.ok(control.includes("'" + action + "'"));
+  assert.match(control, /currentSession\(req\)/);
+  assert.match(control, /ownedNumbers/);
+  assert.match(control, /allowedNumbers\.has\(number\)/);
+  assert.match(control, /ownedNumbers\.has\(number\).*action === 'unlink'/);
+  for (const action of ['startAll', 'stopAll', 'restartAll', 'start', 'stop', 'restart', 'primary', 'unlink']) assert.ok(control.includes("'" + action + "'"));
   assert.match(install, /data-control="startAll"/);
   assert.match(install, /data-control="stopAll"/);
   assert.match(install, /data-control="restartAll"/);
+  assert.match(install, /textContent='إلغاء الربط'/);
+  assert.match(install, /confirm\('تأكيد إلغاء ربط الرقم/);
+});
+
+test('website pairing can be retried only by the authenticated owner of the pending request', () => {
+  const route = server.slice(server.indexOf("if (url.pathname === '/api/whatsapp/install/resend'"), server.indexOf("if (url.pathname === '/api/auth/google'"));
+  assert.match(route, /currentSession\(req\)/);
+  assert.match(route, /resendWebWhatsAppPairing\(String\(body\.requestId \|\| ''\), current\.hash/);
+  assert.match(install, /id="resendCode"/);
+  assert.match(install, /\/api\/whatsapp\/install\/resend/);
 });
 
 test('install page requires account sign-in and offers Google sign-in', () => {
