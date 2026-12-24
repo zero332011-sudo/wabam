@@ -17,7 +17,7 @@ function body(msg) {
 }
 export async function saveCodeCommand(sock, m, text, sender) {
   const input = String(text || '').trim();
-  const review = input.match(/^\\.(?:عرض كود|اكواد|أكواد)(?:\\s+([a-zA-Z0-9-]+))?$/u);
+  const review = input.match(/^\.(?:عرض كود|اكواد|أكواد)(?:\s+([a-zA-Z0-9-]+))?$/u);
   if (review) {
     const jid = m.key.remoteJid;
     const reply = text => sock.sendMessage(jid, { text }, { quoted: m });
@@ -27,7 +27,7 @@ export async function saveCodeCommand(sock, m, text, sender) {
     }
     const dir = path.resolve(process.env.CODE_REVIEW_DIR || 'data/code-review');
     try {
-      const names = (await fs.readdir(dir)).filter(n => /^\\d{4}-[\\dTZ-]+-[a-f0-9]{8}\\.txt$/.test(n)).sort().reverse();
+      const names = (await fs.readdir(dir)).filter(n => /^\d{4}-[\dTZ-]+-[a-f0-9]{8}\.txt$/.test(n)).sort().reverse();
       if (input.startsWith('.عرض كود')) {
         const name = review[1] && names.find(n => n === review[1] + '.txt');
         if (!name) await reply('❌ اكتب .عرض كود ثم معرّف الملف من .اكواد');
@@ -36,7 +36,7 @@ export async function saveCodeCommand(sock, m, text, sender) {
           await sock.sendMessage(jid, { document: Buffer.from(code), mimetype: 'text/plain', fileName: name }, { quoted: m });
         }
       } else {
-        await reply(names.length ? '📚 آخر الأكواد المحفوظة:\\n' + names.slice(0, 30).map(n => n.slice(0, -4)).join('\\n') + '\\n\\nلتحميل ملف: .عرض كود المعرّف' : '📭 لا توجد أكواد محفوظة.');
+        await reply(names.length ? '📚 آخر الأكواد المحفوظة:\n' + names.slice(0, 30).map(n => n.slice(0, -4)).join('\n') + '\n\nلتحميل ملف: .عرض كود المعرّف' : '📭 لا توجد أكواد محفوظة.');
       }
     } catch (err) {
       if (err.code === 'ENOENT') await reply('📭 لا توجد أكواد محفوظة.');
