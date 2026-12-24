@@ -138,12 +138,22 @@ async function sendEpisode(sock, jid, anime, section, episode) {
 const publisherMenu = '📤 إدارة رفع الأنمي\n1. رفع حلقات\n2. عرض الأنميات\nأرسل الرقم أو إلغاء.';
 const qualityList = ['240p','360p','480p','720p','1080p'];
 async function publisherChoices(sock, jid, title, choices) {
-  const rows = choices.map((label, i) => ({ title: String(label).slice(0, 24), rowId: String(i + 1) }));
-  const fallback = title + '\n' + choices.map((label, i) => (i + 1) + '. ' + label).join('\n') + '\nأرسل الرقم أو اختر من القائمة.';
-  if (rows.length <= 10 && rows.length > 0) {
-    try { await sock.sendMessage(jid, { text: title, buttonText: 'اختيار', sections: [{ title: 'الخيارات', rows }] }); return; } catch {}
-  }
-  await sock.sendMessage(jid, { text: fallback });
+  if (!choices.length) return sock.sendMessage(jid, { text: title + '\nلا توجد خيارات متاحة.' });
+  try {
+    for (let offset = 0; offset < choices.length; offset += 10) {
+      const rows = choices.slice(offset, offset + 10).map((label, i) => ({
+        title: String(offset + i + 1) + '. ' + String(label).slice(0, 20),
+        rowId: String(offset + i + 1)
+      }));
+      await sock.sendMessage(jid, {
+        text: title + (choices.length > 10 ? ' — ' + (offset + 1) + '–' + (offset + rows.length) : ''),
+        buttonText: 'اختيار', sections: [{ title: 'الخيارات', rows }]
+      });
+    }
+    return;
+  } catch (error) { console.warn('Anime list fallback:', error?.message || error); }
+  const fallback = title + '\n' + choices.map((label, i) => (i + 1) + '. ' + label).join('\n') + '\nأرسل الرقم للاختيار.';
+  return sock.sendMessage(jid, { text: fallback });
 }
 async function startPublisher(sock, jid, sender) {
   const key = jid + ':' + sender;
@@ -315,16 +325,7 @@ export async function animeCommand(sock, m, text) {
       return true;
     }
     selections.set(jid + ':' + sender, { step: 'anime', animeNames: names });
-    await sock.sendMessage(jid, {
-      text: [
-        'مكتبة الأنمي',
-        'الموقع: https://son.fadehost.app/anime.html',
-        'الأنميات المتاحة:',
-        ...names.map((name, i) => `${i + 1}. ${name}`),
-        '',
-        'أرسل رقم الأنمي الذي تريده.'
-      ].join('\n')
-    });
+    await publisherChoices(sock, jid, '🎌 مكتبة الأنمي — اختر الأنمي', names);
     return true;
   }
   if (cmd === '.حلقات' || cmd === '.حلقه') {
