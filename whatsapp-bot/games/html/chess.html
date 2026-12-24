@@ -43,6 +43,12 @@ body{padding:4px;direction:ltr}
 #board .cell.ok{background:#83ce91!important;box-shadow:inset 0 0 0 2px #236b38}
 #board .cell.ok:after{content:"";position:absolute;width:25%;height:25%;border-radius:50%;background:#24643b;pointer-events:none}
 #board .cell.ok.occupied:after{width:88%;height:88%;background:transparent;border:3px solid #24643b}
+
+/* Explicit square dimensions for renderers without CSS aspect-ratio support. */
+html,body{margin:0!important;padding:0!important;width:100%!important}
+#board{display:block!important;width:100%!important;max-width:none!important;height:auto!important;aspect-ratio:auto!important;overflow:visible!important;margin:0!important}
+#board .part{display:flex!important;width:100%!important;height:var(--sq,40px)!important;direction:ltr!important}
+#board .cell{display:flex!important;flex:0 0 12.5%!important;width:12.5%!important;height:var(--sq,40px)!important;min-height:0!important;aspect-ratio:auto!important;font-size:var(--piece,30px)!important;padding:0!important;border:0!important}
 </style>
 </head>
 <body>
@@ -178,7 +184,18 @@ function undo(){
 document.getElementById("board").addEventListener("click",function(event){var cell=event.target.closest("button[data-row][data-col]");if(!cell)return;clickCell(Number(cell.dataset.row),Number(cell.dataset.col));});
 document.getElementById("newGame").addEventListener("click",start);
 document.getElementById("undoMove").addEventListener("click",undo);
+function fitBoard(){
+  var board=document.getElementById("board");
+  var width=board.getBoundingClientRect().width || document.documentElement.clientWidth;
+  if(width>0){
+    var square=width/8;
+    board.style.setProperty("--sq",square+"px");
+    board.style.setProperty("--piece",Math.floor(square*0.78)+"px");
+  }
+}
+window.addEventListener("resize",fitBoard);
 start();
+fitBoard();
 </script>
 </body>
 </html>
