@@ -80,7 +80,7 @@ export async function extraTools(sock,m,raw,sender){
   const match=text.match(/^\.(استرجاع نسخة|حذف نسخة|تأكيد استرجاع|تأكيد حذف نسخة) (.+)$/);
   if(match){
    const [,op,name]=match;
-   const data=await read(name);
+   const data=op.startsWith('تأكيد')?null:await read(name);
    const action=op.includes('استرجاع')?'restore':'delete';
    const key=String(sender);
    if(!op.startsWith('تأكيد')){
@@ -91,7 +91,7 @@ export async function extraTools(sock,m,raw,sender){
     const p=pending.get(key);
     if(!p||p.action!==action||p.token!==name||p.expires<Date.now())throw Error('التأكيد غير صالح؛ ابدأ العملية مجددًا.');
     pending.delete(key);
-    if(action==='restore'){const before=await snapshot();saveDB(data);await reply('✅ تم استرجاع قاعدة البيانات. النسخة السابقة: '+before);}
+    if(action==='restore'){const restored=await read(p.name);const before=await snapshot();saveDB(restored);await reply('✅ تم استرجاع قاعدة البيانات. النسخة السابقة: '+before);}
     else{await fs.unlink(path.join(root,p.name));await reply('🗑️ تم حذف النسخة.');}
    }
    return true;
