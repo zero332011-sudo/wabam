@@ -333,7 +333,7 @@ async function sendSonSections(sock,jid,access,quoted) {
     '📚 *قائمة الأقسام*', '━━━━━━━━━━━━',
     ...clock.slice(1,-1), '', 'قائمة الأقسام — اكتب أمر القسم لعرض أوامره', '',
     ...entries.map((e,i) => sectionEmoji(e.section.title)+' '+String(i+1)+'. '+e.section.title+' — '+(e.alias || '.قسم '+e.section.id)),
-    '', '━━━━━━━━━━━━'
+    '', '━━━━━━━━━━━━', '', currentBotAppearance().footer
   ];
   await sock.sendMessage(jid, { text: withSonMessageLinks(lines.join('\n'), 'commands') }, { quoted });
   for (let offset=0; offset<entries.length; offset+=10) {
@@ -378,6 +378,7 @@ async function sendSonSection(sock,jid,id,access,quoted,page=0) {
   lines.push('', '↩️ قائمة الأقسام: .اوامر');
   if (alias) lines.push('📌 أمر القسم: ' + alias);
   
+  lines.push('', currentBotAppearance().footer);
   await sock.sendMessage(jid, { text: withSonMessageLinks(lines.join('\n'), 'commands') }, { quoted });
 }
 
