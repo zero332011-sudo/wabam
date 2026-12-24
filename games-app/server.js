@@ -1,3 +1,4 @@
+import { createBotPortal } from './bot-portal.js';
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -565,12 +566,14 @@ function saveIncomingUpload(req, kind) {
   });
 }
 
+const botPortal = createBotPortal({ dataRoot, currentSession, readBody, sendJson });
 const server = http.createServer(async (req, res) => {
   if (req.method === 'OPTIONS') {
     res.writeHead(204, { 'access-control-allow-origin': '*', 'access-control-allow-methods': 'GET, POST, OPTIONS', 'access-control-allow-headers': 'content-type', 'access-control-max-age': '600' });
     return res.end();
   }
   const url = new URL(req.url || '/', 'http://' + (req.headers.host || 'localhost'));
+  if (await botPortal(req, res, url)) return;
   if (url.pathname === '/health') return sendJson(res, 200, { ok: true, service: 'wabam-games', rooms: rooms.size });
 
   if (url.pathname === '/api/anime/upload' && req.method === 'POST') {
@@ -1430,7 +1433,7 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res, 405, { ok: false });
   let requested;
-  try { requested = url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname).replace(/^\/+/, ''); }
+  try { requested = url.pathname === '/bot' || url.pathname === '/bot/' || ['/bot/commands','/bot/settings','/bot/activity'].includes(url.pathname) ? 'bot.html' : url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname).replace(/^\/+/, ''); }
   catch { return sendJson(res, 400, { ok: false }); }
   const file = path.resolve(publicDir, requested);
   if (!file.startsWith(publicDir + path.sep)) return sendJson(res, 403, { ok: false });
