@@ -9,7 +9,7 @@ import { getTargetJid, jidNumber } from '../utils/helpers.js';
 import { SON_COMMANDS } from '../commands/commandCatalog.js';
 
 const COMMANDS = [
-  '.تحديث البوت','.إعادة تشغيل','.سجل الأخطاء','.تغير الصلاحيات','.تنظيف ملفات مؤقتة',
+  '.تحديث البوت','.إعادة تشغيل','.سجل الأخطاء','.أخطاء','.تغير الصلاحيات','.تنظيف ملفات مؤقتة',
   '.صوره رساله','.اضافه روابط','.امر','.رابط رساله',
   '.ارقام البوت','.تفاصيل رقم','.تحديد الرقم الأساسي','.تحديد لقب الرقم','.حالة الرقم',
   '.مجموعات الرقم','.صلاحيات الرقم','.تعديل صلاحيات الرقم','.إيقاف الرقم','.تشغيل الرقم',
@@ -207,7 +207,7 @@ export async function sonMissingCommand(sock,m,rawText) {
       await adminRequest('instances.restart',{number:currentNumber});
       return true;
     }
-    if(command==='.سجل الأخطاء') {
+    if(command==='.سجل الأخطاء'||command==='.أخطاء') {
       const lines=await adminRequest('instances.logs',{number:args||currentNumber});
       const errors=(Array.isArray(lines)?lines:[]).filter(line=>/error|failed|فشل|تعذر|خطأ|warning|تحذير/i.test(line));
       await reply(sock,jid,m,'📜 『 سجل الأخطاء — SON BOT 』\n'+(errors.length?errors.slice(-20).join('\n'):'لا توجد أخطاء واضحة في آخر السجلات المحفوظة.'));
