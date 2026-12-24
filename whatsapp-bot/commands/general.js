@@ -310,12 +310,12 @@ const sonSectionByAlias = new Map(SON_LEGACY_SECTION_ALIASES.map(item => [item.a
 
 async function sendSonSections(sock,jid,access,quoted) {
   const lines = [
-    '🐉━━━━━━━━━━━━━━━━━━━🐉',
-    '      🔥 𝗦𝗢𝗡 𝗕𝗢𝗧 🔥',
-    '    ⚡ 𝘿𝙍𝘼𝙂𝙊𝙉 𝘽𝘼𝙇𝙇 ⚡',
-    '🐉━━━━━━━━━━━━━━━━━━━🐉',
+    '🌀━━━━━━━━━━━━━━━━━━━🌀',
+    '          SON BOT',
+    '     SMART WHATSAPP',
+    '🌀━━━━━━━━━━━━━━━━━━━🌀',
     '',
-    '⭐ 『 𝙎𝙊𝙉 𝘽𝙊𝙏 — قائمة الأقسام 』 ⭐',
+    '📋 『 SON BOT — قائمة الأقسام 』',
     '━━━━━━━━━━━━━━━━━━',
     '✦ اكتب أمر القسم لعرض أوامره ✦',
     '',
@@ -342,8 +342,8 @@ async function sendSonSections(sock,jid,access,quoted) {
     '',
     '━━━━━━━━━━━━━━━━━━',
     '',
-    '💥 ═══ KAMEHAMEHA ═══ 💥',
-    '🐉 𝗦𝗢𝗡 𝗕𝗢𝗧 • 𝗗𝗥𝗔𝗚𝗢𝗡 𝗕𝗔𝗟𝗟 🐉'
+    '⌬ SON BOT • SMART WHATSAPP',
+    '🌀 إدارة وخدمات واتساب'
   ];
   await sock.sendMessage(jid, { text: withSonMessageLinks(lines.join('\n'), 'commands') }, { quoted });
 }
