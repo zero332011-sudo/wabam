@@ -16,7 +16,6 @@ const CHESS_HTML_PATH = path.resolve(
   '../../games-app/public/chess.html'
 );
 const XO_HTML_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../games-app/public/xo-computer.html');
-const YUGIOH_HTML_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../games-app/public/yugioh-computer.html');
 const YUGIOH_HTML_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../games-app/public/yugioh-whatsapp.html');
 const DEFAULT_GAMES_URL = 'https://son.fadehost.app/';
 const INLINE_GAMES = new Set(['chess', 'ludo', 'xo', 'duel', 'guess', 'spy', 'yugioh', 'site']);
@@ -99,8 +98,6 @@ export async function sendGamesHtmlApp(sock, jid, quoted, game = '') {
       ? await readChessHtml()
       : selected === 'xo'
         ? await readFile(XO_HTML_PATH, 'utf8')
-        : selected === 'yugioh'
-        ? await readFile(YUGIOH_HTML_PATH, 'utf8')
         : selected === 'yugioh'
         ? await readFile(YUGIOH_HTML_PATH, 'utf8')
         : await readFile(GAME_APP_PATH, 'utf8');
