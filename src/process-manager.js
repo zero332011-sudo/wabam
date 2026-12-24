@@ -797,6 +797,25 @@ export async function requestWebWhatsAppPairing(number, requestId, ownerHash, co
   }
 }
 
+export async function resendWebWhatsAppPairing(requestId, ownerHash, config = activeConfig) {
+  const request = webPairingRequests.get(String(requestId || ''));
+  if (!request || request.ownerHash !== String(ownerHash || '') || request.expiresAt <= Date.now()) {
+    throw new Error('طلب الربط غير موجود أو انتهت صلاحيته.');
+  }
+  if (request.status === 'connected') throw new Error('الرقم اتصل بالفعل؛ لا تحتاج إلى إعادة إرسال الكود.');
+  if (request.retryCount >= 3) throw new Error('وصلت للحد الأقصى لإعادة طلب الكود. ابدأ طلبًا جديدًا بعد انتهاء المهلة.');
+  await assertPairingCooldown(request.number, config);
+  await stopOne(request.number);
+  request.retryCount = (request.retryCount || 0) + 1;
+  request.status = 'starting';
+  request.code = '';
+  request.updatedAt = Date.now();
+  request.expiresAt = Date.now() + 10 * 60_000;
+  persistWebPairingRequests(config);
+  await spawnOne(request.number, config);
+  return { requestId: request.requestId, number: request.number, status: request.status, retryCount: request.retryCount };
+}
+
 export async function getWebWhatsAppPairingStatus(requestId, ownerHash, config = activeConfig) {
   const request = webPairingRequests.get(String(requestId || ''));
   if (!request || request.ownerHash !== String(ownerHash || '')) return null;
