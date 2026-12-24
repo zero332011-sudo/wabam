@@ -465,6 +465,13 @@ async function spawnOneInternal(number, config) {
   pipeLines(number, child.stdout);
   pipeLines(number, child.stderr);
   child.once('spawn', () => {
+    const chatId = pairingChats.get(number);
+    const pendingWebRequest = typeof chatId === 'object' && chatId.channel === 'web' ? webPairingRequests.get(chatId.requestId) : null;
+    if (pendingWebRequest && pendingWebRequest.status !== 'connected') {
+      pendingWebRequest.status = 'starting';
+      pendingWebRequest.updatedAt = Date.now();
+      persistWebPairingRequests(config);
+    }
     const previous = stableTimers.get(number);
     if (previous) clearTimeout(previous);
     const stableTimer = setTimeout(() => {
@@ -479,6 +486,13 @@ async function spawnOneInternal(number, config) {
     if (!intentionalStops.has(number)) scheduleRestart(number, config, 'process error');
   });
   child.on('exit', (code, signal) => {
+    const chatId = pairingChats.get(number);
+    const pendingWebRequest = typeof chatId === 'object' && chatId.channel === 'web' ? webPairingRequests.get(chatId.requestId) : null;
+    if (pendingWebRequest && pendingWebRequest.status !== 'connected' && !intentionalStops.has(number)) {
+      pendingWebRequest.status = 'failed';
+      pendingWebRequest.updatedAt = Date.now();
+      persistWebPairingRequests(config);
+    }
     logLine(number, 'انتهت جلسة واتساب. code=' + code + ', signal=' + signal);
     const stableTimer = stableTimers.get(number);
     if (stableTimer) clearTimeout(stableTimer);
