@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { config } from './config.js';
-import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppInstances, setPrimaryWhatsApp, setPairingNotifier, resendPairingCode, startWhatsApp, normalizeInternationalNumber, sendTelegramChessFile, stopWhatsApp, restartWhatsApp, unlinkWhatsApp, resetAllWhatsAppSessions, clearLogs } from './process-manager.js';
+import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppInstances, setPrimaryWhatsApp, setPairingNotifier, resendPairingCode, startWhatsApp, startWhatsAppNumber, stopWhatsAppNumber, restartWhatsAppNumber, normalizeInternationalNumber, sendTelegramChessFile, stopWhatsApp, restartWhatsApp, unlinkWhatsApp, resetAllWhatsAppSessions, clearLogs } from './process-manager.js';
 import { commandPreviewGroups, hiddenOtherPreview } from '../games-app/command-previews.js';
 import { getTelegramAnimeEntries as mapTelegramAnimeEntries } from './anime-library.js';
 import { formatTelegramMessage, readBotMessageTheme } from './bot-message-theme.js';
@@ -399,7 +399,8 @@ const whatsappKeyboard = () => new InlineKeyboard()
   .text('📱 الأرقام المرتبطة', 'wa:list').text('🔓 إلغاء ربط', 'wa:unlink').row()
   .text('⭐ اختيار الأساسي', 'wa:primary:choose').row()
   .text('📊 الحالة', 'wa:status').text('📜 السجلات', 'wa:logs').row()
-  .text('⏹ إيقاف الكل', 'wa:stop').text('🔄 إعادة التشغيل', 'wa:restart').row()
+  .text('▶️ تشغيل الكل', 'wa:start').text('⏹ إيقاف الكل', 'wa:stop').row()
+  .text('🔄 إعادة تشغيل الكل', 'wa:restart').row()
   .text('🧹 مسح كل الجلسات', 'wa:reset').row()
   .text('↩️ لوحة الإدارة', 'admin:home');
 const adminKeyboard = () => new InlineKeyboard()
@@ -433,6 +434,16 @@ function commandPreviewGroupKeyboard(group, page = 0) {
 const whatsappNumbersKeyboard = (items, prefix = 'wa:primary:set:') => {
   const kb = new InlineKeyboard();
   for (const item of items) kb.text((item.primary ? '⭐ ' : '📱 ') + '+' + item.number + (item.running ? ' 🟢' : ' ⚪'), prefix + item.number).row();
+  kb.text('↩️ إدارة واتساب', 'admin:whatsapp');
+  return kb;
+};
+const whatsappInstanceControlsKeyboard = items => {
+  const kb = new InlineKeyboard();
+  for (const item of items) {
+    kb.text('▶️ تشغيل +' + item.number, 'wa:instance:start:' + item.number)
+      .text('⏹ إيقاف', 'wa:instance:stop:' + item.number)
+      .text('🔄 إعادة', 'wa:instance:restart:' + item.number).row();
+  }
   kb.text('↩️ إدارة واتساب', 'admin:whatsapp');
   return kb;
 };
@@ -1332,7 +1343,7 @@ bot.callbackQuery('wa:list', async ctx => {
   const items = listWhatsAppInstances(config);
   const primary = getPrimaryNumber(config);
   const lines = items.map(x => (x.primary ? '⭐ الأساسي' : '📱 توجيهي') + ' — +' + x.number + ' — ' + (x.running ? '🟢 يعمل' : '⚪ متوقف'));
-  await ctx.reply('📱 الأرقام المرتبطة\n\n' + (lines.join('\n') || 'لا توجد أرقام مرتبطة بعد.') + (primary ? '\n\n⭐ الرقم الأساسي الحالي: +' + primary : ''), { reply_markup: whatsappKeyboard() });
+  await ctx.reply('📱 الأرقام المرتبطة\n\n' + (lines.join('\n') || 'لا توجد أرقام مرتبطة بعد.') + (primary ? '\n\n⭐ الرقم الأساسي الحالي: +' + primary : '') + '\n\nاختر إجراءً لكل رقم من الأزرار التالية:', { reply_markup: whatsappInstanceControlsKeyboard(items) });
 });
 bot.callbackQuery('wa:unlink', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
@@ -1393,6 +1404,34 @@ bot.callbackQuery('wa:pair', async ctx => {
   waitingForNumber.add(ctx.from.id);
   await ctx.reply('📲 أرسل رقم واتساب بصيغة دولية مع مفتاح الدولة، مثل +48 729 755 267. أرسل /cancel للإلغاء.');
 });
+bot.callbackQuery('wa:start', async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  const items = listWhatsAppInstances(config);
+  if (!items.length) return ctx.reply('لا توجد أرقام مرتبطة لتشغيلها.', { reply_markup: whatsappKeyboard() });
+  const results = [];
+  for (const item of items) {
+    try { await startWhatsAppNumber(item.number, config); results.push('✅ +' + item.number); }
+    catch (error) { results.push('❌ +' + item.number + ': ' + String(error.message || error).slice(0, 100)); }
+  }
+  await ctx.reply('▶️ نتائج تشغيل الأرقام:\n' + results.join('\n'), { reply_markup: whatsappKeyboard() });
+});
+
+bot.callbackQuery(/^wa:instance:(start|stop|restart):(\\d{7,15})$/, async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  const action = ctx.match[1], number = ctx.match[2];
+  try {
+    if (action === 'start') await startWhatsAppNumber(number, config);
+    else if (action === 'stop') await stopWhatsAppNumber(number, config);
+    else await restartWhatsAppNumber(number, config);
+    const label = action === 'start' ? 'تشغيل' : action === 'stop' ? 'إيقاف' : 'إعادة تشغيل';
+    await ctx.reply('✅ تم تنفيذ ' + label + ' للرقم +' + number + '.', { reply_markup: whatsappInstanceControlsKeyboard(listWhatsAppInstances(config)) });
+  } catch (error) {
+    await ctx.reply('❌ ' + String(error.message || error), { reply_markup: whatsappKeyboard() });
+  }
+});
+
 bot.callbackQuery('wa:status', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
