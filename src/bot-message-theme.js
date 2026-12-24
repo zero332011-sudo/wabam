@@ -80,7 +80,7 @@ export function formatTelegramMessage(value, theme = {}) {
   const applyLiveFormatting = theme.applyLiveFormatting !== false;
   const botName = plainText(theme.botName, 32);
   const configuredHeader = applyLiveFormatting ? plainText(theme.messageHeader, 180) : '';
-  const customName = botName ? `🐉 ${botName}` : '';
+  const customName = botName ? `🌀 ${botName}` : '';
   const header = configuredHeader || (applyLiveFormatting ? customName : '') || SON_HEADER;
   const configuredFooter = applyLiveFormatting ? plainText(theme.messageFooter, 180) : '';
   const footer = configuredFooter || TELEGRAM_FOOTER;
