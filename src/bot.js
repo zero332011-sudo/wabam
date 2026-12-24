@@ -892,7 +892,7 @@ bot.callbackQuery(/^wa:pair:resend:(\d{7,15})$/, async ctx => {
 
 bot.use(async (ctx, next) => {
   if (!ctx.from || ownerOnly(ctx)) return next();
-  if (['.تنصيب', '/install'].includes(String(ctx.message?.text || '').trim())) return next();
+  if (['.تنصيب', '/install'].includes(String(ctx.message?.text || '').trim()) || publicInstallWaitingForNumber.has(ctx.from.id)) return next();
   const settings = readTelegramSettings();
   if (!settings.verificationEnabled) return next();
   if (ctx.callbackQuery?.data === 'sub:verify') return next();
