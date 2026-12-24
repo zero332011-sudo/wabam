@@ -2,7 +2,7 @@ import { getDB, getUser, saveDB } from '../database/db.js';
 import { isDeveloper } from '../utils/permissions.js';
 import { getTargetJid, jidNumber } from '../utils/helpers.js';
 
-const COMMANDS=['.رابط الأساسي','.تغير الاسم','.قبول الكل','.قبول','.إبقاء','.لقبي في المجموعة','.رسالة المجموعة','.إعدادات المجموعة','.لعبي'];
+const COMMANDS=['.طلبات','.ريكوستات','.رابط الأساسي','.تغير الاسم','.قبول الكل','.قبول','.إبقاء','.لقبي في المجموعة','.رسالة المجموعة','.إعدادات المجموعة','.لعبي'];
 const mention=id=>'@'+String(id||'').split('@')[0].split(':')[0];
 async function isAdmin(sock,jid,sender) {
   if(isDeveloper(sender)) return true;
@@ -25,6 +25,15 @@ export async function sonGroupManagementCommand(sock,m,rawText) {
     await reply(sock,jid,m,'> _⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_\n\n⛔ استعمل الأمر وأنت أدمن، أيها العبد.');return true;
   }
   const db=getDB();db.groups||={};db.groups[jid]||={};const group=db.groups[jid];
+  if(command==='.طلبات'||command==='.ريكوستات'){
+    if(!await isAdmin(sock,jid,sender)){await reply(sock,jid,m,'⛔ عرض الطلبات للمشرفين فقط.');return true;}
+    try {
+      const requests=await sock.groupRequestParticipantsList(jid)||[];
+      const ids=requests.map(row=>row.jid||row.id||row.phoneNumber).filter(Boolean);
+      await reply(sock,jid,m,ids.length?'📋 طلبات الانضمام:\n'+ids.map((id,i)=>(i+1)+'. '+mention(id)).join('\n')+'\n\nللقبول: رد على رسالة العضو أو منشنه مع .قبول، أو .قبول الكل.':'لا توجد طلبات انضمام معلقة.',{mentions:ids});
+    } catch {await reply(sock,jid,m,'❌ تعذر جلب الطلبات. تأكد من صلاحيات البوت.');}
+    return true;
+  }
   if(command==='.رابط الأساسي'){
     const primary=db.communityGroups?.primary?.id;
     if(!primary){await reply(sock,jid,m,'⚠️ لم يتم تعيين مجموعة أساسية لهذا الرقم بعد.');return true;}
