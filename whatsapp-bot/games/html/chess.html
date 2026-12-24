@@ -36,6 +36,13 @@ body{padding:4px;direction:ltr}
 #board .cell.sel{background:#ffeb3b!important}
 #board .cell.ok{background:#81c784!important}
 #room,#player-top,#player-bottom,#control{direction:rtl}
+/* Keep the board square and the legal destinations visible on touch. */
+#board{height:auto;aspect-ratio:1 / 1;direction:ltr;grid-template-rows:repeat(8,minmax(0,1fr))}
+#board .cell{aspect-ratio:auto;position:relative;touch-action:manipulation;overflow:hidden}
+#board .cell.sel{background:#ffcf52!important;box-shadow:inset 0 0 0 3px #8b5200}
+#board .cell.ok{background:#83ce91!important;box-shadow:inset 0 0 0 2px #236b38}
+#board .cell.ok:after{content:"";position:absolute;width:25%;height:25%;border-radius:50%;background:#24643b;pointer-events:none}
+#board .cell.ok.occupied:after{width:88%;height:88%;background:transparent;border:3px solid #24643b}
 </style>
 </head>
 <body>
@@ -49,11 +56,11 @@ body{padding:4px;direction:ltr}
 <button id="undoMove" class="dark" type="button">↩ تراجع</button>
 </div>
 <script>
-var B, turn, sel, history, pending, ended, generation=0;
+var B, turn, sel, moveHistory, pending, ended, generation=0;
 var P={K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
 function start(){
   B=[["r","n","b","q","k","b","n","r"],["p","p","p","p","p","p","p","p"],["","","","","","","",""],["","","","","","","",""],["","","","","","","",""],["","","","","","","",""],["P","P","P","P","P","P","P","P"],["R","N","B","Q","K","B","N","R"]];
-  generation++; pending=false; ended=false; turn="w"; sel=null; history=[];
+  generation++; pending=false; ended=false; turn="w"; sel=null; moveHistory=[];
   document.getElementById("status").innerHTML="دور الأبيض";
   draw();
 }
@@ -95,6 +102,7 @@ function draw(){
       cell.className="cell "+((r+c)%2===0?"w":"b");
       if(sel&&sel[0]===r&&sel[1]===c)cell.classList.add("sel");
       for(var i=0;i<poss.length;i++)if(poss[i][0]===r&&poss[i][1]===c)cell.classList.add("ok");
+      if(B[r][c])cell.classList.add("occupied");
       cell.textContent=P[B[r][c]]||"";
       if(B[r][c]!==""&&!isW(B[r][c])){cell.style.color="#101820";cell.style.webkitTextStroke="1px #f5ead4";cell.style.textShadow="0 1px 2px rgba(0,0,0,.9)";}else{cell.style.color="#fff";cell.style.textShadow="0 1px 2px rgba(0,0,0,.65)";}
       cell.dataset.row=String(r);cell.dataset.col=String(c);
@@ -147,7 +155,7 @@ function clickCell(r,c){
   if(sel){
     var ms=legal(sel[0],sel[1]);
     for(var i=0;i<ms.length;i++)if(ms[i][0]===r&&ms[i][1]===c){
-      history.push(JSON.stringify({B:JSON.parse(JSON.stringify(B)),turn:turn}));
+      moveHistory.push(JSON.stringify({B:JSON.parse(JSON.stringify(B)),turn:turn}));
       var piece=B[sel[0]][sel[1]];
       if(piece.toLowerCase()==="p"&&(r===0||r===7))piece=turn==="w"?"Q":"q";
       B[r][c]=piece;B[sel[0]][sel[1]]="";
@@ -160,9 +168,9 @@ function clickCell(r,c){
   draw();
 }
 function undo(){
-  if(history.length===0)return;
+  if(moveHistory.length===0)return;
   generation++;pending=false;ended=false;
-  var last=JSON.parse(history.pop());
+  var last=JSON.parse(moveHistory.pop());
   B=last.B;turn=last.turn;sel=null;
   status();
   draw();
