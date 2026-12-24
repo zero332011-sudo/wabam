@@ -49,10 +49,20 @@ html,body{margin:0!important;padding:0!important;width:100%!important}
 #board{display:block!important;width:100%!important;max-width:none!important;height:auto!important;aspect-ratio:auto!important;overflow:visible!important;margin:0!important}
 #board .part{display:flex!important;width:100%!important;height:var(--sq,40px)!important;direction:ltr!important}
 #board .cell{display:flex!important;flex:0 0 12.5%!important;width:12.5%!important;height:var(--sq,40px)!important;min-height:0!important;aspect-ratio:auto!important;font-size:var(--piece,30px)!important;padding:0!important;border:0!important}
+
+html,body{width:100%!important;margin:0!important;padding:0!important}
+#board{width:100%!important;max-width:none!important;display:block!important;line-height:0}
+#board .part{display:flex!important;direction:ltr!important;width:100%!important;height:12.5vw!important;height:var(--sq,12.5vw)!important}
+#board .cell{flex:0 0 12.5%!important;width:12.5%!important;height:100%!important;min-height:0!important;aspect-ratio:auto!important;font-size:var(--piece,9vw)!important}
+#room,#player-top,#player-bottom,#control{direction:rtl}
+#levels{display:flex;justify-content:center;gap:6px;padding:8px;direction:rtl;background:#21152d}
+#levels button{background:#393047;color:white;padding:6px 12px}
+#levels button.active{background:#f5ae35;color:#17101e}
 </style>
 </head>
 <body>
 <div id="room"><b>♟️ لوحة تحكم الشطرنج</b><span>● ضد الكمبيوتر</span></div>
+<div id="levels"><button data-level="1">سهل</button><button data-level="2" class="active">متوسط</button><button data-level="3">محترف</button><button id="sound" type="button">🔊</button></div>
 <div id="player-top"><span>⚫ الأسود</span><span>الكمبيوتر</span></div>
 <div id="status">دور الأبيض</div>
 <div id="board"></div>
@@ -62,6 +72,8 @@ html,body{margin:0!important;padding:0!important;width:100%!important}
 <button id="undoMove" class="dark" type="button">↩ تراجع</button>
 </div>
 <script>
+var level=2, muted=false, audio=null;
+function beep(freq){if(muted)return;try{var C=window.AudioContext||window.webkitAudioContext;if(!C)return;if(!audio)audio=new C();if(audio.state==="suspended")audio.resume();var o=audio.createOscillator(),g=audio.createGain();o.frequency.value=freq;g.gain.setValueAtTime(.08,audio.currentTime);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+.09);o.connect(g);g.connect(audio.destination);o.start();o.stop(audio.currentTime+.1);}catch(e){}}
 var B, turn, sel, moveHistory, pending, ended, generation=0;
 var P={K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
 function start(){
@@ -150,10 +162,10 @@ function computer(){
   var a=options(false);if(!a.length){pending=false;status();return;}
   var values={p:1,n:3,b:3,r:5,q:9,k:0};
   var best=-Infinity, choices=[];
-  a.forEach(function(m){var target=B[m[2]][m[3]].toLowerCase(),v=(values[target]||0)*10+Math.random();if(v>best){best=v;choices=[m];}});
+  a.forEach(function(m){var target=B[m[2]][m[3]].toLowerCase(),v=(values[target]||0)*(level===1?2:10)+Math.random()*(level===1?12:2);if(v>best){best=v;choices=[m];}});
   var m=choices[0],p=B[m[0]][m[1]];
   B[m[0]][m[1]]="";B[m[2]][m[3]]=p==="p"&&m[2]===7?"q":p;
-  turn="w";pending=false;status();draw();
+  beep(330);turn="w";pending=false;status();draw();
 }
 function clickCell(r,c){
   if(pending||ended||turn!=="w")return;
@@ -164,7 +176,7 @@ function clickCell(r,c){
       moveHistory.push(JSON.stringify({B:JSON.parse(JSON.stringify(B)),turn:turn}));
       var piece=B[sel[0]][sel[1]];
       if(piece.toLowerCase()==="p"&&(r===0||r===7))piece=turn==="w"?"Q":"q";
-      B[r][c]=piece;B[sel[0]][sel[1]]="";
+      B[r][c]=piece;B[sel[0]][sel[1]]="";beep(480);
       turn=turn==="w"?"b":"w";
       document.getElementById("status").innerHTML=turn==="w"?"دور الأبيض":"دور الأسود";document.getElementById("turnLabel").textContent=turn==="w"?"دورك":"دور الأسود";
       sel=null;if(status()){pending=true;var g=generation;setTimeout(function(){if(g===generation&&pending)computer();},250);}draw();return;
@@ -193,6 +205,8 @@ function fitBoard(){
     board.style.setProperty("--piece",Math.floor(square*0.78)+"px");
   }
 }
+document.querySelectorAll("#levels [data-level]").forEach(function(b){b.onclick=function(){level=Number(b.dataset.level);document.querySelectorAll("#levels [data-level]").forEach(function(x){x.classList.toggle("active",x===b);});start();};});
+document.getElementById("sound").onclick=function(){muted=!muted;this.textContent=muted?"🔇":"🔊";if(!muted)beep(440);};
 window.addEventListener("resize",fitBoard);
 start();
 fitBoard();
