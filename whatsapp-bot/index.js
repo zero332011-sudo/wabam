@@ -593,6 +593,9 @@ async function startBot() {
         unregisteredReconnects = 0;
         try { await fs.unlink(`${authDir}.relink-attempted`); } catch {}
         console.log('✅ تم الاتصال بواتساب بنجاح');
+        if (typeof process.send === 'function') {
+          try { process.send({ type: 'whatsapp-connected', number: phoneNumber }); } catch {}
+        }
         await syncGroupDirectory(sock);
         if (!prayerStarted) {
           prayerStarted = true;
