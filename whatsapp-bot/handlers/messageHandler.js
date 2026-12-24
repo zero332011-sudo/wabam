@@ -28,6 +28,32 @@ import { SON_COMMAND_SECTIONS } from '../commands/general.js';
 import { captureSonDeveloperMedia } from '../system/sonMissingCommands.js';
 import { recordDragonBallMissionProgress } from '../system/dragonBallMissions.js';
 
+// Bounded, process-local failure history; never expose message contents or credentials.
+const recentFailures = [];
+function recordFailure(error, command) {
+  const name = String(error?.name || 'Error').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 40);
+  const code = String(error?.code || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
+  const cmd = /^\.[\p{L}\p{N}_-]{1,40}$/u.test(command || '') ? command : 'غير محدد';
+  recentFailures.unshift({ at: new Date().toISOString(), cmd, name, code });
+  recentFailures.length = Math.min(recentFailures.length, 20);
+}
+async function diagnosticText(command) {
+  if (command === '.أخطاء') return recentFailures.length
+    ? '📋 آخر أخطاء معالجة الرسائل (منذ التشغيل):\n' + recentFailures.map(x => x.at + ' | ' + x.cmd + ' | ' + x.name + (x.code ? ' / ' + x.code : '')).join('\n')
+    : '✅ لا توجد أخطاء مسجلة في معالجة الرسائل منذ التشغيل.';
+  const start = process.hrtime.bigint();
+  await new Promise(resolve => setImmediate(resolve));
+  const ping = Number(process.hrtime.bigint() - start) / 1e6;
+  const mem = process.memoryUsage();
+  let disk = 'غير متاح';
+  try {
+    const st = await fs.statfs(path.resolve(process.env.DATA_DIR || '.'));
+    const total = Number(st.blocks) * Number(st.bsize);
+    const free = Number(st.bavail) * Number(st.bsize);
+    disk = ((total - free) / 1073741824).toFixed(2) + ' / ' + (total / 1073741824).toFixed(2) + ' GB (المتاح ' + (free / 1073741824).toFixed(2) + ' GB)';
+  } catch {}
+  return '📊 حالة عملية واتساب\n⚡ تأخير حلقة الأحداث: ' + ping.toFixed(2) + ' ms (ليس بنج الشبكة)\n🧠 RAM RSS: ' + (mem.rss / 1048576).toFixed(1) + ' MB\n📦 Heap: ' + (mem.heapUsed / 1048576).toFixed(1) + ' MB\n💾 مساحة القرص: ' + disk + '\n⏱️ مدة التشغيل: ' + Math.floor(process.uptime()) + ' ثانية';
+}
 const installSessions = new Map();
 const greetingCooldowns = new Map();
 const pendingAuthorityVerifications = new Map();
@@ -169,6 +195,16 @@ export async function messageHandler(sock, update) {
     // to prevent the bot from processing its own messages recursively.
     if (m.key.fromMe && !text.startsWith('.')) continue;
 
+    // No private replies or media processing for non-developers.
+    if (!isGroupChat) {
+      const sender = m.key.fromMe
+        ? await resolveSenderJid(sock, sock.user?.id || sock.user?.lid || '')
+        : await resolveSenderJid(sock, m.key.remoteJidAlt || m.key.senderPn || jid);
+      if (!sender || !isDeveloper(sender)) continue;
+    }
+    // Installation is managed from Telegram, not WhatsApp chats.
+    if (/^\.تنصيب(?:\s|$)/u.test(text.trim())) continue;
+
     // Cache media in the background so a slow download cannot delay a caption command.
     cacheIncomingMedia(sock, m).catch(error => {
       console.error('Media cache:', error?.stack || error?.message || error);
@@ -194,6 +230,15 @@ export async function messageHandler(sock, update) {
         ? await resolveSenderJid(sock, sock.user?.id || sock.user?.lid || '')
         : resolvedSender;
       if (!privateCommandSender || !isDeveloper(privateCommandSender)) continue;
+    }
+    if (['.تست', '.أخطاء'].includes(text.trim())) {
+      const sender = m.key.fromMe
+        ? await resolveSenderJid(sock, sock.user?.id || sock.user?.lid || '')
+        : resolvedSender;
+      if (sender && isDeveloper(sender)) {
+        await sock.sendMessage(jid, { text: await diagnosticText(text.trim()) }, { quoted: m });
+      }
+      continue;
     }
     // Save code only on an explicit developer command, never execute it.
     if (text.trim().split(/\s+/).slice(0, 2).join(' ') === '.حفظ كود') {
@@ -541,6 +586,7 @@ export async function messageHandler(sock, update) {
       if (text && await xoMessage(sock, m, text)) continue;
       if (text && await guessMessage(sock, m, text)) continue;
     } catch (error) {
+      recordFailure(error, text?.trim?.().split(/\s+/)[0]);
       console.error(`[WA HANDLER ERROR] jid=${jid} id=${m.key.id || 'unknown'} command=${text?.trim?.().split(/\s+/)[0] || 'none'}:`, error?.stack || error);
     }
   }
