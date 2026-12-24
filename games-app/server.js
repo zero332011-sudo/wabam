@@ -991,7 +991,11 @@ const server = http.createServer(async (req, res) => {
   }
 
   if (url.pathname === '/api/auth/guest' && req.method === 'POST') {
-    const user = { name: 'ضيف', role: 'guest' };
+    let body;
+    try { body = await readBody(req); } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message }); }
+    const name = typeof body.name === 'string' ? body.name.trim() : '';
+    if (!name || name.length > 32 || /[\u0000-\u001f<>]/.test(name)) return sendJson(res, 400, { ok: false, error: 'اكتب اسمًا صالحًا من 1 إلى 32 حرفًا.' });
+    const user = { name, role: 'guest' };
     createSession(res, user);
     return sendJson(res, 200, { ok: true, user });
   }
