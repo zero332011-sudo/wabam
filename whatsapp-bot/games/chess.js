@@ -13,10 +13,10 @@ const SITE_APP_PATH = path.resolve(
 );
 const CHESS_HTML_PATH = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  '../../games-app/public/chess.html'
+  './html/chess.html'
 );
-const XO_HTML_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../games-app/public/xo-computer.html');
-const YUGIOH_HTML_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../games-app/public/yugioh-whatsapp.html');
+const XO_HTML_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), './html/xo-computer.html');
+const YUGIOH_HTML_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), './html/yugioh-whatsapp.html');
 const DEFAULT_GAMES_URL = 'https://son.fadehost.app/';
 const INLINE_GAMES = new Set(['chess', 'ludo', 'xo', 'duel', 'guess', 'spy', 'yugioh', 'site']);
 const MAX_INLINE_HTML_BYTES = 960 * 1024;
