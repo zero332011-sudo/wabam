@@ -484,13 +484,23 @@ async function spawnOneInternal(number, config) {
     if (stableTimer) clearTimeout(stableTimer);
     stableTimers.delete(number);
     if (children.get(number) === child) children.delete(number);
+    const chatId = pairingChats.get(number);
+    const request = typeof chatId === 'object' && chatId?.channel === 'web' ? webPairingRequests.get(chatId.requestId) : null;
+    if (request && request.status !== 'connected' && !intentionalStops.has(number)) {
+      request.status = 'failed';
+      request.code = '';
+      request.updatedAt = Date.now();
+      request.failure = 'انتهت جلسة الربط قبل تأكيد الاتصال. الرقم لم يُسجل كرقم مرتبط.';
+      persistWebPairingRequests(config);
+      return;
+    }
     if (!intentionalStops.has(number)) scheduleRestart(number, config, `exit code=${code}, signal=${signal}`);
   });
   logLine(number, 'بدأ تشغيل الرقم بدور: ' + (role === 'primary' ? 'أساسي' : 'توجيهي'));
 }
 export function listWhatsAppInstances(config = activeConfig) {
   const store = readStore(config);
-  return Object.entries(store.instances).map(([number, item]) => ({
+  return Object.entries(store.instances).filter(([, item]) => !item?.pendingLink).map(([number, item]) => ({
     number,
     primary: store.primaryNumber === number,
     role: store.primaryNumber === number ? 'أساسي' : 'توجيهي',
@@ -733,9 +743,11 @@ export async function startWhatsApp(number, chatId, config = activeConfig) {
   const authorityChanged = store.authorityNumber !== previousAuthority;
   if (authorityChanged && previousAuthority) clearRememberedOwnerIdentities(config);
   const previousInstance = store.instances[value] || {};
-  recordInstanceHistory(store, previousInstance.addedAt ? 'reactivated' : 'linked', value, { authorityNumber: requestedAuthority || previousInstance.authorityNumber || store.authorityNumber });
+  const isWebPairing = Boolean(chatId && typeof chatId === 'object' && chatId.channel === 'web');
+  recordInstanceHistory(store, isWebPairing ? 'link-requested' : (previousInstance.addedAt ? 'reactivated' : 'linked'), value, { authorityNumber: requestedAuthority || previousInstance.authorityNumber || store.authorityNumber });
   store.instances[value] = {
     ...previousInstance,
+    pendingLink: isWebPairing,
     authorityNumber: requestedAuthority || previousInstance.authorityNumber || store.authorityNumber,
     authorityJid: requestedAuthorityJid || previousInstance.authorityJid || store.authorityJid || '',
     chatId: chatId || previousInstance.chatId || null,
@@ -749,23 +761,21 @@ export async function startWhatsApp(number, chatId, config = activeConfig) {
 }
 
 async function discardExpiredWebPairing(request, config) {
-  if (request.status !== 'connected') {
-    const store = readStore(config);
-    const instance = store.instances[request.number];
-    if (instance && instance.chatId?.channel === 'web' && instance.chatId?.requestId === request.requestId) {
-      await stopOne(request.number);
-      const latest = readStore(config);
-      const current = latest.instances[request.number];
-      if (current && current.chatId?.channel === 'web' && current.chatId?.requestId === request.requestId) {
-        delete latest.instances[request.number];
-        if (latest.primaryNumber === request.number) latest.primaryNumber = '';
-        recordInstanceHistory(latest, 'install-expired', request.number);
-        writeStore(latest, config);
-        await fs.promises.rm(path.join(path.resolve(config.dataDir, 'whatsapp'), 'instances', request.number), { recursive: true, force: true });
-      }
-      pairingChats.delete(request.number);
-      logs.delete(request.number);
+  const store = readStore(config);
+  const instance = store.instances[request.number];
+  if (instance?.pendingLink && instance.chatId?.channel === 'web' && instance.chatId?.requestId === request.requestId) {
+    await stopOne(request.number);
+    const latest = readStore(config);
+    const current = latest.instances[request.number];
+    if (current?.pendingLink && current.chatId?.channel === 'web' && current.chatId?.requestId === request.requestId) {
+      delete latest.instances[request.number];
+      if (latest.primaryNumber === request.number) latest.primaryNumber = '';
+      recordInstanceHistory(latest, 'install-expired', request.number, { status: request.status });
+      writeStore(latest, config);
+      await fs.promises.rm(path.join(path.resolve(config.dataDir, 'whatsapp'), 'instances', request.number), { recursive: true, force: true });
     }
+    pairingChats.delete(request.number);
+    logs.delete(request.number);
   }
   webPairingRequests.delete(request.requestId);
   persistWebPairingRequests(config);
@@ -814,6 +824,22 @@ export async function finishWebWhatsAppPairing(requestId, ownerHash, role, confi
   }
   if (request.status !== 'connected') throw new Error('لم يكتمل اتصال واتساب بعد.');
   if (!['bot', 'other'].includes(role)) throw new Error('اختيار نوع الرقم غير صالح.');
+  const store = readStore(config);
+  const instance = store.instances[request.number];
+  if (!instance?.pendingLink || instance.chatId?.requestId !== request.requestId) throw new Error('الرقم لم يكتمل ربطه. أعد إرسال كود الربط.');
+  instance.pendingLink = false;
+  instance.chatId = { channel: 'web-linked', linkedAt: new Date().toISOString() };
+  recordInstanceHistory(store, 'linked', request.number, { role });
+  if (!store.primaryNumber || role === 'bot') store.primaryNumber = request.number;
+  writeStore(store, config);
+  const store = readStore(config);
+  const instance = store.instances[request.number];
+  if (!instance?.pendingLink || instance.chatId?.requestId !== request.requestId) throw new Error('الرقم لم يكتمل ربطه. أعد إرسال كود الربط.');
+  instance.pendingLink = false;
+  instance.chatId = { channel: 'web-linked', linkedAt: new Date().toISOString() };
+  recordInstanceHistory(store, 'linked', request.number, { role });
+  if (!store.primaryNumber || role === 'bot') store.primaryNumber = request.number;
+  writeStore(store, config);
   if (role === 'bot') await setPrimaryWhatsApp(request.number, config);
   webPairingRequests.delete(request.requestId);
   persistWebPairingRequests(config);
@@ -910,4 +936,37 @@ export async function resendPairingCode(number, config = activeConfig) {
   writeStore(store, config);
   await spawnOne(value, config);
   return value;
+}
+
+export async function resendWebWhatsAppPairing(requestId, ownerHash, config = activeConfig) {
+  const request = webPairingRequests.get(String(requestId || ''));
+  if (!request || request.ownerHash !== String(ownerHash || '') || request.expiresAt <= Date.now()) throw new Error('طلب الربط غير موجود أو انتهت صلاحيته.');
+  const instance = readStore(config).instances[request.number];
+  if (!instance?.pendingLink || instance.chatId?.requestId !== request.requestId) throw new Error('الرقم غير موجود ضمن طلب ربط معلّق.');
+  await assertPairingCooldown(request.number, config);
+  await stopOne(request.number);
+  request.status = 'starting'; request.code = ''; request.failure = '';
+  request.updatedAt = Date.now(); request.expiresAt = Date.now() + 10 * 60_000;
+  persistWebPairingRequests(config);
+  await spawnOne(request.number, config);
+  return { requestId: request.requestId, number: request.number, status: request.status };
+}
+export async function cancelWebWhatsAppPairing(requestId, ownerHash, config = activeConfig) {
+  const request = webPairingRequests.get(String(requestId || ''));
+  if (!request || request.ownerHash !== String(ownerHash || '')) throw new Error('طلب الربط غير موجود في جلستك.');
+  const store = readStore(config);
+  if (store.instances[request.number]?.pendingLink && store.instances[request.number].chatId?.requestId === request.requestId) {
+    await stopOne(request.number);
+    const latest = readStore(config);
+    if (latest.instances[request.number]?.pendingLink && latest.instances[request.number].chatId?.requestId === request.requestId) {
+      delete latest.instances[request.number];
+      if (latest.primaryNumber === request.number) latest.primaryNumber = '';
+      recordInstanceHistory(latest, 'install-cancelled', request.number);
+      writeStore(latest, config);
+    }
+    await fs.promises.rm(path.join(path.resolve(config.dataDir, 'whatsapp'), 'instances', request.number), { recursive: true, force: true });
+    pairingChats.delete(request.number); logs.delete(request.number);
+  }
+  webPairingRequests.delete(request.requestId); persistWebPairingRequests(config);
+  return { number: request.number, cancelled: true };
 }
