@@ -324,7 +324,13 @@ function sonMenuClock(count) {
 async function sendSonSections(sock,jid,access,quoted) {
   const available = SON_COMMAND_SECTIONS.filter(s => (!s.adminOnly || access.canAdmin) && (!s.developerOnly || access.isDeveloper || access.isOwner));
   const entries = available.map(s => ({ section: s, alias: SON_LEGACY_SECTION_ALIASES.find(a => a.id === s.id)?.alias }));
-  const lines = [...sonMenuClock(countHubCommands(available, access)), '', '*📚 قائمة الأوامر والأقسام*', '', ...entries.map((e,i) => '┃ '+String(i+1).padStart(2,'0')+' ┊ '+e.section.title + (e.alias ? ' — '+e.alias : '')), '', '╰─ اختار القسم من القائمة أو اكتب أمره.', currentBotAppearance().footer];
+  const clock = sonMenuClock(countHubCommands(available, access));
+  const lines = [
+    '🌀 SON BOT', '------------------------------',
+    ...clock.slice(1,-1), '', 'قائمة الأقسام — اكتب أمر القسم لعرض أوامره', '',
+    ...entries.map((e,i) => String(i+1)+'. '+(e.alias || '.قسم '+e.section.id)),
+    '', '------------------------------', currentBotAppearance().footer
+  ];
   await sock.sendMessage(jid, { text: withSonMessageLinks(lines.join('\n'), 'commands') }, { quoted });
   for (let offset=0; offset<entries.length; offset+=10) {
     const rows=entries.slice(offset,offset+10).map(({section},i)=>({title:String(offset+i+1)+'. '+section.title.slice(0,20),rowId:'.قسم '+section.id}));
