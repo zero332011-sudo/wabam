@@ -5,37 +5,27 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
 <title>لوحة تحكم الشطرنج</title>
 <style>
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none}
-html,body{width:100%;min-height:100%;background:#0f0f0f;color:#fff;font-family:Arial;overflow-x:hidden}body{overflow-y:auto;padding-bottom:8px}
-#room{background:#1a1a1a;padding:7px;display:flex;justify-content:space-between;align-items:center;border-bottom:2px solid #25D366}
-#room b{font-size:14px}
-#room span{font-size:11px;background:#25D366;padding:3px 8px;border-radius:20px;color:#000;font-weight:bold}
-#player-top{background:#222;padding:5px 10px;display:flex;justify-content:space-between;font-size:12px}
-#status{text-align:center;padding:5px;font-size:13px;background:#111}
-#board{width:min(100vw, 420px);max-width:420px;aspect-ratio:1;margin:0 auto;line-height:0;touch-action:manipulation}
-.part{width:100%;display:flex;margin:0;padding:0;line-height:0}
-.cell{width:12.5%;height:auto;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:26px;cursor:pointer;line-height:1}
-.w{background:#ecd9b0;color:#000}
-.b{background:#a67c52;color:#000}
-.sel{background:#ffeb3b!important}
-.ok{background:#81c784!important}
-#player-bottom{background:#222;padding:5px 10px;display:flex;justify-content:space-between;font-size:12px;border-top:1px solid #333}
-.dot{width:8px;height:8px;background:#25D366;border-radius:50%;display:inline-block}
-#control{background:#1a1a1a;padding:7px;display:flex;justify-content:center;gap:8px;border-top:2px solid #25D366}
-button{background:#25D366;border:0;padding:7px 14px;border-radius:20px;font-weight:bold;cursor:pointer;font-size:13px}.cell{background:transparent;border:0;padding:0;border-radius:0;width:12.5%;height:auto;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:26px;line-height:1;cursor:pointer;touch-action:manipulation;pointer-events:auto}.cell:focus-visible{outline:3px solid #ffeb3b;outline-offset:-3px}
-button.dark{background:#333;color:#fff}.cell.w{background:#ecd9b0!important;color:#fff!important}.cell.b{background:#a67c52!important;color:#fff!important}.cell{font-size:clamp(23px,7vw,34px)}
-
-/* Fit the complete board to the available chat width; never crop rows. */
-html,body{width:100%;height:auto;min-height:0;overflow:visible}
-body{padding:4px;direction:ltr}
-#board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));width:100%;max-width:360px;aspect-ratio:1;margin:0 auto;overflow:hidden}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;min-height:100%;width:100%;background:#151719;color:#f5f5f5;font-family:Arial,sans-serif}
+body{padding:10px 8px;display:flex;flex-direction:column;align-items:center}
+#room,#player-top,#player-bottom,#status,#control{width:100%;max-width:480px;direction:rtl}
+#room,#player-top,#player-bottom{display:flex;justify-content:space-between;align-items:center;padding:10px;background:#24282c}
+#room{border-radius:12px 12px 0 0;border-bottom:2px solid #25d366}
+#room span{font-size:11px;background:#25d366;padding:4px 8px;border-radius:20px;color:#000}
+#status{text-align:center;padding:8px;background:#1c2024;font-size:14px}
+#board{width:min(100%,480px);aspect-ratio:1/1;display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));direction:ltr;overflow:hidden;border:0;isolation:isolate;container-type:inline-size}
 #board .part{display:contents}
-#board .cell{width:100%;height:100%;min-width:0;min-height:0;aspect-ratio:1;font-size:clamp(16px,6vw,30px);line-height:1;display:flex;align-items:center;justify-content:center}
-#board .cell.w{background:#ecd9b0!important}
-#board .cell.b{background:#a67c52!important}
-#board .cell.sel{background:#ffeb3b!important}
-#board .cell.ok{background:#81c784!important}
-#room,#player-top,#player-bottom,#control{direction:rtl}
+#board .cell{position:relative;display:flex;align-items:center;justify-content:center;min-width:0;min-height:0;width:100%;height:100%;border:0;border-radius:0;padding:0;margin:0;cursor:pointer;line-height:1;font-family:"Segoe UI Symbol","DejaVu Sans","Arial Unicode MS",serif;font-size:10cqw;font-weight:normal;touch-action:manipulation;overflow:hidden}
+#board .cell.w{background:#f0d9b5}
+#board .cell.b{background:#b58863}
+#board .cell.sel{background:#e8c65c}
+#board .cell.ok:after{content:"";position:absolute;width:27%;height:27%;border-radius:50%;background:rgba(31,82,44,.48);pointer-events:none}
+#board .cell.ok.occupied:after{width:90%;height:90%;background:transparent;border:3px solid rgba(31,82,44,.55)}
+#board .cell:focus-visible{outline:2px solid #ffeb3b;outline-offset:-2px;z-index:2}
+#player-bottom{border-radius:0 0 10px 10px}
+#control{display:flex;gap:8px;justify-content:center;padding:12px 0}
+#control button{background:#25d366;color:#101810;border:0;padding:10px 15px;border-radius:20px;font-weight:bold;cursor:pointer}
+#control button.dark{background:#333;color:#fff}
 </style>
 </head>
 <body>
@@ -50,7 +40,7 @@ body{padding:4px;direction:ltr}
 </div>
 <script>
 var B, turn, sel, history;
-var P={K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
+var P={K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟\uFE0E"};
 function start(){
   B=[["r","n","b","q","k","b","n","r"],["p","p","p","p","p","p","p","p"],["","","","","","","",""],["","","","","","","",""],["","","","","","","",""],["","","","","","","",""],["P","P","P","P","P","P","P","P"],["R","N","B","Q","K","B","N","R"]];
   turn="w"; sel=null; history=[];
@@ -95,8 +85,8 @@ function draw(){
       cell.className="cell "+((r+c)%2===0?"w":"b");
       if(sel&&sel[0]===r&&sel[1]===c)cell.classList.add("sel");
       for(var i=0;i<poss.length;i++)if(poss[i][0]===r&&poss[i][1]===c)cell.classList.add("ok");
-      cell.textContent=P[B[r][c]]||"";
-      if(B[r][c]!==""&&!isW(B[r][c])){cell.style.color="#101820";cell.style.webkitTextStroke="1px #f5ead4";cell.style.textShadow="0 1px 2px rgba(0,0,0,.9)";}else{cell.style.color="#fff";cell.style.textShadow="0 1px 2px rgba(0,0,0,.65)";}
+      cell.textContent=P[B[r][c]]||"";\n      cell.setAttribute("aria-label","abcdefgh"[c]+(8-r)+" "+(B[r][c]||"empty"));\n      if(B[r][c])cell.classList.add("occupied");
+      if(B[r][c]!==""&&!isW(B[r][c])){cell.style.color="#171717";cell.style.webkitTextStroke="0.5px #f5ead4";}else{cell.style.color="#fffdf4";cell.style.webkitTextStroke="1px #29231d";}
       cell.dataset.row=String(r);cell.dataset.col=String(c);
       row.appendChild(cell);
     }
