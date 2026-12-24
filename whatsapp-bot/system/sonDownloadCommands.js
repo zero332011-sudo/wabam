@@ -1,3 +1,307 @@
+
+// Numbered searches use the existing licensed-media pipeline.
+const SON_MEDIA_LIBRARY = [
+  {
+    "kind": "image",
+    "label": "قطط",
+    "query": "cats"
+  },
+  {
+    "kind": "image",
+    "label": "كلاب",
+    "query": "dogs"
+  },
+  {
+    "kind": "image",
+    "label": "طيور",
+    "query": "birds"
+  },
+  {
+    "kind": "image",
+    "label": "فراشات",
+    "query": "butterflies"
+  },
+  {
+    "kind": "image",
+    "label": "أسود",
+    "query": "lions"
+  },
+  {
+    "kind": "image",
+    "label": "خيول",
+    "query": "horses"
+  },
+  {
+    "kind": "image",
+    "label": "جبال",
+    "query": "mountains"
+  },
+  {
+    "kind": "image",
+    "label": "بحيرات",
+    "query": "lakes"
+  },
+  {
+    "kind": "image",
+    "label": "شلالات",
+    "query": "waterfalls"
+  },
+  {
+    "kind": "image",
+    "label": "غابات",
+    "query": "forests"
+  },
+  {
+    "kind": "image",
+    "label": "صحارى",
+    "query": "deserts"
+  },
+  {
+    "kind": "image",
+    "label": "غروب الشمس",
+    "query": "sunset"
+  },
+  {
+    "kind": "image",
+    "label": "شروق الشمس",
+    "query": "sunrise"
+  },
+  {
+    "kind": "image",
+    "label": "قمر",
+    "query": "moon"
+  },
+  {
+    "kind": "image",
+    "label": "نجوم",
+    "query": "stars"
+  },
+  {
+    "kind": "image",
+    "label": "كواكب",
+    "query": "planets"
+  },
+  {
+    "kind": "image",
+    "label": "مدن قديمة",
+    "query": "old cities"
+  },
+  {
+    "kind": "image",
+    "label": "مبان تاريخية",
+    "query": "historic buildings"
+  },
+  {
+    "kind": "image",
+    "label": "زهور",
+    "query": "flowers"
+  },
+  {
+    "kind": "image",
+    "label": "رسومات فنية",
+    "query": "art drawings"
+  },
+  {
+    "kind": "audio",
+    "label": "مطر",
+    "query": "rain ambience"
+  },
+  {
+    "kind": "audio",
+    "label": "بحر",
+    "query": "ocean waves"
+  },
+  {
+    "kind": "audio",
+    "label": "رياح",
+    "query": "wind ambience"
+  },
+  {
+    "kind": "audio",
+    "label": "رعد",
+    "query": "thunder"
+  },
+  {
+    "kind": "audio",
+    "label": "عصافير",
+    "query": "birdsong"
+  },
+  {
+    "kind": "audio",
+    "label": "نهر",
+    "query": "river water"
+  },
+  {
+    "kind": "audio",
+    "label": "غابة",
+    "query": "forest ambience"
+  },
+  {
+    "kind": "audio",
+    "label": "أمواج",
+    "query": "waves"
+  },
+  {
+    "kind": "audio",
+    "label": "نار",
+    "query": "fire crackling"
+  },
+  {
+    "kind": "audio",
+    "label": "خطوات",
+    "query": "footsteps"
+  },
+  {
+    "kind": "audio",
+    "label": "جرس",
+    "query": "bell"
+  },
+  {
+    "kind": "audio",
+    "label": "تصفيق",
+    "query": "applause"
+  },
+  {
+    "kind": "audio",
+    "label": "ضحك",
+    "query": "laughter"
+  },
+  {
+    "kind": "audio",
+    "label": "قطار",
+    "query": "train sound"
+  },
+  {
+    "kind": "audio",
+    "label": "سيارة",
+    "query": "car sound"
+  },
+  {
+    "kind": "audio",
+    "label": "بيانو",
+    "query": "piano"
+  },
+  {
+    "kind": "audio",
+    "label": "غيتار",
+    "query": "guitar"
+  },
+  {
+    "kind": "audio",
+    "label": "ألعاب فيديو",
+    "query": "video game sound"
+  },
+  {
+    "kind": "audio",
+    "label": "جرس تنبيه",
+    "query": "notification chime"
+  },
+  {
+    "kind": "audio",
+    "label": "صدى",
+    "query": "echo sound"
+  },
+  {
+    "kind": "video",
+    "label": "مطر",
+    "query": "rain"
+  },
+  {
+    "kind": "video",
+    "label": "بحر",
+    "query": "sea"
+  },
+  {
+    "kind": "video",
+    "label": "جبال",
+    "query": "mountains"
+  },
+  {
+    "kind": "video",
+    "label": "شلالات",
+    "query": "waterfalls"
+  },
+  {
+    "kind": "video",
+    "label": "غابات",
+    "query": "forest"
+  },
+  {
+    "kind": "video",
+    "label": "غروب",
+    "query": "sunset"
+  },
+  {
+    "kind": "video",
+    "label": "شروق",
+    "query": "sunrise"
+  },
+  {
+    "kind": "video",
+    "label": "طيور",
+    "query": "birds"
+  },
+  {
+    "kind": "video",
+    "label": "قطط",
+    "query": "cats"
+  },
+  {
+    "kind": "video",
+    "label": "كلاب",
+    "query": "dogs"
+  },
+  {
+    "kind": "video",
+    "label": "فراشات",
+    "query": "butterflies"
+  },
+  {
+    "kind": "video",
+    "label": "خيول",
+    "query": "horses"
+  },
+  {
+    "kind": "video",
+    "label": "فضاء",
+    "query": "space"
+  },
+  {
+    "kind": "video",
+    "label": "قمر",
+    "query": "moon"
+  },
+  {
+    "kind": "video",
+    "label": "نجوم",
+    "query": "stars"
+  },
+  {
+    "kind": "video",
+    "label": "مدن",
+    "query": "cities"
+  },
+  {
+    "kind": "video",
+    "label": "قطارات",
+    "query": "trains"
+  },
+  {
+    "kind": "video",
+    "label": "أنهار",
+    "query": "rivers"
+  },
+  {
+    "kind": "video",
+    "label": "ثلوج",
+    "query": "snow"
+  },
+  {
+    "kind": "video",
+    "label": "سحب",
+    "query": "clouds"
+  }
+];
 import { getDB, saveDB } from '../database/db.js';
 import { aiCommand } from './ai.js';
 import { mediaSearchCommand, cancelMediaSearch } from './mediaSearch.js';
@@ -21,6 +325,7 @@ export const SON_AUDIO_PRESETS = {
  '.صوت تنبيه':'notification chime sound effect'
 };
 const COMMANDS=[
+ '.مكتبة وسائط','.بحث وسائط',
  '.تحميل','.يوتيوب','.فيديو','.صوت','.بحث يوتيوب','.بحث فيديو','.بحث صوت',
  ...Object.keys(SON_AUDIO_PRESETS),
  '.تيك توك','.انستجرام','.فيسبوك','.تويتر','.اكس','.ساوند كلاود','.سبوتيفاي',
@@ -63,6 +368,21 @@ export async function sonDownloadCommand(sock,m,rawText){
  const command=match(text);
  if(!command)return false;
  const args=text.slice(command.length).trim(),db=getDB(),replyText=body=>reply(sock,jid,m,body);
+ if(command==='.مكتبة وسائط'||command==='.بحث وسائط'){
+  if(!args){
+   const labels={image:'🖼️ صور',audio:'🎵 أصوات',video:'🎬 فيديوهات'};
+   const lines=['🌌 SON BOT — مكتبة الوسائط',''];
+   SON_MEDIA_LIBRARY.forEach((item,i)=>lines.push((i+1)+'. '+labels[item.kind]+' — '+item.label));
+   lines.push('','اكتب .مكتبة وسائط 1 لإحضار الاختيار الأول.','للبحث الحر: .وسائط صورة وصف البحث');
+   await replyText(lines.join('\\n'));return true;
+  }
+  if(!/^\\d+$/.test(args)){await replyText('اكتب رقم الاختيار من 1 إلى '+SON_MEDIA_LIBRARY.length+'.');return true;}
+  const item=SON_MEDIA_LIBRARY[Number(args)-1];
+  if(!item){await replyText('رقم غير صحيح. اكتب .مكتبة وسائط');return true;}
+  const kind={image:'صورة',audio:'صوت',video:'فيديو'}[item.kind];
+  return mediaSearchCommand(sock,m,'.وسائط '+kind+' '+item.query);
+ }
+
  if(command==='.تحميل'){
   await replyText('📥 تحميل وبحث الوسائط في SON BOT\n• فيديو وصوت وصور مرخّصة: .فيديو أو .صوت أو .صورة مع وصف البحث.\n• بحث المنصات: .يوتيوب، .تيك توك، .انستجرام، .ساوند كلاود، .سبوتيفاي.\n• فحص الروابط والملفات: .معلومات الرابط، .فحص الرابط، .ملف، .حجم الملف.\nتُرسل ملفات الفيديو والصوت والصور من مكتبات الوسائط المرخّصة المتاحة.');
   return true;
