@@ -21,7 +21,7 @@ export async function adminCommand(sock,m,text) {
 
   if (command === '.مشرف' || trimmed.startsWith('.رفع مشرف') || trimmed.startsWith('.الغاء مشرف') || trimmed.startsWith('.تنزيل مشرف')) {
     if (!jid.endsWith('@g.us')) { await sock.sendMessage(jid,{text:'استخدم الأمر داخل الجروب.'}); return true; }
-    if (!(await isGroupAdmin(sock, jid, s, m))) { await sock.sendMessage(jid,{text:'⛔ الأمر متاح لمشرفي الجروب فقط.'}); return true; }
+    if (!(await isGroupAdmin(sock, jid, s, m))) { await sock.sendMessage(jid,{text:'⛔ استعمل الأمر وإنت أدمن، أيها العبد.'}); return true; }
     const target=getTargetJid(m);
     if(!target){await sock.sendMessage(jid,{text:'اعمل منشن للشخص أو رد على رسالته.'});return true;}
     let participant=target;
@@ -41,7 +41,7 @@ export async function adminCommand(sock,m,text) {
 
   if (trimmed === '.تعديل الوصف' || trimmed.startsWith('.تعديل الوصف ')) {
     if (!jid.endsWith('@g.us')) { await sock.sendMessage(jid,{text:'استخدم الأمر داخل الجروب.'}); return true; }
-    if (!(await isGroupAdmin(sock, jid, s))) { await sock.sendMessage(jid,{text:'⛔ تعديل وصف الجروب متاح لمشرفيه فقط.'}); return true; }
+    if (!(await isGroupAdmin(sock, jid, s))) { await sock.sendMessage(jid,{text:'⛔ استعمل الأمر وإنت أدمن، أيها العبد.'}); return true; }
     const nextDescription = trimmed.slice('.تعديل الوصف'.length).trim();
     try {
       if (!nextDescription) {
@@ -94,7 +94,7 @@ export async function adminCommand(sock,m,text) {
   }
 
   if(command!=='.اضافه'||parts[1]!=='مطور') return false;
-  if(!isDeveloper(s)){await sock.sendMessage(jid,{text:'⛔ إضافة المطورين للمطور الأساسي فقط.'});return true;}
+  if(!isDeveloper(s)){await sock.sendMessage(jid,{text:'⛔ استعمل الأمر وإنت مطور، أيها العبد.'});return true;}
   let target=getTargetJid(m);
   if(!target){await sock.sendMessage(jid,{text:'اعمل منشن حقيقي للشخص أو رد على رسالته.'});return true;}
   if(isOwner(target)){await sock.sendMessage(jid,{text:'⛔ المطور الأساسي لا يمكن إضافته أو تعديل هويته من الأمر.'});return true;}
