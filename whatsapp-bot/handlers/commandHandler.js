@@ -35,6 +35,8 @@ import { catalogGamesCommand } from '../system/catalogGames.js';
 import { sonMissingCommand } from '../system/sonMissingCommands.js';
 import { dragonBallMissionsCommand } from '../system/dragonBallMissions.js';
 
+import { extraTools } from '../system/extraTools.js';
+
 const pendingBroadcastSelections = new Map();
 const sonMenuOrigins = new Map();
 const SON_MENU_ORIGIN_TTL = 20 * 60 * 1000;
@@ -108,6 +110,7 @@ export async function commandHandler(sock, m, text) {
     ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || sock.user?.id || jid)
     : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
 
+  if (await extraTools(sock, m, text, sender)) return true;
   if (await saveCodeCommand(sock, m, text, sender)) return true;
 
   // Keep the SON command center in the user's private chat. Group-specific
