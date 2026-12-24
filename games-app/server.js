@@ -277,7 +277,8 @@ function dailyUsageForUser(user) { return getDailyLinkUsage(accountRecordForUser
 function googleRedirectUri(req) {
   const configured = String(process.env.GOOGLE_REDIRECT_URI || '').trim();
   if (configured) return configured;
-  const base = String(process.env.PUBLIC_BASE_URL || '').trim().replace(/\\/+$/, '');
+  const rawBase = String(process.env.PUBLIC_BASE_URL || '').trim();
+  const base = rawBase.endsWith('/') ? rawBase.slice(0, -1) : rawBase;
   return base ? base + '/api/auth/google/callback' : '';
 }
 function redirectInstall(res, error = '') {
@@ -1067,7 +1068,7 @@ const server = http.createServer(async (req, res) => {
         affected = await stopWhatsApp() ? listWhatsAppInstances(config).length : 0;
       } else if (action === 'restartAll') {
         affected = await restartWhatsApp(config);
-      } else if (/^\\d{7,15}$/.test(number) && action === 'start') {
+      } else if (/^[0-9]{7,15}$/.test(number) && action === 'start') {
         await startWhatsAppNumber(number, config); affected = 1;
       } else if (/^\\d{7,15}$/.test(number) && action === 'stop') {
         await stopWhatsAppNumber(number, config); affected = 1;
