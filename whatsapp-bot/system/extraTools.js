@@ -4,6 +4,7 @@ import crypto from 'node:crypto';
 import sharp from 'sharp';
 import { downloadMediaMessage } from 'baileys';
 import { getDB, saveDB } from '../database/db.js';
+import { avTools } from './avTools.js';
 import { mediaSearchCommand } from './mediaSearch.js';
 import { isDeveloper } from '../utils/permissions.js';
 
@@ -71,11 +72,12 @@ export async function extraTools(sock,m,raw,sender){
  const text=String(raw||'').trim().replace(/\s+/g,' ');
  const jid=m.key.remoteJid;
  const reply=t=>sock.sendMessage(jid,{text:t},{quoted:m});
+ if(await avTools(sock,m,text))return true;
  if(['.وسائط','.ادوات وسائط','.أدوات وسائط'].includes(text)){
   await reply(fmt('مختبر الوسائط',[
    '╭─〔 🖼️ الصور 〕','│ .تأثير صورة','│ .تأثير صورة رمادي','│ .معلومات صورة','│ .قص صورة','│ .ضغط صورة','│ .تدوير صورة','╰────────',
    '╭─〔 🎭 الملصقات 〕','│ .ملصق','│ .ملصق متحرك','│ .ملصق نص','│ .ملصقات','╰────────',
-   '╭─〔 🔎 البحث 〕','│ .وسائط صورة كلمة','│ .صوت كلمة','│ .فيديو كلمة','│ .مكتبة وسائط','╰────────',
+   '╭─〔 🎧 الصوت والفيديو 〕','│ .ادوات صوت','│ .ادوات فيديو','╰────────','╭─〔 🔎 البحث 〕','│ .وسائط صورة كلمة','│ .صوت كلمة','│ .فيديو كلمة','│ .مكتبة وسائط','╰────────',
    '✦ رد على صورة ثم اكتب .تأثير صورة لعرض '+Object.keys(effects).length+' تأثيرًا.',
    '✦ النسخ الاحتياطي للمطور: .النسخ الاحتياطي'
   ]));return true;
