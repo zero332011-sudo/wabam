@@ -374,9 +374,9 @@ export async function sonDownloadCommand(sock,m,rawText){
    const lines=['🌌 SON BOT — مكتبة الوسائط',''];
    SON_MEDIA_LIBRARY.forEach((item,i)=>lines.push((i+1)+'. '+labels[item.kind]+' — '+item.label));
    lines.push('','اكتب .مكتبة وسائط 1 لإحضار الاختيار الأول.','للبحث الحر: .وسائط صورة وصف البحث');
-   await replyText(lines.join('\\n'));return true;
+   await replyText(lines.join('\n'));return true;
   }
-  if(!/^\\d+$/.test(args)){await replyText('اكتب رقم الاختيار من 1 إلى '+SON_MEDIA_LIBRARY.length+'.');return true;}
+  if(!/^\d+$/.test(args)){await replyText('اكتب رقم الاختيار من 1 إلى '+SON_MEDIA_LIBRARY.length+'.');return true;}
   const item=SON_MEDIA_LIBRARY[Number(args)-1];
   if(!item){await replyText('رقم غير صحيح. اكتب .مكتبة وسائط');return true;}
   const kind={image:'صورة',audio:'صوت',video:'فيديو'}[item.kind];
