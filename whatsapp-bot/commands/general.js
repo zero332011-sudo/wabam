@@ -66,7 +66,7 @@ const menuFrame = (title, subtitle, sections, botName = 'SON BOT') => {
 };
 
 const commandHub = (botName, access = {}) => {
-  const lines = ['🏠 .رئيسيه', '🔎 .بحث', '🎞️ .وسائط', '🎮 .الالعاب', '🖥️ .انمي', '🌐 .رابط وب', '🏦 .بنك', '📖 .قرآن'];
+  const lines = ['🏠 .رئيسيه', '🔎 .بحث', '🎞️ .وسائط', '🎮 .الالعاب', '🖥️ .انمي', '🏦 .بنك', '📖 .قرآن'];
   if (access.canAdmin) lines.splice(1, 0, '🛡️ .اداره');
   if (access.isDeveloper) lines.push('⚙️ .المطور', '📦 .النسخ الاحتياطي');
   return menuFrame('القائمة الرئيسية', 'القوائم المتاحة حسب صلاحيتك', [
@@ -427,7 +427,6 @@ async function sendSonInfo(sock,jid,quoted) {
   const lines=[
     '🌙 『 معلومات SON BOT - كايوشين 』',
     '━━━━━━━━━━━━━━━━━━',
-    '🌐 الموقع الرسمي: https://son.fadehost.app',
     '📲 Telegram: ' + (telegramUrl&&!telegramUrl.includes('your_bot_username')?telegramUrl:'راجع إعداد TELEGRAM_BOT_URL أو BOT_TOKEN.'),
     '🎮 الألعاب: ألعاب SON على الموقع وداخل واتساب.',
     '🎌 الأنمي: مكتبة SON Anime وروابط الحلقات.',
@@ -489,14 +488,7 @@ export async function generalCommand(sock, m, text) {
     return true;
   }
   if (trimmed === '.معلومات البوت') { await sendSonInfo(sock,jid,m); return true; }
-  if (trimmed === '.الموقع') {
-    await sendGamesHtmlApp(sock, jid, m, 'site');
-    return true;
-  }
-  if (trimmed === '.رابط وب' || trimmed === '.رابط الموقع') {
-    await sock.sendMessage(jid, { text: '🌐 موقع SON MALEK\nhttps://son.fadehost.app' }, { quoted: m });
-    return true;
-  }
+
 
   if (trimmed === '.تغير الصلاحيات' || trimmed.startsWith('.تغير الصلاحيات ')) {
     if (!jid.endsWith('@g.us')) {
