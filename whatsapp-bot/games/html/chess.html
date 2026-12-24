@@ -39,8 +39,8 @@ body{padding:4px;direction:ltr}
 </style>
 </head>
 <body>
-<div id="room"><b>♟️ لوحة تحكم الشطرنج</b><span>● لوحة محلية</span></div>
-<div id="player-top"><span>⚫ الأسود</span><span>الخصم</span></div>
+<div id="room"><b>♟️ لوحة تحكم الشطرنج</b><span>● ضد الكمبيوتر</span></div>
+<div id="player-top"><span>⚫ الأسود</span><span>الكمبيوتر</span></div>
 <div id="status">دور الأبيض</div>
 <div id="board"></div>
 <div id="player-bottom"><span>⚪ الأبيض - أنت</span><span id="turnLabel">دورك</span></div>
@@ -49,11 +49,11 @@ body{padding:4px;direction:ltr}
 <button id="undoMove" class="dark" type="button">↩ تراجع</button>
 </div>
 <script>
-var B, turn, sel, history;
+var B, turn, sel, history, pending, ended, generation=0;
 var P={K:"♔",Q:"♕",R:"♖",B:"♗",N:"♘",P:"♙",k:"♚",q:"♛",r:"♜",b:"♝",n:"♞",p:"♟"};
 function start(){
   B=[["r","n","b","q","k","b","n","r"],["p","p","p","p","p","p","p","p"],["","","","","","","",""],["","","","","","","",""],["","","","","","","",""],["","","","","","","",""],["P","P","P","P","P","P","P","P"],["R","N","B","Q","K","B","N","R"]];
-  turn="w"; sel=null; history=[];
+  generation++; pending=false; ended=false; turn="w"; sel=null; history=[];
   document.getElementById("status").innerHTML="دور الأبيض";
   draw();
 }
@@ -86,7 +86,7 @@ function moves(r,c){
   return m;
 }
 function draw(){
-  var board=document.getElementById("board"),poss=sel?moves(sel[0],sel[1]):[];
+  var board=document.getElementById("board"),poss=sel?legal(sel[0],sel[1]):[];
   board.innerHTML="";
   for(var r=0;r<8;r++){
     var row=document.createElement("div");row.className="part";row.id="part-"+r;
@@ -103,10 +103,49 @@ function draw(){
     board.appendChild(row);
   }
 }
+function attacked(w){
+  var king=w?"K":"k", kr=-1,kc=-1;
+  for(var r=0;r<8;r++)for(var c=0;c<8;c++)if(B[r][c]===king){kr=r;kc=c;}
+  if(kr<0)return true;
+  for(var r=0;r<8;r++)for(var c=0;c<8;c++){
+    var p=B[r][c];if(!p||isW(p)===w)continue;
+    var t=p.toLowerCase();
+    if(t==="p"){if(r+(isW(p)?-1:1)===kr&&Math.abs(c-kc)===1)return true;}
+    else if(moves(r,c).some(function(m){return m[0]===kr&&m[1]===kc;}))return true;
+  }return false;
+}
+function legal(r,c){
+  var p=B[r][c];if(!p)return [];
+  return moves(r,c).filter(function(m){
+    var a=m[0],b=m[1],q=B[a][b];if(q.toLowerCase()==="k")return false;
+    B[a][b]=p;B[r][c]="";var ok=!attacked(isW(p));B[r][c]=p;B[a][b]=q;return ok;
+  });
+}
+function options(w){
+  var all=[];for(var r=0;r<8;r++)for(var c=0;c<8;c++)if(B[r][c]&&isW(B[r][c])===w)
+    legal(r,c).forEach(function(m){all.push([r,c,m[0],m[1]]);});
+  return all;
+}
+function status(){
+  var w=turn==="w";
+  if(!options(w).length){ended=true;document.getElementById("status").textContent=attacked(w)?(w?"فاز الكمبيوتر — كش مات":"فزت — كش مات"):"تعادل — لا توجد نقلة";document.getElementById("turnLabel").textContent="انتهت";return false;}
+  document.getElementById("status").textContent=attacked(w)?"كش!":(w?"دور الأبيض":"دور الكمبيوتر");
+  document.getElementById("turnLabel").textContent=w?"دورك":"انتظر";return true;
+}
+function computer(){
+  var a=options(false);if(!a.length){pending=false;status();return;}
+  var values={p:1,n:3,b:3,r:5,q:9,k:0};
+  var best=-Infinity, choices=[];
+  a.forEach(function(m){var target=B[m[2]][m[3]].toLowerCase(),v=(values[target]||0)*10+Math.random();if(v>best){best=v;choices=[m];}});
+  var m=choices[0],p=B[m[0]][m[1]];
+  B[m[0]][m[1]]="";B[m[2]][m[3]]=p==="p"&&m[2]===7?"q":p;
+  turn="w";pending=false;status();draw();
+}
 function clickCell(r,c){
+  if(pending||ended||turn!=="w")return;
   var p=B[r][c];
   if(sel){
-    var ms=moves(sel[0],sel[1]);
+    var ms=legal(sel[0],sel[1]);
     for(var i=0;i<ms.length;i++)if(ms[i][0]===r&&ms[i][1]===c){
       history.push(JSON.stringify({B:JSON.parse(JSON.stringify(B)),turn:turn}));
       var piece=B[sel[0]][sel[1]];
@@ -114,7 +153,7 @@ function clickCell(r,c){
       B[r][c]=piece;B[sel[0]][sel[1]]="";
       turn=turn==="w"?"b":"w";
       document.getElementById("status").innerHTML=turn==="w"?"دور الأبيض":"دور الأسود";document.getElementById("turnLabel").textContent=turn==="w"?"دورك":"دور الأسود";
-      sel=null;draw();return;
+      sel=null;if(status()){pending=true;var g=generation;setTimeout(function(){if(g===generation&&pending)computer();},250);}draw();return;
     }
   }
   if(p!==""&&isW(p)===(turn==="w"))sel=[r,c];else sel=null;
@@ -122,10 +161,10 @@ function clickCell(r,c){
 }
 function undo(){
   if(history.length===0)return;
+  generation++;pending=false;ended=false;
   var last=JSON.parse(history.pop());
   B=last.B;turn=last.turn;sel=null;
-  document.getElementById("status").innerHTML=turn==="w"?"دور الأبيض":"دور الأسود";
-  document.getElementById("turnLabel").textContent=turn==="w"?"دورك":"دور الأسود";
+  status();
   draw();
 }
 document.getElementById("board").addEventListener("click",function(event){var cell=event.target.closest("button[data-row][data-col]");if(!cell)return;clickCell(Number(cell.dataset.row),Number(cell.dataset.col));});
