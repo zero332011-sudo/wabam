@@ -66,9 +66,9 @@ const menuFrame = (title, subtitle, sections, botName = 'SON BOT') => {
 };
 
 const commandHub = (botName, access = {}) => {
-  const lines = ['🏠 .رئيسيه', '🎮 .الالعاب', '🖥️ .انمي', '🌐 .رابط وب', '🏦 .بنك', '📖 .قرآن'];
+  const lines = ['🏠 .رئيسيه', '🔎 .بحث', '🎞️ .وسائط', '🎮 .الالعاب', '🖥️ .انمي', '🌐 .رابط وب', '🏦 .بنك', '📖 .قرآن'];
   if (access.canAdmin) lines.splice(1, 0, '🛡️ .اداره');
-  if (access.isDeveloper) lines.push('⚙️ .المطور');
+  if (access.isDeveloper) lines.push('⚙️ .المطور', '📦 .النسخ الاحتياطي');
   return menuFrame('القائمة الرئيسية', 'القوائم المتاحة حسب صلاحيتك', [
     { icon: '📋', title: 'أقسام SON BOT', lines }
   ], botName);
