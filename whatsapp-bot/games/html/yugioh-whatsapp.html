@@ -78,7 +78,7 @@ body{background:#10141e}
 #tributePanel button{min-height:34px;font-size:12px}
 #duel .hand{padding:5px 0}
 </style></head><body><main>
-<header><h1>🃏 SON — لوحة يوغي أوه</h1><p class="muted">مبارزة مستقلة داخل واتساب ضد الكمبيوتر. لا تحتاج إلى تسجيل الدخول. صور البطاقات تحتاج اتصالاً بالإنترنت؛ القواعد مبسطة.</p></header>
+<header><h1>🃏 SON — لوحة يوغي أوه</h1><p class="muted">مبارزة مستقلة داخل واتساب ضد باكورا. لا تحتاج إلى تسجيل الدخول. صور البطاقات تحتاج اتصالاً بالإنترنت؛ القواعد مبسطة.</p></header>
 <section id="builder" class="panel"><h2>🃏 مجموعات جاهزة</h2><p class="muted">اختر مجموعة من شخصيات الجيل الأول وابدأ مبارزة محلية مبسطة ضد الكمبيوتر. بيانات البطاقات مدمجة داخل اللوحة، والصور تُحمّل عند الحاجة.</p><div class="presets"><button data-preset="yugi">يوغي — الآلهة وهرم الضوء</button><button data-preset="kaiba">كايبا</button><button data-preset="joey">جوي</button><button data-preset="bakura">باكورا</button><button data-preset="darkbakura">باكورا المظلمة</button></div><p id="builderStatus" role="status"></p><h3>مجموعتك <span id="deckCount">0</span></h3><div id="deck" class="deck-view"></div><button id="cpuBtn" class="primary">ابدأ ضد الكمبيوتر</button><button id="localBtn" hidden disabled>محلي</button></section>
 <section id="duel" class="panel hidden">
   <div class="duel-head">
@@ -155,15 +155,20 @@ function loadPreset(key){
  const cards=[...monsters,...spells];const pool=[];for(let i=0;i<40;i++){const c=cards[i%cards.length];pool.push({...c,id:key+'-'+i});}deck.splice(0,deck.length,...pool);
  updateDeck();$('builderStatus').textContent=preset.label+' — 40 بطاقة (قواعد مبسطة)';
 }
-document.querySelectorAll('[data-preset]').forEach(b=>b.addEventListener('click',()=>loadPreset(b.dataset.preset)));
+document.querySelectorAll('[data-preset]').forEach(b=>b.addEventListener('click',()=>{loadPreset(b.dataset.preset);start('cpu');}));
 function log(message){const row=document.createElement('div');row.textContent=message;$('log').prepend(row);}
+function bakuraDeck(){
+ const monsters=[['Dark Necrofear',31829185,2200,2800,8],['Dark Ruler Ha Des',96570609,2450,1600,6],['Headless Knight',4431860,1450,1700,4]].map(([name,image,atk,def,level])=>({name,image,atk,def,level,type:'Monster'}));
+ const spells=[{name:'Monster Reborn',image:83764718,type:'Spell',effect:'revive'},{name:'Dark Hole',image:53129443,type:'Spell',effect:'wipe'},{name:'Mirror Force',image:44095762,type:'Trap',effect:'mirror'},{name:'Pot of Greed',image:55144522,type:'Spell',effect:'draw'}];
+ const pool=[...monsters,...spells];return Array.from({length:40},(_,i)=>({...pool[i%pool.length],id:'bakura-ai-'+i}));
+}
 function start(nextMode){
   pendingTribute=null;$('tributePanel').hidden=true;
   if(deck.length<10)return;$('builder').style.removeProperty('display');selectedHand=-1;selectedMonster=-1;$('builder').classList.add('hidden');$('duel').classList.remove('hidden');mode=nextMode;lastMode=nextMode;
   const shuffled=a=>{const b=a.map(c=>({...c}));for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;},mine=shuffled(deck);
-  const enemy=shuffled(deck);
+  const enemy=shuffled(bakuraDeck());
   duel={round:0,lp:[4000,4000],hands:[mine.splice(0,5),enemy.splice(0,5)],decks:[mine,enemy],monsters:[Array(5).fill(null),Array(5).fill(null)],spells:[Array(5).fill(null),Array(5).fill(null)],grave:[[],[]],turn:0,summoned:[false,false],attacked:[[],[]],over:false,phase:'MAIN'};
-  $('p0Name').textContent='أنت';$('p1Name').textContent=mode==='cpu'?'الكمبيوتر':'اللاعب الثاني';$('log').replaceChildren();log('بدأت المبارزة المبسّطة. يبدأ كل لاعب بأربعة آلاف نقطة حياة.');render();
+  $('p0Name').textContent=presets[selectedPreset].label;$('p1Name').textContent=mode==='cpu'?'باكورا':'اللاعب الثاني';$('log').replaceChildren();log('بدأت المبارزة المبسّطة. يبدأ كل لاعب بأربعة آلاف نقطة حياة.');render();
 }
 function finish(w){if(duel.over)return;duel.over=true;$('duelStatus').textContent=w===0?'🏆 فزت بالمبارزة!':w===1?'🏆 فاز الخصم!':'🤝 انتهت المبارزة بالتعادل.';log($('duelStatus').textContent);render();}
 function draw(p){if(duel.decks[p].length)duel.hands[p].push(duel.decks[p].pop());else finish(1-p);}
