@@ -24,6 +24,18 @@ html,body{width:100%;min-height:100%;background:#0f0f0f;color:#fff;font-family:A
 #control{background:#1a1a1a;padding:7px;display:flex;justify-content:center;gap:8px;border-top:2px solid #25D366}
 button{background:#25D366;border:0;padding:7px 14px;border-radius:20px;font-weight:bold;cursor:pointer;font-size:13px}.cell{background:transparent;border:0;padding:0;border-radius:0;width:12.5%;height:auto;aspect-ratio:1;display:flex;align-items:center;justify-content:center;font-size:26px;line-height:1;cursor:pointer;touch-action:manipulation;pointer-events:auto}.cell:focus-visible{outline:3px solid #ffeb3b;outline-offset:-3px}
 button.dark{background:#333;color:#fff}.cell.w{background:#ecd9b0!important;color:#fff!important}.cell.b{background:#a67c52!important;color:#fff!important}.cell{font-size:clamp(23px,7vw,34px)}
+
+/* Fit the complete board to the available chat width; never crop rows. */
+html,body{width:100%;height:auto;min-height:0;overflow:visible}
+body{padding:4px;direction:ltr}
+#board{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));grid-template-rows:repeat(8,minmax(0,1fr));width:100%;max-width:360px;aspect-ratio:1;margin:0 auto;overflow:hidden}
+#board .part{display:contents}
+#board .cell{width:100%;height:100%;min-width:0;min-height:0;aspect-ratio:1;font-size:clamp(16px,6vw,30px);line-height:1;display:flex;align-items:center;justify-content:center}
+#board .cell.w{background:#ecd9b0!important}
+#board .cell.b{background:#a67c52!important}
+#board .cell.sel{background:#ffeb3b!important}
+#board .cell.ok{background:#81c784!important}
+#room,#player-top,#player-bottom,#control{direction:rtl}
 </style>
 </head>
 <body>
