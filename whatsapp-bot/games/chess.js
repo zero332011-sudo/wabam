@@ -17,6 +17,7 @@ const CHESS_HTML_PATH = path.resolve(
 );
 const XO_HTML_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), './html/xo-computer.html');
 const YUGIOH_HTML_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), './html/yugioh-whatsapp.html');
+const GUESS_HTML_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), './html/guess.html');
 const DEFAULT_GAMES_URL = 'https://son.fadehost.app/';
 const INLINE_GAMES = new Set(['chess', 'ludo', 'xo', 'duel', 'guess', 'spy', 'yugioh', 'site']);
 const MAX_INLINE_HTML_BYTES = 960 * 1024;
@@ -35,7 +36,7 @@ export function buildGamesInlineHtml(html, game = '') {
   const selected = String(game || '').trim();
   if (selected && !INLINE_GAMES.has(selected)) throw new Error('اللعبة المطلوبة غير مدعومة داخل الغرف.');
   let base = '';
-  if (selected !== 'chess' && selected !== 'yugioh') {
+  if (selected !== 'chess' && selected !== 'yugioh' && selected !== 'guess' && selected !== 'xo') {
     const rawBase = String(process.env.GAMES_APP_URL || process.env.PUBLIC_BASE_URL || DEFAULT_GAMES_URL).trim();
     try {
       const parsed = new URL(rawBase);
@@ -47,7 +48,7 @@ export function buildGamesInlineHtml(html, game = '') {
   }
   const escapedBase = base ? base.replace(/&/g, '&amp;').replace(/"/g, '&quot;') : '';
   const siteUrl = base ? new URL('/?auth=1', base).href : '';
-  const bootstrap = (selected === 'chess' || selected === 'yugioh' ? '' : '<base href="' + escapedBase + '">') +
+  const bootstrap = (selected === 'chess' || selected === 'yugioh' || selected === 'guess' || selected === 'xo' ? '' : '<base href="' + escapedBase + '">') +
     (selected === 'site'
       ? '<script>window.SON_INLINE_SITE=true;</script>'
       : '<script>window.SON_INLINE_GAME=' + JSON.stringify(selected) + ';window.SON_INLINE_MODE=true;document.documentElement.classList.add(\'son-whatsapp-inline\');</script>');
@@ -98,6 +99,8 @@ export async function sendGamesHtmlApp(sock, jid, quoted, game = '') {
       ? await readChessHtml()
       : selected === 'xo'
         ? await readFile(XO_HTML_PATH, 'utf8')
+        : selected === 'guess'
+        ? await readFile(GUESS_HTML_PATH, 'utf8')
         : selected === 'yugioh'
         ? await readFile(YUGIOH_HTML_PATH, 'utf8')
         : await readFile(GAME_APP_PATH, 'utf8');
