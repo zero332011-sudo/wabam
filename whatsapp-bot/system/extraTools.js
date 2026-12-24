@@ -158,6 +158,97 @@ async function sonTextUtility(sock,m,text,reply){
  }
  return true;
 }
+
+const SON_EXTENDED_TEXT_COMMANDS = [
+ '.استخراج الروابط','.استخراج الأرقام','.استخراج الإيميلات','.استخراج الهاشتاقات','.استخراج المنشنات',
+ '.استخراج الإيموجي','.حذف الإيموجي','.عكس ترتيب الكلمات','.ترتيب الكلمات','.حذف الكلمات المكررة',
+ '.عد الكلمات المكررة','.أطول كلمة','.أقصر كلمة','.تحويل النص لأحرف كبيرة','.تحويل النص لأحرف صغيرة',
+ '.تبديل حالة الأحرف','.حذف علامات الترقيم','.تنسيق قائمة','.حذف التكرار من قائمة','.ترتيب أرقام',
+ '.جمع أرقام','.متوسط أرقام','.وسيط أرقام','.منوال أرقام','.أكبر رقم','.أصغر رقم','.مدى الأرقام',
+ '.تحويل حرارة','.تحويل طول','.تحويل وزن','.تحويل بيانات'
+];
+function sonExtendedNumbers(value){
+ const normalized=String(value||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g,'.');
+ const values=normalized.split(/[,\s|،;؛]+/).filter(Boolean).map(Number);
+ if(!values.length||values.some(n=>!Number.isFinite(n)))throw Error('أدخل أرقامًا صحيحة مفصولة بمسافات أو فواصل.');
+ return values;
+}
+function sonExtendedTextResult(command,args){
+ const requireText=()=>{if(!args)throw Error('اكتب النص بعد الأمر.');return args;};
+ const words=()=>requireText().split(/\s+/).filter(Boolean);
+ if(command==='.استخراج الروابط')return [...new Set(requireText().match(/https?:\/\/[^\s<>()]+|www\.[^\s<>()]+/gi)||[])].join('\n')||'لم يتم العثور على روابط.';
+ if(command==='.استخراج الأرقام')return (requireText().match(/[+-]?\d+(?:[.,٫]\d+)?/g)||[]).join('\n')||'لم يتم العثور على أرقام.';
+ if(command==='.استخراج الإيميلات')return [...new Set(requireText().match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi)||[])].join('\n')||'لم يتم العثور على عناوين بريد.';
+ if(command==='.استخراج الهاشتاقات')return [...new Set(requireText().match(/#[\p{L}\p{N}_]+/gu)||[])].join('\n')||'لم يتم العثور على هاشتاقات.';
+ if(command==='.استخراج المنشنات')return [...new Set(requireText().match(/@\d{5,20}/g)||[])].join('\n')||'لم يتم العثور على منشنات أرقام.';
+ if(command==='.استخراج الإيموجي')return [...new Set(Array.from(requireText()).filter(c=>/\p{Extended_Pictographic}/u.test(c)))].join(' ')||'لم يتم العثور على إيموجي.';
+ if(command==='.حذف الإيموجي')return requireText().replace(/\p{Extended_Pictographic}/gu,'').replace(/\s{2,}/g,' ').trim();
+ if(command==='.عكس ترتيب الكلمات')return words().reverse().join(' ');
+ if(command==='.ترتيب الكلمات')return words().sort((a,b)=>a.localeCompare(b,'ar')).join('\n');
+ if(command==='.حذف الكلمات المكررة')return [...new Set(words())].join(' ');
+ if(command==='.عد الكلمات المكررة'){
+  const counts=new Map();for(const w of words()){const k=w.toLocaleLowerCase('ar');counts.set(k,(counts.get(k)||0)+1);}
+  const repeated=[...counts].filter(([,n])=>n>1).sort((a,b)=>b[1]-a[1]);
+  return repeated.length?repeated.map(([w,n])=>w+' — '+n+' مرات').join('\n'):'لا توجد كلمات مكررة.';
+ }
+ if(command==='.أطول كلمة'||command==='.أقصر كلمة'){
+  const list=words().sort((a,b)=>Array.from(a).length-Array.from(b).length);
+  return command==='.أطول كلمة'?list[list.length-1]+' ('+Array.from(list[list.length-1]).length+' حرفًا)':list[0]+' ('+Array.from(list[0]).length+' حرفًا)';
+ }
+ if(command==='.تحويل النص لأحرف كبيرة')return requireText().toLocaleUpperCase('en');
+ if(command==='.تحويل النص لأحرف صغيرة')return requireText().toLocaleLowerCase('en');
+ if(command==='.تبديل حالة الأحرف')return Array.from(requireText()).map(c=>c===c.toUpperCase()?c.toLowerCase():c.toUpperCase()).join('');
+ if(command==='.حذف علامات الترقيم')return requireText().replace(/[\p{P}\p{S}]/gu,' ').replace(/\s+/g,' ').trim();
+ if(command==='.تنسيق قائمة'||command==='.حذف التكرار من قائمة'){
+  const list=requireText().split(/[،,;؛|]/).map(x=>x.trim()).filter(Boolean);
+  const unique=command==='.حذف التكرار من قائمة'?[...new Set(list)]:list;
+  return unique.map((x,i)=>(i+1)+'. '+x).join('\n')||'القائمة فارغة.';
+ }
+ if(command==='.ترتيب أرقام'){
+  const values=sonExtendedNumbers(requireText());return values.sort((a,b)=>a-b).join('\n');
+ }
+ if(['.جمع أرقام','.متوسط أرقام','.وسيط أرقام','.منوال أرقام','.أكبر رقم','.أصغر رقم','.مدى الأرقام'].includes(command)){
+  const values=sonExtendedNumbers(requireText()),sorted=[...values].sort((a,b)=>a-b);
+  if(command==='.جمع أرقام')return 'المجموع: '+values.reduce((a,b)=>a+b,0);
+  if(command==='.متوسط أرقام')return 'المتوسط: '+(values.reduce((a,b)=>a+b,0)/values.length);
+  if(command==='.وسيط أرقام'){const mid=Math.floor(sorted.length/2);return 'الوسيط: '+(sorted.length%2?sorted[mid]:(sorted[mid-1]+sorted[mid])/2);}
+  if(command==='.منوال أرقام'){const counts=new Map();for(const n of values)counts.set(n,(counts.get(n)||0)+1);const max=Math.max(...counts.values());return max===1?'لا يوجد منوال؛ كل الأرقام مختلفة.':'المنوال: '+[...counts].filter(([,n])=>n===max).map(([n])=>n).join('، ');}
+  if(command==='.أكبر رقم')return 'أكبر رقم: '+Math.max(...values);
+  if(command==='.أصغر رقم')return 'أصغر رقم: '+Math.min(...values);
+  return 'المدى: '+(Math.max(...values)-Math.min(...values));
+ }
+ if(command==='.تحويل حرارة'||command==='.تحويل طول'||command==='.تحويل وزن'||command==='.تحويل بيانات'){
+  const match=requireText().match(/^\s*(-?\d+(?:[.,]\d+)?)\s*([a-zA-Z]+)\s*(?:إلى|الى|to)\s*([a-zA-Z]+)\s*$/i);
+  if(!match)throw Error('الصيغة: .'+command.slice(1)+' 25 C إلى F');
+  const value=Number(match[1].replace(',','.')),from=match[2].toLowerCase(),to=match[3].toLowerCase();
+  const maps={
+   '.تحويل حرارة':{c: v=>v,f:v=>v*9/5+32,k:v=>v+273.15},
+   '.تحويل طول':{mm:v=>v/1000,cm:v=>v/100,m:v=>v,km:v=>v*1000,in:v=>v*.0254,ft:v=>v*.3048},
+   '.تحويل وزن':{mg:v=>v/1000000,g:v=>v/1000,kg:v=>v,t:v=>v*1000,lb:v=>v*.45359237},
+   '.تحويل بيانات':{b:v=>v,kb:v=>v*1024,mb:v=>v*1024**2,gb:v=>v*1024**3,tb:v=>v*1024**4}
+  };
+  const units=maps[command];if(!units[from]||!units[to])throw Error('الوحدات غير مدعومة. حرارة: C/F/K، طول: mm/cm/m/km/in/ft، وزن: mg/g/kg/t/lb، بيانات: B/KB/MB/GB/TB.');
+  let base=units[from](value),result;
+  if(command==='.تحويل حرارة'){
+   if(from==='c')base=value;else if(from==='f')base=(value-32)*5/9;else base=value-273.15;
+   result=to==='c'?base:to==='f'?base*9/5+32:base+273.15;
+  }else result=base/(to==='b'?1:to==='kb'?1024:to==='mb'?1024**2:to==='gb'?1024**3:to==='tb'?1024**4:to==='mm'?0.001:to==='cm'?0.01:to==='m'?1:to==='km'?1000:to==='in'?0.0254:to==='ft'?0.3048:to==='mg'?0.000001:to==='g'?0.001:to==='kg'?1:to==='t'?1000:to==='lb'?0.45359237:1);
+  return value+' '+from.toUpperCase()+' = '+Number(result.toPrecision(10))+' '+to.toUpperCase();
+ }
+ return null;
+}
+async function sonExtendedTextUtility(text,reply){
+ const command=SON_EXTENDED_TEXT_COMMANDS.slice().sort((a,b)=>b.length-a.length).find(x=>text===x||text.startsWith(x+' '));
+ if(!command)return false;
+ try{
+  const args=text.slice(command.length).trim();
+  if(!args){await reply('الاستخدام: '+command+' ثم البيانات المطلوبة.');return true;}
+  const result=sonExtendedTextResult(command,args);
+  await reply(String(result??'تعذر تنفيذ العملية.').slice(0,3500));
+ }catch(error){await reply('⚠️ '+String(error.message||'تعذر تنفيذ الأمر.').slice(0,220));}
+ return true;
+}
+
 async function sonPersonalTools(sock,m,text,sender,reply){
  const command=PERSONAL_COMMANDS.slice().sort((a,b)=>b.length-a.length).find(x=>text===x||text.startsWith(x+' '));
  if(!command)return false;
@@ -235,6 +326,7 @@ export async function extraTools(sock,m,raw,sender){
  const text=String(raw||'').trim().replace(/\s+/g,' ');
  const jid=m.key.remoteJid;
  const reply=t=>sock.sendMessage(jid,{text:t},{quoted:m});
+ if(await sonExtendedTextUtility(text,reply))return true;
  if(await sonTextUtility(sock,m,text,reply))return true;
  if(await sonPersonalTools(sock,m,text,sender,reply))return true;
  if(await avTools(sock,m,text))return true;
