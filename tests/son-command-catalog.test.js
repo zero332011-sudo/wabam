@@ -10,6 +10,7 @@ import { getText } from '../whatsapp-bot/utils/helpers.js';
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const menuSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/general.js'), 'utf8');
 const handlerSource = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/commandHandler.js'), 'utf8');
+const extraToolsSource = fs.readFileSync(path.join(root, 'whatsapp-bot/system/extraTools.js'), 'utf8');
 
 test('SON BOT command center uses the canonical 549-command catalogue', () => {
   assert.equal(SON_COMMAND_CATALOG.length, 20);
@@ -34,6 +35,28 @@ test('SON menus expose only commands connected to implemented handlers', () => {
   assert.ok(visible.includes('.ملصقات'));
   assert.ok(visible.includes('.ملصق متحرك'));
   for (const command of ['.عدد الكلمات','.حساب','.مقارنة نصين','.ملاحظاتي','.مهمة','.أولوية مهمة']) assert.ok(visible.includes(command), command + ' must be available in the command centre');
+});
+
+test('new text and personal productivity commands have real handlers', () => {
+  const commands = [
+    '.عدد الكلمات','.عدد الحروف','.عدد الأسطر','.عكس النص','.تنظيف النص',
+    '.إزالة التشكيل','.ترقيم الأسطر','.ترتيب الأسطر','.عكس ترتيب الأسطر',
+    '.حذف الأسطر المكررة','.دمج الأسطر','.تقسيم النص','.تكرار النص',
+    '.اختصار النص','.ترميز نص','.فك ترميز نص','.تحويل الأرقام','.حساب',
+    '.نسبة','.مقارنة نصين','.ملاحظاتي','.ملاحظة','.حذف ملاحظة',
+    '.تعديل ملاحظة','.بحث ملاحظة','.تثبيت ملاحظة','.إلغاء تثبيت ملاحظة',
+    '.نسخ ملاحظة','.إحصائيات ملاحظاتي','.مسح ملاحظاتي','.تأكيد مسح ملاحظاتي',
+    '.مهامي','.مهمة','.إنجاز مهمة','.حذف مهمة','.تعديل مهمة',
+    '.أولوية مهمة','.مهام مكتملة','.بحث مهمة','.مسح المهام المكتملة',
+    '.إحصائيات مهامي'
+  ];
+  for (const command of commands) {
+    assert.ok(SON_COMMANDS.includes(command), command + ' must be listed');
+    assert.ok(extraToolsSource.includes(command), command + ' must be routed to a handler');
+  }
+  assert.match(extraToolsSource, /sonTextUtility/);
+  assert.match(extraToolsSource, /sonPersonalTools/);
+  assert.match(extraToolsSource, /jid\.endsWith\('@g\.us'\)/, 'personal notes and tasks must stay private');
 });
 
 test('implemented SON feature families remain connected to their existing handlers', () => {
