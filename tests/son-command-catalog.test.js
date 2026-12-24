@@ -12,7 +12,7 @@ const menuSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/genera
 const handlerSource = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/commandHandler.js'), 'utf8');
 const extraToolsSource = fs.readFileSync(path.join(root, 'whatsapp-bot/system/extraTools.js'), 'utf8');
 
-test('SON BOT command center uses the canonical 562-command catalogue', () => {
+test('SON BOT command center uses the canonical 593-command catalogue', () => {
   assert.equal(SON_COMMAND_CATALOG.length, 20);
   assert.equal(SON_COMMAND_COUNT, 593);
   assert.equal(SON_COMMANDS.length, 593);
@@ -156,7 +156,7 @@ test('SON command menu is restored to the legacy plain-text section flow with no
   assert.equal(handlerSource.includes("sonText.startsWith('.soncommand:')"), false);
 });
 
-test('SON text command sections expose all 562 unique command entries', () => {
+test('SON text command sections expose all 593 unique command entries', () => {
   const visible = SON_COMMAND_SECTIONS.flatMap(section => section.commands);
   assert.equal(new Set(visible).size, 593);
   assert.ok(visible.includes('.تنصيب رقم'));
