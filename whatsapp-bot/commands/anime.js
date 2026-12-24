@@ -470,16 +470,10 @@ export async function animeMessage(sock, m, text) {
     selections.set(key, { step: 'section', anime: name, sections });
     const caption = [
       'الأقسام المتاحة',
-      '',
-      `الأنمي: ${name}`, 
-      ' ═══════════════════════',
-      '',
-      '',
+      `الأنمي: ${name}`,
       ...sections.map(([s], i) => `${i + 1}. ${s}`),
       '',
-      'أرسل رقم القسم.',
-      '',
-      ' ═══════════════════════'
+      'أرسل رقم القسم.'
     ].join('\n');
     const cover = getTargetLibrary()[name]?.image || (getTargetLibrary()[name]?.imageUrl ? { imageUrl: getTargetLibrary()[name].imageUrl } : null);
     if (cover?.fileId) await sendLibraryCover(sock, jid, cover, caption);
@@ -493,18 +487,12 @@ export async function animeMessage(sock, m, text) {
     if (!episodes.length) { selections.delete(key); await sock.sendMessage(jid, { text: '🎬 لا توجد حلقات في هذا القسم.' }); return true; }
     selections.set(key, { step: 'episode', anime: state.anime, section: selected[0], episodes });
     const caption = [
-      '🌌═══════════════════════',
-      '                       ✨ SON BOT ✨',
-      `الأنمي: ${state.anime}`, 
-      `القسم: ${selected[0]}`, 
-      ' ═══════════════════════',
-      '',
       'الحلقات المتاحة',
+      `الأنمي: ${state.anime}`,
+      `القسم: ${selected[0]}`,
       ...episodes.map((e, i) => `${i + 1}. الحلقة ${e.number}`),
       '',
-      'أرسل رقم الحلقة.',
-      '',
-      ' ═══════════════════════'
+      'أرسل رقم الحلقة.'
     ].join('\n');
     const sectionData = selected[1];
     if (!Array.isArray(sectionData) && (sectionData?.image?.fileId || sectionData?.imageUrl)) await sendLibraryCover(sock, jid, sectionData.image || { imageUrl: sectionData.imageUrl }, caption);
