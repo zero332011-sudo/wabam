@@ -116,7 +116,7 @@ function start(nextMode){
   if(deck.length<10)return;selectedHand=-1;selectedMonster=-1;$('builder').classList.add('hidden');$('duel').classList.remove('hidden');mode=nextMode;lastMode=nextMode;
   const shuffled=a=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;},mine=shuffled(deck),enemy=shuffled(Object.values(presets).flatMap((p,k)=>p.queries.map((name,i)=>({name,type:'Monster',atk:[2500,2000,1800,1500,1200][(i+k)%5],def:1000}))).slice(0,20));
   duel={lp:[4000,4000],hands:[mine.splice(0,5),enemy.splice(0,5)],decks:[mine,enemy],monsters:[Array(5).fill(null),Array(5).fill(null)],spells:[Array(5).fill(null),Array(5).fill(null)],grave:[[],[]],turn:0,summoned:[false,false],attacked:[false,false],over:false,phase:'MAIN'};
-  $('p0Name').textContent='اللاعب الأول';$('p1Name').textContent=mode==='cpu'?'الكمبيوتر':'اللاعب الثاني';$('log').replaceChildren();log('بدأت المبارزة المبسّطة. يبدأ كل لاعب بأربعة آلاف نقطة حياة.');render();
+  $('p0Name').textContent='أنت';$('p1Name').textContent=mode==='cpu'?'الكمبيوتر':'اللاعب الثاني';$('log').replaceChildren();log('بدأت المبارزة المبسّطة. يبدأ كل لاعب بأربعة آلاف نقطة حياة.');render();
 }
 function finish(w){if(duel.over)return;duel.over=true;$('duelStatus').textContent=w===0?'🏆 فزت بالمبارزة!':w===1?'🏆 فاز الخصم!':'🤝 انتهت المبارزة بالتعادل.';log($('duelStatus').textContent);render();}
 function draw(p){if(duel.decks[p].length)duel.hands[p].push(duel.decks[p].pop());else finish(1-p);}
@@ -130,7 +130,7 @@ function renderZones(id,arr,kind,p){
 }
 let renderedTurn=null;
 function render(){
-  if(!duel)return;const p=duel.turn,o=1-p;$('p0Name').textContent='اللاعب الأول';$('p1Name').textContent=mode==='cpu'?'الكمبيوتر':'اللاعب الثاني';$('p0LP').textContent=duel.lp[0]+' نقطة حياة';$('p1LP').textContent=duel.lp[1]+' نقطة حياة';$('p0Deck').textContent='بطاقات في المجموعة: '+duel.decks[0].length;$('p1Deck').textContent='بطاقات في المجموعة: '+duel.decks[1].length;$('myGrave').textContent='المقبرة: '+duel.grave[p].length;$('enemyGrave').textContent='المقبرة: '+duel.grave[o].length;
+  if(!duel)return;const p=duel.turn,o=1-p;$('p0Name').textContent='اللاعب الأول';$('p1Name').textContent=mode==='cpu'?'الكمبيوتر':'اللاعب الثاني';$('p0LP').textContent=duel.lp[0]+' نقطة حياة';$('p1LP').textContent=duel.lp[1]+' نقطة حياة';$('p0Deck').textContent='بطاقات في المجموعة: '+duel.decks[0].length;$('p1Deck').textContent='بطاقات في المجموعة: '+duel.decks[1].length;$('myGrave').textContent='المقبرة: '+duel.grave[0].length;$('enemyGrave').textContent='المقبرة: '+duel.grave[1].length;
   const badge=$('turnBadge');badge.textContent=duel.over?'انتهت المبارزة':'الدور: '+(p===0?'اللاعب الأول':mode==='cpu'?'الكمبيوتر':'اللاعب الثاني');if(renderedTurn!==null&&renderedTurn!==p){badge.classList.remove('turn-flip');void badge.offsetWidth;badge.classList.add('turn-flip');}renderedTurn=p;
   $('phase').textContent=duel.over?'نهاية المبارزة':'مرحلة اللعب';$('handTitle').textContent=mode==='cpu'?'يدك':'يد '+(p===0?'اللاعب الأول':'اللاعب الثاني');
   renderZones('enemyMonster',duel.monsters[1],'monster',1);renderZones('myMonster',duel.monsters[0],'monster',0);renderZones('enemySpell',duel.spells[1],'spell',1);renderZones('mySpell',duel.spells[0],'spell',0);
