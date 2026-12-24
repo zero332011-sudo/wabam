@@ -2,19 +2,19 @@
 html,body{background:#130a1c!important;color:#fff!important;font-family:Arial,sans-serif!important}
 main{width:100%;max-width:600px!important;margin:auto}
 button,select{border-radius:10px!important;background:#30213f!important;color:#fff!important;border:1px solid #62477c!important}
-button:disabled{opacity:.55}
+button:disabled{opacity:1}
 #status,#score,#hint{padding:8px;color:#f5cf83}
 .game-tools{display:flex;align-items:center;justify-content:center;gap:8px;flex-wrap:wrap;margin:10px 0;direction:rtl}
 #board{width:100%;margin:auto}
 </style><main><h2>⭕ إكس أو — ضد الكمبيوتر</h2><label>الصعوبة <select id="level"><option value="easy">سهل</option><option value="normal" selected>متوسط</option><option value="hard">صعب</option></select></label><p id="status" aria-live="polite"></p><div id="board"></div><p><button id="reset">🔄 جولة جديدة</button></p></main><script>
 const lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
-const board=document.querySelector('#board'),status=document.querySelector('#status'),level=document.querySelector('#level');
-let cells=[],done=false;
+const board=document.querySelector('#board'),statusEl=document.querySelector('#status'),level=document.querySelector('#level');
+let cells=[],done=false,winning=[];
 function result(b){for(const l of lines){if(b[l[0]]&&l.every(i=>b[i]===b[l[0]]))return b[l[0]]}return b.every(Boolean)?'draw':''}
 function free(b){return b.map((v,i)=>v?-1:i).filter(i=>i>=0)}
 function score(b,turn,depth){const r=result(b);if(r)return r==='O'?10-depth:r==='X'?depth-10:0;const scores=free(b).map(i=>{b[i]=turn;const s=score(b,turn==='O'?'X':'O',depth+1);b[i]='';return s});return turn==='O'?Math.max(...scores):Math.min(...scores)}
 function choose(){const options=free(cells);if(level.value==='easy')return options[Math.floor(Math.random()*options.length)];let best=-Infinity, picks=[];for(const i of options){cells[i]='O';const s=level.value==='hard'?score(cells,'X',0):(result(cells)==='O'?10:lines.some(l=>l.includes(i)&&l.filter(j=>cells[j]==='X').length===2)?8:i===4?3:1);cells[i]='';if(s>best){best=s;picks=[i]}else if(s===best)picks.push(i)}return picks[Math.floor(Math.random()*picks.length)]}
-function render(){const r=result(cells);done=!!r;status.textContent=r==='X'?'🏆 أنت فزت!':r==='O'?'🤖 الكمبيوتر فاز':r==='draw'?'🤝 تعادل':'دورك — أنت X';board.replaceChildren();cells.forEach((v,i)=>{const b=document.createElement('button');b.textContent=v||'·';b.disabled=done||!!v;b.setAttribute('aria-label','خانة '+(i+1));b.onclick=()=>{if(done||cells[i])return;cells[i]='X';if(!result(cells))cells[choose()]='O';render()};board.append(b)})}
+function render(){const r=result(cells);done=!!r;winning=lines.find(l=>cells[l[0]]&&l.every(i=>cells[i]===cells[l[0]]))||[];statusEl.textContent=r==='X'?'🏆 أنت فزت!':r==='O'?'🤖 الكمبيوتر فاز':r==='draw'?'🤝 تعادل':'دورك — أنت X';board.replaceChildren();cells.forEach((v,i)=>{const b=document.createElement('button');b.textContent=v||'·';b.style.setProperty('color',v==='X'?'#ff8b9b':v==='O'?'#81baff':'#aa98bb','important');if(winning.includes(i))b.style.setProperty('background','#285e49','important');b.disabled=done||!!v;b.setAttribute('aria-label','خانة '+(i+1));b.onclick=()=>{if(done||cells[i])return;cells[i]='X';if(!result(cells))cells[choose()]='O';render()};board.append(b)})}
 function reset(){cells=Array(9).fill('');render()}document.querySelector('#reset').onclick=reset;level.onchange=reset;reset();
 </script><script>
 (function(){
