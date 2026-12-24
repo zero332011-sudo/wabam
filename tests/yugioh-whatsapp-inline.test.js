@@ -1,0 +1,31 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = file => fs.readFileSync(path.join(root, file), 'utf8');
+
+test('WhatsApp Yu-Gi-Oh board is self-contained and has no SON website/API dependency', () => {
+  const html = read('whatsapp-bot/games/html/yugioh-whatsapp.html');
+  assert.match(html, /SON — لوحة يوغي أوه/);
+  for (const preset of ['yugi', 'kaiba', 'joey', 'bakura', 'darkbakura']) {
+    assert.match(html, new RegExp('data-preset="' + preset + '"'));
+  }
+  assert.match(html, /ابدأ ضد الكمبيوتر/);
+  assert.doesNotMatch(html, /son\\.fadehost\\.app|api\\/yugioh|fetch\\s*\\(|postMessage|parent\\.|canonical|play\\.html|index\\.html/i);
+  const script = html.match(/<script>([\\s\\S]*?)<\\/script>/i)?.[1];
+  assert.ok(script, 'inline game script exists');
+  assert.doesNotThrow(() => new vm.Script(script), 'inline game script parses');
+});
+
+test('WhatsApp .يوغي command sends the standalone inline board', () => {
+  const commands = read('whatsapp-bot/commands/games.js');
+  const sender = read('whatsapp-bot/games/chess.js');
+  assert.match(commands, /sendGamesHtmlApp\\(sock, jid, m, 'yugioh'\\)/);
+  assert.match(sender, /YUGIOH_HTML_PATH/);
+  assert.match(sender, /readFile\\(YUGIOH_HTML_PATH, 'utf8'\\)/);
+  assert.match(sender, /selected === 'yugioh'/);
+});
