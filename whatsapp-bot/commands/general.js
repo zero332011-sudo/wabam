@@ -308,10 +308,22 @@ const SON_LEGACY_SECTION_ALIASES = [
 ];
 const sonSectionByAlias = new Map(SON_LEGACY_SECTION_ALIASES.map(item => [item.alias, item.id]));
 
+function sonMenuClock(count) {
+  const now = new Date();
+  const zone = config.timezone || 'Africa/Cairo';
+  const time = new Intl.DateTimeFormat('ar-EG', {timeZone:zone, hour:'2-digit', minute:'2-digit', hour12:true}).format(now);
+  const date = new Intl.DateTimeFormat('ar-EG', {timeZone:zone, weekday:'long', day:'numeric', month:'long', year:'numeric'}).format(now);
+  const hour = Number(new Intl.DateTimeFormat('en-GB', {timeZone:zone, hour:'2-digit', hourCycle:'h23'}).format(now));
+  const greeting = hour < 12 ? 'صباح الخير ☀️' : hour < 18 ? 'مساء الخير 🌤️' : 'مساء الخير 🌙';
+  const uptime = Math.floor(process.uptime());
+  const duration = [Math.floor(uptime/3600), Math.floor(uptime%3600/60), uptime%60].map(n=>String(n).padStart(2,'0')).join(':');
+  return ['╭━━━ 🌒 SON ━━━╮', '✨ '+greeting, '🕒 الوقت: '+time, '📅 التاريخ: '+date, '📜 عدد الأوامر: '+count, '👑 المطور: SON', '⏱️ مدة التشغيل: '+duration, '╰━━━━━━━━━━━━╯'];
+}
+
 async function sendSonSections(sock,jid,access,quoted) {
   const available = SON_COMMAND_SECTIONS.filter(s => (!s.adminOnly || access.canAdmin) && (!s.developerOnly || access.isDeveloper || access.isOwner));
   const entries = available.map(s => ({ section: s, alias: SON_LEGACY_SECTION_ALIASES.find(a => a.id === s.id)?.alias }));
-  const lines = [currentBotAppearance().header, '📚 قائمة الأقسام', '', ...entries.map((e,i) => (i+1) + '. ' + e.section.title + (e.alias ? ' — ' + e.alias : '')), '', 'لفتح قسم اكتب أمره أو .قسم section-1', currentBotAppearance().footer];
+  const lines = [...sonMenuClock(countHubCommands(available)), '', '*📚 قائمة الأوامر والأقسام*', '', ...entries.map((e,i) => '┃ '+String(i+1).padStart(2,'0')+' ┊ '+e.section.title + (e.alias ? ' — '+e.alias : '')), '', '╰─ اختار القسم من القائمة أو اكتب أمره.', currentBotAppearance().footer];
   await sock.sendMessage(jid, { text: withSonMessageLinks(lines.join('\n'), 'commands') }, { quoted });
   for (let offset=0; offset<entries.length; offset+=10) {
     const rows=entries.slice(offset,offset+10).map(({section},i)=>({title:String(offset+i+1)+'. '+section.title.slice(0,20),rowId:'.قسم '+section.id}));
@@ -343,7 +355,7 @@ async function sendSonSection(sock,jid,id,access,quoted,page=0) {
   const commands = visibleCommands.slice(current * pageSize, (current + 1) * pageSize);
   const alias = SON_LEGACY_SECTION_ALIASES.find(item => item.id === id)?.alias;
   const lines = [
-    currentBotAppearance().header,
+    ...sonMenuClock(countHubCommands(SON_COMMAND_SECTIONS.filter(s => (!s.adminOnly || access.canAdmin) && (!s.developerOnly || access.isDeveloper || access.isOwner)))),
     'SON BOT — ' + section.title,
     '------------------------------',
     'الأوامر المتاحة — صفحة ' + (current + 1) + ' من ' + pages,
