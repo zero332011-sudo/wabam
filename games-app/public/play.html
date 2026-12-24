@@ -224,6 +224,7 @@ window.WABAM_GAME = 'all';
       enterGames(result.user.name,result.user.role);
     }catch(error){authMessage.textContent=error.message;}
   });
+  chooseAuthMode('guest');
 
   const inlineMode = Boolean(window.SON_INLINE_MODE || document.documentElement.dataset.sonInlineMode === 'true' || document.body.dataset.sonInlineMode === 'true');
   const inlineGame = window.SON_INLINE_GAME || document.documentElement.dataset.sonInlineGame || document.body.dataset.sonInlineGame || '';

@@ -18,7 +18,6 @@ main{padding-top:28px}.hero,.panel{background:linear-gradient(145deg,var(--panel
 <header><div class="brand">🌀 SON</div><a class="back" href="/">العودة للموقع</a></header>
 <main>
 <section class="hero"><span class="eyebrow">SON • WHATSAPP CONTROL</span><h1>تنصيب وربط أرقام واتساب</h1><p class="muted">اربط رقمًا جديدًا بكود الهاتف، ثم حدّد هل سيكون رقم البوت الأساسي أم رقمًا إضافيًا.</p></section>
-<section id="accessPanel" class="panel hidden"><h2>صلاحية الدخول</h2><p id="accessMessage" class="muted">لوحة التنصيب متاحة لحساب المطور فقط.</p><a class="back" href="/?auth=1">العودة وتسجيل الدخول كمطور</a></section>
 <section id="installPanel" class="panel hidden">
   <div id="numberStep">
     <h2>① أدخل رقم واتساب</h2>
@@ -37,16 +36,15 @@ main{padding-top:28px}.hero,.panel{background:linear-gradient(145deg,var(--panel
   </div>
   <div id="successStep" class="hidden">
     <h2 class="success">✅ تم الربط بنجاح</h2>
-    <p class="muted">اختر وظيفة الرقم الذي تم ربطه:</p>
+    <p class="muted">اختر وظيفة الرقم الذي تم ربطه. كود الاقتران خاص بك؛ لا تشاركه مع أي شخص.</p>
     <div class="actions">
-      <button id="makeBot" class="primary" type="button">رقم البوت الأساسي</button>
-      <button id="makeOther" type="button">رقم آخر إضافي</button>
+      <button id="makeBot" class="primary hidden" type="button">رقم البوت الأساسي</button>
+      <button id="makeOther" class="primary" type="button">ربط الرقم</button>
     </div>
     <p id="roleMessage" class="status" role="status"></p>
   </div>
   <p id="message" class="status" role="status" aria-live="polite"></p>
 </section>
-<section id="linkedPanel" class="panel hidden"><h2>الأرقام المرتبطة</h2><div id="linkedNumbers" class="linked muted">جارٍ تحميل الأرقام...</div></section>
 <footer>SON BOT • SMART WHATSAPP</footer>
 </main>
 <script>
@@ -61,16 +59,16 @@ function stopPolling(){if(pollTimer)clearTimeout(pollTimer);pollTimer=null}
 async function pollStatus(){if(!requestId||completed)return;try{const data=await api('/api/whatsapp/install/status?id='+encodeURIComponent(requestId));linkedNumber=data.number;
  if(data.status==='starting'){$('pairingStatus').textContent='⏳ جارٍ الاتصال وتجهيز كود الربط للرقم +'+data.number+'...';}
  if(data.status==='code'){$('pairingStatus').textContent='🔐 أدخل هذا الكود في واتساب للرقم +'+data.number+':';$('pairingCode').textContent=data.code;$('pairingCode').classList.remove('hidden');$('copyCode').classList.remove('hidden');}
- if(data.status==='connected'){completed=true;stopPolling();$('pairingStatus').textContent='تم تأكيد اتصال الرقم +'+data.number;$('pairingCode').classList.add('hidden');$('copyCode').classList.add('hidden');showStep('success');setMessage('تم اتصال الرقم بنجاح. اختر وظيفته الآن.');await loadLinked();return}
+ if(data.status==='connected'){completed=true;stopPolling();$('pairingStatus').textContent='تم تأكيد اتصال الرقم +'+data.number;$('pairingCode').classList.add('hidden');$('copyCode').classList.add('hidden');showStep('success');setMessage('تم اتصال الرقم بنجاح. اختر وظيفته الآن.');return}
  if(data.status==='expired'){stopPolling();setMessage('انتهت مهلة طلب الكود. ابدأ طلبًا جديدًا.',true);showStep('number');sessionStorage.removeItem('son_install_request');return}
  }catch(error){stopPolling();setMessage(error.message,true);showStep('number');sessionStorage.removeItem('son_install_request');return}
  pollTimer=setTimeout(pollStatus,1500)}
 async function startRequest(number){$('requestButton').disabled=true;setMessage('جارٍ إرسال طلب الربط...');try{const data=await api('/api/whatsapp/install/request',{method:'POST',body:JSON.stringify({number})});requestId=data.requestId;linkedNumber=data.number;completed=false;sessionStorage.setItem('son_install_request',requestId);$('pairingCode').classList.add('hidden');$('copyCode').classList.add('hidden');showStep('code');$('pairingStatus').textContent='⏳ جارٍ تجهيز كود الربط للرقم +'+linkedNumber+'...';setMessage('لا تغلق الصفحة حتى يظهر الكود أو تكتمل عملية الربط.');pollStatus()}catch(error){setMessage(error.message,true)}finally{$('requestButton').disabled=false}}
 $('numberForm').addEventListener('submit',event=>{event.preventDefault();startRequest($('phoneNumber').value.trim())});
 $('copyCode').onclick=async()=>{try{await navigator.clipboard.writeText($('pairingCode').textContent);setMessage('تم نسخ كود الربط.')}catch{setMessage('تعذر النسخ تلقائيًا؛ اضغط مطولًا على الكود لنسخه.',true)}};
-async function chooseRole(role){$('makeBot').disabled=true;$('makeOther').disabled=true;try{const data=await api('/api/whatsapp/install/role',{method:'POST',body:JSON.stringify({requestId,role})});sessionStorage.removeItem('son_install_request');requestId='';completed=false;stopPolling();if(role==='bot'){$('roleMessage').textContent='✅ تم تعيين +'+data.number+' رقمًا أساسيًا للبوت.';setMessage('تم حفظ اختيار رقم البوت الأساسي.');showStep('success');$('makeBot').classList.add('hidden');$('makeOther').classList.add('hidden')}else{$('roleMessage').textContent='✅ تم حفظ +'+data.number+' كرقم إضافي.';setMessage('أدخل الرقم التالي إذا كنت تريد ربط رقم آخر.');$('phoneNumber').value='';showStep('number')}await loadLinked()}catch(error){setMessage(error.message,true)}finally{$('makeBot').disabled=false;$('makeOther').disabled=false}}
+async function chooseRole(role){$('makeBot').disabled=true;$('makeOther').disabled=true;try{const data=await api('/api/whatsapp/install/role',{method:'POST',body:JSON.stringify({requestId,role})});sessionStorage.removeItem('son_install_request');requestId='';completed=false;stopPolling();if(role==='bot'){$('roleMessage').textContent='✅ تم تعيين +'+data.number+' رقمًا أساسيًا للبوت.';setMessage('تم حفظ اختيار رقم البوت الأساسي.');showStep('success');$('makeBot').classList.add('hidden');$('makeOther').classList.add('hidden')}else{$('roleMessage').textContent='✅ تم حفظ +'+data.number+' كرقم إضافي.';setMessage('تم ربط الرقم بنجاح. يمكنك ربط رقم آخر.');$('phoneNumber').value='';showStep('number')}}catch(error){setMessage(error.message,true)}finally{$('makeBot').disabled=false;$('makeOther').disabled=false}}
 $('makeBot').onclick=()=>chooseRole('bot');$('makeOther').onclick=()=>chooseRole('other');
-(async()=>{try{const auth=await api('/api/auth/me');if(auth.user?.role!=='developer')throw new Error('تسجيل الدخول بحساب المطور مطلوب لاستخدام لوحة التنصيب.');$('installPanel').classList.remove('hidden');await loadLinked();const saved=sessionStorage.getItem('son_install_request');if(saved){requestId=saved;showStep('code');pollStatus()}else showStep('number')}catch(error){$('accessPanel').classList.remove('hidden');$('accessMessage').textContent=error.message}})();
+(async()=>{const auth=await fetch('/api/auth/me',{credentials:'same-origin',cache:'no-store'}).then(r=>r.ok?r.json():null).catch(()=>null);const isDeveloper=auth?.user?.role==='developer';$('makeBot').classList.toggle('hidden',!isDeveloper);$('makeOther').textContent=isDeveloper?'رقم آخر إضافي':'ربط الرقم';$('installPanel').classList.remove('hidden');const saved=sessionStorage.getItem('son_install_request');if(saved){requestId=saved;showStep('code');pollStatus()}else showStep('number')})();
 })();
 </script>
 </body></html>
