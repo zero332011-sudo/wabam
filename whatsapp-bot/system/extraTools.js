@@ -3,7 +3,7 @@ import path from 'node:path';
 import crypto from 'node:crypto';
 import sharp from 'sharp';
 import { downloadMediaMessage } from 'baileys';
-import { getDB, saveDB } from '../database/db.js';
+import { getDB, getUser, saveDB } from '../database/db.js';
 import { avTools } from './avTools.js';
 import { mediaSearchCommand } from './mediaSearch.js';
 import { isDeveloper } from '../utils/permissions.js';
@@ -68,10 +68,175 @@ async function snapshot(){
  await fs.writeFile(path.join(root,name),JSON.stringify({data,sha:hash(JSON.stringify(data))}),{mode:0o600,flag:'wx'});
  return name;
 }
+
+const TEXT_TOOL_COMMANDS = [
+ '.عدد الكلمات','.عدد الحروف','.عدد الأسطر','.عكس النص','.تنظيف النص',
+ '.إزالة التشكيل','.ترقيم الأسطر','.ترتيب الأسطر','.عكس ترتيب الأسطر',
+ '.حذف الأسطر المكررة','.دمج الأسطر','.تقسيم النص','.تكرار النص',
+ '.اختصار النص','.ترميز نص','.فك ترميز نص','.تحويل الأرقام','.حساب',
+ '.نسبة','.مقارنة نصين'
+];
+const PERSONAL_COMMANDS = [
+ '.ملاحظاتي','.ملاحظة','.حذف ملاحظة','.تعديل ملاحظة','.بحث ملاحظة',
+ '.تثبيت ملاحظة','.إلغاء تثبيت ملاحظة','.نسخ ملاحظة','.إحصائيات ملاحظاتي',
+ '.مسح ملاحظاتي','.تأكيد مسح ملاحظاتي','.مهامي','.مهمة','.إنجاز مهمة',
+ '.حذف مهمة','.تعديل مهمة','.أولوية مهمة','.مهام مكتملة','.بحث مهمة',
+ '.مسح المهام المكتملة','.إحصائيات مهامي'
+];
+const normalizeArabicText=value=>String(value||'').normalize('NFKC').replace(/[ًٌٍَُِّْـ]/g,'').replace(/\s+/g,' ').trim();
+const replaceDigits=(value,toArabic=false)=>String(value||'').replace(/[0-9٠-٩]/g,d=>{
+ const latin='0123456789',arabic='٠١٢٣٤٥٦٧٨٩';
+ const index=/[٠-٩]/.test(d)?arabic.indexOf(d):latin.indexOf(d);
+ return toArabic?arabic[index]:latin[index];
+});
+function calculateSafeExpression(source){
+ const input=String(source||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/,/g,'.');
+ let index=0;
+ const skip=()=>{while(/\s/.test(input[index]||''))index++;};
+ const number=()=>{skip();const start=index;while(/[0-9.]/.test(input[index]||''))index++;const raw=input.slice(start,index);if(!raw||raw==='.')throw Error('رقم غير صالح');const n=Number(raw);if(!Number.isFinite(n))throw Error('رقم غير صالح');return n;};
+ const factor=()=>{skip();if(input[index]==='+'){index++;return factor();}if(input[index]==='-'){index++;return -factor();}if(input[index]==='('){index++;const v=expression();skip();if(input[index]!==')')throw Error('قوس إغلاق مفقود');index++;return v;}return number();};
+ const term=()=>{let v=factor();while(true){skip();const op=input[index];if(op!=='*'&&op!=='/'&&op!=='%')break;index++;const n=factor();if((op==='/'||op==='%')&&n===0)throw Error('لا يمكن القسمة على صفر');v=op==='*'?v*n:op==='/'?v/n:v%n;}return v;};
+ const expression=()=>{let v=term();while(true){skip();const op=input[index];if(op!=='+'&&op!=='-')break;index++;const n=term();v=op==='+'?v+n:v-n;}return v;};
+ const result=expression();skip();if(index!==input.length||!Number.isFinite(result))throw Error('استخدم أرقامًا وعمليات حسابية فقط');return result;
+}
+function textSimilarity(a,b){
+ const left=Array.from(a),right=Array.from(b);if(!left.length&&!right.length)return 100;
+ let previous=Array.from({length:right.length+1},(_,i)=>i);
+ for(let i=1;i<=left.length;i++){const current=[i];for(let j=1;j<=right.length;j++)current[j]=Math.min(current[j-1]+1,previous[j]+1,previous[j-1]+(left[i-1]===right[j-1]?0:1));previous=current;}
+ return Math.round((1-previous[right.length]/Math.max(left.length,right.length))*100);
+}
+function getNumberedItem(items,id){return items.find(item=>Number(item.id)===Number(id));}
+async function sonTextUtility(sock,m,text,reply){
+ const command=TEXT_TOOL_COMMANDS.slice().sort((a,b)=>b.length-a.length).find(x=>text===x||text.startsWith(x+' '));
+ if(!command)return false;
+ const args=text.slice(command.length).trim();
+ if(command==='.عدد الكلمات'||command==='.عدد الحروف'||command==='.عدد الأسطر'){
+  if(!args){await reply('اكتب النص بعد الأمر.');return true;}
+  const count=command==='.عدد الكلمات'?args.split(/\s+/).filter(Boolean).length:command==='.عدد الحروف'?Array.from(args.replace(/\s/g,'')).length:args.split(/\r?\n/).length;
+  await reply('📊 '+command.slice(1)+'\nالنتيجة: '+count);return true;
+ }
+ if(command==='.عكس النص'){if(!args){await reply('الاستخدام: .عكس النص اكتب النص');return true;}await reply(Array.from(args).reverse().join(''));return true;}
+ if(command==='.تنظيف النص'){if(!args){await reply('الاستخدام: .تنظيف النص اكتب النص');return true;}await reply(args.replace(/[ \t]+/g,' ').replace(/ *\n */g,'\n').trim());return true;}
+ if(command==='.إزالة التشكيل'){if(!args){await reply('الاستخدام: .إزالة التشكيل اكتب النص');return true;}await reply(args.normalize('NFKC').replace(/[ًٌٍَُِّْـ]/g,''));return true;}
+ if(command==='.ترقيم الأسطر'||command==='.ترتيب الأسطر'||command==='.عكس ترتيب الأسطر'||command==='.حذف الأسطر المكررة'||command==='.دمج الأسطر'){
+  if(!args){await reply('أرسل النص متعدد الأسطر بعد الأمر.');return true;}
+  let lines=args.split(/\r?\n/);
+  if(command==='.ترقيم الأسطر')lines=lines.map((line,i)=>(i+1)+'. '+line);
+  if(command==='.ترتيب الأسطر')lines=lines.sort((a,b)=>a.localeCompare(b,'ar'));
+  if(command==='.عكس ترتيب الأسطر')lines=lines.reverse();
+  if(command==='.حذف الأسطر المكررة')lines=[...new Set(lines)];
+  await reply(command==='.دمج الأسطر'?lines.join(' '):lines.join('\n'));return true;
+ }
+ if(command==='.تقسيم النص'||command==='.تكرار النص'||command==='.اختصار النص'){
+  const match=args.match(/^(\d{1,4})\s*\|\s*([\s\S]+)$/);
+  if(!match){await reply('الاستخدام: '+command+' العدد | النص');return true;}
+  const amount=Number(match[1]),value=match[2];
+  if(command==='.تقسيم النص'){if(amount<20||amount>1000){await reply('حجم الجزء يجب أن يكون من 20 إلى 1000 حرف.');return true;}const parts=Array.from({length:Math.ceil(value.length/amount)},(_,i)=>value.slice(i*amount,(i+1)*amount));await reply('✂️ عدد الأجزاء: '+parts.length+'\n\n'+parts.map((p,i)=>'〔'+(i+1)+'〕\n'+p).join('\n\n'));return true;}
+  if(command==='.تكرار النص'){if(amount<1||amount>10){await reply('عدد التكرار من 1 إلى 10.');return true;}const out=Array(amount).fill(value).join('\n');await reply(out.slice(0,3500));return true;}
+  if(amount<10||amount>2000){await reply('عدد الحروف المطلوب من 10 إلى 2000.');return true;}await reply(value.length>amount?value.slice(0,amount-1)+'…':value);return true;
+ }
+ if(command==='.ترميز نص'){if(!args){await reply('الاستخدام: .ترميز نص اكتب النص');return true;}await reply(Buffer.from(args,'utf8').toString('base64'));return true;}
+ if(command==='.فك ترميز نص'){if(!args||!/^[A-Za-z0-9+/]*={0,2}$/.test(args)){await reply('أرسل نص Base64 صالحًا.');return true;}try{const decoded=Buffer.from(args,'base64').toString('utf8');if(decoded.includes('\uFFFD'))throw Error('invalid');await reply(decoded.slice(0,3500));}catch{await reply('تعذر فك الترميز.');}return true;}
+ if(command==='.تحويل الأرقام'){
+  const match=args.match(/^(عربي|عربية|انجليزي|إنجليزي)\s*\|\s*([\s\S]+)$/);
+  if(!match){await reply('الاستخدام: .تحويل الأرقام عربي | 12345\nأو: .تحويل الأرقام انجليزي | ١٢٣٤٥');return true;}
+  await reply(replaceDigits(match[2],/عربي/.test(match[1])));return true;
+ }
+ if(command==='.حساب'){
+  if(!args){await reply('الاستخدام: .حساب (25 + 5) * 2');return true;}
+  try{const result=calculateSafeExpression(args);await reply('🧮 الناتج: '+Number(result.toFixed(8)));}catch(error){await reply('⚠️ '+error.message);}return true;
+ }
+ if(command==='.نسبة'){
+  const match=args.match(/^(-?\d+(?:\.\d+)?)\s*(?:%|بالمئة)?\s*(?:من|\/)\s*(-?\d+(?:\.\d+)?)$/);
+  if(!match){await reply('الاستخدام: .نسبة 20 من 300');return true;}
+  const part=Number(match[1]),total=Number(match[2]);if(total===0){await reply('لا يمكن حساب نسبة من صفر.');return true;}
+  await reply('📊 '+part+' من '+total+' = '+Number((part/total*100).toFixed(4))+'%');return true;
+ }
+ if(command==='.مقارنة نصين'){
+  const pair=args.split('|');if(pair.length!==2||!pair[0].trim()||!pair[1].trim()){await reply('الاستخدام: .مقارنة نصين النص الأول | النص الثاني');return true;}
+  const a=pair[0].trim(),b=pair[1].trim();await reply('🔎 نتيجة المقارنة\nالتطابق التقريبي: '+textSimilarity(a,b)+'%\nالنصان '+(a===b?'متطابقان تمامًا.':'غير متطابقين تمامًا.'));return true;
+ }
+ return true;
+}
+async function sonPersonalTools(sock,m,text,sender,reply){
+ const command=PERSONAL_COMMANDS.slice().sort((a,b)=>b.length-a.length).find(x=>text===x||text.startsWith(x+' '));
+ if(!command)return false;
+ const jid=m.key.remoteJid;
+ if(jid.endsWith('@g.us')){await reply('🔒 الملاحظات والمهام الشخصية متاحة في الخاص فقط حفاظًا على خصوصيتك.');return true;}
+ const user=getUser(sender);user.sonNotes=Array.isArray(user.sonNotes)?user.sonNotes:[];user.sonTasks=Array.isArray(user.sonTasks)?user.sonTasks:[];
+ const args=text.slice(command.length).trim(),save=()=>saveDB(getDB()),now=()=>Date.now();
+ const noteById=id=>getNumberedItem(user.sonNotes,id),taskById=id=>getNumberedItem(user.sonTasks,id);
+ if(command==='.ملاحظة'){
+  if(!args){await reply('📝 الاستخدام: .ملاحظة اكتب ملاحظتك');return true;}
+  if(args.length>1200){await reply('الملاحظة طويلة. الحد الأقصى 1200 حرف.');return true;}
+  const item={id:(Number(user.sonNextNoteId)||0)+1,text:args,pinned:false,createdAt:now(),updatedAt:now()};user.sonNextNoteId=item.id;user.sonNotes.push(item);save();await reply('✅ تم حفظ الملاحظة رقم '+item.id+'.');return true;
+ }
+ if(command==='.ملاحظاتي'){
+  const items=user.sonNotes.slice().sort((a,b)=>Number(b.pinned)-Number(a.pinned)||b.id-a.id).slice(0,30);
+  await reply('📝 ملاحظاتي ('+user.sonNotes.length+')\n'+(items.length?items.map(x=>(x.pinned?'📌 ':'• ')+'#'+x.id+' — '+x.text.slice(0,120)).join('\n'):'لا توجد ملاحظات محفوظة.'));return true;
+ }
+ if(command==='.حذف ملاحظة'||command==='.تثبيت ملاحظة'||command==='.إلغاء تثبيت ملاحظة'||command==='.نسخ ملاحظة'){
+  const id=Number(args),item=noteById(id);if(!Number.isInteger(id)||!item){await reply('رقم الملاحظة غير صحيح. استخدم .ملاحظاتي لعرض الأرقام.');return true;}
+  if(command==='.حذف ملاحظة'){user.sonNotes=user.sonNotes.filter(x=>x.id!==id);save();await reply('🗑️ تم حذف الملاحظة #'+id+'.');return true;}
+  if(command==='.تثبيت ملاحظة'){item.pinned=true;save();await reply('📌 تم تثبيت الملاحظة #'+id+'.');return true;}
+  if(command==='.إلغاء تثبيت ملاحظة'){item.pinned=false;save();await reply('تم إلغاء تثبيت الملاحظة #'+id+'.');return true;}
+  const copy={...item,id:(Number(user.sonNextNoteId)||0)+1,pinned:false,createdAt:now(),updatedAt:now()};user.sonNextNoteId=copy.id;user.sonNotes.push(copy);save();await reply('📄 تم نسخ الملاحظة إلى رقم '+copy.id+'.');return true;
+ }
+ if(command==='.تعديل ملاحظة'){
+  const match=args.match(/^(\d+)\s*\|\s*([\s\S]+)$/),item=match&&noteById(Number(match[1]));if(!match||!item){await reply('الاستخدام: .تعديل ملاحظة رقم | النص الجديد');return true;}
+  if(match[2].length>1200){await reply('الحد الأقصى 1200 حرف.');return true;}item.text=match[2];item.updatedAt=now();save();await reply('✏️ تم تعديل الملاحظة #'+item.id+'.');return true;
+ }
+ if(command==='.بحث ملاحظة'){
+  if(!args){await reply('الاستخدام: .بحث ملاحظة كلمة البحث');return true;}
+  const found=user.sonNotes.filter(x=>normalizeArabicText(x.text).includes(normalizeArabicText(args))).slice(0,15);
+  await reply('🔎 نتائج الملاحظات\n'+(found.length?found.map(x=>'#'+x.id+' — '+x.text.slice(0,180)).join('\n'):'لا توجد نتائج.'));return true;
+ }
+ if(command==='.إحصائيات ملاحظاتي'){await reply('📊 ملاحظاتك\nالإجمالي: '+user.sonNotes.length+'\nالمثبتة: '+user.sonNotes.filter(x=>x.pinned).length+'\nآخر إضافة: '+(user.sonNotes.length?new Date(user.sonNotes[user.sonNotes.length-1].createdAt).toLocaleString('ar-EG'):'لا يوجد'));return true;}
+ if(command==='.مسح ملاحظاتي'){user.sonClearNotesUntil=now()+120000;save();await reply('⚠️ لتأكيد حذف كل ملاحظاتك خلال دقيقتين اكتب: .تأكيد مسح ملاحظاتي');return true;}
+ if(command==='.تأكيد مسح ملاحظاتي'){
+  if(Number(user.sonClearNotesUntil||0)<now()){await reply('انتهت مهلة التأكيد. اكتب .مسح ملاحظاتي لبدء طلب جديد.');return true;}
+  user.sonNotes=[];delete user.sonClearNotesUntil;save();await reply('✅ تم مسح جميع ملاحظاتك.');return true;
+ }
+ if(command==='.مهمة'){
+  if(!args){await reply('📌 الاستخدام: .مهمة اكتب وصف المهمة');return true;}
+  if(args.length>300){await reply('الحد الأقصى لوصف المهمة 300 حرف.');return true;}
+  const item={id:(Number(user.sonNextTaskId)||0)+1,text:args,status:'open',priority:'متوسطة',createdAt:now(),completedAt:null};user.sonNextTaskId=item.id;user.sonTasks.push(item);save();await reply('✅ تمت إضافة المهمة #'+item.id+'.');return true;
+ }
+ if(command==='.مهامي'||command==='.مهام مكتملة'){
+  const items=user.sonTasks.filter(x=>command==='.مهام مكتملة'?x.status==='done':x.status!=='done').slice(-30).reverse();
+  await reply((command==='.مهام مكتملة'?'🏁 المهام المكتملة':'📌 مهامي')+'\n'+(items.length?items.map(x=>'#'+x.id+' '+(x.status==='done'?'✅':'▫️')+' ['+x.priority+'] '+x.text).join('\n'):'لا توجد مهام في هذه القائمة.'));return true;
+ }
+ if(command==='.إنجاز مهمة'||command==='.حذف مهمة'){
+  const id=Number(args),item=taskById(id);if(!Number.isInteger(id)||!item){await reply('رقم المهمة غير صحيح. استخدم .مهامي.');return true;}
+  if(command==='.إنجاز مهمة'){item.status='done';item.completedAt=now();save();await reply('🏁 تم إنجاز المهمة #'+id+'.');return true;}
+  user.sonTasks=user.sonTasks.filter(x=>x.id!==id);save();await reply('🗑️ تم حذف المهمة #'+id+'.');return true;
+ }
+ if(command==='.تعديل مهمة'){
+  const match=args.match(/^(\d+)\s*\|\s*([\s\S]+)$/),item=match&&taskById(Number(match[1]));if(!match||!item){await reply('الاستخدام: .تعديل مهمة رقم | الوصف الجديد');return true;}
+  if(match[2].length>300){await reply('الحد الأقصى 300 حرف.');return true;}item.text=match[2];save();await reply('✏️ تم تعديل المهمة #'+item.id+'.');return true;
+ }
+ if(command==='.أولوية مهمة'){
+  const match=args.match(/^(\d+)\s+(عالية|متوسطة|منخفضة)$/),item=match&&taskById(Number(match[1]));if(!match||!item){await reply('الاستخدام: .أولوية مهمة رقم عالية|متوسطة|منخفضة');return true;}
+  item.priority=match[2];save();await reply('⭐ تم تغيير أولوية المهمة #'+item.id+' إلى '+item.priority+'.');return true;
+ }
+ if(command==='.بحث مهمة'){
+  if(!args){await reply('الاستخدام: .بحث مهمة كلمة البحث');return true;}
+  const found=user.sonTasks.filter(x=>normalizeArabicText(x.text).includes(normalizeArabicText(args))).slice(0,15);
+  await reply('🔎 نتائج المهام\n'+(found.length?found.map(x=>'#'+x.id+' — '+(x.status==='done'?'مكتملة':'مفتوحة')+' — '+x.text).join('\n'):'لا توجد نتائج.'));return true;
+ }
+ if(command==='.مسح المهام المكتملة'){
+  const before=user.sonTasks.length;user.sonTasks=user.sonTasks.filter(x=>x.status!=='done');save();await reply('🧹 تم حذف '+(before-user.sonTasks.length)+' مهمة مكتملة.');return true;
+ }
+ if(command==='.إحصائيات مهامي'){await reply('📊 إحصائيات المهام\nالإجمالي: '+user.sonTasks.length+'\nالمفتوحة: '+user.sonTasks.filter(x=>x.status!=='done').length+'\nالمكتملة: '+user.sonTasks.filter(x=>x.status==='done').length);return true;}
+ return true;
+}
+
 export async function extraTools(sock,m,raw,sender){
  const text=String(raw||'').trim().replace(/\s+/g,' ');
  const jid=m.key.remoteJid;
  const reply=t=>sock.sendMessage(jid,{text:t},{quoted:m});
+ if(await sonTextUtility(sock,m,text,reply))return true;
+ if(await sonPersonalTools(sock,m,text,sender,reply))return true;
  if(await avTools(sock,m,text))return true;
  if(['.وسائط','.ادوات وسائط','.أدوات وسائط'].includes(text)){
   await reply(fmt('مختبر الوسائط',[
