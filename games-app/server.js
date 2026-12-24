@@ -6,6 +6,8 @@ import { fileURLToPath } from 'node:url';
 import { commandPreviewGroups, hiddenOtherPreview } from './command-previews.js';
 import { createLudoState, getLegalLudoMoves, rollLudo, moveLudoToken } from './public/ludo-engine.js';
 import { createSpyGame, createGuessGame, getRoomGameView, applySpyAction, applyGuessAction } from './room-games.js';
+import { config } from '../src/config.js';
+import { requestWebWhatsAppPairing, getWebWhatsAppPairingStatus, finishWebWhatsAppPairing, listWhatsAppInstances } from '../src/process-manager.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(root, 'public');
@@ -26,6 +28,7 @@ let users = {};
 const sessions = new Map();
 const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const authAttempts = new Map();
+const webInstallAttempts = new Map();
 const rooms = new Map();
 const ROOM_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_ROOM_MEMBERS = 8;
@@ -317,6 +320,19 @@ function authRateLimited(key) {
   recent.push(now); authAttempts.set(key, recent); return false;
 }
 function clientAddress(req) { return req.socket?.remoteAddress || 'unknown'; }
+function sameOriginRequest(req) {
+  const origin = String(req.headers.origin || '');
+  if (!origin) return true;
+  try { return new URL(origin).host === String(req.headers.host || ''); } catch { return false; }
+}
+function webInstallRateLimited(key) {
+  const now = Date.now();
+  const recent = (webInstallAttempts.get(key) || []).filter(time => now - time < 10 * 60_000);
+  if (recent.length >= 4) { webInstallAttempts.set(key, recent); return true; }
+  recent.push(now);
+  webInstallAttempts.set(key, recent);
+  return false;
+}
 function passwordRecord(password, salt = crypto.randomBytes(16).toString('hex')) {
   return { salt, hash: crypto.scryptSync(password, salt, 64).toString('hex') };
 }
@@ -930,6 +946,49 @@ const server = http.createServer(async (req, res) => {
     } catch { return sendJson(res, 502, { ok: false, error: 'تعذر تحميل صورة البطاقة.' }); }
   }
 
+
+  if (url.pathname === '/api/whatsapp/install/request' && req.method === 'POST') {
+    const current = currentSession(req);
+    if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'لوحة ربط أرقام واتساب متاحة لحساب المطور فقط.' });
+    if (!sameOriginRequest(req)) return sendJson(res, 403, { ok: false, error: 'مصدر الطلب غير موثوق.' });
+    if (webInstallRateLimited(current.hash + ':' + clientAddress(req))) return sendJson(res, 429, { ok: false, error: 'طلبات ربط كثيرة. انتظر 10 دقائق قبل المحاولة التالية.' });
+    try {
+      const body = await readBody(req, 4_000);
+      const requestId = crypto.randomUUID();
+      const started = await requestWebWhatsAppPairing(body.number, requestId, current.hash, config);
+      return sendJson(res, 202, { ok: true, requestId, number: started.number, status: started.status });
+    } catch (error) {
+      return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر بدء طلب الربط.' });
+    }
+  }
+
+  if (url.pathname === '/api/whatsapp/install/status' && req.method === 'GET') {
+    const current = currentSession(req);
+    if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'لوحة ربط أرقام واتساب متاحة لحساب المطور فقط.' });
+    const requestId = String(url.searchParams.get('id') || '');
+    const status = await getWebWhatsAppPairingStatus(requestId, current.hash, config);
+    if (!status) return sendJson(res, 404, { ok: false, error: 'طلب الربط غير موجود في جلستك.' });
+    return sendJson(res, 200, { ok: true, ...status });
+  }
+
+  if (url.pathname === '/api/whatsapp/install/role' && req.method === 'POST') {
+    const current = currentSession(req);
+    if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'لوحة ربط أرقام واتساب متاحة لحساب المطور فقط.' });
+    if (!sameOriginRequest(req)) return sendJson(res, 403, { ok: false, error: 'مصدر الطلب غير موثوق.' });
+    try {
+      const body = await readBody(req, 4_000);
+      const result = await finishWebWhatsAppPairing(body.requestId, current.hash, body.role, config);
+      return sendJson(res, 200, { ok: true, ...result });
+    } catch (error) {
+      return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر حفظ اختيار الرقم.' });
+    }
+  }
+
+  if (url.pathname === '/api/whatsapp/install/linked' && req.method === 'GET') {
+    const current = currentSession(req);
+    if (!current || current.session.user?.role !== 'developer') return sendJson(res, 403, { ok: false, error: 'لوحة ربط أرقام واتساب متاحة لحساب المطور فقط.' });
+    return sendJson(res, 200, { ok: true, primaryNumber: listWhatsAppInstances(config).find(item => item.primary)?.number || '', instances: listWhatsAppInstances(config).map(item => ({ number: item.number, primary: item.primary, running: item.running })) });
+  }
 
   if (url.pathname === '/api/auth/developer' && req.method === 'POST') {
     try {

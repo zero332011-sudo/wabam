@@ -7,7 +7,7 @@ export function buildSonWelcomeMessage({
   commandCount = 0,
   developerName = 'SON TEAM',
   developerContactNumber = '',
-  developerContactMessage = 'نتمنى لك تجربة ممتعة مع SON BOT 🌌',
+  developerContactMessage = 'نتمنى لك تجربة ممتعة مع SON BOT 🌀',
   timeZone = 'Africa/Cairo'
 } = {}) {
   let hour = 12;
@@ -24,15 +24,15 @@ export function buildSonWelcomeMessage({
   const name = safeText(displayName, 'صديقنا', 40).replace(/^[\s\p{P}\p{M}]+$/u, 'صديقنا');
   const developer = safeText(developerName, 'SON TEAM', 60);
   const contact = safeText(developerContactNumber, '', 40);
-  const contactMessage = safeText(developerContactMessage, 'نتمنى لك تجربة ممتعة مع SON BOT 🌌', 180);
+  const contactMessage = safeText(developerContactMessage, 'نتمنى لك تجربة ممتعة مع SON BOT 🌀', 180);
   return [
-    '🌌━━━━━━━━━━━━━━━━━━━━🌌',
-    '       ✨ SON BOT ✨',
-    '    ⚡ SMART WHATSAPP ⚡',
-    '🌌━━━━━━━━━━━━━━━━━━━━🌌',
+    '🌀━━━━━━━━━━━━━━━━━━━━🌀',
+    '          SON BOT',
+    '     SMART WHATSAPP',
+    '🌀━━━━━━━━━━━━━━━━━━━━🌀',
     '',
-    '『🔮』 أهلاً بك يا ' + name,
-    '『✨』 ' + greeting,
+    '『🌀』 أهلاً بك يا ' + name,
+    '『☀️』 ' + greeting,
     '',
     '⦗ 🏮 ⦘ البادئة ↜ ⟦ . ⟧',
     '⦗ 📜 ⦘ عدد الأوامر ↜ ⟦ ' + count + ' ⟧',
@@ -40,10 +40,10 @@ export function buildSonWelcomeMessage({
     '⦗ ⏱️ ⦘ مدة التشغيل ↜ ⟦ ' + uptimeText + ' ⟧',
     '',
     '╭─〔 🚀 بوابة الأقسام 〕','│ .اوامر — جميع الأقسام','│ .وسائط — مختبر الوسائط','│ .بحث — مركز البحث','╰──────────────',
-    '『🛠️』 اكتب .مساعدة لو محتاج تعرف تبدأ إزاي',
+    '『🛠️』 اكتب .مساعدة لمعرفة طريقة الاستخدام',
     '',
-    '『🌟』 SON BOT — أكثر تنظيمًا، وأوسع إمكانيات.',
-    '🌌━━━━━━━━━━━━━━━━━━━━🌌',
+    '『✅』 SON BOT — خدمات منظمة وأدوات متعددة.',
+    '🌀━━━━━━━━━━━━━━━━━━━━🌀',
     ...(contact ? ['📞 المطور: ' + contact] : []),
     contactMessage
   ].join('\n');

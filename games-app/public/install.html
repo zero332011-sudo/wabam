@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="ar" dir="rtl" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<meta name="robots" content="noindex,nofollow">
+<title>تنصيب أرقام واتساب | SON</title>
+<style>
+:root{color-scheme:dark;--bg:#0b1020;--panel:#141d32;--panel2:#1c2943;--text:#f5f7ff;--muted:#b5c1d8;--line:#344564;--accent:#70e1b0;--accent2:#7ea6ff;--danger:#ff8585}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 15% 0%,#20304b 0,transparent 36%),var(--bg);color:var(--text);font:16px/1.65 system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+header,main{width:min(760px,100%);margin:auto;padding:18px}header{display:flex;align-items:center;justify-content:space-between;gap:12px;border-bottom:1px solid var(--line)}a{color:var(--accent);text-decoration:none}.brand{font-weight:800;letter-spacing:.5px;font-size:20px}.back{border:1px solid var(--line);border-radius:12px;padding:8px 12px}
+main{padding-top:28px}.hero,.panel{background:linear-gradient(145deg,var(--panel2),var(--panel));border:1px solid var(--line);border-radius:22px;padding:22px;margin-bottom:16px;box-shadow:0 18px 55px #0003}.eyebrow{color:var(--accent);font-size:12px;letter-spacing:2px;font-weight:700}h1{font-size:clamp(26px,6vw,38px);line-height:1.25;margin:8px 0}h2{font-size:20px;margin:0 0 10px}.muted{color:var(--muted);font-size:14px}.field{display:grid;gap:8px;margin:18px 0}label{font-weight:650}input{width:100%;background:#0c1425;border:1px solid var(--line);border-radius:13px;padding:14px;color:var(--text);font:inherit;direction:ltr;text-align:left;outline:none}input:focus{border-color:var(--accent)}button{font:inherit;cursor:pointer;border:1px solid var(--line);border-radius:13px;padding:12px 16px;color:var(--text);background:#202d46}button.primary{background:linear-gradient(110deg,var(--accent),var(--accent2));border:0;color:#10172a;font-weight:800;width:100%}button:disabled{opacity:.55;cursor:wait}.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:16px}.code{font-size:clamp(30px,8vw,48px);letter-spacing:5px;text-align:center;direction:ltr;font-weight:900;background:#081321;border:1px dashed var(--accent);border-radius:16px;padding:18px;margin:18px 0;user-select:all}.status{padding:12px;border-radius:12px;background:#0d1728;border:1px solid var(--line);color:var(--muted);margin-top:14px}.success{color:var(--accent);font-weight:800}.error{color:var(--danger)}.hidden{display:none!important}.linked{display:grid;gap:8px}.linked-item{display:flex;justify-content:space-between;gap:12px;padding:10px 12px;border-radius:12px;background:#0d1728;border:1px solid var(--line)}.pill{font-size:12px;color:var(--accent)}footer{text-align:center;color:var(--muted);font-size:12px;padding:10px}
+@media(max-width:520px){header,main{padding:14px}.hero,.panel{padding:18px;border-radius:18px}.actions{grid-template-columns:1fr}.code{letter-spacing:3px}}
+</style>
+</head>
+<body>
+<header><div class="brand">🌀 SON</div><a class="back" href="/">العودة للموقع</a></header>
+<main>
+<section class="hero"><span class="eyebrow">SON • WHATSAPP CONTROL</span><h1>تنصيب وربط أرقام واتساب</h1><p class="muted">اربط رقمًا جديدًا بكود الهاتف، ثم حدّد هل سيكون رقم البوت الأساسي أم رقمًا إضافيًا.</p></section>
+<section id="accessPanel" class="panel hidden"><h2>صلاحية الدخول</h2><p id="accessMessage" class="muted">لوحة التنصيب متاحة لحساب المطور فقط.</p><a class="back" href="/?auth=1">العودة وتسجيل الدخول كمطور</a></section>
+<section id="installPanel" class="panel hidden">
+  <div id="numberStep">
+    <h2>① أدخل رقم واتساب</h2>
+    <p class="muted">اكتب الرقم مع مفتاح الدولة، مثل +2010xxxxxxxx. لا تكتب الرقم المحلي بصفر البداية.</p>
+    <form id="numberForm">
+      <div class="field"><label for="phoneNumber">رقم واتساب الدولي</label><input id="phoneNumber" type="tel" inputmode="tel" autocomplete="tel" maxlength="24" placeholder="+201012345678" required></div>
+      <button id="requestButton" class="primary" type="submit">📩 طلب كود الربط</button>
+    </form>
+  </div>
+  <div id="codeStep" class="hidden">
+    <h2>② كود ربط واتساب</h2>
+    <p id="pairingStatus" class="muted">جارٍ تجهيز كود الربط للرقم المحدد...</p>
+    <div id="pairingCode" class="code hidden" aria-live="polite"></div>
+    <button id="copyCode" class="hidden" type="button">نسخ الكود</button>
+    <p class="muted">افتح واتساب في الرقم الذي أدخلته ← الأجهزة المرتبطة ← ربط جهاز ← الربط باستخدام رقم الهاتف، ثم أدخل الكود الظاهر هنا.</p>
+  </div>
+  <div id="successStep" class="hidden">
+    <h2 class="success">✅ تم الربط بنجاح</h2>
+    <p class="muted">اختر وظيفة الرقم الذي تم ربطه:</p>
+    <div class="actions">
+      <button id="makeBot" class="primary" type="button">رقم البوت الأساسي</button>
+      <button id="makeOther" type="button">رقم آخر إضافي</button>
+    </div>
+    <p id="roleMessage" class="status" role="status"></p>
+  </div>
+  <p id="message" class="status" role="status" aria-live="polite"></p>
+</section>
+<section id="linkedPanel" class="panel hidden"><h2>الأرقام المرتبطة</h2><div id="linkedNumbers" class="linked muted">جارٍ تحميل الأرقام...</div></section>
+<footer>SON BOT • SMART WHATSAPP</footer>
+</main>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+let requestId='',linkedNumber='',pollTimer=null,completed=false;
+const setMessage=(text,error=false)=>{$('message').textContent=text;$('message').classList.toggle('error',error)};
+async function api(url,options={}){const response=await fetch(url,{credentials:'same-origin',cache:'no-store',...options,headers:{...(options.headers||{}),...(options.body?{'content-type':'application/json'}:{})}});const data=await response.json().catch(()=>({ok:false,error:'استجابة غير مفهومة من الخادم.'}));if(!response.ok||!data.ok)throw new Error(data.error||'تعذر تنفيذ الطلب.');return data}
+function showStep(step){$('numberStep').classList.toggle('hidden',step!=='number');$('codeStep').classList.toggle('hidden',step!=='code');$('successStep').classList.toggle('hidden',step!=='success')}
+async function loadLinked(){try{const data=await api('/api/whatsapp/install/linked');$('linkedPanel').classList.remove('hidden');const box=$('linkedNumbers');box.replaceChildren();if(!data.instances.length){box.textContent='لا توجد أرقام مرتبطة حتى الآن.';return}for(const item of data.instances){const row=document.createElement('div');row.className='linked-item';const number=document.createElement('span');number.textContent='+'+item.number;const role=document.createElement('span');role.className='pill';role.textContent=item.primary?'رقم البوت الأساسي':(item.running?'متصل':'غير متصل');row.append(number,role);box.append(row)}}catch(error){$('linkedPanel').classList.add('hidden')}}
+function stopPolling(){if(pollTimer)clearTimeout(pollTimer);pollTimer=null}
+async function pollStatus(){if(!requestId||completed)return;try{const data=await api('/api/whatsapp/install/status?id='+encodeURIComponent(requestId));linkedNumber=data.number;
+ if(data.status==='starting'){$('pairingStatus').textContent='⏳ جارٍ الاتصال وتجهيز كود الربط للرقم +'+data.number+'...';}
+ if(data.status==='code'){$('pairingStatus').textContent='🔐 أدخل هذا الكود في واتساب للرقم +'+data.number+':';$('pairingCode').textContent=data.code;$('pairingCode').classList.remove('hidden');$('copyCode').classList.remove('hidden');}
+ if(data.status==='connected'){completed=true;stopPolling();$('pairingStatus').textContent='تم تأكيد اتصال الرقم +'+data.number;$('pairingCode').classList.add('hidden');$('copyCode').classList.add('hidden');showStep('success');setMessage('تم اتصال الرقم بنجاح. اختر وظيفته الآن.');await loadLinked();return}
+ if(data.status==='expired'){stopPolling();setMessage('انتهت مهلة طلب الكود. ابدأ طلبًا جديدًا.',true);showStep('number');sessionStorage.removeItem('son_install_request');return}
+ }catch(error){stopPolling();setMessage(error.message,true);showStep('number');sessionStorage.removeItem('son_install_request');return}
+ pollTimer=setTimeout(pollStatus,1500)}
+async function startRequest(number){$('requestButton').disabled=true;setMessage('جارٍ إرسال طلب الربط...');try{const data=await api('/api/whatsapp/install/request',{method:'POST',body:JSON.stringify({number})});requestId=data.requestId;linkedNumber=data.number;completed=false;sessionStorage.setItem('son_install_request',requestId);$('pairingCode').classList.add('hidden');$('copyCode').classList.add('hidden');showStep('code');$('pairingStatus').textContent='⏳ جارٍ تجهيز كود الربط للرقم +'+linkedNumber+'...';setMessage('لا تغلق الصفحة حتى يظهر الكود أو تكتمل عملية الربط.');pollStatus()}catch(error){setMessage(error.message,true)}finally{$('requestButton').disabled=false}}
+$('numberForm').addEventListener('submit',event=>{event.preventDefault();startRequest($('phoneNumber').value.trim())});
+$('copyCode').onclick=async()=>{try{await navigator.clipboard.writeText($('pairingCode').textContent);setMessage('تم نسخ كود الربط.')}catch{setMessage('تعذر النسخ تلقائيًا؛ اضغط مطولًا على الكود لنسخه.',true)}};
+async function chooseRole(role){$('makeBot').disabled=true;$('makeOther').disabled=true;try{const data=await api('/api/whatsapp/install/role',{method:'POST',body:JSON.stringify({requestId,role})});sessionStorage.removeItem('son_install_request');requestId='';completed=false;stopPolling();if(role==='bot'){$('roleMessage').textContent='✅ تم تعيين +'+data.number+' رقمًا أساسيًا للبوت.';setMessage('تم حفظ اختيار رقم البوت الأساسي.');showStep('success');$('makeBot').classList.add('hidden');$('makeOther').classList.add('hidden')}else{$('roleMessage').textContent='✅ تم حفظ +'+data.number+' كرقم إضافي.';setMessage('أدخل الرقم التالي إذا كنت تريد ربط رقم آخر.');$('phoneNumber').value='';showStep('number')}await loadLinked()}catch(error){setMessage(error.message,true)}finally{$('makeBot').disabled=false;$('makeOther').disabled=false}}
+$('makeBot').onclick=()=>chooseRole('bot');$('makeOther').onclick=()=>chooseRole('other');
+(async()=>{try{const auth=await api('/api/auth/me');if(auth.user?.role!=='developer')throw new Error('تسجيل الدخول بحساب المطور مطلوب لاستخدام لوحة التنصيب.');$('installPanel').classList.remove('hidden');await loadLinked();const saved=sessionStorage.getItem('son_install_request');if(saved){requestId=saved;showStep('code');pollStatus()}else showStep('number')}catch(error){$('accessPanel').classList.remove('hidden');$('accessMessage').textContent=error.message}})();
+})();
+</script>
+</body></html>

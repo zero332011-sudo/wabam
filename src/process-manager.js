@@ -14,6 +14,7 @@ const restartTimers = new Map();
 const restartAttempts = new Map();
 const stableTimers = new Map();
 const pairingChats = new Map();
+const webPairingRequests = new Map();
 const verificationWaiters = new Map();
 const chessStartWaiters = new Map();
 const instanceSyncWaiters = new Map();
@@ -83,7 +84,38 @@ function recordInstanceHistory(store, type, number, details = {}) {
   store.history.push({ type, number: digits(number), at: new Date().toISOString(), ...details });
   if (store.history.length > 100) store.history = store.history.slice(-100);
 }
-export function configureWhatsApp(config) { activeConfig = config; }
+function webPairingRequestsPath(config = activeConfig) {
+  return config ? path.join(path.resolve(config.dataDir), 'whatsapp', 'web-pairing-requests.json') : null;
+}
+function persistWebPairingRequests(config = activeConfig) {
+  const file = webPairingRequestsPath(config);
+  if (!file) return;
+  fs.mkdirSync(path.dirname(file), { recursive: true });
+  const safeRequests = [...webPairingRequests.values()].map(({ code, ...request }) => ({
+    ...request, status: request.status === 'code' ? 'starting' : request.status
+  }));
+  const temp = file + '.tmp';
+  fs.writeFileSync(temp, JSON.stringify(safeRequests, null, 2), { mode: 0o600 });
+  fs.renameSync(temp, file);
+}
+function loadWebPairingRequests(config) {
+  const file = webPairingRequestsPath(config);
+  if (!file) return;
+  try {
+    const saved = JSON.parse(fs.readFileSync(file, 'utf8'));
+    for (const item of Array.isArray(saved) ? saved : []) {
+      if (!item || !/^[a-f0-9-]{36}$/i.test(String(item.requestId || '')) ||
+          !/^\d{7,15}$/.test(String(item.number || '')) ||
+          !/^[a-f0-9]{64}$/i.test(String(item.ownerHash || '')) ||
+          Number(item.expiresAt) <= Date.now()) continue;
+      webPairingRequests.set(item.requestId, { ...item, code: '', status: item.status === 'connected' ? 'connected' : 'starting' });
+    }
+  } catch {}
+}
+export function configureWhatsApp(config) {
+  activeConfig = config;
+  loadWebPairingRequests(config);
+}
 export function setPairingNotifier(fn) { pairingNotifier = fn; }
 
 function logLine(number, line) {
@@ -97,10 +129,17 @@ function logLine(number, line) {
   console.log('[WhatsApp ' + number + ']', value);
   const chatId = pairingChats.get(number);
   if (match && chatId) {
-    if (typeof chatId === 'object' && chatId.channel === 'whatsapp') {
+    if (typeof chatId === 'object' && chatId.channel === 'web') {
+      const request = webPairingRequests.get(chatId.requestId);
+      if (request && request.expiresAt > Date.now()) {
+        request.code = match[1];
+        request.status = 'code';
+        request.updatedAt = Date.now();
+      }
+    } else if (typeof chatId === 'object' && chatId.channel === 'whatsapp') {
       const source = children.get(chatId.viaNumber);
       if (source?.connected) {
-        // Short delay requested by the user; deliver to the original requesting chat.
+        // Deliver the code only to the original WhatsApp conversation.
         const timer = setTimeout(() => {
           const activeSource = children.get(chatId.viaNumber);
           if (activeSource?.connected) activeSource.send({ type: 'pairing-code-to-wa', target: chatId.requesterJid, code: match[1], number });
@@ -240,6 +279,19 @@ async function spawnOneInternal(number, config) {
   });
   children.set(number, child);
   child.on('message', async message => {
+    if (message?.type === 'whatsapp-connected') {
+      const chatId = pairingChats.get(number);
+      const request = typeof chatId === 'object' && chatId.channel === 'web'
+        ? webPairingRequests.get(chatId.requestId) : null;
+      if (request && request.expiresAt > Date.now()) {
+        request.status = 'connected';
+        request.connectedAt = Date.now();
+        request.updatedAt = Date.now();
+        request.expiresAt = Date.now() + 24 * 60 * 60_000;
+        persistWebPairingRequests();
+      }
+      return;
+    }
     if (message?.type === 'sync-group-directory-done') {
       const finish = instanceSyncWaiters.get(message.requestId);
       if (finish) { instanceSyncWaiters.delete(message.requestId); finish(message); }
@@ -690,10 +742,82 @@ export async function startWhatsApp(number, chatId, config = activeConfig) {
     enabled: true,
     addedAt: previousInstance.addedAt || new Date().toISOString()
   };
-  if (!store.primaryNumber) store.primaryNumber = value;
+  if (!store.primaryNumber && !(chatId && typeof chatId === 'object' && chatId.deferPrimary === true)) store.primaryNumber = value;
   writeStore(store, config);
   await spawnOne(value, config);
   return { number: value, primary: store.primaryNumber === value, authorityChanged };
+}
+
+async function discardExpiredWebPairing(request, config) {
+  if (request.status !== 'connected') {
+    const store = readStore(config);
+    const instance = store.instances[request.number];
+    if (instance && instance.chatId?.channel === 'web' && instance.chatId?.requestId === request.requestId) {
+      await stopOne(request.number);
+      const latest = readStore(config);
+      const current = latest.instances[request.number];
+      if (current && current.chatId?.channel === 'web' && current.chatId?.requestId === request.requestId) {
+        delete latest.instances[request.number];
+        if (latest.primaryNumber === request.number) latest.primaryNumber = '';
+        recordInstanceHistory(latest, 'install-expired', request.number);
+        writeStore(latest, config);
+        await fs.promises.rm(path.join(path.resolve(config.dataDir, 'whatsapp'), 'instances', request.number), { recursive: true, force: true });
+      }
+      pairingChats.delete(request.number);
+      logs.delete(request.number);
+    }
+  }
+  webPairingRequests.delete(request.requestId);
+  persistWebPairingRequests(config);
+}
+
+export async function requestWebWhatsAppPairing(number, requestId, ownerHash, config = activeConfig) {
+  if (!config) throw new Error('إعدادات WABAM غير جاهزة.');
+  const value = normalizeInternationalNumber(number);
+  if (!/^[a-f0-9-]{36}$/i.test(String(requestId || ''))) throw new Error('معرّف طلب التنصيب غير صالح.');
+  if (!/^[a-f0-9]{64}$/i.test(String(ownerHash || ''))) throw new Error('جلسة الموقع غير صالحة.');
+  const now = Date.now();
+  for (const request of [...webPairingRequests.values()]) {
+    if (request.expiresAt <= now) await discardExpiredWebPairing(request, config);
+  }
+  if ([...webPairingRequests.values()].some(request => request.ownerHash === ownerHash)) {
+    throw new Error('لديك طلب ربط جارٍ بالفعل. أكمله أو انتظر انتهاء صلاحيته.');
+  }
+  if (readStore(config).instances[value]) throw new Error('هذا الرقم مرتبط بالفعل. اختر رقمًا جديدًا أو غيّر الرقم الأساسي من قائمة الأرقام.');
+  const request = { requestId, number: value, ownerHash, status: 'starting', code: '', createdAt: now, updatedAt: now, expiresAt: now + 10 * 60_000 };
+  webPairingRequests.set(requestId, request);
+  persistWebPairingRequests(config);
+  try {
+    await startWhatsApp(value, { channel: 'web', requestId, deferPrimary: true }, config);
+    return { requestId, number: value, status: request.status };
+  } catch (error) {
+    webPairingRequests.delete(requestId);
+    persistWebPairingRequests(config);
+    throw error;
+  }
+}
+
+export async function getWebWhatsAppPairingStatus(requestId, ownerHash, config = activeConfig) {
+  const request = webPairingRequests.get(String(requestId || ''));
+  if (!request || request.ownerHash !== String(ownerHash || '')) return null;
+  if (request.expiresAt <= Date.now()) {
+    await discardExpiredWebPairing(request, config);
+    return { requestId: request.requestId, number: request.number, status: 'expired', code: '' };
+  }
+  return { requestId: request.requestId, number: request.number, status: request.status, code: request.code || '' };
+}
+
+export async function finishWebWhatsAppPairing(requestId, ownerHash, role, config = activeConfig) {
+  const request = webPairingRequests.get(String(requestId || ''));
+  if (!request || request.ownerHash !== String(ownerHash || '') || request.expiresAt <= Date.now()) {
+    throw new Error('طلب الربط غير موجود أو انتهت صلاحيته.');
+  }
+  if (request.status !== 'connected') throw new Error('لم يكتمل اتصال واتساب بعد.');
+  if (!['bot', 'other'].includes(role)) throw new Error('اختيار نوع الرقم غير صالح.');
+  if (role === 'bot') await setPrimaryWhatsApp(request.number, config);
+  webPairingRequests.delete(request.requestId);
+  persistWebPairingRequests(config);
+  return { number: request.number, role, primaryNumber: getPrimaryNumber(config), instances: listWhatsAppInstances(config) };
 }
 export async function setPrimaryWhatsApp(number, config = activeConfig) {
   const value = digits(number);

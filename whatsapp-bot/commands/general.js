@@ -23,11 +23,8 @@ async function sendAppearanceMenu(sock, jid, sender, quoted) {
     return;
   }
   const active = currentBotAppearance();
-  const lines = Object.values(BOT_APPEARANCES).map((item, index) =>
-    (item.id === active.appearanceId ? '✅ ' : '🎨 ') + (index + 1) + '. ' + item.name + ' — اكتب: .مظهر ' + item.id
-  );
   await sock.sendMessage(jid, {
-    text: [active.header, '🎨 『 اختيار مظهر البوت 』', 'المظهر الحالي: ' + (active.appearanceName || active.name), '', ...lines, '', 'اكتب الأمر بالمظهر المطلوب لتطبيقه على هذا الرقم فقط.', active.footer].join('\n')
+    text: [active.header, '🛠️ 『 هوية البوت 』', 'المظهر المعتمد: SON BOT', 'تم توحيد رسائل هذا الرقم على هوية SON بدون مظاهر أنمي.', '', 'لإعادة تطبيق الهوية الموحدة اكتب: .مظهر son', active.footer].join('\n')
   }, { quoted });
 }
 
@@ -76,7 +73,7 @@ const commandHub = (botName, access = {}) => {
 
 const mainMenu = botName => menuFrame('القائمة الرئيسية', 'أوامر الأعضاء والخدمات العامة', [
   { icon: '🎮', title: 'SON GAME', lines: [
-    '🎮 .الالعاب', '🐉 .المهام', '🏆 .مسابقة [1-10]', '✍️ .اجابة اسم الإجابة',
+    '🎮 .الالعاب', '⭐ .المهام', '🏆 .مسابقة [1-10]', '✍️ .اجابة اسم الإجابة',
     '💍 .زواج', '💔 .طلاق'
   ] },
   { icon: '🖥️', title: 'SON ANIME', lines: [
@@ -110,9 +107,9 @@ const mainMenu = botName => menuFrame('القائمة الرئيسية', 'أوا
   { icon: '📜', title: 'قوانين المجموعة', lines: ['📜 .قوانين'] }
 ], botName);
 
-const gamesMenu = botName => menuFrame('ألعاب وتحديات متنوعة', 'اختر تحديك وابدأ طريق المحارب', [
+const gamesMenu = botName => menuFrame('الألعاب والتحديات', 'اختر اللعبة المناسبة وابدأ التحدي', [
   { icon: '🎮', title: 'الألعاب المتاحة', lines: [
-    '🐉 .المهام', '♟️ .شطرنج', '🎲 .لودو', '🧩 .احزر شخصية', '🕵️ .الجاسوس', '⭕ .اكس اوه', '🃏 .يوغي', '🛑 .انهاء', '↩️ .انسحب'
+    '⭐ .المهام', '♟️ .شطرنج', '🎲 .لودو', '🧩 .احزر شخصية', '🕵️ .الجاسوس', '⭕ .اكس اوه', '🃏 .يوغي', '🛑 .انهاء', '↩️ .انسحب'
   ] }
 ], botName);
 
@@ -313,12 +310,12 @@ const sonSectionByAlias = new Map(SON_LEGACY_SECTION_ALIASES.map(item => [item.a
 
 async function sendSonSections(sock,jid,access,quoted) {
   const lines = [
-    '🐉━━━━━━━━━━━━━━━━━━━🐉',
-    '      🔥 𝗦𝗢𝗡 𝗕𝗢𝗧 🔥',
-    '    ⚡ 𝘿𝙍𝘼𝙂𝙊𝙉 𝘽𝘼𝙇𝙇 ⚡',
-    '🐉━━━━━━━━━━━━━━━━━━━🐉',
+    '🌀━━━━━━━━━━━━━━━━━━━🌀',
+    '          SON BOT',
+    '     SMART WHATSAPP',
+    '🌀━━━━━━━━━━━━━━━━━━━🌀',
     '',
-    '⭐ 『 𝙎𝙊𝙉 𝘽𝙊𝙏 — قائمة الأقسام 』 ⭐',
+    '📋 『 SON BOT — قائمة الأقسام 』',
     '━━━━━━━━━━━━━━━━━━',
     '✦ اكتب أمر القسم لعرض أوامره ✦',
     '',
@@ -345,8 +342,8 @@ async function sendSonSections(sock,jid,access,quoted) {
     '',
     '━━━━━━━━━━━━━━━━━━',
     '',
-    '💥 ═══ KAMEHAMEHA ═══ 💥',
-    '🐉 𝗦𝗢𝗡 𝗕𝗢𝗧 • 𝗗𝗥𝗔𝗚𝗢𝗡 𝗕𝗔𝗟𝗟 🐉'
+    '⌬ SON BOT • SMART WHATSAPP',
+    '🌀 إدارة وخدمات واتساب'
   ];
   await sock.sendMessage(jid, { text: withSonMessageLinks(lines.join('\n'), 'commands') }, { quoted });
 }
@@ -425,12 +422,12 @@ async function sendSonInfo(sock,jid,quoted) {
     }
   }
   const lines=[
-    '🌙 『 معلومات SON BOT - كايوشين 』',
+    '🌀 『 معلومات SON BOT 』',
     '━━━━━━━━━━━━━━━━━━',
     '📲 Telegram: ' + (telegramUrl&&!telegramUrl.includes('your_bot_username')?telegramUrl:'راجع إعداد TELEGRAM_BOT_URL أو BOT_TOKEN.'),
     '🎮 الألعاب: ألعاب SON على الموقع وداخل واتساب.',
-    '🎌 الأنمي: مكتبة SON Anime وروابط الحلقات.',
-    '🤖 الخدمات: إدارة مجموعات وأوامر وأنمي وألعاب بحسب الصلاحيات.',
+    '📚 مكتبة المحتوى: أقسام ومحتوى متنوع داخل SON.',
+    '🤖 الخدمات: إدارة المجموعات والأوامر والألعاب والوسائط بحسب الصلاحيات.',
     '📱 المنصة: WhatsApp',
     '━━━━━━━━━━━━━━━━━━',
     '🌀 SON BOT'

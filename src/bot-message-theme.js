@@ -4,8 +4,8 @@ import path from 'node:path';
 
 const commandReplyContext = new AsyncLocalStorage();
 const TELEGRAM_BORDER = '╭━━━━━━━━━━━━━━━━━━━━━━╮';
-const TELEGRAM_FOOTER = '🐉 SON BOT • DRAGON BALL';
-const DRAGON_BALL_HEADER = '🐉 DRAGON BALL • SON BOT';
+const TELEGRAM_FOOTER = '⌬ SON • SMART WHATSAPP';
+const SON_HEADER = '🌀 SON BOT • SMART WHATSAPP';
 
 function resolveThemePaths(rootOrShared) {
   const base = path.resolve(rootOrShared || process.env.WABAM_DATA_DIR || './data');
@@ -16,14 +16,7 @@ function resolveThemePaths(rootOrShared) {
 }
 
 export const BOT_APPEARANCES = Object.freeze({
-  'dragon-ball': { id: 'dragon-ball', name: 'DRAGON BALL', header: '🐉 DRAGON BALL', footer: '💥 KAMEHAMEHA', emblem: '🐉' },
-  'jujutsu-kaisen': { id: 'jujutsu-kaisen', name: 'JUJUTSU KAISEN', header: '🌀 JUJUTSU KAISEN', footer: '⚡ طاقة اللعنة', emblem: '🌀' },
-  'demon-slayer': { id: 'demon-slayer', name: 'DEMON SLAYER', header: '⚔️ DEMON SLAYER', footer: '🌸 تنفس السيوف', emblem: '⚔️' },
-  'death-note': { id: 'death-note', name: 'DEATH NOTE', header: '📓 DEATH NOTE', footer: '🖋️ مذكرة الغموض', emblem: '📓' },
-  naruto: { id: 'naruto', name: 'NARUTO', header: '🍥 NARUTO', footer: '🔥 طريق الهوكاجي', emblem: '🍥' },
-  'one-piece': { id: 'one-piece', name: 'ONE PIECE', header: '🏴‍☠️ ONE PIECE', footer: '🌊 نحو الكنز العظيم', emblem: '🏴‍☠️' },
-  'solo-leveling': { id: 'solo-leveling', name: 'SOLO LEVELING', header: '⚔️ SOLO LEVELING', footer: '🔮 نظام الصيادين', emblem: '🔮' },
-  'hunter-x-hunter': { id: 'hunter-x-hunter', name: 'HUNTER × HUNTER', header: '🎴 HUNTER × HUNTER', footer: '✨ اختبار الصيادين', emblem: '🎴' }
+  son: { id: 'son', name: 'SON BOT', header: '🌀 SON BOT', footer: '⌬ SON • SMART WHATSAPP', emblem: '🌀' }
 });
 
 function resolveAppearancePath(rootOrShared, instanceNumber) {
@@ -40,12 +33,20 @@ export function readBotMessageTheme(rootOrShared, instanceNumber) {
     try {
       const value = JSON.parse(fs.readFileSync(file, 'utf8'));
       if (value && typeof value === 'object' && !Array.isArray(value)) {
-        const preset = BOT_APPEARANCES[value.appearanceId] || BOT_APPEARANCES['dragon-ball'];
-        return { ...preset, ...value, appearanceName: value.appearanceName || preset.name };
+        const preset = BOT_APPEARANCES.son;
+        const legacyAppearance = /dragon.?ball|jujutsu|demon.?slayer|death.?note|naruto|one.?piece|solo.?leveling|hunter.?x.?hunter/i
+          .test([value.appearanceId, value.appearanceName, value.messageHeader, value.messageFooter].join(' '));
+        return {
+          ...preset, ...value,
+          appearanceId: 'son', appearanceName: preset.name,
+          header: preset.header, footer: preset.footer, emblem: preset.emblem,
+          messageHeader: legacyAppearance ? preset.header : (value.messageHeader || preset.header),
+          messageFooter: legacyAppearance ? preset.footer : (value.messageFooter || preset.footer)
+        };
       }
     } catch {}
   }
-  return { ...BOT_APPEARANCES['dragon-ball'], appearanceId: 'dragon-ball' };
+  return { ...BOT_APPEARANCES.son, appearanceId: 'son' };
 }
 
 export function saveBotMessageAppearance(rootOrShared, instanceNumber, appearanceId) {
@@ -79,8 +80,8 @@ export function formatTelegramMessage(value, theme = {}) {
   const applyLiveFormatting = theme.applyLiveFormatting !== false;
   const botName = plainText(theme.botName, 32);
   const configuredHeader = applyLiveFormatting ? plainText(theme.messageHeader, 180) : '';
-  const customName = botName ? `🐉 ${botName}` : '';
-  const header = configuredHeader || (applyLiveFormatting ? customName : '') || DRAGON_BALL_HEADER;
+  const customName = botName ? `🌀 ${botName}` : '';
+  const header = configuredHeader || (applyLiveFormatting ? customName : '') || SON_HEADER;
   const configuredFooter = applyLiveFormatting ? plainText(theme.messageFooter, 180) : '';
   const footer = configuredFooter || TELEGRAM_FOOTER;
   return [TELEGRAM_BORDER, header, '╰━━━━━━━━━━━━━━━━━━━━━━╯', '', content, '', footer].join('\n');
@@ -89,11 +90,11 @@ export function formatTelegramMessage(value, theme = {}) {
 export function formatWhatsAppCommandContent(content, theme = {}, active = isCommandReplyFormattingActive()) {
   if (!active || theme.applyLiveFormatting === false || !content || typeof content !== 'object') return content;
   const botName = plainText(theme.botName, 32);
-  const header = plainText(theme.messageHeader, 180) || (botName ? `🐉 ${botName}` : DRAGON_BALL_HEADER);
+  const header = plainText(theme.messageHeader, 180) || (botName ? `🌀 ${botName}` : SON_HEADER);
   const footer = plainText(theme.messageFooter, 180) || TELEGRAM_FOOTER;
   if (!header && !footer) return content;
   const menuText = typeof content.text === 'string' ? content.text : typeof content.caption === 'string' ? content.caption : '';
-  if (menuText.startsWith('🐉━━━━━━━━━━━━━━━━━━━🐉')) return content;
+  if (menuText.startsWith('🌀━━━━━━━━━━━━━━━━━━━🌀')) return content;
   const next = { ...content };
   for (const key of ['text', 'caption']) {
     if (typeof next[key] !== 'string' || !next[key].trim()) continue;
