@@ -100,7 +100,31 @@ const isRootDeveloper = sender => {
   return Boolean(configured) && normalizePhone(sender) === configured;
 };
 
+// SON shortcuts: route to existing handlers so permissions and group checks stay intact.
+const sonShortcuts = new Map([
+  ['.حالة الجروب', '.إعدادات المجموعة'],
+  ['.حمايات', '.تقرير الحماية'],
+  ['.قفل', '.كتم الجروب'],
+  ['.فتح', '.فك الجروب'],
+  ['.مخفي', '.قفل الوسائط'],
+  ['.فك_كتم', '.فك كتم'],
+  ['.انذارات صفر', '.مسح انذارات'],
+  ['.ستيكر', '.ملصق'],
+  ['.ستيك', '.ملصق'],
+  ['.متحركة', '.ملصق متحرك'],
+  ['.ايموجي', '.إيموجي'],
+  ['.مصغرة', '.ضغط صورة'],
+  ['.تست', '.رابط الأساسي']
+]);
+function normalizeSonShortcut(value) {
+  const input = String(value || '').trim();
+  const key = [...sonShortcuts.keys()].sort((a,b) => b.length-a.length)
+    .find(k => input === k || input.startsWith(k+' '));
+  return key ? sonShortcuts.get(key) + input.slice(key.length) : value;
+}
+
 export async function commandHandler(sock, m, text) {
+  text = normalizeSonShortcut(text);
   const jid = m.key.remoteJid;
   if (jid.endsWith('@g.us') && isPublicBotExtractionActive(jid) && (String(text).trim().startsWith('.') || /^\s*\d+\s*$/.test(String(text)))) {
     await sock.sendMessage(jid, { text: '🔒 الفحص جارٍ في هذه المجموعة؛ الأوامر والاختيارات متوقفة مؤقتًا.' }, { quoted: m });
