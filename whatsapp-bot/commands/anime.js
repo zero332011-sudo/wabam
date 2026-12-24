@@ -298,16 +298,10 @@ export async function animeCommand(sock, m, text) {
       text: [
         'مكتبة الأنمي',
         'الموقع: https://son.fadehost.app/anime.html',
-        '',
-        '',
-        '',
-        '',
         'الأنميات المتاحة:',
         ...names.map((name, i) => `${i + 1}. ${name}`),
         '',
-        'أرسل رقم الأنمي الذي تريده.',
-        '',
-        ' ═══════════════════════'
+        'أرسل رقم الأنمي الذي تريده.'
       ].join('\n')
     });
     return true;
