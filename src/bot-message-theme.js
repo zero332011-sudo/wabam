@@ -4,7 +4,7 @@ import path from 'node:path';
 
 const commandReplyContext = new AsyncLocalStorage();
 const TELEGRAM_BORDER = '╭━━━━━━━━━━━━━━━━━━━━━━╮';
-const TELEGRAM_FOOTER = '⌬ SON • SMART WHATSAPP';
+const TELEGRAM_FOOTER = '_⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_';
 const SON_HEADER = '🌀 SON BOT • SMART WHATSAPP';
 
 function resolveThemePaths(rootOrShared) {
@@ -16,7 +16,7 @@ function resolveThemePaths(rootOrShared) {
 }
 
 export const BOT_APPEARANCES = Object.freeze({
-  son: { id: 'son', name: 'SON BOT', header: '🌀 SON BOT', footer: '⌬ SON • SMART WHATSAPP', emblem: '🌀' }
+  son: { id: 'son', name: 'SON BOT', header: '', footer: TELEGRAM_FOOTER, emblem: '🌀' }
 });
 
 function resolveAppearancePath(rootOrShared, instanceNumber) {
@@ -71,7 +71,7 @@ export function isCommandReplyFormattingActive() {
 }
 
 function plainText(value, limit = 180) {
-  return String(value ?? '').normalize('NFKC').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').slice(0, limit).trim();
+  return String(value ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').slice(0, limit).trim();
 }
 
 export function formatTelegramMessage(value, theme = {}) {
@@ -79,19 +79,19 @@ export function formatTelegramMessage(value, theme = {}) {
   if (!content || content.startsWith(TELEGRAM_BORDER)) return content;
   const applyLiveFormatting = theme.applyLiveFormatting !== false;
   const botName = plainText(theme.botName, 32);
-  const configuredHeader = applyLiveFormatting ? plainText(theme.messageHeader, 180) : '';
+  const configuredHeader = '';
   const customName = botName ? `🌀 ${botName}` : '';
-  const header = configuredHeader || (applyLiveFormatting ? customName : '') || SON_HEADER;
+  const header = '';
   const configuredFooter = applyLiveFormatting ? plainText(theme.messageFooter, 180) : '';
-  const footer = configuredFooter || TELEGRAM_FOOTER;
+  const footer = TELEGRAM_FOOTER;
   return [TELEGRAM_BORDER, header, '╰━━━━━━━━━━━━━━━━━━━━━━╯', '', content, '', footer].join('\n');
 }
 
 export function formatWhatsAppCommandContent(content, theme = {}, active = isCommandReplyFormattingActive()) {
   if (!active || theme.applyLiveFormatting === false || !content || typeof content !== 'object') return content;
   const botName = plainText(theme.botName, 32);
-  const header = plainText(theme.messageHeader, 180) || (botName ? `🌀 ${botName}` : SON_HEADER);
-  const footer = plainText(theme.messageFooter, 180) || TELEGRAM_FOOTER;
+  const header = '';
+  const footer = TELEGRAM_FOOTER;
   if (!header && !footer) return content;
   const menuText = typeof content.text === 'string' ? content.text : typeof content.caption === 'string' ? content.caption : '';
   if (menuText.startsWith('🌀━━━━━━━━━━━━━━━━━━━🌀')) return content;
