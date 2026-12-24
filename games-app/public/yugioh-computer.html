@@ -44,19 +44,7 @@ input{width:100%;min-height:42px;background:#101a2b;color:white;border:1px solid
 @media(max-width:560px){main{padding:6px}header,.panel{padding:9px;border-radius:12px;margin-bottom:8px}h1{font-size:17px}h2{font-size:15px}.muted{font-size:11px;line-height:1.45}.presets{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.presets button{min-height:40px;padding:6px;font-size:11px}.deck-view,.search-results{grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:5px}.card{padding:4px;border-radius:7px}.card img{height:72px}.card b{font-size:9px}.card small{font-size:8px}.duel-head{grid-template-columns:1fr auto 1fr;gap:4px}.lp-box{padding:5px;border-radius:8px;font-size:10px}.lp{font-size:16px}.turn-badge{font-size:9px;padding:5px 6px}.board{gap:5px;margin:6px 0}.side{padding:5px;border-radius:9px}.side-title{font-size:10px}.field-label{font-size:9px;margin:3px 0}.zones{gap:2px}.zone{min-height:60px;padding:2px;font-size:8px;border-radius:5px}.zone img{height:37px}.hand{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}.hand .card img{height:58px}.control-panel{padding:7px}.control-panel .row{gap:4px}.control-panel .row button{min-width:0;padding:6px 4px;font-size:10px}.status,#log{font-size:10px;line-height:1.45}button,input{font-size:12px;padding:7px 8px}main{max-width:100%}}
 </style></head><body><main>
 <header><h1>🃏 يوغي أوه — ضد الكمبيوتر</h1><p class="muted">مبارزة مبسطة داخل واتساب، دون غرف أو حسابات.</p></header>
-<section id="builder" class="panel">
-  <h2>🃏 مجموعات جاهزة</h2><p class="muted">اختر مجموعة مستوحاة من شخصيات معروفة، أو ابحث عن البطاقات وأضفها إلى مجموعتك.</p>
-  <div class="presets">
-    <button data-preset="yugi">🪄 مجموعة يوغي</button><button data-preset="kaiba">🐉 مجموعة كايبا</button><button data-preset="joey">🔥 مجموعة جوي</button><button data-preset="bakura">☠️ مجموعة باكورا</button><button data-preset="darkbakura">🌑 مجموعة باكورا المظلمة</button>
-  </div>
-  <p class="muted network-note">تُجلب نتائج البحث من قاعدة بطاقات خارجية عبر الإنترنت؛ يلزم اتصال الشبكة للبحث وتحميل البطاقات، ولن يعمل البحث عند انقطاع الاتصال.</p>
-  <div class="row"><input id="search" type="search" placeholder="ابحث عن بطاقة باسمها الأصلي" aria-label="ابحث عن بطاقة باسمها الأصلي"><button id="searchBtn" class="primary">بحث</button></div>
-  <p id="builderStatus" class="status" role="status" aria-live="polite">اختر مجموعة جاهزة أو ابحث عن البطاقات.</p>
-  <div id="results" class="search-results" aria-live="polite"></div>
-  <button id="loadMore" class="hidden" type="button">تحميل المزيد</button>
-  <div class="row"><h3>مجموعتك <span id="deckCount">0</span>/30</h3><button id="clearDeck">مسح المجموعة</button></div><div id="deck" class="deck-view"></div>
-  <div class="row"><button id="cpuBtn" class="primary" disabled>مبارزة الكمبيوتر</button><button id="localBtn" style="display:none" hidden disabled>لاعبان على الجهاز نفسه</button></div>
-</section>
+<section id="builder" class="panel"><h2>🃏 مجموعات جاهزة</h2><p class="muted">اختر مجموعتك وابدأ المبارزة ضد الكمبيوتر. البطاقات محلية مبسطة دون تأثيرات خاصة.</p><div class="presets"><button data-preset="yugi">يوغي</button><button data-preset="kaiba">كايبا</button><button data-preset="joey">جوي</button><button data-preset="bakura">باكورا</button><button data-preset="darkbakura">باكورا المظلمة</button></div><p id="builderStatus" role="status"></p><h3>مجموعتك <span id="deckCount">0</span></h3><div id="deck" class="deck-view"></div><button id="cpuBtn" class="primary">ابدأ ضد الكمبيوتر</button><button id="localBtn" hidden disabled>محلي</button></section>
 <section id="duel" class="panel hidden">
   <div class="duel-head">
     <div class="lp-box"><b id="p0Name">أنت</b><div class="lp" id="p0LP">4000 نقطة حياة</div><small id="p0Deck">المجموعة: 0</small></div>
@@ -107,7 +95,7 @@ function cardType(type){
   }
   return 'بطاقة';
 }
-function cardImageUrl(value){try{const u=new URL(String(value||''),location.href);return /^https?:$/.test(u.protocol)?u.href:'';}catch{return '';}}
+function cardImageUrl(value){return '';}
 function cardNode(c,click,animate=false){
   const n=document.createElement('article');n.className='card'+(animate?' card-enter':'');
   const image=cardImageUrl(c.image);if(image){const img=document.createElement('img');img.loading='lazy';img.src=image;img.alt='';img.decoding='async';n.append(img);}
@@ -117,59 +105,20 @@ function cardNode(c,click,animate=false){
   return n;
 }
 function updateDeck(){
-  $('deckCount').textContent=String(deck.length);$('deck').replaceChildren();
-  deck.forEach((c,i)=>$('deck').append(cardNode(c,()=>{deck.splice(i,1);updateDeck();},i===deck.length-1)));
-  $('cpuBtn').disabled=deck.length<10;$('localBtn').disabled=deck.length<10;
+ $('deckCount').textContent=String(deck.length);$('deck').replaceChildren();
+ deck.forEach(c=>$('deck').append(cardNode(c,null)));$('cpuBtn').disabled=deck.length<10;
 }
-async function fetchCards(q,offset=0){
-  const params=new URLSearchParams({q,offset:String(offset)});
-  const response=await fetch(new URL('/api/yugioh/cards?'+params.toString(),document.baseURI));
-  if(!response.ok)throw new Error('network');
-  const data=await response.json();return Array.isArray(data.cards)?data.cards:[];
+function loadPreset(key){
+ const preset=presets[key];if(!preset)return;selectedPreset=key;
+ const stats={yugi:[2500,2500,2300,300,2000],kaiba:[3000,1200,1700,1900,2000],joey:[2400,1800,500,1800,2300],bakura:[2200,1600,1500,1450,1500],darkbakura:[2700,2200,2450,1800,1500]};
+ deck.splice(0,deck.length,...Array.from({length:20},(_,i)=>{const j=i%5,atk=stats[key][j];return {id:key+'-'+i,name:preset.queries[j],type:'Monster',atk,def:Math.max(500,atk-500)};}));
+ updateDeck();$('builderStatus').textContent=preset.label+' — 20 بطاقة مبسطة';
 }
-function networkError(){return 'تعذّر تحميل البطاقات. تحقّق من اتصال الإنترنت وحاول مجددًا.';}
-async function loadPreset(key){
-  const preset=presets[key];if(!preset)return;selectedPreset=key;$('builderStatus').textContent='جارٍ تجهيز '+preset.label+'…';
-  try{
-    const groups=await Promise.all(preset.queries.map(q=>fetchCards(q,0).catch(()=>[])));
-    const map=new Map();groups.flat().forEach(c=>{if(c.id&&!map.has(c.id))map.set(c.id,c);});const cards=[...map.values()];
-    if(cards.length<10){
-      const stats={yugi:[2500,2500,2300,300,2000],kaiba:[3000,1200,1700,1900,0],joey:[2400,1800,500,1800,2300],bakura:[2200,0,0,1450,1500],darkbakura:[2700,2200,2450,0,0]};
-      const fallback=Array.from({length:15},(_,i)=>{const j=i%5,atk=stats[key][j];return {id:'local-'+key+'-'+i,name:preset.queries[j],type:atk?'Effect Monster':'Spell Card',atk,def:atk?Math.max(500,atk-500):0};});
-      deck.splice(0,deck.length,...fallback);updateDeck();$('builderStatus').textContent='تم تجهيز مجموعة محلية مبسطة. البحث يحتاج اتصالًا.';return;
-      $('builderStatus').textContent=cards.length?'لم تتوفر بطاقات كافية لهذه المجموعة من قاعدة البطاقات.':networkError();return;}
-    deck.splice(0,deck.length,...cards.slice(0,30));updateDeck();$('builderStatus').textContent='تم تجهيز '+preset.label+' ('+deck.length+' بطاقة). يمكنك إضافة البطاقات أو حذفها قبل اللعب.';
-  }catch{$('builderStatus').textContent=networkError();}
-}
-function setMoreButton(){const button=$('loadMore');button.classList.toggle('hidden',!searchHasMore);button.disabled=searchLoading;button.textContent=searchLoading?'جارٍ التحميل…':'تحميل المزيد';}
-function addSearchCards(cards){
-  cards.forEach(c=>{const n=cardNode(c,null,true);const add=document.createElement('button');add.type='button';add.textContent='إضافة';add.disabled=deck.length>=30;
-    add.addEventListener('click',()=>{if(deck.length>=30)return;deck.push(c);updateDeck();add.disabled=true;$('builderStatus').textContent='أُضيفت البطاقة: '+String(c.name||'بطاقة بلا اسم');});n.append(add);results.append(n);});
-}
-async function search(loadNext=false){
-  const q=loadNext?searchQuery:$('search').value.trim();
-  if(!loadNext&&q.length<2){$('builderStatus').textContent='اكتب حرفين على الأقل للبحث.';return;}
-  if(searchLoading)return;
-  if(!loadNext){searchQuery=q;searchOffset=0;searchHasMore=true;results.replaceChildren();}
-  const request=++searchRequest,offset=searchOffset;searchLoading=true;setMoreButton();
-  $('builderStatus').textContent=loadNext?'جارٍ تحميل المزيد من النتائج…':'جارٍ البحث في قاعدة البطاقات…';
-  try{
-    const cards=await fetchCards(searchQuery,offset);if(request!==searchRequest)return;
-    addSearchCards(cards);searchOffset+=cards.length;searchHasMore=cards.length>=PAGE_SIZE;
-    $('builderStatus').textContent=cards.length?(searchOffset>cards.length?'تم تحميل '+searchOffset+' نتيجة. أضف ما تريده أو حمّل المزيد.':'اختر البطاقات التي تريد إضافتها إلى مجموعتك.'):'لا توجد نتائج.';
-    if(!cards.length)searchHasMore=false;
-  }catch{if(request===searchRequest){$('builderStatus').textContent=networkError();if(!loadNext)searchHasMore=false;}}
-  finally{if(request===searchRequest){searchLoading=false;setMoreButton();}}
-}
-$('searchBtn').addEventListener('click',()=>search());$('search').addEventListener('keydown',e=>{if(e.key==='Enter')search();});$('loadMore').addEventListener('click',()=>search(true));
-$('clearDeck').addEventListener('click',()=>{deck.length=0;updateDeck();});
 document.querySelectorAll('[data-preset]').forEach(b=>b.addEventListener('click',()=>loadPreset(b.dataset.preset)));
-if(new URLSearchParams(location.search).get('embedded')==='1')$('backGames').classList.add('hidden');
-$('backGames').addEventListener('click',()=>{location.href='play.html';});
 function log(message){const row=document.createElement('div');row.textContent=message;$('log').prepend(row);}
 function start(nextMode){
   if(deck.length<10)return;selectedHand=-1;selectedMonster=-1;$('builder').classList.add('hidden');$('duel').classList.remove('hidden');mode=nextMode;lastMode=nextMode;
-  const shuffled=a=>[...a].sort(()=>Math.random()-.5),mine=shuffled(deck),enemy=shuffled(deck);
+  const shuffled=a=>{const b=[...a];for(let i=b.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[b[i],b[j]]=[b[j],b[i]];}return b;},mine=shuffled(deck),enemy=shuffled(Object.values(presets).flatMap((p,k)=>p.queries.map((name,i)=>({name,type:'Monster',atk:[2500,2000,1800,1500,1200][(i+k)%5],def:1000}))).slice(0,20));
   duel={lp:[4000,4000],hands:[mine.splice(0,5),enemy.splice(0,5)],decks:[mine,enemy],monsters:[Array(5).fill(null),Array(5).fill(null)],spells:[Array(5).fill(null),Array(5).fill(null)],grave:[[],[]],turn:0,summoned:[false,false],attacked:[false,false],over:false,phase:'MAIN'};
   $('p0Name').textContent='اللاعب الأول';$('p1Name').textContent=mode==='cpu'?'الكمبيوتر':'اللاعب الثاني';$('log').replaceChildren();log('بدأت المبارزة المبسّطة. يبدأ كل لاعب بأربعة آلاف نقطة حياة.');render();
 }
@@ -196,7 +145,7 @@ function render(){
   $('attack').disabled=duel.over||selectedMonster<0||duel.attacked[p]||!duel.monsters[p][selectedMonster];$('endTurn').disabled=duel.over||(mode==='cpu'&&p===1);
   $('duelStatus').textContent=duel.over?'انتهت المبارزة.':p===0?'دور اللاعب الأول — اختر حركة من لوحة التحكم.':mode==='cpu'?'دور الكمبيوتر…':'دور اللاعب الثاني — بانتظار انتقال الدور.';
 }
-function summon(slot){const p=duel.turn,c=duel.hands[p].splice(selectedHand,1)[0];if(!c||!isMonster(c)||duel.summoned[p]||duel.monsters[p][slot])return;duel.monsters[p][slot]=c;duel.summoned[p]=true;selectedHand=-1;selectedMonster=slot;log('استُدعي الوحش: '+String(c.name||'بطاقة بلا اسم')+'.');render();}
+function summon(slot){const p=duel.turn,c=duel.hands[p][selectedHand];if(duel.over||!c||!isMonster(c)||duel.summoned[p]||duel.monsters[p][slot])return;duel.hands[p].splice(selectedHand,1);duel.monsters[p][slot]=c;duel.summoned[p]=true;selectedHand=-1;selectedMonster=slot;log('استُدعي الوحش: '+String(c.name||'بطاقة بلا اسم')+'.');render();}
 $('summon').addEventListener('click',()=>{const slot=duel.monsters[duel.turn].findIndex(x=>!x);if(slot>=0)summon(slot);});
 $('setSpell').addEventListener('click',()=>{const p=duel.turn,c=duel.hands[p][selectedHand];if(!c||(!isSpell(c)&&!isTrap(c)))return;const slot=duel.spells[p].findIndex(x=>!x);if(slot<0)return;duel.hands[p].splice(selectedHand,1);duel.spells[p][slot]=c;selectedHand=-1;log('وُضعت بطاقة '+String(c.name||'')+' في منطقة السحر والفخ.');render();});
 function attack(){const p=duel.turn,o=1-p,attacker=duel.monsters[p][selectedMonster];if(!attacker||duel.attacked[p])return;const target=duel.monsters[o].findIndex(Boolean);if(target<0){duel.lp[o]-=Number(attacker.atk||0);log('هاجم '+String(attacker.name||'الوحش')+' نقاط حياة الخصم مباشرة.');}else{const defender=duel.monsters[o][target],diff=Number(attacker.atk||0)-Number(defender.atk||0);if(diff>0){duel.lp[o]-=diff;duel.grave[o].push(defender);duel.monsters[o][target]=null;log('هزم '+String(attacker.name||'الوحش')+' الوحش '+String(defender.name||'الخصم')+'.');}else if(diff<0){duel.lp[p]-=Math.abs(diff);duel.grave[p].push(attacker);duel.monsters[p][selectedMonster]=null;log('خسر '+String(attacker.name||'الوحش')+' أمام '+String(defender.name||'وحش الخصم')+'.');}else{duel.grave[p].push(attacker);duel.grave[o].push(defender);duel.monsters[p][selectedMonster]=null;duel.monsters[o][target]=null;log('تعادل الوحشان وأُرسلا إلى المقبرة.');}}duel.attacked[p]=true;if(duel.lp[o]<=0)finish(p);else if(duel.lp[p]<=0)finish(o);selectedMonster=-1;render();}
