@@ -11,20 +11,21 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const menuSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/general.js'), 'utf8');
 const handlerSource = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/commandHandler.js'), 'utf8');
 
-test('SON BOT command center uses the canonical 525-command catalogue', () => {
+test('SON BOT command center uses the canonical 508-command catalogue', () => {
   assert.equal(SON_COMMAND_CATALOG.length, 20);
-  assert.equal(SON_COMMAND_COUNT, 525);
-  assert.equal(SON_COMMANDS.length, 525);
-  assert.equal(SON_COMMAND_CATALOG[0].commands.length, 26, 'the new .الموقع command is retained in section 1');
-  for (const [index, section] of SON_COMMAND_CATALOG.slice(1).entries()) assert.equal(section.commands.length, index === 11 || index === 12 ? 37 : 25, section.title);
+  assert.equal(SON_COMMAND_COUNT, 508);
+  assert.equal(SON_COMMANDS.length, 508);
+  assert.equal(SON_COMMAND_CATALOG[0].commands.length, 23, 'the new .الموقع command is retained in section 1');
+  const expectedSectionLengths = [24,25,25,25,17,25,25,25,25,25,23,37,37,25,25,23,24,25,25];
+  for (const [index, section] of SON_COMMAND_CATALOG.slice(1).entries()) assert.equal(section.commands.length, expectedSectionLengths[index], section.title);
   assert.match(menuSource, /SON_COMMAND_CATALOG\.map/);
 });
 
 test('SON menus expose only commands connected to implemented handlers', () => {
   const visible = SON_COMMAND_SECTIONS.flatMap(section => section.commands);
   assert.equal(new Set(visible).size, SON_COMMAND_COUNT);
-  assert.ok(SON_COMMANDS.every(command => visible.includes(command)), 'all 525 canonical commands must be visible');
-  assert.ok(SON_COMMANDS.every(command => SON_IMPLEMENTED_COMMANDS.has(command)), 'all 501 canonical commands must be registered to handlers');
+  assert.ok(SON_COMMANDS.every(command => visible.includes(command)), 'all 508 canonical commands must be visible');
+  assert.ok(SON_COMMANDS.every(command => SON_IMPLEMENTED_COMMANDS.has(command)), 'all 508 canonical commands must be registered to handlers');
   assert.ok(visible.includes('.مسابقة'));
   assert.ok(visible.includes('.تحدي صديق'));
   assert.ok(visible.includes('.تنصيب'));
@@ -52,11 +53,12 @@ test('implemented SON feature families remain connected to their existing handle
 test('redundant catalogue entries are replaced by distinct commands with existing routes', () => {
   const expected = [
     '.توقيت','.وقتي','.زواج','.طلاق',
-    '.تعديل بروفايل','.لقبه','.تأكيد حذف بياناتي','.الساعة',
+    '.تعديل بروفايل','.لقبه','.تأكيد حذف بياناتي',
     '.سجل ترقياتي','.المشاريع','.مشاريعي','.شراء مشروع','.اسم المشروع',
     '.الجاسوس','.احزر شخصية','.مبارزة','.انهاء'
   ];
   for (const command of expected) assert.ok(SON_COMMANDS.includes(command), command + ' must be in the canonical catalogue');
+  for (const alias of ['.الاوامر','.رئيسيه','.مساعدة','.الساعة','.тقدم العمل','.خبرة العمل','.تقييم العمل','.موعد الراتب','.دورات','.رفض وظيفة','.طلبات التوظيف','.شهادة','.تغيير المدينة','.دعاء عشوائي','.دعاء اليوم','.أعلى متفاعل','.ترتيب النشاط']) assert.equal(SON_COMMANDS.includes(alias), false, alias + ' is kept as a handler alias, not a separate catalogue entry');
   for (const retired of [
     '.الخدمات','.القائمة','.رجوع','.تحديث القائمة',
     '.معلوماتي','.لقب','.تغيير لقبي','.تغيير صورتي','.المتصدرين',
@@ -110,9 +112,9 @@ test('SON command menu is restored to the legacy plain-text section flow with no
   assert.equal(handlerSource.includes("sonText.startsWith('.soncommand:')"), false);
 });
 
-test('SON text command sections expose all 525 unique command entries', () => {
+test('SON text command sections expose all 508 unique command entries', () => {
   const visible = SON_COMMAND_SECTIONS.flatMap(section => section.commands);
-  assert.equal(new Set(visible).size, 525);
+  assert.equal(new Set(visible).size, 508);
   assert.ok(visible.includes('.تنصيب رقم'));
 });
 
