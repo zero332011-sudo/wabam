@@ -365,7 +365,7 @@ export async function messageHandler(sock, update) {
             continue;
           }
           installSessions.delete(installSessionKey);
-          process.send({ type: 'install-secondary', number: state.botNumber, authorityNumber: state.botNumber, authorityJid: sock.user?.id || null, requesterJid: jid });
+          process.send({ type: 'install-secondary', number: state.botNumber, authorityNumber: state.botNumber, authorityJid: state.botNumber + '@s.whatsapp.net', requesterJid: jid });
           await sock.sendMessage(jid, { text: '⏳ تم اختيار رقم البوت كرقم أساسي للصلاحيات. أرسلنا طلب الربط إلى مدير WABAM.' }, { quoted: m });
           continue;
         }
@@ -389,7 +389,7 @@ export async function messageHandler(sock, update) {
         }
         if (authorityNumber === state.botNumber || authorityNumber === phoneDigits(process.env.INSTANCE_NUMBER)) {
           installSessions.delete(installSessionKey);
-          process.send({ type: 'install-secondary', number: state.botNumber, authorityNumber, authorityJid: sock.user?.id || null, requesterJid: jid });
+          process.send({ type: 'install-secondary', number: state.botNumber, authorityNumber, authorityJid: authorityNumber === state.botNumber ? state.botNumber + '@s.whatsapp.net' : (sock.user?.id || null), requesterJid: jid });
           await sock.sendMessage(jid, { text: '✅ الرقم الأساسي هو رقم واتساب مرتبط بالفعل. بدأنا طلب ربط الرقم الثانوي.' }, { quoted: m });
           continue;
         }
@@ -403,7 +403,7 @@ export async function messageHandler(sock, update) {
           }
           const verifiedNumber = phoneDigits(account.jid) || authorityNumber;
           const code = String(randomInt(100000, 1000000));
-          pendingAuthorityVerifications.set(verifiedNumber, {
+          pendingAuthorityVerifications.set(installSenderNumber, {
             code,
             botNumber: state.botNumber,
             authorityNumber: verifiedNumber,
