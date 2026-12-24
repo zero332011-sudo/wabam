@@ -1433,7 +1433,7 @@ const server = http.createServer(async (req, res) => {
 
   if (req.method !== 'GET' && req.method !== 'HEAD') return sendJson(res, 405, { ok: false });
   let requested;
-  try { requested = url.pathname === '/bot' || url.pathname === '/bot/' || ['/bot/commands','/bot/settings','/bot/activity'].includes(url.pathname) ? 'bot.html' : url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname).replace(/^\/+/, ''); }
+  try { requested = url.pathname === '/bot' || url.pathname === '/bot/' || ['/bot/commands','/bot/settings','/bot/activity'].includes(url.pathname) ? 'son-portal.html' : url.pathname === '/' ? 'index.html' : decodeURIComponent(url.pathname).replace(/^\/+/, ''); }
   catch { return sendJson(res, 400, { ok: false }); }
   const file = path.resolve(publicDir, requested);
   if (!file.startsWith(publicDir + path.sep)) return sendJson(res, 403, { ok: false });
