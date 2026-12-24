@@ -832,14 +832,6 @@ export async function finishWebWhatsAppPairing(requestId, ownerHash, role, confi
   recordInstanceHistory(store, 'linked', request.number, { role });
   if (!store.primaryNumber || role === 'bot') store.primaryNumber = request.number;
   writeStore(store, config);
-  const store = readStore(config);
-  const instance = store.instances[request.number];
-  if (!instance?.pendingLink || instance.chatId?.requestId !== request.requestId) throw new Error('الرقم لم يكتمل ربطه. أعد إرسال كود الربط.');
-  instance.pendingLink = false;
-  instance.chatId = { channel: 'web-linked', linkedAt: new Date().toISOString() };
-  recordInstanceHistory(store, 'linked', request.number, { role });
-  if (!store.primaryNumber || role === 'bot') store.primaryNumber = request.number;
-  writeStore(store, config);
   if (role === 'bot') await setPrimaryWhatsApp(request.number, config);
   webPairingRequests.delete(request.requestId);
   persistWebPairingRequests(config);
