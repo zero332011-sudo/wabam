@@ -151,4 +151,12 @@ loadPreset('yugi');
 })();
 </script>
 
-</body></html>
+<script>
+(function(){
+var ctx=null,muted=false;
+window.gameSound=function(freq){if(muted)return;try{var C=window.AudioContext||window.webkitAudioContext;if(!C)return;if(!ctx)ctx=new C();if(ctx.state==='suspended')ctx.resume();var o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=freq||440;g.gain.setValueAtTime(.07,ctx.currentTime);g.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.1);o.connect(g);g.connect(ctx.destination);o.start();o.stop(ctx.currentTime+.11);}catch(e){}};
+var main=document.querySelector('main')||document.body,tools=document.createElement('div');tools.className='game-tools';
+var sound=document.createElement('button');sound.type='button';sound.textContent='🔊 الصوت';sound.onclick=function(){muted=!muted;sound.textContent=muted?'🔇 الصوت':'🔊 الصوت';if(!muted)gameSound(440);};tools.appendChild(sound);main.insertBefore(tools,main.firstChild);
+document.addEventListener('click',function(e){if(e.target.closest('button')&&!tools.contains(e.target))gameSound(440);});
+})();
+</script></body></html>
