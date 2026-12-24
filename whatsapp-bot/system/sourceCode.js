@@ -13,15 +13,26 @@ const BLOCKED_SEGMENTS = /^(?:\.git|node_modules|vendor|coverage|dist|build|\.ca
 const BLOCKED_NAMES = /(?:^|[._-])(?:\.env|env|secret|credential|token|password|private.?key|apikey|api.?key|session|auth|creds?|database|\.sqlite|\.db|backup|dump|log)(?:[._-]|$)/i;
 
 const CODE_ENTRIES = [
-  { key: 'شطرنج', title: 'الشطرنج', description: 'واجهة وقواعد الشطرنج.', files: ['games-app/public/chess.html', 'whatsapp-bot/games/chess.js', 'whatsapp-bot/commands/games.js'] },
-  { key: 'لودو', title: 'لودو', description: 'محرك وواجهة لودو.', files: ['games-app/public/ludo-engine.js', 'games-app/public/play.html', 'whatsapp-bot/games/ludo.js'] },
-  { key: 'اكس او', aliases: ['اكس اوه', 'xo'], title: 'إكس أو', description: 'منطق لعبة إكس أو.', files: ['whatsapp-bot/games/xo.js'] },
-  { key: 'الجاسوس', aliases: ['بكاسا', 'spy'], title: 'الجاسوس', description: 'نظام لعبة الجاسوس.', files: ['whatsapp-bot/games/spy.js'] },
-  { key: 'المجموعات', aliases: ['جروبات', 'مجموعة'], title: 'المجموعات', description: 'إدارة المجموعات.', files: ['whatsapp-bot/commands/groupFeatures.js', 'whatsapp-bot/system/groupDirectory.js'] },
-  { key: 'الإدارة', aliases: ['ادارة', 'المشرفين'], title: 'الإدارة', description: 'أوامر الإدارة والحماية.', files: ['whatsapp-bot/commands/admin.js', 'whatsapp-bot/commands/moderation.js'] },
-  { key: 'الوسائط', aliases: ['التحميلات', 'ملصقات'], title: 'الوسائط', description: 'معالجة وتحميل الوسائط.', files: ['whatsapp-bot/system/media.js', 'whatsapp-bot/system/mediaSearch.js'] },
-  { key: 'الذكاء', aliases: ['ذكاء اصطناعي'], title: 'الذكاء الاصطناعي', description: 'خدمات الذكاء الاصطناعي.', files: ['whatsapp-bot/system/ai.js'] },
-  { key: 'الصلاة', aliases: ['صلاة', 'صلاه'], title: 'الصلاة', description: 'مواقيت الصلاة والتذكير.', files: ['whatsapp-bot/system/prayer.js', 'whatsapp-bot/system/islamic.js'] }
+  { key: 'شطرنج', title: '♟️ الشطرنج', description: 'واجهة HTML وقواعد لعبة الشطرنج وأمر تشغيلها.', files: ['games-app/public/chess.html', 'whatsapp-bot/games/chess.js', 'whatsapp-bot/commands/games.js'] },
+  { key: 'لودو', title: '🎲 لودو', description: 'محرك لودو وواجهة اللعب وكود إدارة اللعبة.', files: ['games-app/public/ludo-engine.js', 'games-app/public/play.html', 'whatsapp-bot/games/ludo.js', 'whatsapp-bot/commands/games.js'] },
+  { key: 'اكس او', aliases: ['اكس اوه', 'xo'], title: '⭕ إكس أو', description: 'منطق اللعبة وأوامر تشغيلها.', files: ['whatsapp-bot/games/xo.js', 'whatsapp-bot/commands/games.js'] },
+  { key: 'الجاسوس', aliases: ['بكاسا', 'spy'], title: '🕵️ الجاسوس', description: 'التسجيل وتوزيع الأدوار والتصويت.', files: ['whatsapp-bot/games/spy.js', 'whatsapp-bot/commands/games.js'] },
+  { key: 'خمن شخصية', aliases: ['خمن', 'لهب', 'احزر شخصية'], title: '🧩 خمن شخصية', description: 'جولات التخمين والتلميحات وقائمة الشخصيات.', files: ['whatsapp-bot/games/guess.js', 'whatsapp-bot/commands/games.js'] },
+  { key: 'مبارزة', aliases: ['يوغي', 'duel'], title: '⚔️ المبارزة', description: 'منطق المبارزة وربطها بأوامر الألعاب.', files: ['whatsapp-bot/games/duel.js', 'whatsapp-bot/commands/games.js', 'games-app/public/yugioh.html'] },
+  { key: 'الألعاب', aliases: ['الالعاب', 'العاب'], title: '🎮 نظام الألعاب', description: 'قائمة الألعاب وأزرارها وعناصر التحكم وإدارة الجلسات.', files: ['whatsapp-bot/commands/games.js', 'whatsapp-bot/games/controls.js', 'whatsapp-bot/system/gameManager.js', 'games-app/public/play.html'] },
+  { key: 'المتجر', aliases: ['مشتريات', 'شراء'], title: '🛒 المتجر والمشتريات', description: 'كتالوج المنتجات والشراء والبيع والممتلكات.', files: ['whatsapp-bot/system/store.js'] },
+  { key: 'الاقتصاد', aliases: ['البنك', 'محفظة'], title: '💰 الاقتصاد والبنك', description: 'المحفظة والتحويلات والأرصدة.', files: ['whatsapp-bot/commands/economy.js', 'whatsapp-bot/database/db.js'] },
+  { key: 'المجموعات', aliases: ['جروبات', 'مجموعة'], title: '👥 المجموعات', description: 'ميزات المجموعة وسجل المجموعات.', files: ['whatsapp-bot/commands/groupFeatures.js', 'whatsapp-bot/system/groupDirectory.js'] },
+  { key: 'الإدارة', aliases: ['ادارة', 'المشرفين'], title: '🛡️ الإدارة والحماية', description: 'أوامر الإدارة والمخالفات والإنذارات.', files: ['whatsapp-bot/commands/admin.js', 'whatsapp-bot/commands/moderation.js', 'whatsapp-bot/system/warnings.js'] },
+  { key: 'الأنمي', aliases: ['انمي'], title: '🎌 الأنمي', description: 'أوامر الأنمي ومكتبة المحتوى المشتركة.', files: ['whatsapp-bot/commands/anime.js', 'whatsapp-bot/system/sharedAnimeLibrary.js'] },
+  { key: 'التحميلات', aliases: ['تحميل', 'وسائط'], title: '📥 التحميلات والوسائط', description: 'البحث عن الوسائط ومعالجتها وتخزينها.', files: ['whatsapp-bot/system/mediaSearch.js', 'whatsapp-bot/system/media.js', 'whatsapp-bot/system/mediaStorage.js'] },
+  { key: 'الملصقات', aliases: ['ملصق'], title: '🖼️ الملصقات', description: 'تحويل الصور والصوت إلى ملصقات ومعالجة الوسائط.', files: ['whatsapp-bot/system/sonMediaCommands.js'] },
+  { key: 'الذكاء', aliases: ['ذكاء اصطناعي', 'استرا'], title: '🤖 الذكاء الاصطناعي', description: 'أوامر الذكاء الاصطناعي والبحث الاحتياطي.', files: ['whatsapp-bot/system/ai.js', 'whatsapp-bot/system/webSearchFallback.js'] },
+  { key: 'الصلاة', aliases: ['صلاة', 'صلاه'], title: '🕌 الصلاة والمواقيت', description: 'حساب المواقيت والتذكير والخدمات الإسلامية.', files: ['whatsapp-bot/system/prayer.js', 'whatsapp-bot/system/islamic.js'] },
+  { key: 'الرتب', aliases: ['رتب', 'خبرة'], title: '⭐ الرتب والخبرة', description: 'أوامر الرتب ونظام التقدم والخبرة.', files: ['whatsapp-bot/commands/ranks.js', 'whatsapp-bot/system/rankProgression.js'] },
+  { key: 'المسابقات', aliases: ['مسابقة', 'تحدي'], title: '🏆 المسابقات', description: 'إدارة المسابقات والإجابات والنتائج.', files: ['whatsapp-bot/system/competition.js'] },
+  { key: 'الزواج', aliases: ['زواج'], title: '💍 الزواج', description: 'نظام الزواج والطلاق داخل البوت.', files: ['whatsapp-bot/system/marriage.js'] },
+  { key: 'النشاط', aliases: ['تقارير', 'تقرير'], title: '📊 النشاط والتقارير', description: 'تجميع نشاط المجموعات وإصدار التقارير.', files: ['whatsapp-bot/system/activityReport.js'] }
 ];
 
 export function normalizeCodeKey(value) {
