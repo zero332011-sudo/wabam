@@ -309,36 +309,15 @@ const SON_LEGACY_SECTION_ALIASES = [
 const sonSectionByAlias = new Map(SON_LEGACY_SECTION_ALIASES.map(item => [item.alias, item.id]));
 
 async function sendSonSections(sock,jid,access,quoted) {
-  const lines = [
-    'SON BOT',
-    '------------------------------',
-    'قائمة الأقسام — اكتب أمر القسم لعرض أوامره',
-    '',
-    '1. .رئيسيه',
-    '2. .شخصي',
-    '3. .الرتب',
-    '4. .اقتصاد',
-    '5. .تسوق',
-    '6. .وظيفه',
-    '7. .المزرعه',
-    '8. .العاب',
-    '9. .مسابقات',
-    '10. .اداره',
-    '11. .حماية',
-    '12. .أعضاء',
-    '13. .تحميلات',
-    '14. .وسائط',
-    '15. .أنميات',
-    '16. .ذكاء',
-    '17. .مواقيت',
-    '18. .ديني',
-    '19. .مطور',
-    '20. .تنصيب',
-    '',
-    '------------------------------',
-    '⌬ SON BOT • SMART WHATSAPP'
-  ];
+  const available = SON_COMMAND_SECTIONS.filter(s => (!s.adminOnly || access.canAdmin) && (!s.developerOnly || access.isDeveloper || access.isOwner));
+  const entries = available.map(s => ({ section: s, alias: SON_LEGACY_SECTION_ALIASES.find(a => a.id === s.id)?.alias }));
+  const lines = [currentBotAppearance().header, '📚 قائمة الأقسام', '', ...entries.map((e,i) => (i+1) + '. ' + e.section.title + (e.alias ? ' — ' + e.alias : '')), '', 'لفتح قسم اكتب أمره أو .قسم section-1', currentBotAppearance().footer];
   await sock.sendMessage(jid, { text: withSonMessageLinks(lines.join('\n'), 'commands') }, { quoted });
+  for (let offset=0; offset<entries.length; offset+=10) {
+    const rows=entries.slice(offset,offset+10).map(({section},i)=>({title:String(offset+i+1)+'. '+section.title.slice(0,20),rowId:'.قسم '+section.id}));
+    try { await sock.sendMessage(jid,{text:'📂 اختيار القسم',buttonText:'الأقسام',sections:[{title:'الأقسام المتاحة',rows}]},{quoted}); }
+    catch (error) { console.warn('Section list unavailable:',error?.message); break; }
+  }
 }
 
 async function sendSonSection(sock,jid,id,access,quoted,page=0) {
