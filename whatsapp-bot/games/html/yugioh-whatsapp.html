@@ -154,7 +154,14 @@ function summon(slot){
  const candidates=duel.monsters[p].map((m,i)=>m?i:-1).filter(i=>i>=0);
  if(candidates.length<need){log('تحتاج '+need+' وحوش للتضحية.');return;}
  if(duel.monsters[p][slot]&&need===0)return;
- const chosen=candidates.slice(0,need);
+ let chosen=candidates.slice(0,need);
+ if(need>0&&!(mode==='cpu'&&p===1)){
+  const choices=candidates.map(i=>(i+1)+': '+duel.monsters[p][i].name).join(' | ');
+  const answer=window.prompt('اختار '+need+' وحش للتضحية بأرقام الخانات مفصولة بفاصلة: '+choices,'');
+  if(answer===null)return;
+  chosen=answer.trim().split(/[,،\s]+/).map(n=>Number(n)-1);
+  if(chosen.length!==need||new Set(chosen).size!==need||chosen.some(i=>!candidates.includes(i))){log('اختيار غير صحيح: اختار '+need+' خانات مختلفة فيها وحوش.');return;}
+ }
  chosen.forEach(i=>{duel.grave[p].push(duel.monsters[p][i]);duel.monsters[p][i]=null;});
  if(duel.monsters[p][slot])slot=duel.monsters[p].findIndex(x=>!x);if(slot<0)return;
  duel.hands[p].splice(selectedHand,1);duel.monsters[p][slot]=c;c.defense=false;c.changed=duel.round;
@@ -162,7 +169,7 @@ function summon(slot){
  if(c.name==='The Winged Dragon of Ra')c.atk=c.def=0;
  duel.summoned[p]=true;selectedHand=-1;selectedMonster=slot;log('استُدعي '+c.name+' — التضحية: '+need);render();
 }
-$('summon').addEventListener('click',()=>{const slot=duel.monsters[duel.turn].findIndex(x=>!x);if(slot>=0)summon(slot);});
+$('summon').addEventListener('click',()=>{const slot=duel.monsters[duel.turn].findIndex(x=>!x);summon(slot<0?0:slot);});
 $('setSpell').addEventListener('click',()=>{const p=duel.turn,c=duel.hands[p][selectedHand];if(!c||(!isSpell(c)&&!isTrap(c)))return;const slot=duel.spells[p].findIndex(x=>!x);if(slot<0)return;duel.hands[p].splice(selectedHand,1);duel.spells[p][slot]=c;c.setRound=duel.round;selectedHand=-1;log('وُضعت بطاقة '+String(c.name||'')+' في منطقة السحر والفخ. اضغط عليها لتفعيل السحر.');render();});
 function activateSpell(){
  const p=duel.turn,c=duel.spells[p][selectedMonster];if(!c||!isSpell(c))return;
