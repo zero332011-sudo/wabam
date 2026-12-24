@@ -439,7 +439,7 @@ const whatsappNumbersKeyboard = (items, prefix = 'wa:primary:set:') => {
 };
 const whatsappInstanceControlsKeyboard = items => {
   const kb = new InlineKeyboard();
-  for (const item of items) {
+  for (const item of items.slice(0, 20)) {
     kb.text('▶️ تشغيل +' + item.number, 'wa:instance:start:' + item.number)
       .text('⏹ إيقاف', 'wa:instance:stop:' + item.number)
       .text('🔄 إعادة', 'wa:instance:restart:' + item.number).row();
