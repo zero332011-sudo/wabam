@@ -386,7 +386,7 @@ async function showSubscriptionGate(ctx, result) {
 const mainKeyboard = (isOwner = false) => {
   const kb = new InlineKeyboard()
     .text('🖥️ الأنمي', 'library:home').text('🎮 الألعاب', 'games:home').row()
-    .url('🌐 الموقع', 'https://son.fadehost.app');
+;
   if (isOwner) kb.row().text('📱 إدارة واتساب', 'admin:whatsapp');
   return kb;
 };
@@ -470,7 +470,6 @@ async function showLibrary(ctx) {
   const kb = new InlineKeyboard();
   anime.forEach(([name], i) => kb.text('🖥️ ' + name, 'lib:a:' + i).row());
   kb.text('↩️ الرئيسية', 'home').row();
-  kb.url('🌐 موقع مكتبة الأنمي', 'https://son.fadehost.app/anime.html');
   await ctx.reply('🖥️ مكتبة الأنمي\nاختر الأنمي:', { reply_markup: kb });
 }
 async function showAnime(ctx, animeIndex) {
