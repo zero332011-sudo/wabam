@@ -281,9 +281,10 @@ function googleRedirectUri(req) {
   const base = rawBase.endsWith('/') ? rawBase.slice(0, -1) : rawBase;
   return base ? base + '/api/auth/google/callback' : '';
 }
-function redirectInstall(res, error = '') {
+function redirectInstall(res, error = '', returnTo = '/install.html') {
+  const target = returnTo === '/' ? '/' : '/install.html';
   const suffix = error ? '?auth_error=' + encodeURIComponent(error) : '';
-  res.writeHead(302, { location: '/install.html' + suffix, 'cache-control': 'no-store' });
+  res.writeHead(302, { location: target + suffix, 'cache-control': 'no-store' });
   res.end();
 }
 function loadUsers() {
@@ -1088,11 +1089,12 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === '/api/auth/google' && req.method === 'GET') {
     const clientId = String(process.env.GOOGLE_CLIENT_ID || '').trim();
     const redirectUri = googleRedirectUri(req);
-    if (!clientId || !String(process.env.GOOGLE_CLIENT_SECRET || '').trim() || !redirectUri) return redirectInstall(res, 'google_not_configured');
+    const returnTo = url.searchParams.get('next') === '/' ? '/' : '/install.html';
+    if (!clientId || !String(process.env.GOOGLE_CLIENT_SECRET || '').trim() || !redirectUri) return redirectInstall(res, 'google_not_configured', returnTo);
     const state = crypto.randomBytes(32).toString('hex');
     const verifier = crypto.randomBytes(32).toString('base64url');
     const challenge = crypto.createHash('sha256').update(verifier).digest('base64url');
-    googleOAuthStates.set(state, { verifier, createdAt: Date.now(), expiresAt: Date.now() + 10 * 60_000 });
+    googleOAuthStates.set(state, { verifier, returnTo, createdAt: Date.now(), expiresAt: Date.now() + 10 * 60_000 });
     for (const [key, value] of googleOAuthStates) if (value.expiresAt <= Date.now()) googleOAuthStates.delete(key);
     const target = new URL('https://accounts.google.com/o/oauth2/v2/auth');
     target.searchParams.set('client_id', clientId);
@@ -1111,7 +1113,8 @@ const server = http.createServer(async (req, res) => {
     const state = String(url.searchParams.get('state') || '');
     const pending = googleOAuthStates.get(state);
     googleOAuthStates.delete(state);
-    if (!pending || pending.expiresAt <= Date.now() || !url.searchParams.get('code')) return redirectInstall(res, 'google_login_failed');
+    if (!pending || pending.expiresAt <= Date.now()) return redirectInstall(res, 'google_login_failed');
+    if (!url.searchParams.get('code')) return redirectInstall(res, 'google_login_failed', pending.returnTo);
     try {
       const clientId = String(process.env.GOOGLE_CLIENT_ID || '').trim();
       const clientSecret = String(process.env.GOOGLE_CLIENT_SECRET || '').trim();
@@ -1145,10 +1148,10 @@ const server = http.createServer(async (req, res) => {
       }
       const account = users[accountKey];
       createSession(res, { name: account.name, role: 'player', accountKey, authProvider: 'google' });
-      return redirectInstall(res);
+      return redirectInstall(res, '', pending.returnTo);
     } catch (error) {
       console.warn('Google sign-in failed:', error?.message || error);
-      return redirectInstall(res, 'google_login_failed');
+      return redirectInstall(res, 'google_login_failed', pending.returnTo);
     }
   }
 
