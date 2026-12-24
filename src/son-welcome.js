@@ -26,13 +26,13 @@ export function buildSonWelcomeMessage({
   const contact = safeText(developerContactNumber, '', 40);
   const contactMessage = safeText(developerContactMessage, 'نتمنى لك تجربة ممتعة مع SON BOT 🌌', 180);
   return [
-    '🌌━━━━━━━━━━━━━━━━━━━━🌌',
-    '       ✨ SON BOT ✨',
-    '    ⚡ SMART WHATSAPP ⚡',
-    '🌌━━━━━━━━━━━━━━━━━━━━🌌',
+    '🌀━━━━━━━━━━━━━━━━━━━━🌀',
+    '          SON BOT',
+    '     SMART WHATSAPP',
+    '🌀━━━━━━━━━━━━━━━━━━━━🌀',
     '',
-    '『🔮』 أهلاً بك يا ' + name,
-    '『✨』 ' + greeting,
+    '『🌀』 أهلاً بك يا ' + name,
+    '『☀️』 ' + greeting,
     '',
     '⦗ 🏮 ⦘ البادئة ↜ ⟦ . ⟧',
     '⦗ 📜 ⦘ عدد الأوامر ↜ ⟦ ' + count + ' ⟧',
@@ -40,9 +40,9 @@ export function buildSonWelcomeMessage({
     '⦗ ⏱️ ⦘ مدة التشغيل ↜ ⟦ ' + uptimeText + ' ⟧',
     '',
     '╭─〔 🚀 بوابة الأقسام 〕','│ .اوامر — جميع الأقسام','│ .وسائط — مختبر الوسائط','│ .بحث — مركز البحث','╰──────────────',
-    '『🛠️』 اكتب .مساعدة لو محتاج تعرف تبدأ إزاي',
+    '『🛠️』 اكتب .مساعدة لمعرفة طريقة الاستخدام',
     '',
-    '『🌟』 SON BOT — أكثر تنظيمًا، وأوسع إمكانيات.',
+    '『✅』 SON BOT — خدمات منظمة وأدوات متعددة.',
     '🌌━━━━━━━━━━━━━━━━━━━━🌌',
     ...(contact ? ['📞 المطور: ' + contact] : []),
     contactMessage
