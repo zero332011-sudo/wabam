@@ -26,6 +26,7 @@ import { activityReportCommand } from '../system/activityReport.js';
 import { readGroupDirectory, formatGroupDirectory } from '../system/groupDirectory.js';
 import { startPublicBotExtraction, isPublicBotExtractionActive } from '../system/publicBotExtraction.js';
 import { sourceCodeCommand } from '../system/sourceCode.js';
+import { saveCodeCommand } from '../system/saveCode.js';
 import { jobsCommand } from '../system/jobs.js';
 import { projectsCommand } from '../system/projects.js';
 import { farmCommand } from '../system/farm.js';
@@ -106,6 +107,8 @@ export async function commandHandler(sock, m, text) {
   const sender = jid.endsWith('@g.us')
     ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || sock.user?.id || jid)
     : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
+
+  if (await saveCodeCommand(sock, m, text, sender)) return true;
 
   // Keep the SON command center in the user's private chat. Group-specific
   // commands themselves remain bound to their original group context.
