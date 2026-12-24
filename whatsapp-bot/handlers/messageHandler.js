@@ -194,6 +194,34 @@ export async function messageHandler(sock, update) {
         : resolvedSender;
       if (!privateCommandSender || !isDeveloper(privateCommandSender)) continue;
     }
+    // Save code only on an explicit developer command, never execute it.
+    if (text.trim().split(/\s+/).slice(0, 2).join(' ') === '.حفظ كود') {
+      if (!isDeveloper(resolvedSender)) {
+        await sock.sendMessage(jid, { text: '⛔ الأمر للمطورين فقط.' }, { quoted: m });
+        continue;
+      }
+      const ctx = m.message?.extendedTextMessage?.contextInfo;
+      const quoted = ctx?.quotedMessage;
+      const unwrap = obj => obj?.ephemeralMessage?.message || obj?.viewOnceMessage?.message || obj?.viewOnceMessageV2?.message || obj;
+      const q = unwrap(quoted);
+      const inline = text.trim().replace(/^\.حفظ\s+كود\s*/, '');
+      const code = inline || q?.conversation || q?.extendedTextMessage?.text || q?.imageMessage?.caption || q?.videoMessage?.caption || '';
+      if (!code.trim()) {
+        await sock.sendMessage(jid, { text: '📝 رد على رسالة الكود بالأمر .حفظ كود أو اكتب .حفظ كود ثم الكود.' }, { quoted: m });
+        continue;
+      }
+      try {
+        const dir = path.resolve('data', 'saved-codes');
+        await fs.mkdir(dir, { recursive: true });
+        const id = Date.now() + '-' + randomInt(100000, 999999);
+        await fs.writeFile(path.join(dir, id + '.txt'), code, { encoding: 'utf8', flag: 'wx', mode: 0o600 });
+        await sock.sendMessage(jid, { text: '✅ تم حفظ الكود للمراجعة لاحقًا.\n📁 data/saved-codes/' + id + '.txt' }, { quoted: m });
+      } catch (error) {
+        console.error('Save code:', error);
+        await sock.sendMessage(jid, { text: '❌ تعذر حفظ الكود.' }, { quoted: m });
+      }
+      continue;
+    }
     if (await captureSonDeveloperMedia(sock, m)) continue;
     const lidIdentity = [
       m.key.participantAlt, m.key.participant, m.key.remoteJidAlt,
