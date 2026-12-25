@@ -440,9 +440,13 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '*⦗ ⏱️ ⦘ ⦂ مدة التشغيل ↜ ⟦ '+duration+' ⟧*','',
     '> '+currentBotAppearance().footer,'',
     '.─ִ╾ׄ─ִ─ִ╾ ࣪🌒.─ִ╾ׄ─ִ─ִ╾ ࣪',
-    'اختار من الأزرار تحت 🌒'
+    'اختار من الأزرار تحت 🌒',
+    'لو الأزرار مش ظاهرة اكتب أحد الأوامر:',
+    '📚 .قائمة أقسام',
+    '👑 .قائمة المطورين',
+    'ℹ️ .معلومات البوت'
   ].join('\n');
-  try { await sendSonConfiguredImage(sock,jid,quoted,'menu','🖼️ SON'); } catch (error) { console.warn('Menu image:', error?.message); }
+
   try {
   await sendSonMenuFlow(sock,jid,body,[
     {name:'quick_reply',buttonParamsJson:JSON.stringify({display_text:'الأوامر',id:'.قائمة أقسام'})},
@@ -453,6 +457,8 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     console.warn('SON hub buttons:', error?.message);
     await sock.sendMessage(jid, { text: body + '\n\n📚 الأقسام: .قائمة أقسام\n👑 حسابات المطور: .قائمة المطورين\nℹ️ معلومات البوت: .معلومات البوت' }, { quoted });
   }
+  // Optional image must not delay the menu or its text alternatives.
+  void sendSonConfiguredImage(sock,jid,quoted,'menu','🖼️ SON').catch(error => console.warn('Menu image:', error?.message));
 }
 
 async function sendDeveloperAccounts(sock,jid,quoted) {
