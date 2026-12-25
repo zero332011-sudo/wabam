@@ -354,7 +354,7 @@ async function sendSonSections(sock,jid,access,quoted) {
     }], quoted);
   } catch (error) {
     console.warn('SON native menu failed:', error?.message);
-    // Do not send a text-only fallback for the interactive menu.
+    await sock.sendMessage(jid, { text: text + '\n\n' + entries.map(({section}) => section.title + ': .قسم ' + section.id).join('\n') }, { quoted });
   }
 }
 async function sendSonSection(sock,jid,id,access,quoted,page=0) {
@@ -442,12 +442,17 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '.─ִ╾ׄ─ִ─ִ╾ ࣪🌒.─ִ╾ׄ─ִ─ִ╾ ࣪',
     'اختار من الأزرار تحت 🌒'
   ].join('\n');
-  await sendSonConfiguredImage(sock,jid,quoted,'menu','🖼️ SON');
+  try { await sendSonConfiguredImage(sock,jid,quoted,'menu','🖼️ SON'); } catch (error) { console.warn('Menu image:', error?.message); }
+  try {
   await sendSonMenuFlow(sock,jid,body,[
     {name:'quick_reply',buttonParamsJson:JSON.stringify({display_text:'الأوامر',id:'.قائمة أقسام'})},
     {name:'quick_reply',buttonParamsJson:JSON.stringify({display_text:'حسابات المطور',id:'.قائمة المطورين'})},
     {name:'quick_reply',buttonParamsJson:JSON.stringify({display_text:'معلومات البوت',id:'.معلومات البوت'})}
   ,...sonMessageLinkButtons('menu')],quoted,[sender]);
+  } catch (error) {
+    console.warn('SON hub buttons:', error?.message);
+    await sock.sendMessage(jid, { text: body + '\n\n📚 الأقسام: .قائمة أقسام\n👑 حسابات المطور: .قائمة المطورين\nℹ️ معلومات البوت: .معلومات البوت' }, { quoted });
+  }
 }
 
 async function sendDeveloperAccounts(sock,jid,quoted) {
