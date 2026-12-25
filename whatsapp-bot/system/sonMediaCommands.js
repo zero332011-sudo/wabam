@@ -18,6 +18,7 @@ export const SON_STICKER_EFFECTS = [
  '.ملصق بارد','.ملصق دافئ','.ملصق ناعم','.ملصق ألوان'
 ];
 const COMMANDS=[
+ '.صوره صوت','.صورة صوت',
  '.ملصق','.ملصق متحرك','.ملصق نص','.ملصق دائري','.ملصق مربع',
  ...SON_STICKER_EFFECTS,
  '.إضافة ملصق','.حذف ملصق','.ملصقات','.ملصقاتي','.حزمة ملصقات',
@@ -79,6 +80,18 @@ export async function sonMediaCommand(sock,m,rawText){
  const db=getDB();
  const reply=body=>send(sock,jid,m,{text:body});
  try{
+  if(command==='.صوره صوت'||command==='.صورة صوت'){
+   if(args==='حذف'){
+    if(db.users?.[sender])delete db.users[sender].audioCover;
+    saveDB(db);await reply('تم حذف صورة الصوت.');return true;
+   }
+   const media=await mediaBuffer(m,'imageMessage');
+   if(!media){await reply('رد على صورة بالأمر .صوره صوت لحفظها، أو .صوره صوت حذف لإزالتها.');return true;}
+   const cover=await sharp(media.buffer).rotate().resize(512,512,{fit:'cover'}).jpeg({quality:75}).toBuffer();
+   db.users[sender]||={jid:sender,nickname:'عضو جديد'};
+   db.users[sender].audioCover=cover.toString('base64');saveDB(db);
+   await reply('تم حفظ الصورة. ستُرسل قبل ملفات الصوت التي تبحث عنها.');return true;
+  }
   if(command==='.تنسيق وسائط'){
    await reply('🖼️ أدوات الوسائط في SON BOT\nأرسل صورة أو رد على صورة ثم استخدم: .ملصق، .ملصق دائري، .ملصق مربع، .تحويل صورة png|jpg|webp، .ضغط صورة، .معلومات صورة، .قص صورة، .تدوير صورة، .إطار صورة، .كتابة صورة نص.\nللصوت: .تحويل صوت mp3 أو .معلومات صوت.\nلملصقاتك: .إضافة ملصق، .ملصقاتي، .حزمة ملصقات، .حذف ملصق رقم.');
    return true;
