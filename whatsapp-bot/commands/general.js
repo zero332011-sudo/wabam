@@ -423,6 +423,7 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '*⦗ ⏱️ ⦘ ⦂ مدة التشغيل ↜ ⟦ '+duration+' ⟧*','',
     '.─ִ╾ׄ─ִ─ִ╾ ࣪🌒.─ִ╾ׄ─ִ─ִ╾ ࣪',
     '📚 .اقسام',
+    '🧰 .ادوات',
     '👑 .المطور',
     'ℹ️ .البوت'
   ].join('\n');
