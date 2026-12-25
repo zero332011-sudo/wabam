@@ -447,15 +447,9 @@ export async function sonDownloadCommand(sock,m,rawText){
   remember(db,sender,command,args);
   return aiCommand(sock,m,'.بحث ويب ابحث عن '+platform[command]+' '+args+' وقدّم معلومات موجزة ومصادر عامة متاحة دون ادعاء تنزيل ملف غير متاح.');
  }
- if(command==='.حزمة ملصقات متحركة'){
-  if(!args){await replyText('🌀 اكتب اسم الشخصية بعد الأمر، زي: .حزمة ملصقات متحركة ناروتو');return true;}
-  const match=args.match(/^(\\d+)\\s+(.+)$/);
-  if(!match || Number(match[1])<1 || Number(match[1])>60){await replyText('🌀 اكتب العدد من 1 لـ 60 وبعده اسم الحزمة، زي: .حزمة ملصقات متحركة 60 ناروتو');return true;}
-  return mediaSearchCommand(sock,m,'.وسائط متحركة '+match[1]+' '+match[2]);
- }
- if(command==='.حزمة ملصقات'){
-  if(!args){await replyText('🌀 اكتب اسم الحزمة بعد الأمر، زي: .حزمة ملصقات ناروتو');return true;}
-  return mediaSearchCommand(sock,m,'.وسائط حزمة '+args);
+ if(command==='.حزمة ملصقات متحركة'||command==='.حزمة ملصقات'){
+  if(!args){await replyText('🌀 اكتب العدد من 1 لـ 60 وبعده اسم الحزمة، زي: '+command+' 60 ناروتو');return true;}
+  return mediaSearchCommand(sock,m,(command==='.حزمة ملصقات متحركة'?'.وسائط متحركة ':'.وسائط حزمة ')+args);
  }
  if(command==='.بحث ملصق'||command==='.ملصق بحث'){
   if(!args){await replyText('اكتب .بحث ملصق اسم الشخصية أو وصف الصورة');return true;}
