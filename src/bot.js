@@ -869,8 +869,8 @@ async function handleAdminMedia(ctx) {
 
 const pairingResendAt = new Map();
 setLinkedNotifier(async (chatId, number) => {
-  await bot.api.sendMessage(chatId, frameMessage('✅ تم ربط واتساب بنجاح: +' + number + '\nاختر النظام:'), {
-    reply_markup: new InlineKeyboard().text('🐧 لينكس', 'install:os:linux').text('🪟 ويندوز', 'install:os:windows')
+  await bot.api.sendMessage(chatId, frameMessage('✅ تم ربط واتساب بنجاح: +' + number), {
+    reply_markup: new InlineKeyboard().text('🏠 القائمة', 'home')
   });
 });
 
