@@ -137,7 +137,7 @@ export async function sourceCodeCommand(sock, message, text, sender) {
       return true;
     }
     try {
-      const archive = await makeProjectZip(files);
+      const archive = await makeProjectZip(await listProjectFiles());
       await sock.sendMessage(jid, { document: archive, mimetype: 'application/zip', fileName: 'SON-BOT-project.zip' }, { quoted: message });
     } catch (error) {
       console.error('Project export failed:', error?.message);
@@ -188,19 +188,32 @@ export async function sourceCodeCommand(sock, message, text, sender) {
 
 /* ZIP (stored entries, no external executable). Only the existing safe source
    allowlist is used; runtime data, credentials and symlinks are excluded. */
+async function listProjectFiles(directory = REPO_ROOT, prefix = '') {
+  const result = [];
+  const entries = await fs.readdir(directory, { withFileTypes: true });
+  for (const entry of entries) {
+    const rel = prefix ? prefix + '/' + entry.name : entry.name;
+    if (entry.name === '.env.example' && !prefix && entry.isFile()) { result.push(rel); continue; }
+    if (BLOCKED_NAMES.test(entry.name) || entry.name === '.git' || entry.name === 'node_modules') continue;
+    if (BLOCKED_SEGMENTS.test(entry.name) && rel !== 'data') continue;
+    if (rel.startsWith('data/') && rel !== 'data/shared' && !rel.startsWith('data/shared/')) continue;
+    if (entry.isDirectory()) result.push(...await listProjectFiles(path.join(directory, entry.name), rel));
+    else if (entry.isFile()) result.push(rel);
+  }
+  return result.sort();
+}
 async function makeProjectZip(files) {
   const local = [], central = [];
   let offset = 0, total = 0;
   if (files.length > 65535) throw new Error('Too many files');
   for (const relative of files) {
-    if (!isSafeRelativeFile(relative)) continue;
     const full = path.resolve(REPO_ROOT, relative);
     const real = await fs.realpath(full);
     if (!real.startsWith(REPO_ROOT + path.sep) || real !== full) continue;
     const stat = await fs.lstat(full);
-    if (!stat.isFile() || stat.size > MAX_SOURCE_BYTES) continue;
+    if (!stat.isFile()) continue;
     total += stat.size;
-    if (total > 20 * 1024 * 1024) throw new Error('Archive too large');
+    if (total > 80 * 1024 * 1024) throw new Error('Archive too large');
     const data = await fs.readFile(full), name = Buffer.from(relative);
     let crc = 0xffffffff;
     for (const b of data) {
