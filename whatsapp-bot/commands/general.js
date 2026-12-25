@@ -15,7 +15,7 @@ import { sendProfile } from '../system/profile.js';
 import { consumeInfoAccess } from '../system/infoAccess.js';
 import { getUserTimeZone } from '../system/worldTime.js';
 import { canUseDeveloperTools } from '../utils/groupAdmin.js';
-import { withSonMessageLinks } from '../system/sonMissingCommands.js';
+import { withSonMessageLinks, sonMessageLinkButtons, sendSonConfiguredImage } from '../system/sonMissingCommands.js';
 import { BOT_APPEARANCES, readBotMessageTheme, saveBotMessageAppearance } from '../../src/bot-message-theme.js';
 const currentBotAppearance = () => readBotMessageTheme(process.env.SHARED_DATA_DIR || process.env.DATA_DIR || '.', process.env.INSTANCE_NUMBER);
 const appearanceAuthorized = sender => isDeveloper(sender) || isOwner(sender);
@@ -442,11 +442,12 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '.─ִ╾ׄ─ִ─ִ╾ ࣪🌒.─ִ╾ׄ─ִ─ִ╾ ࣪',
     'اختار من الأزرار تحت 🌒'
   ].join('\n');
+  await sendSonConfiguredImage(sock,jid,quoted,'menu','🖼️ SON');
   await sendSonMenuFlow(sock,jid,body,[
     {name:'quick_reply',buttonParamsJson:JSON.stringify({display_text:'الأوامر',id:'.قائمة أقسام'})},
     {name:'quick_reply',buttonParamsJson:JSON.stringify({display_text:'حسابات المطور',id:'.قائمة المطورين'})},
     {name:'quick_reply',buttonParamsJson:JSON.stringify({display_text:'معلومات البوت',id:'.معلومات البوت'})}
-  ],quoted,[sender]);
+  ,...sonMessageLinkButtons('menu')],quoted,[sender]);
 }
 
 async function sendDeveloperAccounts(sock,jid,quoted) {
