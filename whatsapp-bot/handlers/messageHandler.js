@@ -31,17 +31,21 @@ import { recordDragonBallMissionProgress } from '../system/dragonBallMissions.js
 import { replyToGreeting } from '../system/autoReplies.js';
 
 // Process-local failure history; never expose message contents or credentials.
-const recentFailures = [];
+const recentFailures = new Map();
 function recordFailure(error, command) {
   const name = String(error?.name || 'Error').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 40);
   const code = String(error?.code || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
   const cmd = /^\.[\p{L}\p{N}_-]{1,40}$/u.test(command || '') ? command : 'غير محدد';
-  recentFailures.unshift({ at: new Date().toISOString(), cmd, name, code });
+  const key = JSON.stringify([cmd, name, code]);
+  const previous = recentFailures.get(key);
+  recentFailures.set(key, { at: new Date().toISOString(), cmd, name, code, count: (previous?.count || 0) + 1 });
 }
 async function diagnosticText(command) {
-  if (command === '.أخطاء' || command === '.استكشاف الاخطاء') return recentFailures.length
-    ? '📋 آخر أخطاء معالجة الرسائل (منذ التشغيل):\n' + recentFailures.map(x => x.at + ' | ' + x.cmd + ' | ' + x.name + (x.code ? ' / ' + x.code : '')).join('\n')
-    : '✅ لا توجد أخطاء مسجلة في معالجة الرسائل منذ التشغيل.';
+  if (command === '.أخطاء' || command === '.استكشاف الاخطاء') {
+    if (!recentFailures.size) return '✅ لا توجد أخطاء مسجلة في معالجة الرسائل منذ التشغيل.';
+    const entries = [...recentFailures.values()].sort((a, b) => b.at.localeCompare(a.at));
+    return '📋 أخطاء معالجة الرسائل (منذ التشغيل):\n' + entries.map(x => x.at + ' | ' + x.cmd + ' | ' + x.name + (x.code ? ' / ' + x.code : '') + ' | التكرار: ' + x.count).join('\n');
+  }
   const start = process.hrtime.bigint();
   await new Promise(resolve => setImmediate(resolve));
   const ping = Number(process.hrtime.bigint() - start) / 1e6;
@@ -199,7 +203,17 @@ export async function messageHandler(sock, update) {
         ? await resolveSenderJid(sock, sock.user?.id || sock.user?.lid || '')
         : resolvedSender;
       if (sender && isDeveloper(sender)) {
-        await sock.sendMessage(jid, { text: await diagnosticText(text.trim()) }, { quoted: m });
+        const report = await diagnosticText(text.trim());
+        const lines = report.split('\n');
+        let chunk = '';
+        for (const line of lines) {
+          if (chunk && chunk.length + line.length + 1 > 3000) {
+            await sock.sendMessage(jid, { text: chunk }, { quoted: m });
+            chunk = '';
+          }
+          chunk += (chunk ? '\n' : '') + line;
+        }
+        if (chunk) await sock.sendMessage(jid, { text: chunk }, { quoted: m });
       }
       continue;
     }
