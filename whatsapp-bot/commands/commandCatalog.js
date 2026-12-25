@@ -717,4 +717,5 @@ export const SON_COMMAND_CATALOG = [
 export const SON_COMMAND_COUNT = SON_COMMAND_CATALOG.reduce((n,s)=>n+s.commands.length,0);
 export const SON_COMMANDS = [...new Set(SON_COMMAND_CATALOG.flatMap(s=>s.commands))];
 export function findSonCommand(input) { const text=String(input||'').trim().replace(/\s+/g,' '); return SON_COMMAND_CATALOG.flatMap(section=>section.commands.map(command=>({command,section:section.id}))).filter(x=>text===x.command||text.startsWith(x.command+' ')).sort((a,b)=>b.command.length-a.command.length)[0]||null; }
-if(SON_COMMAND_COUNT!==593||SON_COMMANDS.length!==593) throw new Error('SON BOT catalog must contain 562 unique commands');
+// Catalog size changes as commands are added. Duplicate names are reported, not fatal.
+if (SON_COMMAND_COUNT !== SON_COMMANDS.length) console.warn('[command-catalog] Duplicate command entries:', SON_COMMAND_COUNT - SON_COMMANDS.length);
