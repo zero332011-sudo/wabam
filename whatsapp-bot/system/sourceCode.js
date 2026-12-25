@@ -129,13 +129,28 @@ export async function sourceCodeCommand(sock, message, text, sender) {
   }
   const query = trimmed.slice('.كود'.length).trim();
   const files = await listSourceFiles();
+  if (normalizeCodeKey(query) === normalizeCodeKey('المشروع')) {
+    if (jid.endsWith('@g.us')) {
+      await sock.sendMessage(jid, { text: 'استخدم .كود المشروع في الخاص فقط.' }, { quoted: message });
+      return true;
+    }
+    try {
+      const archive = await makeProjectZip(files);
+      await sock.sendMessage(jid, { document: archive, mimetype: 'application/zip', fileName: 'SON-BOT-project.zip' }, { quoted: message });
+    } catch (error) {
+      console.error('Project export failed:', error?.message);
+      await sock.sendMessage(jid, { text: 'تعذر إنشاء الأرشيف أو إرساله.' }, { quoted: message });
+    }
+    return true;
+  }
+
   if (!query) {
     const entries = getCodeEntries();
     const pages = Math.max(1, Math.ceil(entries.length / PAGE_SIZE));
     const lines = ['🗂️ SON BOT — فهرس أقسام الأكواد', 'اختر اسم القسم واكتبه بعد .كود:', 'الصفحة 1 من ' + pages, ''];
     entries.slice(0, PAGE_SIZE).forEach((entry, index) => lines.push((index + 1) + '. ' + entry.title + ' — .كود ' + entry.key));
     if (pages > 1) lines.push('', 'للتنقل: .كود صفحة 2');
-    lines.push('', 'مثال: .كود الألعاب | .كود شطرنج | .كود يوغي', 'لعرض فهرس الملفات البرمجية: .كود ملفات',
+    lines.push('', 'مثال: .كود الألعاب | .كود شطرنج | .كود يوغي', 'لعرض فهرس الملفات البرمجية: .كود ملفات | أرشيف المشروع: .كود المشروع (خاص)',
       'ملاحظة: ملفات الأسرار والجلسات وقواعد البيانات الحية والملفات الخاصة مستبعدة.');
     await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted: message });
     return true;
@@ -190,4 +205,44 @@ export async function sourceCodeCommand(sock, message, text, sender) {
   }
   await sock.sendMessage(jid, { text: '⚠️ لم أجد الملف أو القسم. اكتب .كود لعرض الفهرس أو .كود صفحة 2 للتنقل.' }, { quoted: message });
   return true;
+}
+
+/* ZIP (stored entries, no external executable). Only the existing safe source
+   allowlist is used; runtime data, credentials and symlinks are excluded. */
+async function makeProjectZip(files) {
+  const local = [], central = [];
+  let offset = 0, total = 0;
+  if (files.length > 65535) throw new Error('Too many files');
+  for (const relative of files) {
+    if (!isSafeRelativeFile(relative)) continue;
+    const full = path.resolve(REPO_ROOT, relative);
+    const real = await fs.realpath(full);
+    if (!real.startsWith(REPO_ROOT + path.sep) || real !== full) continue;
+    const stat = await fs.lstat(full);
+    if (!stat.isFile() || stat.size > MAX_SOURCE_BYTES) continue;
+    total += stat.size;
+    if (total > 20 * 1024 * 1024) throw new Error('Archive too large');
+    const data = await fs.readFile(full), name = Buffer.from(relative);
+    let crc = 0xffffffff;
+    for (const b of data) {
+      crc ^= b;
+      for (let k = 0; k < 8; k++) crc = (crc >>> 1) ^ ((crc & 1) ? 0xedb88320 : 0);
+    }
+    crc = (crc ^ 0xffffffff) >>> 0;
+    const h = Buffer.alloc(30);
+    h.writeUInt32LE(0x04034b50, 0); h.writeUInt16LE(20, 4); h.writeUInt16LE(0x800, 6);
+    h.writeUInt16LE(33, 12); h.writeUInt32LE(crc, 14); h.writeUInt32LE(data.length, 18);
+    h.writeUInt32LE(data.length, 22); h.writeUInt16LE(name.length, 26);
+    const c = Buffer.alloc(46);
+    c.writeUInt32LE(0x02014b50, 0); c.writeUInt16LE(20, 4); c.writeUInt16LE(20, 6);
+    c.writeUInt16LE(0x800, 8); c.writeUInt16LE(33, 14); c.writeUInt32LE(crc, 16);
+    c.writeUInt32LE(data.length, 20); c.writeUInt32LE(data.length, 24);
+    c.writeUInt16LE(name.length, 28); c.writeUInt32LE(offset, 42);
+    local.push(h, name, data); central.push(c, name); offset += h.length + name.length + data.length;
+  }
+  const directory = Buffer.concat(central), end = Buffer.alloc(22);
+  end.writeUInt32LE(0x06054b50, 0); end.writeUInt16LE(central.length / 2, 8);
+  end.writeUInt16LE(central.length / 2, 10); end.writeUInt32LE(directory.length, 12);
+  end.writeUInt32LE(offset, 16);
+  return Buffer.concat([...local, directory, end]);
 }
