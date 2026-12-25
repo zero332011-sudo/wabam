@@ -94,7 +94,7 @@ export function formatWhatsAppCommandContent(content, theme = {}, active = isCom
   const footer = TELEGRAM_FOOTER;
   if (!header && !footer) return content;
   const menuText = typeof content.text === 'string' ? content.text : typeof content.caption === 'string' ? content.caption : '';
-  if (menuText.startsWith('🌀━━━━━━━━━━━━━━━━━━━🌀')) return content;
+  // Normalize the signature even on preformatted menus.
   const next = { ...content };
   for (const key of ['text', 'caption']) {
     if (typeof next[key] !== 'string' || !next[key].trim()) continue;
