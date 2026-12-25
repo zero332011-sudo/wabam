@@ -200,7 +200,7 @@ function renderZones(id,arr,kind,p){
     const zone=document.createElement('button');zone.type='button';zone.className='zone '+(kind==='spell'?'spell ':'')+(selectedMonster===i&&p===duel.turn&&kind==='monster'?'selected':'');zone.disabled=duel.over||p!==duel.turn||(mode==='cpu'&&p===1);
     if(c){const image=cardImageUrl(c.image);if(image){const img=document.createElement('img');img.src=image;img.alt='';img.loading='lazy';zone.append(img);}const label=document.createElement('span');label.textContent=String(c.name||'بطاقة بلا اسم');zone.append(label);}
     else{const label=document.createElement('span');label.textContent=kind==='monster'?'منطقة وحش':'منطقة سحر أو فخ';zone.append(label);}
-    zone.addEventListener('click',()=>{if(!c&&kind==='monster'&&selectedHand>=0&&isMonster(duel.hands[p][selectedHand]))summon(i);else if(c&&kind==='monster'){selectedMonster=i;selectedHand=-1;render();}});host.append(zone);
+    zone.addEventListener('click',()=>{if(!c&&kind==='monster'&&selectedHand>=0&&isMonster(duel.hands[p][selectedHand]))summon(i);else if(!c&&kind==='spell'&&selectedHand>=0){const card=duel.hands[p][selectedHand];if(card&&(isSpell(card)||isTrap(card))){duel.hands[p].splice(selectedHand,1);duel.spells[p][i]=card;card.setRound=duel.round;selectedHand=-1;selectedMonster=-1;render();}}else if(c&&kind==='monster'){selectedMonster=i;selectedHand=-1;render();}});host.append(zone);
   });
 }
 let renderedTurn=null;
@@ -274,7 +274,7 @@ function renderZone(id,cards,kind,clickable){
   if(card){if(card.image){const img=document.createElement('img');img.src=card.image;img.alt='';img.loading='lazy';zone.append(img);}const label=document.createElement('span');label.textContent=card.name;zone.append(label);}
   else{const label=document.createElement('span');label.textContent=kind==='monster'?'منطقة وحش':'منطقة سحر أو فخ';zone.append(label);}
   zone.disabled=!clickable||busy;
-  if(clickable&&kind==='monster')zone.addEventListener('click',()=>{if(!card&&selectedHand>=0)actSummon(index);else if(card){selectedMonster=index;selectedHand=-1;paint();}});
+  if(clickable)zone.addEventListener('click',()=>{if(!card&&selectedHand>=0){const c=state.hands?.[state.myIndex]?.[selectedHand];if(kind==='monster')actSummon(index);else if(kind==='spell'&&c&&(isSpell(c)||isTrap(c)))actSet();}else if(card&&kind==='monster'){selectedMonster=index;selectedHand=-1;paint();}});
   host.append(zone);
  });
 }
