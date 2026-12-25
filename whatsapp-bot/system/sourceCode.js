@@ -13,6 +13,15 @@ const BLOCKED_SEGMENTS = /^(?:\.git|node_modules|vendor|coverage|dist|build|\.ca
 const BLOCKED_NAMES = /(?:^|[._-])(?:\.env|env|secret|credential|token|password|private.?key|apikey|api.?key|session|auth|creds?|database|\.sqlite|\.db|backup|dump|log)(?:[._-]|$)/i;
 
 const CODE_ENTRIES = [
+  {"key":"البوت","aliases":["كود البوت","تشغيل البوت"],"title":"💻 البوت","description":"ملفات تشغيل البوت وربط واتساب","files":["src/index.js","src/bot.js","whatsapp-bot/index.js"]},
+  {"key":"الصلاحيات","aliases":["الاذونات","الاذونات الادارية"],"title":"💻 الصلاحيات","description":"تحديد صلاحيات المستخدمين والمطور","files":["whatsapp-bot/utils/permissions.js"]},
+  {"key":"الأوامر","aliases":["الاوامر","قائمة الاوامر"],"title":"💻 الأوامر","description":"فهرس الأوامر ومعالج الرسائل والأوامر العامة","files":["whatsapp-bot/commands/commandCatalog.js","whatsapp-bot/handlers/messageHandler.js","whatsapp-bot/commands/general.js"]},
+  {"key":"نظام البوت","aliases":["النظام","نظام"],"title":"💻 نظام البوت","description":"معالجة الرسائل وتشغيل العمليات","files":["whatsapp-bot/handlers/messageHandler.js","src/process-manager.js","whatsapp-bot/index.js"]},
+  {"key":"مكتبة التشغيل","aliases":["المكتبه","مكتبه التشغيل","المكتبات","الحزم"],"title":"💻 مكتبة التشغيل","description":"تعريف الحزم وسكربت بدء التشغيل","files":["package.json","whatsapp-bot/package.json","scripts/sync-on-start.js"]},
+  {"key":"الواجهات","aliases":["التنسيق","الثيم"],"title":"💻 الواجهات","description":"تنسيق رسائل البوت والواجهات","files":["src/bot-message-theme.js","games-app/server.js"]},
+  {"key":"مساعدات","aliases":["الدوال","الادوات"],"title":"💻 مساعدات","description":"دوال مساعدة عامة","files":["whatsapp-bot/utils/helpers.js"]},
+  {"key":"البحث والتحميل","aliases":["بحث الوسائط"],"title":"💻 البحث والتحميل","description":"أوامر التحميل والبحث عن الوسائط","files":["whatsapp-bot/system/sonDownloadCommands.js","whatsapp-bot/system/mediaSearch.js"]},
+  {"key":"نظام الأكواد","aliases":["نظام الاكواد"],"title":"💻 نظام الأكواد","description":"فهرس وتصدير ملفات المصدر","files":["whatsapp-bot/system/sourceCode.js"]},
   { key: 'شطرنج', title: '♟️ الشطرنج', description: 'لوحة الشطرنج وقواعدها وأمر تشغيلها داخل واتساب.', files: ['games-app/public/chess.html', 'whatsapp-bot/games/html/chess.html', 'whatsapp-bot/games/chess.js', 'whatsapp-bot/commands/games.js', 'tests/chess-inline-delivery.test.js'] },
   { key: 'لودو', title: '🎲 لودو', description: 'محرك لودو وواجهة اللعب وكود إدارة اللعبة.', files: ['games-app/public/ludo-engine.js', 'games-app/public/play.html', 'whatsapp-bot/games/ludo.js', 'whatsapp-bot/commands/games.js'] },
   { key: 'اكس او', aliases: ['اكس اوه', 'xo'], title: '⭕ إكس أو', description: 'منطق اللعبة وأوامر تشغيلها.', files: ['whatsapp-bot/games/xo.js', 'whatsapp-bot/commands/games.js'] },
