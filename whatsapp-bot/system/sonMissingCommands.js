@@ -1,3 +1,4 @@
+import { generateWAMessageFromContent, proto } from 'baileys';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -10,7 +11,7 @@ import { SON_COMMANDS } from '../commands/commandCatalog.js';
 
 const COMMANDS = [
   '.تحديث البوت','.إعادة تشغيل','.سجل الأخطاء','.أخطاء','.تغير الصلاحيات','.تنظيف ملفات مؤقتة',
-  '.صوره رساله','.اضافه روابط','.امر','.رابط رساله',
+  '.صوره رساله','.سوره رساله','.اضافه روابط','.امر','.رابط رساله',
   '.ارقام البوت','.تفاصيل رقم','.تحديد الرقم الأساسي','.تحديد لقب الرقم','.حالة الرقم',
   '.مجموعات الرقم','.صلاحيات الرقم','.تعديل صلاحيات الرقم','.إيقاف الرقم','.تشغيل الرقم',
   '.فصل الرقم','.إعادة ربط الرقم','.سجل التنصيب','.معلومات التنصيب','.إلغاء التنصيب',
@@ -87,6 +88,27 @@ function safeImageType(value) {
   const key=String(value||'').trim().toLowerCase().replace(/\s+/g,'_');
   const aliases={ترحيب:'welcome',الترحيب:'welcome','قائمة الأوامر':'menu','قائمة_الأوامر':'menu',القائمة:'menu',تنصيب:'install','نجاح التنصيب':'install_success',إنذار:'warning',الإنذارات:'warning',طرد:'kick','معلومات العضو':'member_info',ألعاب:'game',الألعاب:'game',المتجر:'store',الوظائف:'jobs',التحميلات:'download',الأنمي:'anime',الأوامر:'commands'};
   return aliases[key] || key;
+}
+
+async function sendLinkButtons(sock,jid,quoted,body,buttons) {
+  const message=generateWAMessageFromContent(jid,{viewOnceMessage:{message:{interactiveMessage:proto.Message.InteractiveMessage.create({
+    body:{text:body},nativeFlowMessage:{buttons}
+  })}}},{userJid:sock.user?.id,quoted});
+  await sock.relayMessage(jid,message.message,{messageId:message.key.id});
+}
+const quick=(label,id)=>({name:'quick_reply',buttonParamsJson:JSON.stringify({display_text:label,id})});
+const linkKinds={website:'🌐 موقع',youtube:'▶️ يوتيوب',whatsapp:'💬 واتساب',telegram:'✈️ تلجرام',other:'🔗 رابط آخر'};
+const urlButton=(label,url)=>({name:'cta_url',buttonParamsJson:JSON.stringify({display_text:label,url,merchant_url:url})});
+const typeEntries=()=>Object.entries(IMAGE_TYPES);
+function typeFrom(value) {
+  const n=Number(value);
+  return /^\d+$/.test(value) ? typeEntries()[n-1]?.[0] : safeImageType(value);
+}
+async function chooseType(sock,jid,m,command) {
+  const entries=typeEntries();
+  await sendLinkButtons(sock,jid,m,'اختر نوع الرسالة من القائمة:',[{
+    name:'single_select',buttonParamsJson:JSON.stringify({title:'اختيار الرسالة',sections:[{title:'الرسائل',rows:entries.map(([key,label],i)=>({id:command+' '+key,title:(i+1)+'. '+label}))}]})
+  }]);
 }
 
 export async function captureSonDeveloperMedia(sock,m) {
@@ -218,13 +240,10 @@ export async function sonMissingCommand(sock,m,rawText) {
       await reply(sock,jid,m,'🧹 اكتمل فحص الملفات المؤقتة الآمنة.\nالمجلدات القديمة المحذوفة: '+result.removed+'\nالمساحة المحررة تقريبًا: '+(result.bytes/1024/1024).toFixed(2)+' MB\nلم يتم لمس قواعد البيانات أو جلسات واتساب أو ملفات الأنمي.');
       return true;
     }
-    if(command==='.صوره رساله') {
+    if(command==='.صوره رساله'||command==='.سوره رساله') {
       if(!requireOwner(sender)){await reply(sock,jid,m,'⛔ إعداد صور رسائل البوت للمطور الأصلي فقط.');return true;}
-      const type=safeImageType(args);
-      if(!args) {
-        await reply(sock,jid,m,'🖼️ أنواع الصور المتاحة:\n'+Object.entries(IMAGE_TYPES).map(([key,label])=>key+' — '+label).join('\n')+'\n\nالاستخدام: .صوره رساله menu\nبعدها أرسل الصورة في رسالة منفصلة.');
-        return true;
-      }
+      const type=typeFrom(args);
+      if(!args) { await chooseType(sock,jid,m,command); return true; }
       if(!IMAGE_TYPES[type]) { await reply(sock,jid,m,'❌ النوع غير معروف. استخدم .صوره رساله لعرض الأنواع.'); return true; }
       const db=getDB();db.pendingMessageImageSetup||={};db.pendingMessageImageSetup[sender]={type,createdAt:Date.now()};saveDB(db);
       await reply(sock,jid,m,'📷 أرسل الآن صورة «'+IMAGE_TYPES[type]+'» في رسالة منفصلة. الحد الأقصى 8 MB. أرسل .إلغاء التنصيب لإلغاء انتظار الصورة.');
@@ -266,9 +285,27 @@ export async function sonMissingCommand(sock,m,rawText) {
       saveDB(db);await reply(sock,jid,m,'✅ تم ربط '+rawCommand+' بالرابط «'+label+'».\nيمكن استخدام الأمر الآن في الخاص أو المجموعة.');return true;
     }
     if(command==='.رابط رساله') {
-      const type=safeImageType(args);
-      const db=getDB(),links=(db.messageLinks||[]).filter(item=>!args||item.type===type);
-      await reply(sock,jid,m,'🔗 روابط الرسائل المحفوظة'+(args?' — '+type:'')+'\n'+(links.length?links.map((item,i)=>(i+1)+'. '+item.label+' — '+item.url+' ('+item.type+')').join('\n'):'لا توجد روابط محفوظة لهذا النوع.')+'\n\nللإضافة استخدم .اضافه روابط النوع | الاسم | https://example.com');
+      const [rawType,kind,...rest]=args.split(/\s+/);
+      if(!rawType) { await chooseType(sock,jid,m,command); return true; }
+      const type=typeFrom(rawType);
+      if(!IMAGE_TYPES[type]) throw new Error('نوع الرسالة غير معروف.');
+      if(!kind) {
+        await sendLinkButtons(sock,jid,m,'🔗 اختر نوع الرابط لرسالة '+IMAGE_TYPES[type]+':',
+          Object.entries(linkKinds).map(([key,label])=>quick(label,command+' '+type+' '+key)));
+        return true;
+      }
+      if(!linkKinds[kind]) throw new Error('نوع الرابط غير معروف.');
+      if(!rest.length) {
+        await reply(sock,jid,m,'أرسل الأمر التالي مع الرابط بعده:\n'+command+' '+type+' '+kind+' https://example.com');
+        return true;
+      }
+      const url=validHttps(rest.join(' '));
+      if(kind==='youtube' && !['youtube.com','www.youtube.com','m.youtube.com','youtu.be'].includes(new URL(url).hostname)) throw new Error('أرسل رابط يوتيوب صحيحًا.');
+      if(kind==='whatsapp' && !['wa.me','api.whatsapp.com','chat.whatsapp.com','www.whatsapp.com','whatsapp.com'].includes(new URL(url).hostname)) throw new Error('أرسل رابط واتساب صحيحًا.');
+      const db=getDB(); db.messageLinks=Array.isArray(db.messageLinks)?db.messageLinks:[];
+      db.messageLinks=db.messageLinks.filter(x=>!(x.type===type&&x.kind===kind));
+      db.messageLinks.push({type,kind,label:linkKinds[kind],url,by:sender,createdAt:Date.now()});saveDB(db);
+      await reply(sock,jid,m,'✅ تم حفظ زر '+linkKinds[kind]+' لرسالة '+IMAGE_TYPES[type]+'.');
       return true;
     }
     if(command==='.تغير الصلاحيات') {
