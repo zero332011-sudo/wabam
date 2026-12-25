@@ -447,15 +447,22 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     'ℹ️ .معلومات البوت'
   ].join('\n');
 
+  // Deliver an ordinary message first: a successful relay of a native flow
+  // does not guarantee that the recipient's WhatsApp client displays it.
+  const textBody = body.replace('اختار من الأزرار تحت 🌒', 'قائمة SON 🌒')
+    .replace('لو الأزرار مش ظاهرة اكتب أحد الأوامر:', 'اكتب أحد الأوامر لفتح القسم:');
+  console.log('[SON MENU] sending text', jid);
+  const sent = await sock.sendMessage(jid, { text: textBody, mentions: [sender] }, { quoted });
+  console.log('[SON MENU] text sent', jid, sent?.key?.id || 'no-id');
   try {
-  await sendSonMenuFlow(sock,jid,body,[
-    {name:'quick_reply',buttonParamsJson:JSON.stringify({display_text:'الأوامر',id:'.قائمة أقسام'})},
-    {name:'quick_reply',buttonParamsJson:JSON.stringify({display_text:'حسابات المطور',id:'.قائمة المطورين'})},
-    {name:'quick_reply',buttonParamsJson:JSON.stringify({display_text:'معلومات البوت',id:'.معلومات البوت'})}
-  ,...sonMessageLinkButtons('menu')],quoted,[sender]);
+    await sendSonMenuFlow(sock,jid,'اختار من الأزرار تحت 🌒',[
+      {name:'quick_reply',buttonParamsJson:JSON.stringify({display_text:'الأوامر',id:'.قائمة أقسام'})},
+      {name:'quick_reply',buttonParamsJson:JSON.stringify({display_text:'حسابات المطور',id:'.قائمة المطورين'})},
+      {name:'quick_reply',buttonParamsJson:JSON.stringify({display_text:'معلومات البوت',id:'.معلومات البوت'})}
+    ],quoted,[sender]);
+    console.log('[SON MENU] native relay completed', jid);
   } catch (error) {
-    console.warn('SON hub buttons:', error?.message);
-    await sock.sendMessage(jid, { text: body + '\n\n📚 الأقسام: .قائمة أقسام\n👑 حسابات المطور: .قائمة المطورين\nℹ️ معلومات البوت: .معلومات البوت' }, { quoted });
+    console.warn('[SON MENU] native buttons failed:', error?.message || error);
   }
   // Optional image must not delay the menu or its text alternatives.
   void sendSonConfiguredImage(sock,jid,quoted,'menu','🖼️ SON').catch(error => console.warn('Menu image:', error?.message));
