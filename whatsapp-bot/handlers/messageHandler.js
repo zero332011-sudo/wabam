@@ -1,3 +1,4 @@
+import { eyeGame } from '../games/eye.js';
 import { sendGamesHtmlApp } from '../games/chess.js';
 import { getText } from '../utils/helpers.js';
 import fs from 'node:fs/promises';
@@ -531,6 +532,7 @@ export async function messageHandler(sock, update) {
       // Handle an active publisher password prompt before other text/numeric flows and filters.
       // Keep command dispatch inside one reaction lifecycle to avoid duplicate reactions
       // when an earlier handler declines a command.
+      if (text && await eyeGame(sock, m, text)) continue;
       if (text && await runWithCommandReplyFormatting(() => runWithCommandReactions(sock, m, text, async () => {
         if (await animeMessage(sock, m, text)) return true;
         if (await sonIslamicCommand(sock, m, text)) return true;
