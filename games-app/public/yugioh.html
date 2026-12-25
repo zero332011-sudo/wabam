@@ -188,7 +188,7 @@ function finish(w){if(duel.over)return;duel.over=true;$('duelStatus').textConten
 function draw(p){if(duel.decks[p].length)duel.hands[p].push(duel.decks[p].pop());else finish(1-p);}
 function renderZones(id,arr,kind,p){
   const host=$(id);host.replaceChildren();arr.forEach((c,i)=>{
-    const zone=document.createElement('button');zone.type='button';zone.className='zone '+(kind==='spell'?'spell ':'')+(selectedMonster===i&&p===duel.turn&&kind==='monster'?'selected':'');zone.disabled=duel.over||p!==duel.turn;
+    const zone=document.createElement('button');zone.type='button';zone.className='zone '+(kind==='spell'?'spell ':'')+(selectedMonster===i&&p===duel.turn&&kind==='monster'?'selected':'');zone.disabled=duel.over||p!==duel.turn||(mode==='cpu'&&p===1);
     if(c){const image=cardImageUrl(c.image);if(image){const img=document.createElement('img');img.src=image;img.alt='';img.loading='lazy';zone.append(img);}const label=document.createElement('span');label.textContent=String(c.name||'بطاقة بلا اسم');zone.append(label);}
     else{const label=document.createElement('span');label.textContent=kind==='monster'?'منطقة وحش':'منطقة سحر أو فخ';zone.append(label);}
     zone.addEventListener('click',()=>{if(!c&&kind==='monster'&&selectedHand>=0&&isMonster(duel.hands[p][selectedHand]))summon(i);else if(c&&kind==='monster'){selectedMonster=i;selectedHand=-1;render();}});host.append(zone);
@@ -207,7 +207,7 @@ function render(){
   $('attack').disabled=duel.over||selectedMonster<0||duel.attacked[p]||!duel.monsters[p][selectedMonster];$('endTurn').disabled=duel.over||(mode==='cpu'&&p===1);
   $('duelStatus').textContent=duel.over?'انتهت المبارزة.':p===0?'دور اللاعب الأول — اختر حركة من لوحة التحكم.':mode==='cpu'?'دور الكمبيوتر…':'دور اللاعب الثاني — بانتظار انتقال الدور.';
 }
-function summon(slot){const p=duel.turn,c=duel.hands[p].splice(selectedHand,1)[0];if(!c||!isMonster(c)||duel.summoned[p]||duel.monsters[p][slot])return;duel.monsters[p][slot]=c;duel.summoned[p]=true;selectedHand=-1;selectedMonster=slot;log('استُدعي الوحش: '+String(c.name||'بطاقة بلا اسم')+'.');render();}
+function summon(slot){if(!duel||duel.over||selectedHand<0||slot<0||slot>=5)return;const p=duel.turn,c=duel.hands[p][selectedHand];if(!c||!isMonster(c)||duel.summoned[p]||duel.monsters[p][slot])return;duel.hands[p].splice(selectedHand,1);duel.monsters[p][slot]=c;duel.summoned[p]=true;selectedHand=-1;selectedMonster=slot;log('استُدعي الوحش: '+String(c.name||'بطاقة بلا اسم')+'.');render();}
 $('summon').addEventListener('click',()=>{const slot=duel.monsters[duel.turn].findIndex(x=>!x);if(slot>=0)summon(slot);});
 $('setSpell').addEventListener('click',()=>{const p=duel.turn,c=duel.hands[p][selectedHand];if(!c||(!isSpell(c)&&!isTrap(c)))return;const slot=duel.spells[p].findIndex(x=>!x);if(slot<0)return;duel.hands[p].splice(selectedHand,1);duel.spells[p][slot]=c;selectedHand=-1;log('وُضعت بطاقة '+String(c.name||'')+' في منطقة السحر والفخ.');render();});
 function attack(){const p=duel.turn,o=1-p,attacker=duel.monsters[p][selectedMonster];if(!attacker||duel.attacked[p])return;const target=duel.monsters[o].findIndex(Boolean);if(target<0){duel.lp[o]-=Number(attacker.atk||0);log('هاجم '+String(attacker.name||'الوحش')+' نقاط حياة الخصم مباشرة.');}else{const defender=duel.monsters[o][target],diff=Number(attacker.atk||0)-Number(defender.atk||0);if(diff>0){duel.lp[o]-=diff;duel.grave[o].push(defender);duel.monsters[o][target]=null;log('هزم '+String(attacker.name||'الوحش')+' الوحش '+String(defender.name||'الخصم')+'.');}else if(diff<0){duel.lp[p]-=Math.abs(diff);duel.grave[p].push(attacker);duel.monsters[p][selectedMonster]=null;log('خسر '+String(attacker.name||'الوحش')+' أمام '+String(defender.name||'وحش الخصم')+'.');}else{duel.grave[p].push(attacker);duel.grave[o].push(defender);duel.monsters[p][selectedMonster]=null;duel.monsters[o][target]=null;log('تعادل الوحشان وأُرسلا إلى المقبرة.');}}duel.attacked[p]=true;if(duel.lp[o]<=0)finish(p);else if(duel.lp[p]<=0)finish(o);selectedMonster=-1;render();}
@@ -267,7 +267,7 @@ function renderZone(id,cards,kind,clickable){
   host.append(zone);
  });
 }
-async function actSummon(slot){try{await api('yugioh-summon',{handIndex:selectedHand,slot});selectedHand=-1;selectedMonster=slot;}catch(e){status(e.message);}}
+async function actSummon(slot){if(busy||!state||selectedHand<0)return;try{await api('yugioh-summon',{handIndex:selectedHand,slot});selectedHand=-1;selectedMonster=slot;}catch(e){status(e.message);}}
 async function actSet(){const slot=state.spells[state.myIndex].findIndex(x=>!x);if(slot<0)return status('كل أماكن السحر والفخ ممتلئة.');try{await api('yugioh-set',{handIndex:selectedHand,slot});selectedHand=-1;}catch(e){status(e.message);}}
 async function actAttack(){try{await api('yugioh-attack',{slot:selectedMonster});selectedMonster=-1;}catch(e){status(e.message);}}
 async function actEnd(){try{await api('yugioh-end-turn');selectedHand=-1;selectedMonster=-1;}catch(e){status(e.message);}}
