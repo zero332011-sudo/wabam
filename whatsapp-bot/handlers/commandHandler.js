@@ -141,6 +141,23 @@ export async function commandHandler(sock, m, text) {
     ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || sock.user?.id || jid)
     : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
 
+  // Route the public menu before unrelated command handlers.
+  // Group-scoped actions still perform their own permission checks.
+  const publicMenuAliases = ['.اوامر', '.الأوامر', '.الاوامر', '.القائمة', '.رجوع', '.تحديث القائمة', '.ازرار', '.أزرار'];
+  if (publicMenuAliases.includes(String(text || '').trim())) {
+    if (jid.endsWith('@g.us')) saveSonMenuOrigin(sock, sender, m);
+    console.log('[SON MENU] opening', jid);
+    try {
+      const handled = await generalCommand(sock, m, String(text).trim());
+      console.log('[SON MENU] handled:', handled);
+      if (handled) return true;
+    } catch (error) {
+      console.warn('[SON MENU] failed:', error?.message || error);
+      await sock.sendMessage(jid, { text: '📚 الأقسام: .قائمة أقسام\n👑 حسابات المطور: .قائمة المطورين\nℹ️ معلومات البوت: .معلومات البوت' }, { quoted: m });
+      return true;
+    }
+  }
+
   if (await extraTools(sock, m, text, sender)) return true;
   if (await saveCodeCommand(sock, m, text, sender)) return true;
 
