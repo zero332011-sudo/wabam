@@ -138,6 +138,31 @@ export async function commandHandler(sock, m, text) {
     await sock.sendMessage(jid, { text: '🔒 الفحص جارٍ في هذه المجموعة؛ الأوامر والاختيارات متوقفة مؤقتًا.' }, { quoted: m });
     return true;
   }
+  // Exact aliases only: do not shadow existing commands with arguments.
+  const sectionAliases = new Map([
+  ['.الرئيسية', 'section-1'],
+  ['.ملفي', 'section-2'],
+  ['.رتبتي', 'section-3'],
+  ['.البنك', 'section-4'],
+  ['.المتجر', 'section-5'],
+  ['.الوظائف', 'section-6'],
+  ['.المزرعة', 'section-7'],
+  ['.قسم_الالعاب', 'section-8'],
+  ['.المسابقات', 'section-9'],
+  ['.قسم_الادارة', 'section-10'],
+  ['.قسم_الحماية', 'section-11'],
+  ['.الاحصائيات', 'section-12'],
+  ['.تحميلات', 'section-13'],
+  ['.وسائط', 'section-14'],
+  ['.أنميات', 'section-15'],
+  ['.ذكاء', 'section-16'],
+  ['.مواقيت', 'section-17'],
+  ['.ديني', 'section-18'],
+  ['.مطور', 'section-19'],
+  ['.قسم_التنصيب', 'section-20']
+  ]);
+  const sectionId = sectionAliases.get(String(text).trim());
+  if (sectionId && await generalCommand(sock, m, '.قسم ' + sectionId)) return true;
   if (await extraUtilityCommand(sock, m, text)) return true;
   const sender = jid.endsWith('@g.us')
     ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || sock.user?.id || jid)
