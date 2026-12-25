@@ -932,8 +932,17 @@ bot.hears(/^(?:\.تنصيب|\/install)$/u, async ctx => {
     return ctx.reply('⚠️ يوجد عدد كبير من طلبات التنصيب حاليًا. حاول لاحقًا.');
   }
   publicInstallCooldowns.set(ctx.from.id, now);
-  publicInstallWaitingForNumber.set(ctx.from.id, { chatId: ctx.chat.id, expiresAt: now + 5 * 60_000 });
-  await ctx.reply('🛠️ تنصيب واتساب متاح للجميع بدون كلمة سر.\n\n📱 أرسل رقم واتساب المراد ربطه مع مفتاح الدولة، أرقام فقط.\nمثال: 201234567890\n\nسيُرسل كود الربط في هذه المحادثة الخاصة، وهو مخصص للرقم الذي أدخلته. اكتب /cancel للإلغاء.');
+  publicInstallWaitingForNumber.delete(ctx.from.id);
+  await ctx.reply('🛠️ اختر نظام التشغيل للتنصيب:', {
+    reply_markup: new InlineKeyboard().text('🐧 Linux', 'install:os:linux').text('🪟 Windows', 'install:os:windows')
+  });
+});
+bot.callbackQuery(/^install:os:(linux|windows)$/, async ctx => {
+  if (!ctx.from || ctx.chat?.type !== 'private') return ctx.answerCallbackQuery();
+  await ctx.answerCallbackQuery();
+  const os = ctx.match[1] === 'linux' ? 'Linux' : 'Windows';
+  publicInstallWaitingForNumber.set(ctx.from.id, { chatId: ctx.chat.id, os, expiresAt: Date.now() + 5 * 60_000 });
+  await ctx.reply('🖥️ النظام المختار: ' + os + '\n📱 أرسل رقم واتساب مع مفتاح الدولة، أرقام فقط.\nمثال: 201234567890\n/cancel للإلغاء.');
 });
 bot.command(['start', 'help'], showHome);
 bot.command('admin', showAdmin);
