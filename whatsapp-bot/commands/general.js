@@ -1,3 +1,4 @@
+import { generateWAMessageFromContent, proto } from 'baileys';
 import { SON_COMMAND_CATALOG } from './commandCatalog.js';
 import { SON_FIRST_100 } from './first100.js';
 import { SON_SECOND_100 } from './second100.js';
@@ -325,26 +326,33 @@ function commandEmoji(value) {
   return pairs.find(([re])=>re.test(t))?.[1] || '🔹';
 }
 function sectionEmoji(title){return commandEmoji(title);}
+async function sendSonMenuFlow(sock, jid, body, buttons, quoted) {
+  const message = generateWAMessageFromContent(jid, {
+    viewOnceMessage: { message: { interactiveMessage: proto.Message.InteractiveMessage.create({
+      body: { text: body },
+      nativeFlowMessage: { buttons }
+    }) } }
+  }, { userJid: sock.user?.id, quoted });
+  await sock.relayMessage(jid, message.message, { messageId: message.key.id });
+}
 async function sendSonSections(sock,jid,access,quoted) {
   const available = SON_COMMAND_SECTIONS.filter(s => (!s.adminOnly || access.canAdmin) && (!s.developerOnly || access.isDeveloper || access.isOwner));
   const entries = available.map(s => ({ section: s, alias: SON_LEGACY_SECTION_ALIASES.find(a => a.id === s.id)?.alias }));
   const clock = sonMenuClock(countHubCommands(available, access));
-  const lines = [
+  const text = [
     '📚 *قائمة الأقسام*', '━━━━━━━━━━━━', ...clock.slice(1,-1), '',
-    'اختر القسم من القائمة، أو اكتب أمره مباشرة:', '',
-    ...entries.map((e,i) => sectionEmoji(e.section.title)+' '+String(i+1)+'. '+e.section.title+' — '+(e.alias || '.قسم '+e.section.id)),
-    '', '━━━━━━━━━━━━', '', currentBotAppearance().footer
-  ];
-  const text = lines.join('\n');
+    'اضغط Menu لاختيار القسم.', '', currentBotAppearance().footer
+  ].join('\n');
+  const sections = [{ title: 'الأقسام', rows: entries.map(({section}) => ({
+    id: '.قسم '+section.id, title: section.title
+  })) }];
   try {
-    await sock.sendMessage(jid, {
-      text, buttonText: 'Menu',
-      sections: [{ title: 'الأقسام', rows: entries.map(e => ({
-        title: e.section.title, rowId: '.قسم '+e.section.id
-      })) }]
-    }, { quoted });
-  } catch {
-    await sock.sendMessage(jid, { text }, { quoted });
+    await sendSonMenuFlow(sock, jid, text, [{
+      name: 'single_select', buttonParamsJson: JSON.stringify({ title: 'Menu', sections })
+    }], quoted);
+  } catch (error) {
+    console.warn('SON native menu failed:', error?.message);
+    await sock.sendMessage(jid, { text: text + '\n\n' + entries.map(({section,alias}) => alias || '.قسم '+section.id).join('\n') }, { quoted });
   }
 }
 async function sendSonSection(sock,jid,id,access,quoted,page=0) {
@@ -386,11 +394,12 @@ async function sendSonSection(sock,jid,id,access,quoted,page=0) {
   lines.push('', currentBotAppearance().footer);
   const text = lines.join('\n');
   try {
-    await sock.sendMessage(jid, { text, buttons: [
-      { buttonId: '.اوامر', buttonText: { displayText: 'Menu' }, type: 1 }
-    ], headerType: 1 }, { quoted });
-  } catch {
-    await sock.sendMessage(jid, { text }, { quoted });
+    await sendSonMenuFlow(sock, jid, text, [{
+      name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: 'Menu', id: '.اوامر' })
+    }], quoted);
+  } catch (error) {
+    console.warn('SON native return button failed:', error?.message);
+    await sock.sendMessage(jid, { text: text + '\n\nMenu: .اوامر' }, { quoted });
   }
 }
 
