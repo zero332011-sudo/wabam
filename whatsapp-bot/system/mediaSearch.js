@@ -430,7 +430,7 @@ export async function mediaSearchCommand(sock, m, text) {
       try {
         const buffer = await downloadMedia(item, kind === 'sticker' ? 'image' : kind);
         if (job.cancelled) { markFailed(); activeSearches.delete(jid); await sock.sendMessage(jid, { text: '⏹️ تم إلغاء العملية قبل إرسال الملف.' }, { quoted: m }); return true; }
-        const attribution = '📎 ' + item.title.slice(0, 180) + (item.creator ? '\n👤 المنشئ: ' + item.creator.slice(0, 120) : '') + (item.license ? '\n⚖️ الترخيص: ' + item.license.toUpperCase() : '') + '\n📚 المصدر: ' + (()=>{try{return new URL(item.pageUrl).hostname.replace(/^www\./,'')}catch{return 'مكتبة وسائط مفتوحة'}})() + '\n🪪 راجع اسم المصدر لمعرفة شروط الترخيص والإسناد.';
+        const attribution = '📎 ' + stripSearchUrls(item.title).slice(0, 180) + (item.creator ? '\n👤 المنشئ: ' + stripSearchUrls(item.creator).slice(0, 120) : '') + (item.license ? '\n⚖️ الترخيص: ' + item.license.toUpperCase() : '') + '\n📚 المصدر: ' + (()=>{try{return new URL(item.pageUrl).hostname.replace(/^www\./,'')}catch{return 'مكتبة وسائط مفتوحة'}})() + '\n🪪 راجع اسم المصدر لمعرفة شروط الترخيص والإسناد.';
         if (kind === 'sticker') {
           const sticker = await sharp(buffer).rotate().resize(512, 512, {fit:'contain', background:{r:0,g:0,b:0,alpha:0}}).webp({quality:75}).toBuffer();
           if(sticker.length > 500*1024) throw new Error('STICKER_TOO_LARGE');
