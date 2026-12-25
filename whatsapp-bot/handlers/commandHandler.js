@@ -98,10 +98,7 @@ const normalizePhone = value => {
   else if (number.startsWith('0')) number = '20' + number.slice(1);
   return number;
 };
-const isRootDeveloper = sender => {
-  const configured = normalizePhone(process.env.DEVELOPER_NUMBER);
-  return Boolean(configured) && normalizePhone(sender) === configured;
-};
+const isRootDeveloper = sender => isDeveloper(sender);
 
 // SON shortcuts: route to existing handlers so permissions and group checks stay intact.
 const sonShortcuts = new Map([
