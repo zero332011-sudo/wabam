@@ -75,7 +75,7 @@ function plainText(value, limit = 180) {
 }
 
 export function formatTelegramMessage(value, theme = {}) {
-  const content = String(value ?? '').replace(/^\\s*>\\s?/gm, '').trim();
+  const content = String(value ?? '').replace(/^\s*>\s?/gm, '').trim();
   if (!content || content.startsWith(TELEGRAM_BORDER)) return content;
   const applyLiveFormatting = theme.applyLiveFormatting !== false;
   const botName = plainText(theme.botName, 32);
