@@ -1,3 +1,4 @@
+import { isDeveloper } from '../utils/permissions.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -123,11 +124,12 @@ export async function sourceCodeCommand(sock, message, text, sender) {
   const jid = message.key.remoteJid;
   const trimmed = String(text || '').trim();
   if (!/^\.كود(?:\s|$)/.test(trimmed)) return false;
-  if (!isRootCodeDeveloper(sender)) {
+  const query = trimmed.slice('.كود'.length).trim();
+  const projectAccess = normalizeCodeKey(query) === normalizeCodeKey('المشروع') && isDeveloper(sender);
+  if (!isRootCodeDeveloper(sender) && !projectAccess) {
     await sock.sendMessage(jid, { text: '⛔ أمر .كود متاح للمطور الأصلي فقط.' }, { quoted: message });
     return true;
   }
-  const query = trimmed.slice('.كود'.length).trim();
   const files = await listSourceFiles();
   if (normalizeCodeKey(query) === normalizeCodeKey('المشروع')) {
     if (jid.endsWith('@g.us')) {
@@ -147,7 +149,7 @@ export async function sourceCodeCommand(sock, message, text, sender) {
   if (!query || /^صفحة\s+\d+$/.test(query)) {
     const entries = getCodeEntries();
     const lines = ['🗂️ SON BOT — فهرس الأكواد', ...entries.map((entry, index) => (index + 1) + '. ' + entry.title + ' — .كود ' + entry.key), '', '.كود ملفات | .كود المشروع'];
-    await sock.sendMessage(jid, { text: lines.join('\\n') }, { quoted: message });
+    await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted: message });
     return true;
   }
   if (normalizeCodeKey(query) === 'ملفات') {
