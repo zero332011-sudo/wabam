@@ -10,8 +10,8 @@ export async function messageEditor(sock,m,text,sender) {
  const t=normalize(text);
  const send=body=>sock.sendMessage(jid,{text:body},{quoted:m});
  if(t==='.تحديد الرسائل'){
-  const { SON_COMMAND_SECTIONS }=await import('../commands/commandCatalog.js');
-  const sections=SON_COMMAND_SECTIONS.map((s,i)=>({name:s.title||s.name||('قسم '+(i+1)),commands:s.commands||[]}));
+  const { SON_COMMAND_CATALOG }=await import('../commands/commandCatalog.js');
+  const sections=SON_COMMAND_CATALOG.map((s,i)=>({name:s.title||s.name||('قسم '+(i+1)),commands:s.commands||[]}));
   const entries=[...new Set(sections.flatMap(s=>s.commands))].filter(x=>typeof x==='string');
   sessions.set(key,{entries,expires:Date.now()+600000});
   const lines=entries.map((x,i)=>(i+1)+' - '+x);
