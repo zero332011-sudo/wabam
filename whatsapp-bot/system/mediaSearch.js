@@ -405,6 +405,12 @@ export async function mediaSearchCommand(sock, m, text) {
       return true;
     }
   } else if (!kind) return false;
+  let requested = 5;
+  if (kind === 'animatedPack') {
+    const match = query.match(/^(\d+)\s+(.+)$/);
+    if (!match || Number(match[1]) < 1 || Number(match[1]) > 60) { await sock.sendMessage(jid, {text:'اكتب العدد من 1 لـ 60 وبعده اسم الحزمة.'}, {quoted:m}); return true; }
+    requested = Number(match[1]); query = match[2].trim();
+  }
   if (query.length < 2) {
     markFailed();
     await sock.sendMessage(jid, { text: '🔎 اكتب اسم أو وصف ما تبحث عنه بعد الأمر. مثال: ' + command + ' أصوات الطبيعة' }, { quoted: m });
@@ -445,7 +451,7 @@ export async function mediaSearchCommand(sock, m, text) {
     const quality = getDB().users?.[sender]?.downloadQuality || 'auto';
     const ordered = [...results].sort((a, b) => quality === 'high' ? b.size - a.size : quality === 'low' ? a.size - b.size : 0);
     let packCount = 0;
-    for (const item of ordered.slice(0, (kind === 'pack' || kind === 'animatedPack') ? 8 : 5)) {
+    for (const item of ordered.slice(0, kind === 'animatedPack' ? requested : kind === 'pack' ? 8 : 5)) {
       if (job.cancelled) { markFailed(); activeSearches.delete(jid); await sock.sendMessage(jid, { text: '⏹️ تم إلغاء البحث/التحميل.' }, { quoted: m }); return true; }
       try {
         const buffer = await downloadMedia(item, kind === 'sticker' ? 'image' : kind);
@@ -472,7 +478,7 @@ export async function mediaSearchCommand(sock, m, text) {
           await sock.sendMessage(jid, { video: videoBuffer, mimetype: 'video/mp4', caption: attribution }, { quoted: m });
         }
         sent = true;
-        if (kind === 'pack' || kind === 'animatedPack') { packCount++; if (packCount >= 5) break; continue; }
+        if (kind === 'pack' || kind === 'animatedPack') { packCount++; if (packCount >= (kind === 'animatedPack' ? requested : 5)) break; continue; }
         break;
       } catch (error) {
         lastError = error;
@@ -480,7 +486,7 @@ export async function mediaSearchCommand(sock, m, text) {
       }
     }
     activeSearches.delete(jid);
-    if ((kind === 'pack' || kind === 'animatedPack') && sent) await sock.sendMessage(jid, {text:'🌀 خلصت الحزمة: '+query+' — اتبعت '+packCount+' ملصق. دوس على الملصق واحفظه عندك.'}, {quoted:m});
+    if ((kind === 'pack' || kind === 'animatedPack') && sent) await sock.sendMessage(jid, {text:'_⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_\n🌀 الحزمة: '+query+'\nاتبعث '+packCount+' من '+(kind === 'animatedPack' ? requested : 5)+' ملصق.'}, {quoted:m});
     if (!sent) {
       markFailed();
       console.error('WABAM media search could not send a result:', lastError?.name || 'send failed');
