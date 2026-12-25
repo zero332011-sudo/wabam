@@ -302,10 +302,60 @@ async function searchInternetArchiveVideo(query) {
   return results;
 }
 
+async function searchInternetArchiveAudio(query) {
+  const searchParams = new URLSearchParams({
+    q: '(' + query.replace(/"/g, ' ') + ') AND mediatype:audio',
+    'fl[]': 'identifier,title,licenseurl',
+    output: 'json',
+    rows: '60'
+  });
+  const response = await fetch('https://archive.org/advancedsearch.php?' + searchParams, {
+    headers: { 'User-Agent': 'SON-Malek/2.0 (openly licensed audio search)' },
+    signal: AbortSignal.timeout(15_000)
+  });
+  if (!response.ok) throw new Error('INTERNET_ARCHIVE_HTTP_' + response.status);
+  const data = await response.json();
+  const docs = data?.response?.docs || [];
+  const results = [];
+  for (const doc of docs.slice(0, 60)) {
+    if (!doc.identifier) continue;
+    try {
+      const metadataResponse = await fetch('https://archive.org/metadata/' + encodeURIComponent(doc.identifier), {
+        headers: { 'User-Agent': 'SON-Malek/2.0 (openly licensed audio search)' },
+        signal: AbortSignal.timeout(12_000)
+      });
+      if (!metadataResponse.ok) continue;
+      const metadata = await metadataResponse.json();
+      const license = String(metadata?.metadata?.licenseurl || doc.licenseurl || '').toLowerCase();
+      if (!license.includes('creativecommons.org') && !license.includes('publicdomain')) continue;
+      const videoFiles = (metadata?.files || []).map(file => ({
+        name: String(file.name || ''), size: Number(file.size || 0)
+      })).filter(file => /\.(mp3|ogg|wav|flac|m4a)$/i.test(file.name) && file.size > 0 && file.size <= MAX_BYTES.audio)
+        .sort((a, b) => {
+          const compact = name => /(?:256|512)kb|_small|_mobile/i.test(name) ? 0 : 1;
+          return compact(a.name) - compact(b.name) || a.size - b.size;
+        });
+      const file = videoFiles[0];
+      if (!file) continue;
+      results.push({
+        title: String(doc.title || file.name),
+        url: 'https://archive.org/download/' + encodeURIComponent(doc.identifier) + '/' + file.name.split('/').map(encodeURIComponent).join('/'),
+        mime: openverseMime(file.name.split('.').pop(), 'audio'), size: file.size,
+        pageUrl: 'https://archive.org/details/' + encodeURIComponent(doc.identifier),
+        license: license.includes('publicdomain') ? 'public domain' : 'creative commons'
+      });
+    } catch (error) {
+      console.warn('Internet Archive item skipped:', error?.name || 'item unavailable');
+    }
+    if (results.length >= 5) break;
+  }
+  return results;
+}
+
 export async function searchMediaProviders(query, kind) {
   const errors = [];
   const collected = new Map();
-  for (const provider of [searchCommons, searchOpenverse, ...(kind === 'video' ? [searchInternetArchiveVideo] : [])]) {
+  for (const provider of [searchCommons, searchOpenverse, ...(kind === 'video' ? [searchInternetArchiveVideo] : kind === 'audio' ? [searchInternetArchiveAudio] : [])]) {
     try {
       const results = await provider(query, kind);
       for (const item of results) if (item.url && !collected.has(item.url)) collected.set(item.url, item);
