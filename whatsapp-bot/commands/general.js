@@ -380,7 +380,7 @@ async function sendSonSection(sock,jid,id,access,quoted,page=0) {
   ];
   if (current > 0) lines.push('', '⬅️ الصفحة السابقة: .قائمة أوامر ' + id + ' ' + (current - 1));
   if (current < pages - 1) lines.push('➡️ الصفحة التالية: .قائمة أوامر ' + id + ' ' + (current + 1));
-  lines.push('', '↩️ قائمة الأقسام: .اوامر');
+  lines.push('', '↩️ قائمة الأقسام: .اقسام');
   if (alias) lines.push('📌 أمر القسم: ' + alias);
   
   lines.push('', currentBotAppearance().footer);
