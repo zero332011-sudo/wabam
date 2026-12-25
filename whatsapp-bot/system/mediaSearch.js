@@ -406,7 +406,7 @@ export async function mediaSearchCommand(sock, m, text) {
     }
   } else if (!kind) return false;
   let requested = 5;
-  if (kind === 'animatedPack') {
+  if (kind === 'animatedPack' || kind === 'pack') {
     const match = query.match(/^(\d+)\s+(.+)$/);
     if (!match || Number(match[1]) < 1 || Number(match[1]) > 60) { await sock.sendMessage(jid, {text:'اكتب العدد من 1 لـ 60 وبعده اسم الحزمة.'}, {quoted:m}); return true; }
     requested = Number(match[1]); query = match[2].trim();
@@ -451,16 +451,17 @@ export async function mediaSearchCommand(sock, m, text) {
     const quality = getDB().users?.[sender]?.downloadQuality || 'auto';
     const ordered = [...results].sort((a, b) => quality === 'high' ? b.size - a.size : quality === 'low' ? a.size - b.size : 0);
     let packCount = 0;
-    for (const item of ordered.slice(0, kind === 'animatedPack' ? requested : kind === 'pack' ? 8 : 5)) {
+    const packCredits = [];
+    for (const item of ordered.slice(0, (kind === 'animatedPack' || kind === 'pack') ? ordered.length : 5)) {
       if (job.cancelled) { markFailed(); activeSearches.delete(jid); await sock.sendMessage(jid, { text: '⏹️ تم إلغاء البحث/التحميل.' }, { quoted: m }); return true; }
       try {
-        const buffer = await downloadMedia(item, kind === 'sticker' ? 'image' : kind);
+        const buffer = await downloadMedia(item, kind === 'animatedPack' ? 'video' : (kind === 'sticker' || kind === 'pack') ? 'image' : kind);
         if (job.cancelled) { markFailed(); activeSearches.delete(jid); await sock.sendMessage(jid, { text: '⏹️ تم إلغاء العملية قبل إرسال الملف.' }, { quoted: m }); return true; }
         const attribution = '📎 ' + stripSearchUrls(item.title).slice(0, 180) + (item.creator ? '\n👤 المنشئ: ' + stripSearchUrls(item.creator).slice(0, 120) : '') + (item.license ? '\n⚖️ الترخيص: ' + item.license.toUpperCase() : '') + '\n📚 المصدر: ' + (()=>{try{return new URL(item.pageUrl).hostname.replace(/^www\./,'')}catch{return 'مكتبة وسائط مفتوحة'}})() + '\n🪪 راجع اسم المصدر لمعرفة شروط الترخيص والإسناد.';
         if (kind === 'animatedPack') {
           const sticker = await toAnimatedSticker(buffer);
           await sock.sendMessage(jid, {sticker, isAnimated:true}, {quoted:m});
-          await sock.sendMessage(jid, {text:attribution}, {quoted:m});
+          // Attribution is collected once per pack below.
         } else if (kind === 'sticker' || kind === 'pack') {
           const sticker = await sharp(buffer).rotate().resize(512, 512, {fit:'contain', background:{r:0,g:0,b:0,alpha:0}}).webp({quality:75}).toBuffer();
           if(sticker.length > 500*1024) throw new Error('STICKER_TOO_LARGE');
@@ -478,7 +479,7 @@ export async function mediaSearchCommand(sock, m, text) {
           await sock.sendMessage(jid, { video: videoBuffer, mimetype: 'video/mp4', caption: attribution }, { quoted: m });
         }
         sent = true;
-        if (kind === 'pack' || kind === 'animatedPack') { packCount++; if (packCount >= (kind === 'animatedPack' ? requested : 5)) break; continue; }
+        if (kind === 'pack' || kind === 'animatedPack') { packCredits.push(attribution); packCount++; if (packCount >= requested) break; continue; }
         break;
       } catch (error) {
         lastError = error;
@@ -486,7 +487,7 @@ export async function mediaSearchCommand(sock, m, text) {
       }
     }
     activeSearches.delete(jid);
-    if ((kind === 'pack' || kind === 'animatedPack') && sent) await sock.sendMessage(jid, {text:'_⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_\n🌀 الحزمة: '+query+'\nاتبعث '+packCount+' من '+(kind === 'animatedPack' ? requested : 5)+' ملصق.'}, {quoted:m});
+    if ((kind === 'pack' || kind === 'animatedPack') && sent) await sock.sendMessage(jid, {text:'_⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_\n🌀 الحزمة: '+query+'\nاتبعث '+packCount+' من '+requested+' ملصق.\n\n'+packCredits.join('\n\n')}, {quoted:m});
     if (!sent) {
       markFailed();
       console.error('WABAM media search could not send a result:', lastError?.name || 'send failed');
