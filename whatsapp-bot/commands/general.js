@@ -430,7 +430,7 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
   const duration = [Math.floor(up/3600),Math.floor(up%3600/60),up%60].map(n=>String(n).padStart(2,'0')).join(':');
   const sender = quoted.key.participantPn || quoted.key.participant || quoted.key.remoteJid;
   const mention = '@'+String(sender).split('@')[0];
-  const body = [
+  const textBody = [
     '.─ִ╾ׄ─ִ─ִ╾ ࣪🌒.─ִ╾ׄ─ִ─ִ╾ ࣪','',
     '*『🔮』 أهلاً بك يا '+mention+'*',
     '*『✨』 '+(hour<12?'صباح الخير ☀️':'مساء الخير 🌙')+'*','',
@@ -440,30 +440,13 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '*⦗ ⏱️ ⦘ ⦂ مدة التشغيل ↜ ⟦ '+duration+' ⟧*','',
     '> '+currentBotAppearance().footer,'',
     '.─ִ╾ׄ─ִ─ִ╾ ࣪🌒.─ִ╾ׄ─ִ─ִ╾ ࣪',
-    'اختار من الأزرار تحت 🌒',
-    'لو الأزرار مش ظاهرة اكتب أحد الأوامر:',
-    '📚 .قائمة أقسام',
-    '👑 .قائمة المطورين',
-    'ℹ️ .معلومات البوت'
-  ].join('\n');
-
-  // Deliver an ordinary message first: a successful relay of a native flow
-  // does not guarantee that the recipient's WhatsApp client displays it.
-  const textBody = body.replace('اختار من الأزرار تحت 🌒', 'قائمة SON 🌒')
-    .replace('لو الأزرار مش ظاهرة اكتب أحد الأوامر:', 'اكتب أحد الأوامر لفتح القسم:');
+    '📚 .اقسام',
+    '👑 .المطور',
+    'ℹ️ .البوت'
+  ].join('\\n');
   console.log('[SON MENU] sending text', jid);
   const sent = await sock.sendMessage(jid, { text: textBody, mentions: [sender] }, { quoted });
   console.log('[SON MENU] text sent', jid, sent?.key?.id || 'no-id');
-  try {
-    await sendSonMenuFlow(sock,jid,'اختار من الأزرار تحت 🌒',[
-      {name:'quick_reply',buttonParamsJson:JSON.stringify({display_text:'الأوامر',id:'.قائمة أقسام'})},
-      {name:'quick_reply',buttonParamsJson:JSON.stringify({display_text:'حسابات المطور',id:'.قائمة المطورين'})},
-      {name:'quick_reply',buttonParamsJson:JSON.stringify({display_text:'معلومات البوت',id:'.معلومات البوت'})}
-    ],quoted,[sender]);
-    console.log('[SON MENU] native relay completed', jid);
-  } catch (error) {
-    console.warn('[SON MENU] native buttons failed:', error?.message || error);
-  }
   // Optional image must not delay the menu or its text alternatives.
   void sendSonConfiguredImage(sock,jid,quoted,'menu','🖼️ SON').catch(error => console.warn('Menu image:', error?.message));
 }
@@ -574,7 +557,7 @@ export async function generalCommand(sock, m, text) {
     await sendSonHub(sock,jid,botName,m,await hubAccess());
     return true;
   }
-  if (trimmed === '.قائمة أقسام' || trimmed.startsWith('.قائمة أقسام ')) {
+  if (trimmed === '.اقسام' || trimmed === '.أقسام' || trimmed === '.قائمة أقسام' || trimmed.startsWith('.قائمة أقسام ')) {
     await sendSonSections(sock,jid,await hubAccess(),m);
     return true;
   }
@@ -593,8 +576,8 @@ export async function generalCommand(sock, m, text) {
     await sendSonSection(sock,jid,id,await hubAccess(),m,page);
     return true;
   }
-  if (trimmed === '.قائمة المطورين' || trimmed === '.المطورر') { await sendDeveloperAccounts(sock,jid,m); return true; }
-  if (trimmed === '.معلومات البوت') { await sendSonInfo(sock,jid,m); return true; }
+  if (trimmed === '.المطور' || trimmed === '.قائمة المطورين' || trimmed === '.المطورر') { await sendDeveloperAccounts(sock,jid,m); return true; }
+  if (trimmed === '.البوت' || trimmed === '.معلومات البوت') { await sendSonInfo(sock,jid,m); return true; }
 
 
   if (trimmed === '.تغير الصلاحيات' || trimmed.startsWith('.تغير الصلاحيات ')) {
