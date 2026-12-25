@@ -1,25 +1,38 @@
-"""Isolated Python prototype. Does not connect to WhatsApp or touch sessions."""
-import json
+"""Linux test launcher for the existing WABAM services.
+Python supervises the Node runtime; this is not a Python port.
+"""
 import os
-import time
-from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+import signal
+import subprocess
+import sys
+from pathlib import Path
 
-START = time.monotonic()
+ROOT = Path(__file__).resolve().parent.parent
 
-class Handler(BaseHTTPRequestHandler):
-    def do_GET(self):
-        if self.path not in ("/", "/health"):
-            self.send_error(404)
-            return
-        body = json.dumps({"service": "WABAM Python prototype",
-                           "uptime_seconds": int(time.monotonic() - START),
-                           "whatsapp_connected": False}).encode()
-        self.send_response(200)
-        self.send_header("Content-Type", "application/json")
-        self.send_header("Content-Length", str(len(body)))
-        self.end_headers()
-        self.wfile.write(body)
+def main():
+    env = os.environ.copy()
+    # Never use the original deployment's data directory by default.
+    data = ROOT / "data-python-test"
+    data.mkdir(parents=True, exist_ok=True)
+    env["WABAM_DATA_DIR"] = str(data)
+    env["DATA_DIR"] = str(data)
+    env["RAILWAY_VOLUME_MOUNT_PATH"] = str(data)
+    child = subprocess.Popen(["node", "src/index.js"], cwd=ROOT, env=env)
+    def stop(signum, frame):
+        if child.poll() is None:
+            child.terminate()
+    signal.signal(signal.SIGTERM, stop)
+    signal.signal(signal.SIGINT, stop)
+    try:
+        return child.wait()
+    finally:
+        if child.poll() is None:
+            child.terminate()
+            try:
+                child.wait(timeout=10)
+            except subprocess.TimeoutExpired:
+                child.kill()
+                child.wait()
 
 if __name__ == "__main__":
-    port = int(os.environ.get("PYTHON_PORT", "8081"))
-    ThreadingHTTPServer(("0.0.0.0", port), Handler).serve_forever()
+    sys.exit(main())
