@@ -11,6 +11,7 @@ ROOT = Path(__file__).resolve().parent.parent
 
 def main():
     env = os.environ.copy()
+    env["WABAM_PYTHON_TEST"] = "1"
     # Never use the original deployment's data directory by default.
     data = ROOT / "data-python-test"
     data.mkdir(parents=True, exist_ok=True)
