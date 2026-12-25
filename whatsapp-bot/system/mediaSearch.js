@@ -469,9 +469,9 @@ export async function mediaSearchCommand(sock, m, text) {
           await sock.sendMessage(jid, {text:attribution}, {quoted:m});
         } else if (kind === 'image') await sock.sendMessage(jid, { image: buffer, caption: attribution }, { quoted: m });
         else if (kind === 'audio') {
-          const audioBuffer = item.mime === 'audio/mpeg' ? buffer : await toWhatsAppMp3(buffer);
+          const audioBuffer = await toWhatsAppMp3(buffer);
           const cover = getDB().users?.[sender]?.audioCover;
-          if (cover) await sock.sendMessage(jid, {image:Buffer.from(cover,'base64')}, {quoted:m});
+          if (cover) await sock.sendMessage(jid, {image:Buffer.from(cover,'base64')}, {quoted:m}).catch(() => {});
           await sock.sendMessage(jid, { audio: audioBuffer, mimetype: 'audio/mpeg', ptt: false }, { quoted: m });
           await sock.sendMessage(jid, { text: attribution }, { quoted: m });
         } else {
@@ -483,7 +483,7 @@ export async function mediaSearchCommand(sock, m, text) {
         break;
       } catch (error) {
         lastError = error;
-        console.warn('WABAM media candidate skipped:', item.source || 'media provider', error?.name || 'send failed');
+        console.warn('WABAM media candidate skipped:', item.source || 'media provider', error?.message || 'send failed');
       }
     }
     activeSearches.delete(jid);
