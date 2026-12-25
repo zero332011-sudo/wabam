@@ -318,6 +318,25 @@ export async function searchMediaProviders(query, kind) {
   return [...collected.values()].slice(0, 12);
 }
 
+async function toAnimatedSticker(buffer) {
+  const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'wabam-animated-'));
+  const input = path.join(directory, 'input');
+  const output = path.join(directory, 'output.webp');
+  try {
+    await fs.writeFile(input, buffer);
+    for (const [fps, quality] of [[12, 55], [9, 40], [7, 28]]) {
+      await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [
+        '-y', '-i', input, '-t', '3', '-an',
+        '-vf', 'fps=' + fps + ',scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000,format=yuva420p',
+        '-c:v', 'libwebp_anim', '-loop', '0', '-quality', String(quality), output
+      ], {timeout: 45_000, maxBuffer: 1024 * 1024});
+      const result = await fs.readFile(output);
+      if (result.length > 0 && result.length <= 500 * 1024 && result.includes(Buffer.from('ANIM'))) return result;
+    }
+    throw new Error('ANIMATED_STICKER_UNAVAILABLE');
+  } finally { await fs.rm(directory, {recursive:true, force:true}).catch(() => {}); }
+}
+
 async function toWhatsAppMp4(buffer) {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'wabam-media-'));
   const input = path.join(directory, 'source-media');
@@ -357,7 +376,7 @@ async function toWhatsAppMp3(buffer) {
   }
 }
 function kindLabel(kind) {
-  return ({ image: 'صورة', audio: 'صوت', video: 'فيديو', sticker: 'ملصق', pack: 'حزمة ملصقات' })[kind] || 'وسائط';
+  return ({ image: 'صورة', audio: 'صوت', video: 'فيديو', sticker: 'ملصق', pack: 'حزمة ملصقات', animatedPack: 'حزمة ملصقات متحركة' })[kind] || 'وسائط';
 }
 export function formatMediaAttribution(item) {
   return '📎 ' + stripSearchUrls(item?.title || 'وسائط مرخّصة').slice(0, 180) +
@@ -378,7 +397,7 @@ export async function mediaSearchCommand(sock, m, text) {
     const type = (rest.shift() || '').toLowerCase();
     kind = ({ 'صوت': 'audio', 'صوتي': 'audio', audio: 'audio',
       'فيديو': 'video', 'فديو': 'video', video: 'video',
-      'صورة': 'image', 'صور': 'image', 'صوره': 'image', 'ملصق': 'sticker', 'حزمة': 'pack', image: 'image' })[type];
+      'صورة': 'image', 'صور': 'image', 'صوره': 'image', 'ملصق': 'sticker', 'حزمة': 'pack', 'متحركة': 'animatedPack', image: 'image' })[type];
     query = rest.join(' ').trim();
     if (!kind) {
       markFailed();
@@ -412,7 +431,7 @@ export async function mediaSearchCommand(sock, m, text) {
   activeSearches.set(jid, job);
   await sock.sendMessage(jid, { text: '🔎 أبحث عن ' + kindLabel(kind) + ' مناسبة: ' + query }, { quoted: m });
   try {
-    const results = await searchMediaProviders(query, (kind === 'sticker' || kind === 'pack') ? 'image' : kind);
+    const results = await searchMediaProviders(query, kind === 'animatedPack' ? 'video' : (kind === 'sticker' || kind === 'pack') ? 'image' : kind);
     if (job.cancelled) { markFailed(); activeSearches.delete(jid); await sock.sendMessage(jid, { text: '⏹️ تم إلغاء البحث قبل تنزيل الملف.' }, { quoted: m }); return true; }
     if (!results.length) {
       markFailed();
@@ -426,13 +445,17 @@ export async function mediaSearchCommand(sock, m, text) {
     const quality = getDB().users?.[sender]?.downloadQuality || 'auto';
     const ordered = [...results].sort((a, b) => quality === 'high' ? b.size - a.size : quality === 'low' ? a.size - b.size : 0);
     let packCount = 0;
-    for (const item of ordered.slice(0, kind === 'pack' ? 8 : 5)) {
+    for (const item of ordered.slice(0, (kind === 'pack' || kind === 'animatedPack') ? 8 : 5)) {
       if (job.cancelled) { markFailed(); activeSearches.delete(jid); await sock.sendMessage(jid, { text: '⏹️ تم إلغاء البحث/التحميل.' }, { quoted: m }); return true; }
       try {
         const buffer = await downloadMedia(item, kind === 'sticker' ? 'image' : kind);
         if (job.cancelled) { markFailed(); activeSearches.delete(jid); await sock.sendMessage(jid, { text: '⏹️ تم إلغاء العملية قبل إرسال الملف.' }, { quoted: m }); return true; }
         const attribution = '📎 ' + stripSearchUrls(item.title).slice(0, 180) + (item.creator ? '\n👤 المنشئ: ' + stripSearchUrls(item.creator).slice(0, 120) : '') + (item.license ? '\n⚖️ الترخيص: ' + item.license.toUpperCase() : '') + '\n📚 المصدر: ' + (()=>{try{return new URL(item.pageUrl).hostname.replace(/^www\./,'')}catch{return 'مكتبة وسائط مفتوحة'}})() + '\n🪪 راجع اسم المصدر لمعرفة شروط الترخيص والإسناد.';
-        if (kind === 'sticker' || kind === 'pack') {
+        if (kind === 'animatedPack') {
+          const sticker = await toAnimatedSticker(buffer);
+          await sock.sendMessage(jid, {sticker, isAnimated:true}, {quoted:m});
+          await sock.sendMessage(jid, {text:attribution}, {quoted:m});
+        } else if (kind === 'sticker' || kind === 'pack') {
           const sticker = await sharp(buffer).rotate().resize(512, 512, {fit:'contain', background:{r:0,g:0,b:0,alpha:0}}).webp({quality:75}).toBuffer();
           if(sticker.length > 500*1024) throw new Error('STICKER_TOO_LARGE');
           await sock.sendMessage(jid, {sticker}, {quoted:m});
@@ -449,7 +472,7 @@ export async function mediaSearchCommand(sock, m, text) {
           await sock.sendMessage(jid, { video: videoBuffer, mimetype: 'video/mp4', caption: attribution }, { quoted: m });
         }
         sent = true;
-        if (kind === 'pack') { packCount++; if (packCount >= 5) break; continue; }
+        if (kind === 'pack' || kind === 'animatedPack') { packCount++; if (packCount >= 5) break; continue; }
         break;
       } catch (error) {
         lastError = error;
@@ -457,7 +480,7 @@ export async function mediaSearchCommand(sock, m, text) {
       }
     }
     activeSearches.delete(jid);
-    if (kind === 'pack' && sent) await sock.sendMessage(jid, {text:'🌀 خلصت الحزمة: '+query+' — اتبعت '+packCount+' ملصق. دوس على الملصق واحفظه عندك.'}, {quoted:m});
+    if ((kind === 'pack' || kind === 'animatedPack') && sent) await sock.sendMessage(jid, {text:'🌀 خلصت الحزمة: '+query+' — اتبعت '+packCount+' ملصق. دوس على الملصق واحفظه عندك.'}, {quoted:m});
     if (!sent) {
       markFailed();
       console.error('WABAM media search could not send a result:', lastError?.name || 'send failed');
