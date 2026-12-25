@@ -11,6 +11,8 @@ const GAME_ROWS = [
   { title: '🎲 لودو', game: 'ludo' },
   { title: '🕵️ الجاسوس', game: 'spy' },
   { title: '🧩 خمن شخصية', game: 'guess' },
+  { title: '👁️ عين', game: 'eye' },
+  { title: '🌫️ عين مشوشة', game: 'eyeBlur' },
   { title: '🃏 يوغي', game: 'yugioh' }
 ];
 
@@ -21,6 +23,8 @@ export function getGameMenuButtons() {
     ludo: '.لودو',
     spy: '.الجاسوس',
     guess: '.احزر شخصية',
+    eye: '.عين',
+    eyeBlur: '.عين مشوشة',
     yugioh: '.يوغي'
   };
   return GAME_ROWS.map(({ title, game }) => ({
@@ -48,7 +52,9 @@ async function showGamesMenu(sock, m) {
       ludo: '.لودو',
       spy: '.الجاسوس',
       guess: '.احزر شخصية',
-        yugioh: '.يوغي'
+        eye: '.عين',
+    eyeBlur: '.عين مشوشة',
+    yugioh: '.يوغي'
     };
     return title + '  ←  ' + commands[game];
   });
