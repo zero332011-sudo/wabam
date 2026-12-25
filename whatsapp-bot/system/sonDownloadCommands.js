@@ -325,7 +325,7 @@ export const SON_AUDIO_PRESETS = {
  '.صوت تنبيه':'notification chime sound effect'
 };
 const COMMANDS=[
- '.مكتبة وسائط','.بحث وسائط','.بحث ملصق','.ملصق بحث','.اغاني','.أغاني',
+ '.حزمة ملصقات','.مكتبة وسائط','.بحث وسائط','.بحث ملصق','.ملصق بحث','.اغاني','.أغاني',
  '.تحميل','.يوتيوب','.فيديو','.صوت','.بحث يوتيوب','.بحث فيديو','.بحث صوت',
  ...Object.keys(SON_AUDIO_PRESETS),
  '.تيك توك','.انستجرام','.فيسبوك','.تويتر','.اكس','.ساوند كلاود','.سبوتيفاي',
@@ -446,6 +446,10 @@ export async function sonDownloadCommand(sock,m,rawText){
   if(!args){await replyText('🔎 اكتب اسم المقطع أو رابطًا بعد الأمر.');return true;}
   remember(db,sender,command,args);
   return aiCommand(sock,m,'.بحث ويب ابحث عن '+platform[command]+' '+args+' وقدّم معلومات موجزة ومصادر عامة متاحة دون ادعاء تنزيل ملف غير متاح.');
+ }
+ if(command==='.حزمة ملصقات'){
+  if(!args){await replyText('🌀 اكتب اسم الحزمة بعد الأمر، زي: .حزمة ملصقات ناروتو');return true;}
+  return mediaSearchCommand(sock,m,'.وسائط حزمة '+args);
  }
  if(command==='.بحث ملصق'||command==='.ملصق بحث'){
   if(!args){await replyText('اكتب .بحث ملصق اسم الشخصية أو وصف الصورة');return true;}
