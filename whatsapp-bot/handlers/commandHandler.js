@@ -132,13 +132,13 @@ function normalizeSonShortcut(value) {
 }
 
 export async function commandHandler(sock, m, text) {
-  if (await extraUtilityCommand(sock, m, text)) return true;
   text = normalizeSonShortcut(text);
   const jid = m.key.remoteJid;
   if (jid.endsWith('@g.us') && isPublicBotExtractionActive(jid) && (String(text).trim().startsWith('.') || /^\s*\d+\s*$/.test(String(text)))) {
     await sock.sendMessage(jid, { text: '🔒 الفحص جارٍ في هذه المجموعة؛ الأوامر والاختيارات متوقفة مؤقتًا.' }, { quoted: m });
     return true;
   }
+  if (await extraUtilityCommand(sock, m, text)) return true;
   const sender = jid.endsWith('@g.us')
     ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || sock.user?.id || jid)
     : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
