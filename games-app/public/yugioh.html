@@ -57,7 +57,7 @@ input{width:100%;min-height:42px;background:#101a2b;color:white;border:1px solid
 #duel .lp{color:#fde68a;font-weight:bold}
 #duel .side-zone small{font-size:8px}
 </style>
-</head><body><a id="sonHomeFixed" href="index.html" aria-label="الرئيسية" title="الرئيسية">🏠</a><style>#sonHomeFixed{position:fixed;top:8px;right:8px;z-index:99999;width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:#17263b;color:#fff;text-decoration:none;border:1px solid #60708a;font-size:16px;box-shadow:0 4px 14px #0004}</style><main>
+<style>#duel .field-spells{display:flex;justify-content:space-between;gap:8px;direction:ltr}#duel .field-spells .side-zone{width:auto;min-width:85px;min-height:38px;border-style:dashed}#duel .extra-zone{border-color:#b29ae7;color:#e5d6ff}#duel .field-row .side-zone{flex-shrink:0}#duel .field-row .zones-col{min-width:0}</style></head><body><a id="sonHomeFixed" href="index.html" aria-label="الرئيسية" title="الرئيسية">🏠</a><style>#sonHomeFixed{position:fixed;top:8px;right:8px;z-index:99999;width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:#17263b;color:#fff;text-decoration:none;border:1px solid #60708a;font-size:16px;box-shadow:0 4px 14px #0004}</style><main>
 <header><div class="row"><h1>🌀 SON Yu-Gi-Oh! Duel Arena</h1><button onclick="location.href='play.html'">العودة للألعاب</button></div><p class="muted">جهّز مجموعتك ثم العب على ساحة مبارزة بخمس مناطق وحوش وخمس مناطق سحر/فخ لكل لاعب. التحكم يتبع دور اللاعب الحالي.</p></header>
 <section id="builder" class="panel">
   <h2>🃏 مجموعات جاهزة</h2><p class="muted">اختر مجموعة مستوحاة من شخصيات معروفة، أو ابحث عن البطاقات وأضفها إلى مجموعتك.</p>
@@ -74,14 +74,14 @@ input{width:100%;min-height:42px;background:#101a2b;color:white;border:1px solid
 </section>
 <section id="duel" class="panel hidden">
   <div class="board duel-field">
-<div class="field-row"><div class="side-zone deck-zone">🃏<span>مجموعة الخصم</span><small id="p1Deck"></small></div><div class="zones-col"><div id="enemySpell" class="zones"></div><div id="enemyMonster" class="zones"></div></div><div class="side-zone">💀<span id="enemyGrave"></span></div></div>
-<div class="duel-middle">
+<div class="field-row"><div class="side-zone extra-zone">🃏<span>Extra Deck</span><small id="enemyExtraCount">0</small></div><div class="side-zone deck-zone">🃏<span>مجموعة الخصم</span><small id="p1Deck"></small></div><div class="zones-col"><div id="enemySpell" class="zones"></div><div id="enemyMonster" class="zones"></div></div><div class="side-zone">💀<span id="enemyGrave"></span></div></div>
+<div class="field-spells"><div class="side-zone">✨<span>Field Spell الخصم</span></div><div class="side-zone">✨<span>Field Spell لك</span></div></div><div class="duel-middle">
     <div class="lp-box"><b id="p0Name">أنت</b><div class="lp" id="p0LP">4000 نقطة حياة</div></div>
     <div id="turnBadge" class="turn-badge">الدور الأول</div>
     <div class="lp-box"><b id="p1Name">الخصم</b><div class="lp" id="p1LP">4000 نقطة حياة</div></div>
   </div>
   
-<div class="field-row"><div class="side-zone">💀<span id="myGrave"></span></div><div class="zones-col"><div id="myMonster" class="zones"></div><div id="mySpell" class="zones"></div></div><div class="side-zone deck-zone">🃏<span>مجموعتك</span><small id="p0Deck"></small></div></div></div>
+<div class="field-row"><div class="side-zone">💀<span id="myGrave"></span></div><div class="zones-col"><div id="myMonster" class="zones"></div><div id="mySpell" class="zones"></div></div><div class="side-zone deck-zone">🃏<span>مجموعتك</span><small id="p0Deck"></small></div><div class="side-zone extra-zone">🃏<span>Extra Deck</span><small id="myExtraCount">0</small></div></div></div>
 <div class="side"><div class="side-title"><b id="handTitle">يد اللاعب</b><span id="phase">مرحلة اللعب</span></div><div id="hand" class="hand"></div></div>
   <div class="control-panel"><b>لوحة التحكم</b><p id="selectedCard" class="muted">اختر بطاقة من يدك أو وحشًا من الملعب.</p>
     <div class="row"><button id="summon" disabled>استدعاء وحش</button><button id="setSpell" disabled>وضع بطاقة سحر أو فخ</button><button id="attack" disabled>هجوم</button><button id="endTurn" class="primary">إنهاء الدور</button></div>
