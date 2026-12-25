@@ -14,7 +14,11 @@ if (current.error || current.status !== 0) {
   process.exit(0);
 }
 
-const fetch = run(['fetch', '--quiet', '--no-tags', '--depth=1', 'origin', 'main']);
+// A depth-1 fetch can hide the common ancestor of the deployed checkout.
+const shallow = run(['rev-parse', '--is-shallow-repository']);
+const fetch = run(['fetch', '--quiet', '--no-tags',
+  ...(shallow.status === 0 && shallow.stdout.trim() === 'true' ? ['--unshallow'] : []),
+  'origin', 'main']);
 if (fetch.error || fetch.status !== 0) {
   const reason = fetch.error?.message || fetch.stderr?.trim() || 'git fetch failed';
   console.warn('[startup-sync] Could not fetch latest main; continuing with deployed files:', reason);
