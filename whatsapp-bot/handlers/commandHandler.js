@@ -447,6 +447,12 @@ export async function commandHandler(sock, m, text) {
     () => generalCommand(sock, m, trimmed.startsWith('.ملصق صوت') ? '.ملصق' + trimmed.slice('.ملصق صوت'.length) : text)
   ];
   for (const handler of handlers) if (await handler()) return true;
-  // تجاهل الرسائل العادية والأوامر غير المعروفة بصمت، دون فرض فتح القائمة الرئيسية.
+  if (trimmed.startsWith('.')) {
+    const { SON_COMMAND_CATALOG } = await import('../commands/commandCatalog.js');
+    if (SON_COMMAND_CATALOG.some(section => (section.commands || []).includes(trimmed))) {
+      await sock.sendMessage(jid, { text: 'خلي البوت من الاول يا ايها العبد' }, { quoted: m });
+      return true;
+    }
+  }
   return false;
 }
