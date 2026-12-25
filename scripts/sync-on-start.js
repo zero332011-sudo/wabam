@@ -45,7 +45,7 @@ if (changed.error || changed.status !== 0) {
   console.warn('[startup-sync] Cannot inspect changes; keeping deployed files.');
   process.exit(0);
 }
-const paths = changed.stdout.split('\\0').filter(Boolean);
+const paths = changed.stdout.split(String.fromCharCode(0)).filter(Boolean);
 const protectedPath = (p) => /(^|\/)(\.env(?:\..*)?|auth(?:_info.*)?|sessions?|data|storage|node_modules)(\/|$)/i.test(p);
 if (paths.some(protectedPath)) {
   console.warn('[startup-sync] Update touches protected runtime paths; keeping deployed files.');
