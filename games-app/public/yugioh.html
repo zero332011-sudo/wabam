@@ -42,7 +42,22 @@ input{width:100%;min-height:42px;background:#101a2b;color:white;border:1px solid
 .control-panel .row button{min-width:100px}.status{min-height:25px;color:#f1d58b;font-size:13px}
 #log{max-height:140px;overflow:auto;background:#101a2b;padding:8px;border-radius:9px;font-size:12px;line-height:1.7}
 @media(max-width:560px){main{padding:6px}header,.panel{padding:9px;border-radius:12px;margin-bottom:8px}h1{font-size:17px}h2{font-size:15px}.muted{font-size:11px;line-height:1.45}.presets{grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}.presets button{min-height:40px;padding:6px;font-size:11px}.deck-view,.search-results{grid-template-columns:repeat(auto-fill,minmax(66px,1fr));gap:5px}.card{padding:4px;border-radius:7px}.card img{height:72px}.card b{font-size:9px}.card small{font-size:8px}.duel-head{grid-template-columns:1fr auto 1fr;gap:4px}.lp-box{padding:5px;border-radius:8px;font-size:10px}.lp{font-size:16px}.turn-badge{font-size:9px;padding:5px 6px}.board{gap:5px;margin:6px 0}.side{padding:5px;border-radius:9px}.side-title{font-size:10px}.field-label{font-size:9px;margin:3px 0}.zones{gap:2px}.zone{min-height:60px;padding:2px;font-size:8px;border-radius:5px}.zone img{height:37px}.hand{grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}.hand .card img{height:58px}.control-panel{padding:7px}.control-panel .row{gap:4px}.control-panel .row button{min-width:0;padding:6px 4px;font-size:10px}.status,#log{font-size:10px;line-height:1.45}button,input{font-size:12px;padding:7px 8px}main{max-width:100%}}
-</style></head><body><a id="sonHomeFixed" href="index.html" aria-label="الرئيسية" title="الرئيسية">🏠</a><style>#sonHomeFixed{position:fixed;top:8px;right:8px;z-index:99999;width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:#17263b;color:#fff;text-decoration:none;border:1px solid #60708a;font-size:16px;box-shadow:0 4px 14px #0004}</style><main>
+</style><style>
+#duel .duel-field{direction:ltr;display:flex;flex-direction:column;gap:8px;background:linear-gradient(180deg,#0a2a3a,#071a26,#0a2a3a);border:2px solid #c9a227;border-radius:16px;padding:6px;box-shadow:inset 0 0 22px #c9a22730}
+#duel .field-row{display:flex;align-items:stretch;gap:4px}
+#duel .zones-col{flex:1;min-width:0;display:flex;flex-direction:column;gap:4px}
+#duel .side-zone{width:clamp(34px,10vw,62px);display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:4px;background:#101b22;border:1px solid #c9a227;border-radius:8px;color:#fde68a;font-size:10px;overflow-wrap:anywhere;direction:rtl}
+#duel .zones{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px}
+#duel .zone{min-width:0;min-height:clamp(48px,14vw,100px);padding:2px;background:#35291d;border:1px solid #c08b4c;border-radius:6px;overflow:hidden}
+#duel #enemySpell .zone,#duel #mySpell .zone{min-height:clamp(38px,11vw,75px);background:#123b48;border-color:#42a8c0}
+#duel .zone img{width:100%;height:clamp(32px,10vw,75px);object-fit:contain}
+#duel .zone span{font-size:clamp(7px,1.8vw,11px);direction:rtl}
+#duel .duel-middle{display:flex;align-items:center;justify-content:space-between;gap:4px;direction:rtl}
+#duel .lp-box{min-width:0;padding:5px;border:1px solid #c9a227;background:#07121c;text-align:center}
+#duel .lp{color:#fde68a;font-weight:bold}
+#duel .side-zone small{font-size:8px}
+</style>
+</head><body><a id="sonHomeFixed" href="index.html" aria-label="الرئيسية" title="الرئيسية">🏠</a><style>#sonHomeFixed{position:fixed;top:8px;right:8px;z-index:99999;width:34px;height:34px;display:grid;place-items:center;border-radius:11px;background:#17263b;color:#fff;text-decoration:none;border:1px solid #60708a;font-size:16px;box-shadow:0 4px 14px #0004}</style><main>
 <header><div class="row"><h1>🌀 SON Yu-Gi-Oh! Duel Arena</h1><button onclick="location.href='play.html'">العودة للألعاب</button></div><p class="muted">جهّز مجموعتك ثم العب على ساحة مبارزة بخمس مناطق وحوش وخمس مناطق سحر/فخ لكل لاعب. التحكم يتبع دور اللاعب الحالي.</p></header>
 <section id="builder" class="panel">
   <h2>🃏 مجموعات جاهزة</h2><p class="muted">اختر مجموعة مستوحاة من شخصيات معروفة، أو ابحث عن البطاقات وأضفها إلى مجموعتك.</p>
@@ -58,16 +73,16 @@ input{width:100%;min-height:42px;background:#101a2b;color:white;border:1px solid
   <div class="row"><button id="cpuBtn" class="primary" disabled>مبارزة الكمبيوتر</button><button id="localBtn" disabled>لاعبان على الجهاز نفسه</button></div>
 </section>
 <section id="duel" class="panel hidden">
-  <div class="duel-head">
+  <div class="board duel-field">
+<div class="field-row"><div class="side-zone deck-zone">🃏<span>مجموعة الخصم</span><small id="p1Deck"></small></div><div class="zones-col"><div id="enemySpell" class="zones"></div><div id="enemyMonster" class="zones"></div></div><div class="side-zone">💀<span id="enemyGrave"></span></div></div>
+<div class="duel-middle">
     <div class="lp-box"><b id="p0Name">أنت</b><div class="lp" id="p0LP">4000 نقطة حياة</div><small id="p0Deck">المجموعة: 0</small></div>
     <div id="turnBadge" class="turn-badge">الدور الأول</div>
     <div class="lp-box"><b id="p1Name">الخصم</b><div class="lp" id="p1LP">4000 نقطة حياة</div><small id="p1Deck">المجموعة: 0</small></div>
   </div>
-  <div class="board">
-    <div class="side"><div class="side-title"><b>منطقة الخصم</b><span id="enemyGrave">المقبرة: 0</span></div><div class="field-label">السحر والفخ</div><div id="enemySpell" class="zones"></div><div class="field-label">الوحوش</div><div id="enemyMonster" class="zones"></div></div>
-    <div class="side"><div class="side-title"><b>منطقتك</b><span id="myGrave">المقبرة: 0</span></div><div class="field-label">الوحوش</div><div id="myMonster" class="zones"></div><div class="field-label">السحر والفخ</div><div id="mySpell" class="zones"></div></div>
-  </div>
-  <div class="side"><div class="side-title"><b id="handTitle">يد اللاعب</b><span id="phase">مرحلة اللعب</span></div><div id="hand" class="hand"></div></div>
+  
+<div class="field-row"><div class="side-zone">💀<span id="myGrave"></span></div><div class="zones-col"><div id="myMonster" class="zones"></div><div id="mySpell" class="zones"></div></div><div class="side-zone deck-zone">🃏<span>مجموعتك</span><small id="p0Deck"></small></div></div></div>
+<div class="side"><div class="side-title"><b id="handTitle">يد اللاعب</b><span id="phase">مرحلة اللعب</span></div><div id="hand" class="hand"></div></div>
   <div class="control-panel"><b>لوحة التحكم</b><p id="selectedCard" class="muted">اختر بطاقة من يدك أو وحشًا من الملعب.</p>
     <div class="row"><button id="summon" disabled>استدعاء وحش</button><button id="setSpell" disabled>وضع بطاقة سحر أو فخ</button><button id="attack" disabled>هجوم</button><button id="endTurn" class="primary">إنهاء الدور</button></div>
     <p id="duelStatus" class="status" role="status" aria-live="polite"></p>
