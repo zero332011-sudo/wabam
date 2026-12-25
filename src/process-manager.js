@@ -758,7 +758,7 @@ export async function startWhatsApp(number, chatId, config = activeConfig) {
   const previousInstance = store.instances[value] || {};
   const isWebPairing = Boolean(chatId && typeof chatId === 'object' && chatId.channel === 'web');
   const isTelegramPairing = typeof chatId === 'number' || (typeof chatId === 'string' && /^\d+$/.test(chatId));
-  recordInstanceHistory(store, isWebPairing ? 'link-requested' : (previousInstance.addedAt ? 'reactivated' : 'linked'), value, { authorityNumber: requestedAuthority || previousInstance.authorityNumber || store.authorityNumber });
+  recordInstanceHistory(store, (isWebPairing || isTelegramPairing) ? 'link-requested' : (previousInstance.addedAt ? 'reactivated' : 'linked'), value, { authorityNumber: requestedAuthority || previousInstance.authorityNumber || store.authorityNumber });
   store.instances[value] = {
     ...previousInstance,
     pendingLink: isWebPairing || isTelegramPairing,
