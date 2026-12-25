@@ -138,22 +138,12 @@ async function sendEpisode(sock, jid, anime, section, episode) {
 const publisherMenu = '📤 إدارة رفع الأنمي\n1. رفع حلقات\n2. عرض الأنميات\nأرسل الرقم أو إلغاء.';
 const qualityList = ['240p','360p','480p','720p','1080p'];
 async function publisherChoices(sock, jid, title, choices) {
-  if (!choices.length) return sock.sendMessage(jid, { text: title + '\nلا توجد خيارات متاحة.' });
-  try {
-    for (let offset = 0; offset < choices.length; offset += 10) {
-      const rows = choices.slice(offset, offset + 10).map((label, i) => ({
-        title: String(offset + i + 1) + '. ' + String(label).slice(0, 20),
-        rowId: String(offset + i + 1)
-      }));
-      await sock.sendMessage(jid, {
-        text: title + (choices.length > 10 ? ' — ' + (offset + 1) + '–' + (offset + rows.length) : ''),
-        buttonText: 'اختيار', sections: [{ title: 'الخيارات', rows }]
-      });
-    }
-    return;
-  } catch (error) { console.warn('Anime list fallback:', error?.message || error); }
-  const fallback = title + '\n' + choices.map((label, i) => (i + 1) + '. ' + label).join('\n') + '\nأرسل الرقم للاختيار.';
-  return sock.sendMessage(jid, { text: fallback });
+  const lines = [title, '', ...(choices.length
+    ? choices.map((label, i) => (i + 1) + '. ' + label)
+    : ['لا توجد خيارات متاحة.'])];
+  if (choices.length) lines.push('', 'أرسل رقم الاختيار للمتابعة.');
+  lines.push('↩️ إلغاء: إلغاء');
+  return sock.sendMessage(jid, { text: lines.join('\n') });
 }
 async function startPublisher(sock, jid, sender) {
   const key = jid + ':' + sender;
