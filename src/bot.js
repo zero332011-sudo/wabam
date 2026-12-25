@@ -884,7 +884,7 @@ setPairingNotifier(async (chatId, code, number) => {
     return;
   }
   await bot.api.sendMessage(chatId, frameMessage('🔐 رمز ربط الرقم +' + number + ':\n\n' + code + '\n\nافتح واتساب ← الأجهزة المرتبطة ← ربط جهاز ← الربط باستخدام رقم الهاتف. أدخل الرمز كما هو. لا تشاركه مع أحد.'), {
-    ...(isPublicInstall ? {} : { reply_markup: new InlineKeyboard().text('🔄 إعادة إرسال رمز الربط', 'wa:pair:resend:' + number) })
+    reply_markup: (() => { const kb = new InlineKeyboard().add({ text: '📋 نسخ الكود', copy_text: { text: String(code) } }); if (!isPublicInstall) kb.row().text('🔄 إعادة إرسال رمز الربط', 'wa:pair:resend:' + number); return kb; })()
   });
   if (isPublicInstall) publicInstallPairingChats.delete(key);
 });
