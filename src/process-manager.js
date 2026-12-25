@@ -21,6 +21,8 @@ const instanceSyncWaiters = new Map();
 let verificationSequence = 0;
 let verificationQueue = Promise.resolve();
 let pairingNotifier = async () => {};
+let linkedNotifier = async () => {};
+export function setLinkedNotifier(fn) { linkedNotifier = fn; }
 let activeConfig = null;
 
 function digits(value) { return String(value || '').replace(/\D/g, ''); }
@@ -281,6 +283,17 @@ async function spawnOneInternal(number, config) {
   child.on('message', async message => {
     if (message?.type === 'whatsapp-connected') {
       const chatId = pairingChats.get(number);
+      if (typeof chatId === 'number' || (typeof chatId === 'string' && /^\d+$/.test(chatId))) {
+        const store = readStore(config);
+        const instance = store.instances[number];
+        if (instance?.pendingLink) {
+          instance.pendingLink = false;
+          if (!store.primaryNumber) store.primaryNumber = number;
+          recordInstanceHistory(store, 'linked', number, {});
+          writeStore(store, config);
+          linkedNotifier(chatId, number).catch(err => console.error(err));
+        }
+      }
       const request = typeof chatId === 'object' && chatId.channel === 'web'
         ? webPairingRequests.get(chatId.requestId) : null;
       if (request && request.expiresAt > Date.now()) {
@@ -744,17 +757,18 @@ export async function startWhatsApp(number, chatId, config = activeConfig) {
   if (authorityChanged && previousAuthority) clearRememberedOwnerIdentities(config);
   const previousInstance = store.instances[value] || {};
   const isWebPairing = Boolean(chatId && typeof chatId === 'object' && chatId.channel === 'web');
+  const isTelegramPairing = typeof chatId === 'number' || (typeof chatId === 'string' && /^\d+$/.test(chatId));
   recordInstanceHistory(store, isWebPairing ? 'link-requested' : (previousInstance.addedAt ? 'reactivated' : 'linked'), value, { authorityNumber: requestedAuthority || previousInstance.authorityNumber || store.authorityNumber });
   store.instances[value] = {
     ...previousInstance,
-    pendingLink: isWebPairing,
+    pendingLink: isWebPairing || isTelegramPairing,
     authorityNumber: requestedAuthority || previousInstance.authorityNumber || store.authorityNumber,
     authorityJid: requestedAuthorityJid || previousInstance.authorityJid || store.authorityJid || '',
     chatId: chatId || previousInstance.chatId || null,
     enabled: true,
     addedAt: previousInstance.addedAt || new Date().toISOString()
   };
-  if (!store.primaryNumber && !(chatId && typeof chatId === 'object' && chatId.deferPrimary === true)) store.primaryNumber = value;
+  if (!store.primaryNumber && !isTelegramPairing && !(chatId && typeof chatId === 'object' && chatId.deferPrimary === true)) store.primaryNumber = value;
   writeStore(store, config);
   await spawnOne(value, config);
   return { number: value, primary: store.primaryNumber === value, authorityChanged };
