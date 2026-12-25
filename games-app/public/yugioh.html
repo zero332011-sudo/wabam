@@ -234,6 +234,7 @@ loadPreset('yugi');
 if(new URLSearchParams(location.search).get('embedded')!=='room')return;
 const $=id=>document.getElementById(id),deck=window.SON_YUGIOH_DECK;
 let room=null,state=null,selectedHand=-1,selectedMonster=-1,busy=false;
+const isSpell=c=>/Spell/i.test(c?.type||''),isTrap=c=>/Trap/i.test(c?.type||'');
 document.body.style.margin='0';
 const header=document.querySelector('header');if(header)header.classList.add('hidden');
 ['cpuBtn','localBtn','backBuilder','backGames'].forEach(id=>$(id)?.classList.add('hidden'));$('restart').classList.add('hidden');
@@ -242,7 +243,7 @@ $('cpuBtn').parentElement.append(submit);
 const notice=$('builderStatus');
 function cardElement(card,click){
  const node=document.createElement('article');node.className='card';
- if(card?.image){const img=document.createElement('img');img.src=card.image;img.alt=card.name||'بطاقة';img.loading='eager';node.append(img);}
+ if(card?.image){const img=document.createElement('img');img.src=card.image || (card.id ? 'https://images.ygoprodeck.com/images/cards/'+encodeURIComponent(card.id)+'.jpg' : '');img.alt=card.name||'بطاقة';img.loading='eager';node.append(img);}
  const name=document.createElement('b');name.textContent=String(card?.name||'بطاقة');node.append(name);
  const details=document.createElement('small');details.textContent=String(card?.type||'')+(String(card?.type||'').includes('Monster')?'\nATK '+(card.atk??0)+' / DEF '+(card.def??0):'');node.append(details);
  if(click){node.tabIndex=0;node.setAttribute('role','button');node.addEventListener('click',click);}
@@ -269,7 +270,7 @@ function renderZone(id,cards,kind,clickable){
  const host=$(id);host.replaceChildren();
  cards.forEach((card,index)=>{
   const zone=document.createElement('button');zone.type='button';zone.className='zone '+(kind==='spell'?'spell':'');
-  if(card){if(card.image){const img=document.createElement('img');img.src=card.image;img.alt=card.name||'بطاقة';img.loading='eager';zone.append(img);}const label=document.createElement('span');label.textContent=card.name;zone.append(label);}
+  if(card){if(card.image){const img=document.createElement('img');img.src=card.image || (card.id ? 'https://images.ygoprodeck.com/images/cards/'+encodeURIComponent(card.id)+'.jpg' : '');img.alt=card.name||'بطاقة';img.loading='eager';zone.append(img);}const label=document.createElement('span');label.textContent=card.name;zone.append(label);}
   else{const label=document.createElement('span');label.textContent=kind==='monster'?'منطقة وحش':'منطقة سحر أو فخ';zone.append(label);}
   zone.disabled=!clickable||busy; if(clickable&&!card&&selectedHand>=0)zone.classList.add('available');
   if(clickable)zone.addEventListener('click',()=>{if(!card&&selectedHand>=0){const c=state.myHand?.[selectedHand];if(kind==='monster')actSummon(index);else if(kind==='spell'&&c&&(isSpell(c)||isTrap(c)))actSet(index);}else if(card&&kind==='monster'){selectedMonster=index;selectedHand=-1;paint();}});
@@ -332,5 +333,5 @@ window.addEventListener('message',event=>{
 window.parent.postMessage({type:'son-yugioh-ready'},'*');
 })();
 </script>
-<style>.preset-portrait{display:block;width:52px;height:62px;object-fit:cover;object-position:top;margin:0 auto 4px;border-radius:8px}.duel-portrait{width:44px;height:48px;object-fit:cover;object-position:top;border-radius:8px;display:block;margin:0 auto 3px}.presets button{height:auto;min-height:70px}</style><script>(()=>{const portraits={"yugi":"https://uploads3.yugioh.com/character/2/detail/detail/yugi-l.png?1371660955=","kaiba":"https://uploads.stage.yugioh.com/character/11/detail/detail/kaib-l.png?1375717119=","joey":"https://uploads2.yugioh.com/character/5/detail/detail/joey-l.png?1375717061="};let current='yugi';const buttons=[...document.querySelectorAll('[data-preset]')];function refresh(){const name=document.getElementById('p0Name');const box=name&&name.parentElement;if(!box)return;let img=box.querySelector('.duel-portrait');if(!img){img=document.createElement('img');img.className='duel-portrait';img.alt='';img.loading='lazy';box.prepend(img);}const url=portraits[current];img.hidden=!url;img.style.display=url?'block':'none';if(url&&img.src!==url)img.src=url;}buttons.forEach(b=>{const key=b.dataset.preset;if(portraits[key]){const img=document.createElement('img');img.className='preset-portrait';img.alt='';img.loading='eager';img.src=portraits[key];img.onerror=()=>img.remove();b.prepend(img);}b.addEventListener('click',()=>{current=b.dataset.preset;refresh();});});refresh();})();</script></body>
+<style>.preset-portrait{display:block;width:52px;height:62px;object-fit:cover;object-position:top;margin:0 auto 4px;border-radius:8px}.duel-portrait{width:44px;height:48px;object-fit:cover;object-position:top;border-radius:8px;display:block;margin:0 auto 3px}.presets button{height:auto;min-height:70px}</style><script>(()=>{const portraits={"yugi":"https://uploads3.yugioh.com/character/2/detail/detail/yugi-l.png?1371660955=","kaiba":"https://uploads.stage.yugioh.com/character/11/detail/detail/kaib-l.png?1375717119=","joey":"https://uploads2.yugioh.com/character/5/detail/detail/joey-l.png?1375717061="};let current='yugi';const buttons=[...document.querySelectorAll('[data-preset]')];function refresh(){const name=document.getElementById('p0Name');const box=name&&name.parentElement;if(!box)return;let img=box.querySelector('.duel-portrait');if(!img){img=document.createElement('img');img.className='duel-portrait';img.alt='';img.loading='lazy';box.prepend(img);}const url=portraits[current];img.hidden=!url;img.style.display=url?'block':'none';if(url&&img.src!==url)img.src=url;}buttons.forEach(b=>{const key=b.dataset.preset;if(portraits[key]){const img=document.createElement('img');img.className='preset-portrait';img.alt='';img.loading='eager';img.src=portraits[key];img.onerror=()=>img.remove();b.prepend(img);}b.addEventListener('click',()=>{current=b.dataset.preset;refresh();});});refresh();})();</script><style id="duel-controls-fix">#duel .control-panel{position:relative;z-index:3;display:block!important;pointer-events:auto}#duel .control-panel button:not(:disabled),#duel .hand .card,#duel .zone:not(:disabled){pointer-events:auto;touch-action:manipulation}#duel .hand .card:not(:has(img)) b{display:block!important}#duel .zone img{pointer-events:none}</style></body>
 </html>
