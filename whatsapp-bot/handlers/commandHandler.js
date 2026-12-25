@@ -103,6 +103,10 @@ const isRootDeveloper = sender => {
 
 // SON shortcuts: route to existing handlers so permissions and group checks stay intact.
 const sonShortcuts = new Map([
+  ['.تشغيل الحمايه', '.حماية تشغيل'],
+  ['.تشغيل الحماية', '.حماية تشغيل'],
+  ['.إيقاف الحماية', '.حماية إيقاف'],
+  ['.ايقاف الحمايه', '.حماية إيقاف'],
   ['.رفع', '.رفع مشرف'],
   ['.خفض', '.تنزيل مشرف'],
   ['.انذارات صفر', '.مسح انذارات'],
@@ -161,6 +165,21 @@ export async function commandHandler(sock, m, text) {
   ['.مطور', 'section-19'],
   ['.قسم_التنصيب', 'section-20']
   ]);
+  if (['.قفل الجروب', '.فتح الجروب'].includes(String(text).trim())) {
+    if (!jid.endsWith('@g.us') || !await canUseDeveloperTools(sock, m, m.key.participantPn || m.key.participantAlt || m.key.participant || jid)) {
+      await sock.sendMessage(jid, { text: '⛔ الأمر لمشرفي المجموعة فقط.' }, { quoted: m });
+      return true;
+    }
+    const closing = String(text).trim() === '.قفل الجروب';
+    try {
+      await sock.groupSettingUpdate(jid, closing ? 'announcement' : 'not_announcement');
+      await sock.sendMessage(jid, { text: closing ? '🔒 تم قفل الجروب، الإرسال للمشرفين فقط.' : '🔓 تم فتح الجروب للجميع.' }, { quoted: m });
+    } catch (error) {
+      console.error('Group setting failed:', error?.message);
+      await sock.sendMessage(jid, { text: '❌ تعذر تغيير أذونات الجروب. تأكد أن البوت مشرف.' }, { quoted: m });
+    }
+    return true;
+  }
   const sectionId = sectionAliases.get(String(text).trim());
   if (sectionId && await generalCommand(sock, m, '.قسم ' + sectionId)) return true;
   if (await extraUtilityCommand(sock, m, text)) return true;
