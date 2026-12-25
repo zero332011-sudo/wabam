@@ -69,7 +69,7 @@ async function searchCommons(query, kind) {
   for (const searchText of searches) {
     const params = new URLSearchParams({
       action: 'query', format: 'json', formatversion: '2', generator: 'search',
-      gsrnamespace: '6', gsrlimit: '60', gsrsearch: searchText,
+      gsrnamespace: '6', gsrlimit: '50', gsrsearch: searchText,
       prop: 'imageinfo', iiprop: 'url|mime|size|extmetadata', iiurlwidth: '1280'
     });
     const response = await fetch(API + '?' + params, {
