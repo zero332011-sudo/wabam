@@ -9,3 +9,5 @@ whatsapp-bot/.env
 whatsapp-bot/auth_info_baileys/
 whatsapp-bot/database/data.json
 whatsapp-bot/anime/media/
+
+/data-python-test/
