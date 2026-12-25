@@ -30,3 +30,10 @@ test('does not answer commands, empty text or unrelated sentences', () => {
     assert.equal(findSocialReply(message), null);
   }
 });
+
+test('answers Egyptian colloquial phrases without treating commands as greetings', () => {
+  for (const message of ['الدنيا ايه؟', 'عاش يا بوت', 'اشطا', 'نورت', 'بالهنا والشفا', 'استنى', 'أنا رجعت']) {
+    assert.ok(findSocialReply(message), 'expected a reply for: ' + message);
+  }
+  assert.equal(findSocialReply('.اشطا'), null);
+});
