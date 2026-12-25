@@ -13,6 +13,7 @@ const BLOCKED_SEGMENTS = /^(?:\.git|node_modules|vendor|coverage|dist|build|\.ca
 const BLOCKED_NAMES = /(?:^|[._-])(?:\.env|env|secret|credential|token|password|private.?key|apikey|api.?key|session|auth|creds?|database|\.sqlite|\.db|backup|dump|log)(?:[._-]|$)/i;
 
 const CODE_ENTRIES = [
+  { key: 'التشغيل', aliases: ['كود التشغيل', 'تشغيل', 'بدء التشغيل'], title: '🚀 كود تشغيل البوت', description: 'ملفات بدء التشغيل وإدارة العمليات وإعداد الحزم.', files: ['package.json','scripts/sync-on-start.js','src/index.js','src/bot.js','src/process-manager.js','whatsapp-bot/package.json','whatsapp-bot/index.js'] },
   {"key":"البوت","aliases":["كود البوت","تشغيل البوت"],"title":"💻 البوت","description":"ملفات تشغيل البوت وربط واتساب","files":["src/index.js","src/bot.js","whatsapp-bot/index.js"]},
   {"key":"الصلاحيات","aliases":["الاذونات","الاذونات الادارية"],"title":"💻 الصلاحيات","description":"تحديد صلاحيات المستخدمين والمطور","files":["whatsapp-bot/utils/permissions.js"]},
   {"key":"الأوامر","aliases":["الاوامر","قائمة الاوامر"],"title":"💻 الأوامر","description":"فهرس الأوامر ومعالج الرسائل والأوامر العامة","files":["whatsapp-bot/commands/commandCatalog.js","whatsapp-bot/handlers/messageHandler.js","whatsapp-bot/commands/general.js"]},
@@ -150,7 +151,7 @@ export async function sourceCodeCommand(sock, message, text, sender) {
     const lines = ['🗂️ SON BOT — فهرس أقسام الأكواد', 'اختر اسم القسم واكتبه بعد .كود:', 'الصفحة 1 من ' + pages, ''];
     entries.slice(0, PAGE_SIZE).forEach((entry, index) => lines.push((index + 1) + '. ' + entry.title + ' — .كود ' + entry.key));
     if (pages > 1) lines.push('', 'للتنقل: .كود صفحة 2');
-    lines.push('', 'مثال: .كود الألعاب | .كود شطرنج | .كود يوغي', 'لعرض فهرس الملفات البرمجية: .كود ملفات | أرشيف المشروع: .كود المشروع (خاص)',
+    lines.push('', 'مثال: .كود التشغيل | .كود المشروع | .كود الألعاب | .كود شطرنج | .كود يوغي', 'لعرض فهرس الملفات البرمجية: .كود ملفات | أرشيف المشروع: .كود المشروع (خاص)',
       'ملاحظة: ملفات الأسرار والجلسات وقواعد البيانات الحية والملفات الخاصة مستبعدة.');
     await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted: message });
     return true;
