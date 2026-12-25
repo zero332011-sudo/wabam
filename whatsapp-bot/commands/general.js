@@ -327,10 +327,11 @@ function commandEmoji(value) {
   return pairs.find(([re])=>re.test(t))?.[1] || '🔹';
 }
 function sectionEmoji(title){return commandEmoji(title);}
-async function sendSonMenuFlow(sock, jid, body, buttons, quoted) {
+async function sendSonMenuFlow(sock, jid, body, buttons, quoted, mentions = []) {
   const message = generateWAMessageFromContent(jid, {
     viewOnceMessage: { message: { interactiveMessage: proto.Message.InteractiveMessage.create({
       body: { text: body },
+      ...(mentions.length ? { contextInfo: { mentionedJid: mentions } } : {}),
       nativeFlowMessage: { buttons }
     }) } }
   }, { userJid: sock.user?.id, quoted });
@@ -445,7 +446,29 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     {name:'quick_reply',buttonParamsJson:JSON.stringify({display_text:'الأوامر',id:'.قائمة أقسام'})},
     {name:'quick_reply',buttonParamsJson:JSON.stringify({display_text:'حسابات المطور',id:'.قائمة المطورين'})},
     {name:'quick_reply',buttonParamsJson:JSON.stringify({display_text:'معلومات البوت',id:'.معلومات البوت'})}
-  ],quoted);
+  ],quoted,[sender]);
+}
+
+async function sendDeveloperAccounts(sock,jid,quoted) {
+  const accounts = [
+    ['واتساب','SON_WHATSAPP_URL'],
+    ['فيسبوك','SON_FACEBOOK_URL'],
+    ['إنستجرام','SON_INSTAGRAM_URL']
+  ];
+  const buttons = [];
+  const lines = ['*『👑』 حسابات المطور — SON*','━━━━━━━━━━━━',''];
+  for (const [label,key] of accounts) {
+    let url = String(process.env[key] || '').trim();
+    try {
+      const parsed = new URL(url);
+      if (parsed.protocol !== 'https:') throw new Error('HTTPS required');
+      buttons.push({name:'cta_url',buttonParamsJson:JSON.stringify({display_text:label,url,merchant_url:url})});
+      lines.push('• '+label);
+    } catch { lines.push('• '+label+' — غير مضاف'); }
+  }
+  lines.push('',currentBotAppearance().footer);
+  buttons.push({name:'quick_reply',buttonParamsJson:JSON.stringify({display_text:'Menu',id:'.اوامر'})});
+  await sendSonMenuFlow(sock,jid,lines.join('\n'),buttons,quoted);
 }
 
 async function sendSonInfo(sock,jid,quoted) {
@@ -537,6 +560,7 @@ export async function generalCommand(sock, m, text) {
     await sendSonSection(sock,jid,id,await hubAccess(),m,page);
     return true;
   }
+  if (trimmed === '.قائمة المطورين') { await sendDeveloperAccounts(sock,jid,m); return true; }
   if (trimmed === '.معلومات البوت') { await sendSonInfo(sock,jid,m); return true; }
 
 
