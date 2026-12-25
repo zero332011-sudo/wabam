@@ -1,3 +1,17 @@
+import { execFile } from 'node:child_process';
+import { promisify } from 'node:util';
+import { fileURLToPath } from 'node:url';
+const runPython = promisify(execFile);
+const pythonTestPath = fileURLToPath(new URL('../../python-bot/test_commands.py', import.meta.url));
+async function pythonTestCommand(sock, m, text) {
+  if (process.env.WABAM_PYTHON_TEST !== '1' || !/^\\.تجربة(?:\\s|$)/.test(String(text).trim())) return false;
+  try {
+    const { stdout } = await runPython('python3', [pythonTestPath, String(text).slice(0, 2000)], { timeout: 3000, maxBuffer: 65536 });
+    const result = JSON.parse(stdout);
+    if (result.text) await sock.sendMessage(m.key.remoteJid, { text: result.text }, { quoted: m });
+    return true;
+  } catch { return false; }
+}
 import { generalCommand, isRetiredSonLegacyCommand, sonLegacySectionMenuCommand } from '../commands/general.js';
 import { catalogCommand } from '../system/catalogCommands.js';
 import { sonCommunityCommand } from '../system/sonCommunityCommands.js';
@@ -131,6 +145,7 @@ function normalizeSonShortcut(value) {
 }
 
 export async function commandHandler(sock, m, text) {
+  if (await pythonTestCommand(sock, m, text)) return true;
   text = normalizeSonShortcut(text);
   const jid = m.key.remoteJid;
   if (jid.endsWith('@g.us') && isPublicBotExtractionActive(jid) && (String(text).trim().startsWith('.') || /^\s*\d+\s*$/.test(String(text)))) {
