@@ -560,7 +560,7 @@ export async function generalCommand(sock, m, text) {
     await sendSonSection(sock,jid,id,await hubAccess(),m,page);
     return true;
   }
-  if (trimmed === '.قائمة المطورين') { await sendDeveloperAccounts(sock,jid,m); return true; }
+  if (trimmed === '.قائمة المطورين' || trimmed === '.المطورر') { await sendDeveloperAccounts(sock,jid,m); return true; }
   if (trimmed === '.معلومات البوت') { await sendSonInfo(sock,jid,m); return true; }
 
 
@@ -597,6 +597,7 @@ export async function generalCommand(sock, m, text) {
     }
     await sock.sendMessage(jid, { text: menuFrame('لوحة المطور', 'أوامر المطور فقط', [
       { icon: '👑', title: 'إدارة المطور', lines: [
+        '📱 .المطورر — عرض حسابات المطور (واتساب وفيسبوك وإنستجرام)',
         '👨‍💻 .اضافه مطور @عضو — إضافة مطور مع تأكيد (للمطور المعتمد فقط)',
         '📞 .تغير الرقم الرقم | رسالة — تغيير رقم التواصل ورسالة المطور',
         '👥 .جروبات — عرض جروبات رقم البوت الحالي وروابطها',
