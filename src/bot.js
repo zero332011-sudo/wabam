@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { config } from './config.js';
-import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppInstances, setPrimaryWhatsApp, setPairingNotifier, resendPairingCode, startWhatsApp, startWhatsAppNumber, stopWhatsAppNumber, restartWhatsAppNumber, normalizeInternationalNumber, sendTelegramChessFile, stopWhatsApp, restartWhatsApp, unlinkWhatsApp, resetAllWhatsAppSessions, clearLogs } from './process-manager.js';
+import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppInstances, setPrimaryWhatsApp, setPairingNotifier, setLinkedNotifier, resendPairingCode, startWhatsApp, startWhatsAppNumber, stopWhatsAppNumber, restartWhatsAppNumber, normalizeInternationalNumber, sendTelegramChessFile, stopWhatsApp, restartWhatsApp, unlinkWhatsApp, resetAllWhatsAppSessions, clearLogs } from './process-manager.js';
 import { commandPreviewGroups, hiddenOtherPreview } from '../games-app/command-previews.js';
 import { getTelegramAnimeEntries as mapTelegramAnimeEntries } from './anime-library.js';
 import { formatTelegramMessage, readBotMessageTheme } from './bot-message-theme.js';
@@ -868,6 +868,12 @@ async function handleAdminMedia(ctx) {
 }
 
 const pairingResendAt = new Map();
+setLinkedNotifier(async (chatId, number) => {
+  await bot.api.sendMessage(chatId, frameMessage('✅ تم ربط واتساب بنجاح: +' + number + '\nاختر النظام:'), {
+    reply_markup: new InlineKeyboard().text('🐧 لينكس', 'install:os:linux').text('🪟 ويندوز', 'install:os:windows')
+  });
+});
+
 setPairingNotifier(async (chatId, code, number) => {
   const key = String(chatId);
   const publicExpiry = Number(publicInstallPairingChats.get(key) || 0);
@@ -1577,7 +1583,7 @@ bot.on('message', async ctx => {
     publicInstallPairingChats.set(String(ctx.chat.id), Date.now() + 10 * 60_000);
     try {
       await startWhatsApp(normalizedNumber, ctx.chat.id, config);
-      await ctx.reply('⏳ بدأ تشغيل جلسة واتساب للرقم +' + normalizedNumber + '. سيظهر كود الربط هنا فور صدوره.');
+      await ctx.reply('⏳ بانتظار ربط واتساب للرقم +' + normalizedNumber + '. سيظهر كود الربط هنا فور صدوره.');
     } catch (error) {
       publicInstallPairingChats.delete(String(ctx.chat.id));
       await ctx.reply('❌ تعذر بدء التنصيب: ' + (error?.message || error));
