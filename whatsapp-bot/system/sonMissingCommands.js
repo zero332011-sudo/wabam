@@ -98,7 +98,7 @@ async function sendLinkButtons(sock,jid,quoted,body,buttons) {
 }
 const quick=(label,id)=>({name:'quick_reply',buttonParamsJson:JSON.stringify({display_text:label,id})});
 const linkKinds={website:'🌐 موقع',youtube:'▶️ يوتيوب',whatsapp:'💬 واتساب',telegram:'✈️ تلجرام',other:'🔗 رابط آخر'};
-const urlButton=(label,url)=>({name:'cta_url',buttonParamsJson:JSON.stringify({display_text:label,url,merchant_url:url})});
+export const sonUrlButton=(label,url)=>({name:'cta_url',buttonParamsJson:JSON.stringify({display_text:label,url,merchant_url:url})});
 const typeEntries=()=>Object.entries(IMAGE_TYPES);
 function typeFrom(value) {
   const n=Number(value);
@@ -160,6 +160,7 @@ export async function sendSonConfiguredImage(sock,jid,quoted,type,caption) {
     return true;
   } catch { return false; }
 }
+export function sonMessageLinkButtons(type) { return getSonMessageLinks(type).filter(x=>{try { validHttps(x.url);return true; } catch {return false;} }).map(x=>sonUrlButton(x.label,x.url)); }
 export function withSonMessageLinks(text,type) {
   const links=getSonMessageLinks(type);
   if(!links.length)return text;
@@ -198,7 +199,7 @@ async function handleCustomLink(sock,m,text,sender) {
   const found=links.filter(item=>item?.command && (text===item.command || text.startsWith(item.command+' ')))
     .sort((a,b)=>b.command.length-a.command.length)[0];
   if(!found)return false;
-  await reply(sock,m.key.remoteJid,m,'🔗 '+(found.label||'الرابط المطلوب')+'\n'+found.url);
+  await sendLinkButtons(sock,m.key.remoteJid,m,'🔗 '+(found.label||'الرابط المطلوب'),[sonUrlButton(found.label||'فتح الرابط',found.url)]);
   return true;
 }
 
