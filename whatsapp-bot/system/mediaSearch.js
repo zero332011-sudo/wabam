@@ -69,7 +69,7 @@ async function searchCommons(query, kind) {
   for (const searchText of searches) {
     const params = new URLSearchParams({
       action: 'query', format: 'json', formatversion: '2', generator: 'search',
-      gsrnamespace: '6', gsrlimit: '18', gsrsearch: searchText,
+      gsrnamespace: '6', gsrlimit: '60', gsrsearch: searchText,
       prop: 'imageinfo', iiprop: 'url|mime|size|extmetadata', iiurlwidth: '1280'
     });
     const response = await fetch(API + '?' + params, {
@@ -87,9 +87,9 @@ async function searchCommons(query, kind) {
       };
     }).filter(item => item.url && safeFileKind(item.mime, kind) && item.size > 0 && item.size <= MAX_BYTES[kind] && item.license);
     for (const item of results) collected.set(item.url, item);
-    if (collected.size >= 12) break;
+    if (collected.size >= 60) break;
   }
-  return [...collected.values()].slice(0, 12);
+  return [...collected.values()].slice(0, 60);
 }
 
 export function isSafePublicAddress(address) {
@@ -247,9 +247,9 @@ async function searchOpenverse(query, kind) {
       MEDIA_LICENSES.has(item.license) && item.size > 0 && item.size <= MAX_BYTES[kind]
     );
     for (const item of results) collected.set(item.url, item);
-    if (collected.size >= 12) break;
+    if (collected.size >= 60) break;
   }
-  return [...collected.values()].slice(0, 12);
+  return [...collected.values()].slice(0, 60);
 }
 
 async function searchInternetArchiveVideo(query) {
@@ -257,7 +257,7 @@ async function searchInternetArchiveVideo(query) {
     q: '(' + query.replace(/"/g, ' ') + ') AND mediatype:movies',
     'fl[]': 'identifier,title,licenseurl',
     output: 'json',
-    rows: '20'
+    rows: '60'
   });
   const response = await fetch('https://archive.org/advancedsearch.php?' + searchParams, {
     headers: { 'User-Agent': 'SON-Malek/2.0 (openly licensed video search)' },
@@ -267,7 +267,7 @@ async function searchInternetArchiveVideo(query) {
   const data = await response.json();
   const docs = data?.response?.docs || [];
   const results = [];
-  for (const doc of docs.slice(0, 12)) {
+  for (const doc of docs.slice(0, 60)) {
     if (!doc.identifier) continue;
     try {
       const metadataResponse = await fetch('https://archive.org/metadata/' + encodeURIComponent(doc.identifier), {
@@ -315,7 +315,7 @@ export async function searchMediaProviders(query, kind) {
     }
   }
   if (!collected.size && errors.length) console.warn('WABAM media search providers exhausted:', errors.join(' | '));
-  return [...collected.values()].slice(0, 12);
+  return [...collected.values()].slice(0, 60);
 }
 
 async function toAnimatedSticker(buffer) {
