@@ -869,8 +869,9 @@ async function handleAdminMedia(ctx) {
 
 const pairingResendAt = new Map();
 setLinkedNotifier(async (chatId, number) => {
-  await bot.api.sendMessage(chatId, frameMessage('✅ تم ربط واتساب بنجاح: +' + number), {
-    reply_markup: new InlineKeyboard().text('🏠 القائمة', 'home')
+  linkedInstallChoices.set(String(chatId), { number, expiresAt: Date.now() + 10 * 60_000 });
+  await bot.api.sendMessage(chatId, frameMessage('✅ تم ربط واتساب بنجاح: +' + number + '\nاختر النظام:'), {
+    reply_markup: new InlineKeyboard().text('🐧 لينكس', 'install:os:linux').text('🪟 ويندوز', 'install:os:windows')
   });
 });
 
@@ -939,16 +940,35 @@ bot.hears(/^(?:\.تنصيب|\/install)$/u, async ctx => {
   }
   publicInstallCooldowns.set(ctx.from.id, now);
   publicInstallWaitingForNumber.delete(ctx.from.id);
-  await ctx.reply('🛠️ اختر نظام التشغيل للتنصيب:', {
-    reply_markup: new InlineKeyboard().text('🐧 Linux', 'install:os:linux').text('🪟 Windows', 'install:os:windows')
-  });
+  publicInstallWaitingForNumber.set(ctx.from.id, { chatId: ctx.chat.id, expiresAt: now + 5 * 60_000 });
+  await ctx.reply('📱 أرسل رقم واتساب مع مفتاح الدولة، أرقام فقط.\nمثال: 201234567890\n/cancel للإلغاء.');
 });
+const linkedInstallChoices = new Map();
 bot.callbackQuery(/^install:os:(linux|windows)$/, async ctx => {
   if (!ctx.from || ctx.chat?.type !== 'private') return ctx.answerCallbackQuery();
+  const choice = linkedInstallChoices.get(String(ctx.chat.id));
+  if (!choice || choice.expiresAt < Date.now()) return ctx.answerCallbackQuery({ text: 'انتهت مهلة الاختيار. ابدأ من جديد.', show_alert: true });
   await ctx.answerCallbackQuery();
-  const os = ctx.match[1] === 'linux' ? 'Linux' : 'Windows';
-  publicInstallWaitingForNumber.set(ctx.from.id, { chatId: ctx.chat.id, os, expiresAt: Date.now() + 5 * 60_000 });
-  await ctx.reply('🖥️ النظام المختار: ' + os + '\n📱 أرسل رقم واتساب مع مفتاح الدولة، أرقام فقط.\nمثال: 201234567890\n/cancel للإلغاء.');
+  choice.os = ctx.match[1];
+  const kb = new InlineKeyboard().text('📱 استخدام الرقم المربوط', 'install:number:linked').row().text('➕ استخدام رقم آخر', 'install:number:other');
+  if (ownerOnly(ctx)) kb.row().text('👑 تعيين رقم البوت الأساسي', 'install:number:primary');
+  await ctx.reply('🖥️ النظام المختار: ' + (choice.os === 'linux' ? 'لينكس' : 'ويندوز') + '\nاختر الرقم:', { reply_markup: kb });
+});
+bot.callbackQuery(/^install:number:(linked|other|primary)$/, async ctx => {
+  if (!ctx.from || ctx.chat?.type !== 'private') return ctx.answerCallbackQuery();
+  const key = String(ctx.chat.id), choice = linkedInstallChoices.get(key);
+  if (!choice || !choice.os || choice.expiresAt < Date.now()) return ctx.answerCallbackQuery({ text: 'انتهت مهلة الاختيار.', show_alert: true });
+  const action = ctx.match[1];
+  if (action === 'primary' && !ownerOnly(ctx)) return ctx.answerCallbackQuery({ text: 'للمالك فقط.', show_alert: true });
+  await ctx.answerCallbackQuery();
+  if (action === 'other') {
+    linkedInstallChoices.delete(key);
+    publicInstallWaitingForNumber.set(ctx.from.id, { chatId: ctx.chat.id, expiresAt: Date.now() + 5 * 60_000 });
+    return ctx.reply('📱 أرسل الرقم الآخر مع مفتاح الدولة.');
+  }
+  if (action === 'primary') await setPrimaryWhatsApp(choice.number, config);
+  linkedInstallChoices.delete(key);
+  await ctx.reply('✅ تم اختيار الرقم +' + choice.number + '. اختيار النظام تفضيل للتنصيب، وليس تغييرًا لنظام الخادم.');
 });
 bot.command(['start', 'help'], showHome);
 bot.command('admin', showAdmin);
