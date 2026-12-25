@@ -56,7 +56,7 @@ def respond(text):
 
 if __name__ == "__main__":
     try:
-        request = json.loads(sys.stdin.read(8192))
+        request = {"text": sys.argv[1]} if len(sys.argv) > 1 else json.loads(sys.stdin.read(8192))
         print(json.dumps({"text": respond(str(request.get("text", ""))[:2000])}, ensure_ascii=False))
     except (ValueError, TypeError):
         print('{"text":null}')
