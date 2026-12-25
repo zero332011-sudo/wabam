@@ -285,7 +285,7 @@ export async function classifyPublicExtractionActions(actions) {
     JSON.stringify(bounded)
   ].join('\\n');
   const result = await askGemini(prompt, false);
-  const raw = result.text.match(/\\{[\\s\\S]*\\}/)?.[0];
+  const raw = result.text.match(/\{[\s\S]*\}/)?.[0];
   if (!raw) return [];
   let parsed; try { parsed = JSON.parse(raw); } catch { return []; }
   return [...new Set((Array.isArray(parsed.safe_indices) ? parsed.safe_indices : [])
