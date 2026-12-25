@@ -38,11 +38,27 @@ if (currentSha === remoteSha) {
   process.exit(0);
 }
 
-const reset = run(['merge', '--ff-only', '--no-edit', 'FETCH_HEAD']);
-if (reset.error || reset.status !== 0) {
-  const reason = reset.error?.message || reset.stderr?.trim() || 'git fast-forward merge failed';
-  console.warn('[startup-sync] Update could not be applied; continuing with deployed files:', reason);
+// Two-tree checkout also works for deployments with unrelated Git histories.
+ // Git refuses to overwrite conflicting local changes or untracked files.
+const changed = run(['diff', '--name-only', '-z', currentSha, remoteSha]);
+if (changed.error || changed.status !== 0) {
+  console.warn('[startup-sync] Cannot inspect changes; keeping deployed files.');
   process.exit(0);
 }
-
+const paths = changed.stdout.split('\\0').filter(Boolean);
+const protectedPath = (p) => /(^|\/)(\.env(?:\..*)?|auth(?:_info.*)?|sessions?|data|storage|node_modules)(\/|$)/i.test(p);
+if (paths.some(protectedPath)) {
+  console.warn('[startup-sync] Update touches protected runtime paths; keeping deployed files.');
+  process.exit(0);
+}
+const checkout = run(['read-tree', '-u', '-m', currentSha, remoteSha]);
+if (checkout.error || checkout.status !== 0) {
+  console.warn('[startup-sync] Could not safely apply update; keeping deployed files:', checkout.error?.message || checkout.stderr?.trim());
+  process.exit(0);
+}
+const ref = run(['update-ref', 'HEAD', remoteSha, currentSha]);
+if (ref.error || ref.status !== 0) {
+  console.warn('[startup-sync] Files updated but HEAD update failed:', ref.error?.message || ref.stderr?.trim());
+  process.exit(0);
+}
 console.log('[startup-sync] Updated source before startup:', currentSha.slice(0, 12), '->', remoteSha.slice(0, 12));
