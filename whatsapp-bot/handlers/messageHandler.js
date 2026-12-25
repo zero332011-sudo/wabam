@@ -40,7 +40,7 @@ function recordFailure(error, command) {
   recentFailures.length = Math.min(recentFailures.length, 20);
 }
 async function diagnosticText(command) {
-  if (command === '.أخطاء') return recentFailures.length
+  if (command === '.أخطاء' || command === '.استكشاف الاخطاء') return recentFailures.length
     ? '📋 آخر أخطاء معالجة الرسائل (منذ التشغيل):\n' + recentFailures.map(x => x.at + ' | ' + x.cmd + ' | ' + x.name + (x.code ? ' / ' + x.code : '')).join('\n')
     : '✅ لا توجد أخطاء مسجلة في معالجة الرسائل منذ التشغيل.';
   const start = process.hrtime.bigint();
@@ -195,7 +195,7 @@ export async function messageHandler(sock, update) {
         : resolvedSender;
       if (!privateCommandSender || !isDeveloper(privateCommandSender)) continue;
     }
-    if (['.تست', '.أخطاء'].includes(text.trim())) {
+    if (['.تست', '.أخطاء', '.استكشاف الاخطاء'].includes(text.trim())) {
       const sender = m.key.fromMe
         ? await resolveSenderJid(sock, sock.user?.id || sock.user?.lid || '')
         : resolvedSender;
