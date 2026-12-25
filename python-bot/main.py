@@ -1,45 +1,42 @@
-"""Standalone Telegram test bot. Uses only Python standard library.
-Uses PYTHON_TEST_BOT_TOKEN or the existing BOT_TOKEN. Stop other polling instances first.
-"""
-import json
+"""Isolated WhatsApp test bot. Requires neonize; no Node or original session."""
 import os
-import time
-import urllib.request
-import urllib.error
+import re
+from pathlib import Path
+from neonize.client import NewClient
+from neonize.events import MessageEv, ConnectedEv
+from neonize.proto.waCommon_pb2 import ClientName
+from neonize import extract_text
 from test_commands import respond
 
 def main():
-    token = (os.environ.get("PYTHON_TEST_BOT_TOKEN") or os.environ.get("BOT_TOKEN", "")).strip()
-    if not token:
-        raise SystemExit("Set BOT_TOKEN or PYTHON_TEST_BOT_TOKEN.")
-    url = "https://api.telegram.org/bot" + token + "/"
-    def call(method, data):
-        req = urllib.request.Request(url + method, json.dumps(data).encode(), {"Content-Type": "application/json"})
-        with urllib.request.urlopen(req, timeout=40) as res:
-            obj = json.load(res)
-        if not obj.get("ok"):
-            raise RuntimeError("Telegram API error")
-        return obj["result"]
-    offset = 0
-    print("Python Telegram test bot running", flush=True)
-    while True:
+    directory = Path(os.environ.get("PYTHON_SESSION_DIR", "data-python-test")).resolve()
+    directory.mkdir(parents=True, exist_ok=True)
+    client = NewClient(str(directory / "whatsapp-python.db"))
+    @client.event(ConnectedEv)
+    def connected(client, event):
+        print("Python WhatsApp connected", flush=True)
+    @client.event(MessageEv)
+    def message(client, event):
         try:
-            updates = call("getUpdates", {"offset": offset, "timeout": 25, "allowed_updates": ["message"]})
-            for item in updates:
-                offset = item["update_id"] + 1
-                msg = item.get("message", {})
-                if msg.get("chat", {}).get("type") != "private":
-                    continue
-                text = msg.get("text", "")[:2000]
-                if text in ("/start", "/help"):
-                    reply = respond(".تجربة قائمه")
-                else:
-                    reply = respond(text)
-                if reply:
-                    call("sendMessage", {"chat_id": msg["chat"]["id"], "text": reply})
-        except (OSError, ValueError, RuntimeError):
-            print("Telegram request failed; retrying", flush=True)
-            time.sleep(5)
+            source = event.Info.MessageSource
+            if source.IsFromMe or source.IsGroup:
+                return
+            text = extract_text(event.Message) or ""
+            if text.strip() == ".تست":
+                reply = "بوت بايثون شغال. اكتب .تجربة قائمه"
+            else:
+                reply = respond(text[:2000])
+            if reply:
+                client.reply_message(reply, event)
+        except Exception as exc:
+            print("Message error:", type(exc).__name__, flush=True)
+    phone = os.environ.get("PYTHON_PAIR_PHONE", "").strip()
+    if phone:
+        if not re.fullmatch(r"[1-9][0-9]{7,14}", phone):
+            raise SystemExit("PYTHON_PAIR_PHONE must be international digits only")
+        code = client.PairPhone(phone, show_push_notification=True, client_name=ClientName.LINUX)
+        print("WhatsApp link code:", code, flush=True)
+    client.connect()
 
 if __name__ == "__main__":
     main()
