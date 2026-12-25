@@ -1,3 +1,4 @@
+import { extraUtilityCommand } from '../system/extraUtilityCommands.js';
 import { generalCommand, isRetiredSonLegacyCommand, sonLegacySectionMenuCommand } from '../commands/general.js';
 import { catalogCommand } from '../system/catalogCommands.js';
 import { sonCommunityCommand } from '../system/sonCommunityCommands.js';
@@ -131,6 +132,7 @@ function normalizeSonShortcut(value) {
 }
 
 export async function commandHandler(sock, m, text) {
+  if (await extraUtilityCommand(sock, m, text)) return true;
   text = normalizeSonShortcut(text);
   const jid = m.key.remoteJid;
   if (jid.endsWith('@g.us') && isPublicBotExtractionActive(jid) && (String(text).trim().startsWith('.') || /^\s*\d+\s*$/.test(String(text)))) {
