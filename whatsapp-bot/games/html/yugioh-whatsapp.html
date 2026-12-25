@@ -221,7 +221,7 @@ function draw(p){if(duel.decks[p].length)duel.hands[p].push(duel.decks[p].pop())
 function renderZones(id,arr,kind,p){
   const host=$(id);host.replaceChildren();arr.forEach((c,i)=>{
     const zone=document.createElement('button');zone.type='button';zone.className='zone '+(kind==='spell'?'spell ':'')+(selectedMonster===i&&p===duel.turn&&kind==='monster'?'selected':'');zone.disabled=duel.over||p!==duel.turn||(mode==='cpu'&&p===1);if(!zone.disabled&&!c&&selectedHand>=0)zone.classList.add('available');
-    if(c){const image=cardImageUrl(c.image);if(image){const img=document.createElement('img');img.src=image;img.alt=String(c.name||'بطاقة');img.onerror=()=>{img.remove();n.classList.add('image-missing');};img.loading='lazy';if(kind==='monster'&&c.defense)img.style.transform='rotate(90deg) scale(.8)';zone.append(img);}const label=document.createElement('span');label.textContent=String(c.name||'بطاقة بلا اسم')+(kind==='monster'?(c.defense?' · DEF '+c.def:' · ATK '+c.atk):'');zone.append(label);}
+    if(c){const image=cardImageUrl(c.image);if(image){const img=document.createElement('img');img.src=image;img.alt=String(c.name||'بطاقة');img.onerror=()=>{img.remove();zone.classList.add('image-missing');};img.loading='lazy';if(kind==='monster'&&c.defense)img.style.transform='rotate(90deg) scale(.8)';zone.append(img);}const label=document.createElement('span');label.textContent=String(c.name||'بطاقة بلا اسم')+(kind==='monster'?(c.defense?' · DEF '+c.def:' · ATK '+c.atk):'');zone.append(label);}
     else{const label=document.createElement('span');label.textContent=kind==='monster'?'منطقة وحش':'منطقة سحر أو فخ';zone.append(label);}
     zone.addEventListener('click',()=>{
  if(zone.disabled||!duel)return;
