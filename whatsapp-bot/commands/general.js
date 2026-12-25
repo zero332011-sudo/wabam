@@ -563,7 +563,7 @@ export async function generalCommand(sock, m, text) {
     }
     return true;
   }
-  if (['.اوامر', '.الأوامر', '.الاوامر', '.القائمة', '.رجوع', '.تحديث القائمة'].includes(trimmed)) {
+  if (['.اوامر', '.الأوامر', '.الاوامر', '.القائمة', '.رجوع', '.تحديث القائمة', '.ازرار', '.أزرار'].includes(trimmed)) {
     await sendSonHub(sock,jid,botName,m,await hubAccess());
     return true;
   }
