@@ -330,13 +330,22 @@ async function sendSonSections(sock,jid,access,quoted) {
   const entries = available.map(s => ({ section: s, alias: SON_LEGACY_SECTION_ALIASES.find(a => a.id === s.id)?.alias }));
   const clock = sonMenuClock(countHubCommands(available, access));
   const lines = [
-    '📚 *قائمة الأقسام*', '━━━━━━━━━━━━',
-    ...clock.slice(1,-1), '', 'قائمة الأقسام — اكتب أمر القسم لعرض أوامره', '',
+    '📚 *قائمة الأقسام*', '━━━━━━━━━━━━', ...clock.slice(1,-1), '',
+    'اختر القسم من القائمة، أو اكتب أمره مباشرة:', '',
     ...entries.map((e,i) => sectionEmoji(e.section.title)+' '+String(i+1)+'. '+e.section.title+' — '+(e.alias || '.قسم '+e.section.id)),
     '', '━━━━━━━━━━━━', '', currentBotAppearance().footer
   ];
-  const text = withSonMessageLinks(lines.join('\\n'), 'commands');
-  await sock.sendMessage(jid, { text }, { quoted });
+  const text = lines.join('\n');
+  try {
+    await sock.sendMessage(jid, {
+      text, buttonText: 'Menu',
+      sections: [{ title: 'الأقسام', rows: entries.map(e => ({
+        title: e.section.title, rowId: '.قسم '+e.section.id
+      })) }]
+    }, { quoted });
+  } catch {
+    await sock.sendMessage(jid, { text }, { quoted });
+  }
 }
 async function sendSonSection(sock,jid,id,access,quoted,page=0) {
   const section = SON_COMMAND_SECTIONS.find(item => item.id === id);
@@ -349,9 +358,10 @@ async function sendSonSection(sock,jid,id,access,quoted,page=0) {
   const sectionCommands = [
     ...section.commands,
     ...(id === 'section-8' && !section.commands.includes('.المهام') ? ['.المهام'] : []),
-    ...(id === 'section-19' && (access.isDeveloper || access.isOwner) && !section.commands.includes('.مظهر') ? ['.مظهر'] : [])
+
   ];
   const visibleCommands = sectionCommands.filter(command =>
+    command !== '.مظهر' && !command.startsWith('.مظهر ') &&
     (!(section.developerCommands || []).includes(command) || access.isDeveloper) &&
     (!(section.ownerCommands || []).includes(command) || access.isOwner)
   );
@@ -374,7 +384,14 @@ async function sendSonSection(sock,jid,id,access,quoted,page=0) {
   if (alias) lines.push('📌 أمر القسم: ' + alias);
   
   lines.push('', currentBotAppearance().footer);
-  await sock.sendMessage(jid, { text: withSonMessageLinks(lines.join('\n'), 'commands') }, { quoted });
+  const text = lines.join('\n');
+  try {
+    await sock.sendMessage(jid, { text, buttons: [
+      { buttonId: '.اوامر', buttonText: { displayText: 'Menu' }, type: 1 }
+    ], headerType: 1 }, { quoted });
+  } catch {
+    await sock.sendMessage(jid, { text }, { quoted });
+  }
 }
 
 export async function sonLegacySectionMenuCommand(sock,m,text) {
