@@ -30,14 +30,13 @@ import { captureSonDeveloperMedia } from '../system/sonMissingCommands.js';
 import { recordDragonBallMissionProgress } from '../system/dragonBallMissions.js';
 import { replyToGreeting } from '../system/autoReplies.js';
 
-// Bounded, process-local failure history; never expose message contents or credentials.
+// Process-local failure history; never expose message contents or credentials.
 const recentFailures = [];
 function recordFailure(error, command) {
   const name = String(error?.name || 'Error').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 40);
   const code = String(error?.code || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
   const cmd = /^\.[\p{L}\p{N}_-]{1,40}$/u.test(command || '') ? command : 'غير محدد';
   recentFailures.unshift({ at: new Date().toISOString(), cmd, name, code });
-  recentFailures.length = Math.min(recentFailures.length, 20);
 }
 async function diagnosticText(command) {
   if (command === '.أخطاء' || command === '.استكشاف الاخطاء') return recentFailures.length
