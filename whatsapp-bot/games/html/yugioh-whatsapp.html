@@ -42,7 +42,7 @@ input{width:100%;min-height:42px;background:#101a2b;color:white;border:1px solid
 /* WhatsApp duel arena */
 body{background:#0b1520}
 main{max-width:760px;padding:5px}
-#builder.hidden,main>header{display:none!important}
+main>header{display:none!important}
 #duel{background:linear-gradient(180deg,#302541,#142b35 48%,#252239);border:1px solid #aa8555;padding:6px;border-radius:12px}
 #duel .board{gap:4px;padding:5px 2px;background:repeating-linear-gradient(45deg,#ffffff06 0 1px,transparent 1px 18px);border:1px solid #806c50;border-radius:10px}
 #duel .side{background:#111b2cbb;border:0;border-radius:5px;padding:4px}
@@ -100,7 +100,7 @@ body{background:#10141e}
 </style>
 <style>#duel .field-spells{display:flex;justify-content:space-between;gap:8px;direction:ltr}#duel .field-spells .side-zone{width:auto;min-width:85px;min-height:38px;border-style:dashed}#duel .extra-zone{border-color:#b29ae7;color:#e5d6ff}#duel .field-row .side-zone{flex-shrink:0}#duel .field-row .zones-col{min-width:0}</style></head><body><main>
 <header><h1>🃏 SON — لوحة يوغي أوه</h1><p class="muted">مبارزة مستقلة داخل واتساب ضد باكورا. لا تحتاج إلى تسجيل الدخول. صور البطاقات تحتاج اتصالاً بالإنترنت؛ القواعد مبسطة.</p></header>
-<section id="builder" class="panel hidden"><h2>🃏 مجموعات جاهزة</h2><p class="muted">اختر مجموعة من شخصيات الجيل الأول وابدأ مبارزة محلية مبسطة ضد الكمبيوتر. بيانات البطاقات مدمجة داخل اللوحة، والصور تُحمّل عند الحاجة.</p><div class="presets"><button data-preset="yugi">يوغي — الآلهة وهرم الضوء</button><button data-preset="kaiba">كايبا</button><button data-preset="joey">جوي</button><button data-preset="bakura">باكورا</button><button data-preset="darkbakura">باكورا المظلمة</button></div><p id="builderStatus" role="status"></p><h3>مجموعتك <span id="deckCount">0</span></h3><div id="deck" class="deck-view"></div><button id="cpuBtn" class="primary">ابدأ ضد الكمبيوتر</button><button id="localBtn" hidden disabled>محلي</button></section>
+<section id="builder" class="panel"><h2>🃏 مجموعات جاهزة</h2><p class="muted">اختر مجموعة من شخصيات الجيل الأول وابدأ مبارزة محلية مبسطة ضد الكمبيوتر. بيانات البطاقات مدمجة داخل اللوحة، والصور تُحمّل عند الحاجة.</p><div class="presets"><button data-preset="yugi">يوغي — الآلهة وهرم الضوء</button><button data-preset="kaiba">كايبا</button><button data-preset="joey">جوي</button><button data-preset="bakura">باكورا</button><button data-preset="darkbakura">باكورا المظلمة</button></div><p id="builderStatus" role="status"></p><h3>مجموعتك <span id="deckCount">0</span></h3><div id="deck" class="deck-view"></div><button id="cpuBtn" class="primary">ابدأ ضد الكمبيوتر</button><button id="localBtn" hidden disabled>محلي</button></section>
 <section id="duel" class="panel">
   <div class="row" id="difficulty"><button data-diff="1">سهل</button><button data-diff="2" class="primary">متوسط</button><button data-diff="3">محترف</button></div><div class="board duel-field">
 <div class="field-row"><div class="side-zone extra-zone">🃏<span>Extra Deck</span><small id="enemyExtraCount">0</small></div><div class="side-zone deck-zone">🃏<span>مجموعة الخصم</span><small id="p1Deck"></small></div><div class="zones-col"><div id="enemySpell" class="zones"></div><div id="enemyMonster" class="zones"></div></div><div class="side-zone">💀<span id="enemyGrave"></span></div></div>
@@ -195,7 +195,7 @@ function finish(w){if(duel.over)return;duel.over=true;$('duelStatus').textConten
 function draw(p){if(duel.decks[p].length)duel.hands[p].push(duel.decks[p].pop());else finish(1-p);}
 function renderZones(id,arr,kind,p){
   const host=$(id);host.replaceChildren();arr.forEach((c,i)=>{
-    const zone=document.createElement('button');zone.type='button';zone.className='zone '+(kind==='spell'?'spell ':'')+(selectedMonster===i&&p===duel.turn&&kind==='monster'?'selected':'');zone.disabled=duel.over||p!==duel.turn;
+    const zone=document.createElement('button');zone.type='button';zone.className='zone '+(kind==='spell'?'spell ':'')+(selectedMonster===i&&p===duel.turn&&kind==='monster'?'selected':'');zone.disabled=duel.over||p!==duel.turn||(mode==='cpu'&&p===1);
     if(c){const image=cardImageUrl(c.image);if(image){const img=document.createElement('img');img.src=image;img.alt='';img.loading='lazy';if(kind==='monster'&&c.defense)img.style.transform='rotate(90deg) scale(.8)';zone.append(img);}const label=document.createElement('span');label.textContent=String(c.name||'بطاقة بلا اسم')+(kind==='monster'?(c.defense?' · DEF '+c.def:' · ATK '+c.atk):'');zone.append(label);}
     else{const label=document.createElement('span');label.textContent=kind==='monster'?'منطقة وحش':'منطقة سحر أو فخ';zone.append(label);}
     zone.addEventListener('click',()=>{if(!c&&kind==='monster'&&selectedHand>=0&&isMonster(duel.hands[p][selectedHand]))summon(i);else if(c&&kind==='monster'){selectedMonster=i;selectedHand=-1;render();}else if(c&&kind==='spell'&&isSpell(c)){selectedMonster=i;selectedHand=-1;activateSpell();}});host.append(zone);
