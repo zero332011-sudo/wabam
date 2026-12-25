@@ -1,3 +1,4 @@
+import { recentFailures, recordFailure } from '../system/failureHistory.js';
 import { eyeGame } from '../games/eye.js';
 import { sendGamesHtmlApp } from '../games/chess.js';
 import { getText } from '../utils/helpers.js';
@@ -30,16 +31,6 @@ import { captureSonDeveloperMedia } from '../system/sonMissingCommands.js';
 import { recordDragonBallMissionProgress } from '../system/dragonBallMissions.js';
 import { replyToGreeting } from '../system/autoReplies.js';
 
-// Process-local failure history; never expose message contents or credentials.
-const recentFailures = new Map();
-function recordFailure(error, command) {
-  const name = String(error?.name || 'Error').replace(/[^a-zA-Z0-9_]/g, '').slice(0, 40);
-  const code = String(error?.code || '').replace(/[^a-zA-Z0-9_-]/g, '').slice(0, 32);
-  const cmd = /^\.[\p{L}\p{N}_-]{1,40}$/u.test(command || '') ? command : 'غير محدد';
-  const key = JSON.stringify([cmd, name, code]);
-  const previous = recentFailures.get(key);
-  recentFailures.set(key, { at: new Date().toISOString(), cmd, name, code, count: (previous?.count || 0) + 1 });
-}
 async function diagnosticText(command) {
   if (command === '.أخطاء' || command === '.استكشاف الاخطاء') {
     if (!recentFailures.size) return '✅ لا توجد أخطاء مسجلة في معالجة الرسائل منذ التشغيل.';
