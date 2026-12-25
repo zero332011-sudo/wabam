@@ -34,9 +34,9 @@ if (currentSha === remoteSha) {
   process.exit(0);
 }
 
-const reset = run(['reset', '--hard', 'FETCH_HEAD']);
+const reset = run(['merge', '--ff-only', '--no-edit', 'FETCH_HEAD']);
 if (reset.error || reset.status !== 0) {
-  const reason = reset.error?.message || reset.stderr?.trim() || 'git reset failed';
+  const reason = reset.error?.message || reset.stderr?.trim() || 'git fast-forward merge failed';
   console.warn('[startup-sync] Update could not be applied; continuing with deployed files:', reason);
   process.exit(0);
 }
