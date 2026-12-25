@@ -1,3 +1,4 @@
+import os from 'node:os';
 import { generateWAMessageFromContent, proto } from 'baileys';
 import { SON_COMMAND_CATALOG } from './commandCatalog.js';
 import { SON_FIRST_100 } from './first100.js';
@@ -422,7 +423,29 @@ export async function sonLegacySectionMenuCommand(sock,m,text) {
 }
 
 async function sendSonHub(sock,jid,botName,quoted,access) {
-  await sendSonSections(sock,jid,access,quoted);
+  const available = SON_COMMAND_SECTIONS.filter(s => (!s.adminOnly || access.canAdmin) && (!s.developerOnly || access.isDeveloper || access.isOwner));
+  const hour = Number(new Intl.DateTimeFormat('en-GB',{timeZone:config.timezone || 'Africa/Cairo',hour:'2-digit',hourCycle:'h23'}).format(new Date()));
+  const up = Math.floor(process.uptime());
+  const duration = [Math.floor(up/3600),Math.floor(up%3600/60),up%60].map(n=>String(n).padStart(2,'0')).join(':');
+  const sender = quoted.key.participantPn || quoted.key.participant || quoted.key.remoteJid;
+  const mention = '@'+String(sender).split('@')[0];
+  const body = [
+    '.─ִ╾ׄ─ִ─ִ╾ ࣪🌒.─ִ╾ׄ─ִ─ִ╾ ࣪','',
+    '*『🔮』 أهلاً بك يا '+mention+'*',
+    '*『✨』 '+(hour<12?'صباح الخير ☀️':'مساء الخير 🌙')+'*','',
+    '*⦗ 🏮 ⦘ ⦂ البريفكس ↜ ⟦ . ⟧*',
+    '*⦗ 📜 ⦘ ⦂ عدد الأوامر ↜ ⟦ '+countHubCommands(available,access)+' ⟧*',
+    '*⦗ 👑 ⦘ ⦂ المطور ↜ ⟦ SON ⟧*',
+    '*⦗ ⏱️ ⦘ ⦂ مدة التشغيل ↜ ⟦ '+duration+' ⟧*','',
+    '> '+currentBotAppearance().footer,'',
+    '.─ִ╾ׄ─ִ─ִ╾ ࣪🌒.─ִ╾ׄ─ִ─ִ╾ ࣪',
+    'اختار من الأزرار تحت 🌒'
+  ].join('\n');
+  await sendSonMenuFlow(sock,jid,body,[
+    {name:'quick_reply',buttonParamsJson:JSON.stringify({display_text:'الأوامر',id:'.قائمة أقسام'})},
+    {name:'quick_reply',buttonParamsJson:JSON.stringify({display_text:'حسابات المطور',id:'.قائمة المطورين'})},
+    {name:'quick_reply',buttonParamsJson:JSON.stringify({display_text:'معلومات البوت',id:'.معلومات البوت'})}
+  ],quoted);
 }
 
 async function sendSonInfo(sock,jid,quoted) {
@@ -438,16 +461,29 @@ async function sendSonInfo(sock,jid,quoted) {
       } catch {}
     }
   }
+  const mb = n => (n/1024/1024).toFixed(1)+'MB';
+  const gb = n => (n/1024/1024/1024).toFixed(1)+'GB';
+  const mem=process.memoryUsage();
+  const cpus=os.cpus();
+  const up=Math.floor(process.uptime());
+  const duration=[Math.floor(up/3600),Math.floor(up%3600/60),up%60].map(n=>String(n).padStart(2,'0')).join(':');
+  let groups='غير متاح';
+  try { groups=Object.keys(await sock.groupFetchAllParticipating()).length; } catch {}
   const lines=[
-    '🌀 『 معلومات SON BOT 』',
-    '━━━━━━━━━━━━━━━━━━',
-    '📲 Telegram: ' + (telegramUrl&&!telegramUrl.includes('your_bot_username')?telegramUrl:'راجع إعداد TELEGRAM_BOT_URL أو BOT_TOKEN.'),
-    '🎮 الألعاب: ألعاب SON على الموقع وداخل واتساب.',
-    '📚 مكتبة المحتوى: أقسام ومحتوى متنوع داخل SON.',
-    '🤖 الخدمات: إدارة المجموعات والأوامر والألعاب والوسائط بحسب الصلاحيات.',
-    '📱 المنصة: WhatsApp',
-    '━━━━━━━━━━━━━━━━━━',
-    '🌀 SON BOT'
+    '*⪩ مـعـلـومـات الـبـوت ↯ •*','── ⋅ ⋅ ── 🌒 ── ⋅ ⋅ ──','',
+    '*⦑ 🎪 ⦒ ⦂ الاسم ↜ ⟦ SON BOT ⟧*',
+    '*⦑ ⏱️ ⦒ ⦂ شغال منذ ↜ ⟦ '+duration+' ⟧*',
+    '*⦑ 🌐 ⦒ ⦂ البيئة ↜ ⟦ '+(process.env.HOSTNAME?'Hosting':'Local')+' ⟧*','',
+    '*⦑ 💻 ⦒ ⦂ النظام ↜ ⟦ '+os.platform()+' '+os.arch()+' ⟧*',
+    '*⦑ ⚙️ ⦒ ⦂ المعالج ↜ ⟦ '+(cpus[0]?.model||'غير متاح')+' ⟧*',
+    '*⦑ 🧩 ⦒ ⦂ النوى ↜ ⟦ '+cpus.length+' ⟧*',
+    '*⦑ 📈 ⦒ ⦂ حمل النظام ↜ ⟦ '+os.loadavg()[0].toFixed(2)+' ⟧*','',
+    '*⦑ 🧠 ⦒ ⦂ ذاكرة العملية RSS ↜ ⟦ '+mb(mem.rss)+' ⟧*',
+    '*⦑ 🆓 ⦒ ⦂ الرام المتاح للنظام ↜ ⟦ '+gb(os.freemem())+' / '+gb(os.totalmem())+' ⟧*',
+    '*⦑ 📦 ⦒ ⦂ Heap ↜ ⟦ '+mb(mem.heapUsed)+' / '+mb(mem.heapTotal)+' ⟧*','',
+    '*⦑ 📊 ⦒ ⦂ مجموعات هذا الرقم ↜ ⟦ '+groups+' ⟧*',
+    ...(telegramUrl && !telegramUrl.includes('your_bot_username')?['*⦑ 📲 ⦒ ⦂ Telegram ↜ ⟦ '+telegramUrl+' ⟧*']:[]),
+    '','── ⋅ ⋅ ── 🌒 ── ⋅ ⋅ ──',currentBotAppearance().footer
   ];
   await sock.sendMessage(jid,{text:lines.join('\n')},{quoted});
 }
@@ -479,7 +515,7 @@ export async function generalCommand(sock, m, text) {
     return true;
   }
   if (['.اوامر', '.الأوامر', '.الاوامر', '.القائمة', '.رجوع', '.تحديث القائمة'].includes(trimmed)) {
-    await sendSonSections(sock,jid,await hubAccess(),m);
+    await sendSonHub(sock,jid,botName,m,await hubAccess());
     return true;
   }
   if (trimmed === '.قائمة أقسام' || trimmed.startsWith('.قائمة أقسام ')) {
