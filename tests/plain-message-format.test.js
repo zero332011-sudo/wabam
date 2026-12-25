@@ -32,6 +32,6 @@ test('legacy anime appearance settings are normalized to SON', t => {
   }));
   const theme = readBotMessageTheme(root);
   assert.equal(theme.appearanceId, 'son');
-  assert.equal(theme.messageHeader, '🌀 SON BOT');
-  assert.equal(theme.messageFooter, '⌬ SON • SMART WHATSAPP');
+  assert.equal(theme.messageHeader, BOT_APPEARANCES.son.header);
+  assert.equal(theme.messageFooter, BOT_APPEARANCES.son.footer);
 });
