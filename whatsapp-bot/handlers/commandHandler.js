@@ -1,3 +1,4 @@
+import { messageEditor, editedSocket } from '../system/messageEditor.js';
 import { extraUtilityCommand } from '../system/extraUtilityCommands.js';
 import { generalCommand, isRetiredSonLegacyCommand, sonLegacySectionMenuCommand } from '../commands/general.js';
 import { catalogCommand } from '../system/catalogCommands.js';
@@ -180,6 +181,10 @@ export async function commandHandler(sock, m, text) {
     }
     return true;
   }
+  const editorSender = jid.endsWith('@g.us')
+    ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid)
+    : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
+  if (await messageEditor(sock, m, text, editorSender)) return true;
   const sectionId = sectionAliases.get(String(text).trim());
   if (sectionId && await generalCommand(sock, m, '.قسم ' + sectionId)) return true;
   if (await extraUtilityCommand(sock, m, text)) return true;
@@ -421,6 +426,7 @@ export async function commandHandler(sock, m, text) {
   const nightAiAlias = trimmed.startsWith('.استرا') ? '.ذكاء' + trimmed.slice('.استرا'.length) : text;
   if (await aiCommand(sock, m, nightAiAlias)) return true;
 
+  sock = editedSocket(sock, trimmed);
   const handlers = [
     () => adminCommand(sock, m, text),
     () => moderationCommand(sock, m, text),
