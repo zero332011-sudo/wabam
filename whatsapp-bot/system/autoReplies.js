@@ -65,7 +65,7 @@ export function findSocialReply(value) {
   const normalized = normalizeSocialMessage(value);
   if (!normalized || normalized.startsWith('.')) return null;
   for (const entry of REPLIES) {
-    if (entry.patterns.some(pattern => pattern.test(normalized))) {
+    if (entry.patterns.some(pattern => new RegExp(pattern.source.replace(/[أإآ]/g, 'ا').replace(/ى/g, 'ي'), pattern.flags).test(normalized))) {
       return { category: entry.id, text: entry.reply };
     }
   }
