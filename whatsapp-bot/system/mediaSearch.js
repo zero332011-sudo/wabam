@@ -1,4 +1,5 @@
 import ffmpegPath from 'ffmpeg-static';
+import sharp from 'sharp';
 import https from 'node:https';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
@@ -356,7 +357,7 @@ async function toWhatsAppMp3(buffer) {
   }
 }
 function kindLabel(kind) {
-  return ({ image: 'صورة', audio: 'صوت', video: 'فيديو' })[kind] || 'وسائط';
+  return ({ image: 'صورة', audio: 'صوت', video: 'فيديو', sticker: 'ملصق' })[kind] || 'وسائط';
 }
 export function formatMediaAttribution(item) {
   return '📎 ' + stripSearchUrls(item?.title || 'وسائط مرخّصة').slice(0, 180) +
@@ -377,7 +378,7 @@ export async function mediaSearchCommand(sock, m, text) {
     const type = (rest.shift() || '').toLowerCase();
     kind = ({ 'صوت': 'audio', 'صوتي': 'audio', audio: 'audio',
       'فيديو': 'video', 'فديو': 'video', video: 'video',
-      'صورة': 'image', 'صور': 'image', 'صوره': 'image', image: 'image' })[type];
+      'صورة': 'image', 'صور': 'image', 'صوره': 'image', 'ملصق': 'sticker', image: 'image' })[type];
     query = rest.join(' ').trim();
     if (!kind) {
       markFailed();
@@ -411,7 +412,7 @@ export async function mediaSearchCommand(sock, m, text) {
   activeSearches.set(jid, job);
   await sock.sendMessage(jid, { text: '🔎 أبحث عن ' + kindLabel(kind) + ' مناسبة: ' + query }, { quoted: m });
   try {
-    const results = await searchMediaProviders(query, kind);
+    const results = await searchMediaProviders(query, kind === 'sticker' ? 'image' : kind);
     if (job.cancelled) { markFailed(); activeSearches.delete(jid); await sock.sendMessage(jid, { text: '⏹️ تم إلغاء البحث قبل تنزيل الملف.' }, { quoted: m }); return true; }
     if (!results.length) {
       markFailed();
@@ -427,12 +428,19 @@ export async function mediaSearchCommand(sock, m, text) {
     for (const item of ordered.slice(0, 5)) {
       if (job.cancelled) { markFailed(); activeSearches.delete(jid); await sock.sendMessage(jid, { text: '⏹️ تم إلغاء البحث/التحميل.' }, { quoted: m }); return true; }
       try {
-        const buffer = await downloadMedia(item, kind);
+        const buffer = await downloadMedia(item, kind === 'sticker' ? 'image' : kind);
         if (job.cancelled) { markFailed(); activeSearches.delete(jid); await sock.sendMessage(jid, { text: '⏹️ تم إلغاء العملية قبل إرسال الملف.' }, { quoted: m }); return true; }
         const attribution = '📎 ' + item.title.slice(0, 180) + (item.creator ? '\n👤 المنشئ: ' + item.creator.slice(0, 120) : '') + (item.license ? '\n⚖️ الترخيص: ' + item.license.toUpperCase() : '') + '\n📚 المصدر: ' + (()=>{try{return new URL(item.pageUrl).hostname.replace(/^www\./,'')}catch{return 'مكتبة وسائط مفتوحة'}})() + '\n🪪 راجع اسم المصدر لمعرفة شروط الترخيص والإسناد.';
-        if (kind === 'image') await sock.sendMessage(jid, { image: buffer, caption: attribution }, { quoted: m });
+        if (kind === 'sticker') {
+          const sticker = await sharp(buffer).rotate().resize(512, 512, {fit:'contain', background:{r:0,g:0,b:0,alpha:0}}).webp({quality:75}).toBuffer();
+          if(sticker.length > 500*1024) throw new Error('STICKER_TOO_LARGE');
+          await sock.sendMessage(jid, {sticker}, {quoted:m});
+          await sock.sendMessage(jid, {text:attribution}, {quoted:m});
+        } else if (kind === 'image') await sock.sendMessage(jid, { image: buffer, caption: attribution }, { quoted: m });
         else if (kind === 'audio') {
           const audioBuffer = item.mime === 'audio/mpeg' ? buffer : await toWhatsAppMp3(buffer);
+          const cover = getDB().users?.[sender]?.audioCover;
+          if (cover) await sock.sendMessage(jid, {image:Buffer.from(cover,'base64')}, {quoted:m});
           await sock.sendMessage(jid, { audio: audioBuffer, mimetype: 'audio/mpeg', ptt: false }, { quoted: m });
           await sock.sendMessage(jid, { text: attribution }, { quoted: m });
         } else {
