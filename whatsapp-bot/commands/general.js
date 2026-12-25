@@ -352,7 +352,7 @@ async function sendSonSections(sock,jid,access,quoted) {
     }], quoted);
   } catch (error) {
     console.warn('SON native menu failed:', error?.message);
-    await sock.sendMessage(jid, { text: text + '\n\n' + entries.map(({section,alias}) => alias || '.قسم '+section.id).join('\n') }, { quoted });
+    // Do not send a text-only fallback for the interactive menu.
   }
 }
 async function sendSonSection(sock,jid,id,access,quoted,page=0) {
@@ -399,7 +399,7 @@ async function sendSonSection(sock,jid,id,access,quoted,page=0) {
     }], quoted);
   } catch (error) {
     console.warn('SON native return button failed:', error?.message);
-    await sock.sendMessage(jid, { text: text + '\n\nMenu: .اوامر' }, { quoted });
+    // Do not send a text-only fallback for the interactive section.
   }
 }
 
