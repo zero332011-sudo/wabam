@@ -429,7 +429,7 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
   const up = Math.floor(process.uptime());
   const duration = [Math.floor(up/3600),Math.floor(up%3600/60),up%60].map(n=>String(n).padStart(2,'0')).join(':');
   const sender = quoted.key.participantPn || quoted.key.participant || quoted.key.remoteJid;
-  const mention = '@'+String(sender).split('@')[0];
+  const mention = '@'+String(sender).split('@')[0].split(':')[0];
   const textBody = [
     '.─ִ╾ׄ─ִ─ִ╾ ࣪🌒.─ִ╾ׄ─ִ─ִ╾ ࣪','',
     '*『🔮』 أهلاً بك يا '+mention+'*',
@@ -438,17 +438,14 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '*⦗ 📜 ⦘ ⦂ عدد الأوامر ↜ ⟦ '+countHubCommands(available,access)+' ⟧*',
     '*⦗ 👑 ⦘ ⦂ المطور ↜ ⟦ SON ⟧*',
     '*⦗ ⏱️ ⦘ ⦂ مدة التشغيل ↜ ⟦ '+duration+' ⟧*','',
-    '> '+currentBotAppearance().footer,'',
     '.─ִ╾ׄ─ִ─ִ╾ ࣪🌒.─ִ╾ׄ─ִ─ִ╾ ࣪',
     '📚 .اقسام',
     '👑 .المطور',
     'ℹ️ .البوت'
-  ].join('\\n');
+  ].join('\n');
   console.log('[SON MENU] sending text', jid);
   const sent = await sock.sendMessage(jid, { text: textBody, mentions: [sender] }, { quoted });
   console.log('[SON MENU] text sent', jid, sent?.key?.id || 'no-id');
-  // Optional image must not delay the menu or its text alternatives.
-  void sendSonConfiguredImage(sock,jid,quoted,'menu','🖼️ SON').catch(error => console.warn('Menu image:', error?.message));
 }
 
 async function sendDeveloperAccounts(sock,jid,quoted) {
