@@ -4,7 +4,6 @@ import { fileURLToPath } from 'node:url';
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..', '..');
 const MAX_SOURCE_BYTES = 2 * 1024 * 1024;
-const PAGE_SIZE = 25;
 const ALLOWED_EXTENSIONS = new Set([
   '.js','.mjs','.cjs','.ts','.jsx','.tsx','.json','.html','.css','.md','.yml','.yaml',
   '.xml','.txt','.sh','.py','.sql','.toml','.conf'
@@ -145,38 +144,15 @@ export async function sourceCodeCommand(sock, message, text, sender) {
     return true;
   }
 
-  if (!query) {
+  if (!query || /^صفحة\s+\d+$/.test(query)) {
     const entries = getCodeEntries();
-    const pages = Math.max(1, Math.ceil(entries.length / PAGE_SIZE));
-    const lines = ['🗂️ SON BOT — فهرس أقسام الأكواد', 'اختر اسم القسم واكتبه بعد .كود:', 'الصفحة 1 من ' + pages, ''];
-    entries.slice(0, PAGE_SIZE).forEach((entry, index) => lines.push((index + 1) + '. ' + entry.title + ' — .كود ' + entry.key));
-    if (pages > 1) lines.push('', 'للتنقل: .كود صفحة 2');
-    lines.push('', 'مثال: .كود التشغيل | .كود المشروع | .كود الألعاب | .كود شطرنج | .كود يوغي', 'لعرض فهرس الملفات البرمجية: .كود ملفات | أرشيف المشروع: .كود المشروع (خاص)',
-      'ملاحظة: ملفات الأسرار والجلسات وقواعد البيانات الحية والملفات الخاصة مستبعدة.');
-    await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted: message });
-    return true;
-  }
-  const pageMatch = query.match(/^صفحة\s+(\d+)$/);
-  if (pageMatch) {
-    const page = Number(pageMatch[1]), entries = getCodeEntries();
-    const pages = Math.max(1, Math.ceil(entries.length / PAGE_SIZE));
-    if (!Number.isInteger(page) || page < 1 || page > pages) {
-      await sock.sendMessage(jid, { text: '⚠️ رقم الصفحة غير صحيح. عدد الصفحات: ' + pages }, { quoted: message });
-      return true;
-    }
-    const lines = ['🗂️ SON BOT — أقسام الأكواد', 'الصفحة ' + page + ' من ' + pages, ''];
-    entries.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE).forEach((entry, index) => lines.push(((page - 1) * PAGE_SIZE + index + 1) + '. ' + entry.title + ' — .كود ' + entry.key));
-    if (page > 1) lines.push('', 'السابق: .كود صفحة ' + (page - 1));
-    if (page < pages) lines.push('التالي: .كود صفحة ' + (page + 1));
-    lines.push('', 'مثال: .كود الألعاب | .كود شطرنج | .كود يوغي');
-    await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted: message });
+    const lines = ['🗂️ SON BOT — فهرس الأكواد', ...entries.map((entry, index) => (index + 1) + '. ' + entry.title + ' — .كود ' + entry.key), '', '.كود ملفات | .كود المشروع'];
+    await sock.sendMessage(jid, { text: lines.join('\\n') }, { quoted: message });
     return true;
   }
   if (normalizeCodeKey(query) === 'ملفات') {
-    const lines = ['📄 فهرس الملفات البرمجية الآمنة', 'عدد الملفات: ' + files.length, ''];
-    files.slice(0, PAGE_SIZE).forEach((file, index) => lines.push((index + 1) + '. ' + file));
-    lines.push('', 'للمزيد: .كود صفحة 2 (أقسام الأكواد) أو افتح ملفًا بالمسار.');
-    await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted: message });
+    const lines = ['📄 فهرس الملفات البرمجية', ...files.map((file, index) => (index + 1) + '. ' + file)];
+    await sock.sendMessage(jid, { text: lines.join('\\n') }, { quoted: message });
     return true;
   }
   const fileQuery = query.startsWith('ملف ') ? query.slice(4).trim() : query;
