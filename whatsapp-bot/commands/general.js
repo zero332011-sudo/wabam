@@ -340,22 +340,12 @@ async function sendSonMenuFlow(sock, jid, body, buttons, quoted, mentions = []) 
 async function sendSonSections(sock,jid,access,quoted) {
   const available = SON_COMMAND_SECTIONS.filter(s => (!s.adminOnly || access.canAdmin) && (!s.developerOnly || access.isDeveloper || access.isOwner));
   const entries = available.map(s => ({ section: s, alias: SON_LEGACY_SECTION_ALIASES.find(a => a.id === s.id)?.alias }));
-  const clock = sonMenuClock(countHubCommands(available, access));
-  const text = [
-    '📚 *قائمة الأقسام*', '━━━━━━━━━━━━', ...clock.slice(1,-1), '',
-    'اضغط Menu لاختيار القسم.', '', currentBotAppearance().footer
-  ].join('\n');
-  const sections = [{ title: 'الأقسام', rows: entries.map(({section}) => ({
-    id: '.قسم '+section.id, title: section.title
-  })) }];
-  try {
-    await sendSonMenuFlow(sock, jid, text, [{
-      name: 'single_select', buttonParamsJson: JSON.stringify({ title: 'Menu', sections })
-    }], quoted);
-  } catch (error) {
-    console.warn('SON native menu failed:', error?.message);
-    await sock.sendMessage(jid, { text: text + '\n\n' + entries.map(({section}) => section.title + ': .قسم ' + section.id).join('\n') }, { quoted });
-  }
+  const lines = [
+    '📚 *قائمة الأقسام*', '━━━━━━━━━━━━',
+    ...entries.map(({section}, i) => (i+1)+'. '+section.title+' — .قسم '+section.id),
+    '', '↩️ الرئيسية: .اوامر'
+  ];
+  await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted });
 }
 async function sendSonSection(sock,jid,id,access,quoted,page=0) {
   const section = SON_COMMAND_SECTIONS.find(item => item.id === id);
@@ -395,14 +385,7 @@ async function sendSonSection(sock,jid,id,access,quoted,page=0) {
   
   lines.push('', currentBotAppearance().footer);
   const text = lines.join('\n');
-  try {
-    await sendSonMenuFlow(sock, jid, text, [{
-      name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: 'Menu', id: '.اوامر' })
-    }], quoted);
-  } catch (error) {
-    console.warn('SON native return button failed:', error?.message);
-    // Do not send a text-only fallback for the interactive section.
-  }
+  await sock.sendMessage(jid, { text }, { quoted });
 }
 
 export async function sonLegacySectionMenuCommand(sock,m,text) {
