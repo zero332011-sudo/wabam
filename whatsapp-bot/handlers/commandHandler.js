@@ -4,7 +4,7 @@ import { fileURLToPath } from 'node:url';
 const runPython = promisify(execFile);
 const pythonTestPath = fileURLToPath(new URL('../../python-bot/test_commands.py', import.meta.url));
 async function pythonTestCommand(sock, m, text) {
-  if (process.env.WABAM_PYTHON_TEST !== '1' || !/^\\.تجربة(?:\\s|$)/.test(String(text).trim())) return false;
+  if (process.env.WABAM_PYTHON_TEST !== '1' || !(String(text).trim() === '.تجربة' || String(text).trim().startsWith('.تجربة '))) return false;
   try {
     const { stdout } = await runPython('python3', [pythonTestPath, String(text).slice(0, 2000)], { timeout: 3000, maxBuffer: 65536 });
     const result = JSON.parse(stdout);
