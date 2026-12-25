@@ -1,3 +1,4 @@
+import { recordFailure } from '../system/failureHistory.js';
 import { messageEditor, editedSocket } from '../system/messageEditor.js';
 import { extraUtilityCommand } from '../system/extraUtilityCommands.js';
 import { generalCommand, isRetiredSonLegacyCommand, sonLegacySectionMenuCommand } from '../commands/general.js';
@@ -450,6 +451,7 @@ export async function commandHandler(sock, m, text) {
   if (trimmed.startsWith('.')) {
     const { SON_COMMAND_CATALOG } = await import('../commands/commandCatalog.js');
     if (SON_COMMAND_CATALOG.some(section => (section.commands || []).includes(trimmed))) {
+      recordFailure({ name: 'CommandNotHandled', code: 'UNHANDLED' }, trimmed);
       await sock.sendMessage(jid, { text: 'خلي البوت من الاول يا ايها العبد' }, { quoted: m });
       return true;
     }
