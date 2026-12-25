@@ -158,6 +158,21 @@ export async function commandHandler(sock, m, text) {
     }
   }
 
+  // Public section navigation must not be intercepted by legacy command guards.
+  if (['.اقسام', '.أقسام', '.قائمة أقسام', '.المطور', '.البوت'].includes(String(text).trim()) ||
+      /^\\.(قسم|قائمة أوامر)\\s/.test(String(text).trim())) {
+    try {
+      if (await generalCommand(sock, m, String(text).trim())) return true;
+    } catch (error) {
+      console.error('[SON SECTIONS]', error?.message || error);
+      await sock.sendMessage(jid, { text: 'تعذر فتح القسم الآن. جرّب .اقسام مرة أخرى.' }, { quoted: m });
+      return true;
+    }
+  }
+  if (String(text).trim() === '.انمي') {
+    if (await animeCommand(sock, m, String(text).trim())) return true;
+  }
+
   if (await extraTools(sock, m, text, sender)) return true;
   if (await saveCodeCommand(sock, m, text, sender)) return true;
 
