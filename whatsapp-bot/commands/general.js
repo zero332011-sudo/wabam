@@ -342,7 +342,7 @@ async function sendSonSections(sock,jid,access,quoted) {
   const entries = available.map(s => ({ section: s, alias: SON_LEGACY_SECTION_ALIASES.find(a => a.id === s.id)?.alias }));
   const lines = [
     '📚 *قائمة الأقسام*', '━━━━━━━━━━━━',
-    ...entries.map(({section}, i) => (i+1)+'. '+section.title+' — .قسم '+section.id),
+    ...entries.map(({section}, i) => (i+1)+'. '+section.title+' — '+(["الرئيسية","ملفي","رتبتي","البنك","المتجر","الوظائف","المزرعة","قسم_الالعاب","المسابقات","قسم_الادارة","قسم_الحماية","الاحصائيات","تحميلات","وسائط","أنميات","ذكاء","مواقيت","ديني","مطور","قسم_التنصيب"][Number(section.id.split('-')[1])-1] ? '.'+["الرئيسية","ملفي","رتبتي","البنك","المتجر","الوظائف","المزرعة","قسم_الالعاب","المسابقات","قسم_الادارة","قسم_الحماية","الاحصائيات","تحميلات","وسائط","أنميات","ذكاء","مواقيت","ديني","مطور","قسم_التنصيب"][Number(section.id.split('-')[1])-1] : '.قسم '+section.id)),
     '', '↩️ الرئيسية: .اوامر'
   ];
   await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted });
