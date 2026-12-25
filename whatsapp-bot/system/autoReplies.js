@@ -1,4 +1,13 @@
 const REPLIES = [
+  { id: 'egypt-back', patterns: [/^(انا وصلت|وصلت يا بوت|انا جيت|جيت يا بوت)$/], reply: 'حمد لله على السلامة، نورت الدنيا 😄' },
+  { id: 'egypt-sorry', patterns: [/^(حقك عليا يا بوت|معلش يا معلم|معلش يا كبير)$/], reply: 'ولا يهمك يا معلم، كله تمام 👌' },
+  { id: 'egypt-bored', patterns: [/^(انا زهقان|زهقان اوي|الدنيا ممله)$/], reply: 'طب ما تجرب تشوف الألعاب من .رئيسيه وتختار حاجة تعجبك؟ 🎮' },
+  { id: 'egypt-question', patterns: [/^(عندي سؤال يا بوت|ممكن اسالك|اسالك سؤال)$/], reply: 'اتفضل، اسأل اللي عندك 😄' },
+  { id: 'egypt-laugh', patterns: [/^(هههه|ههههه|هههههه|هههههههه|ضحكتني اوي)$/], reply: 'يا سيدي ضحكتك بالدنيا 😄' },
+  { id: 'egypt-ready', patterns: [/^(انا جاهز|يلا بينا|يلا بينا يا بوت|يلا نبدأ)$/], reply: 'يلا بينا، قول عايز نعمل إيه 👌' },
+  { id: 'egypt-missing', patterns: [/^(فينك يا بوت|انت فين يا بوت|يا بوت فينك)$/], reply: 'موجود أهو، تحت أمرك 😄' },
+  { id: 'egypt-thanks', patterns: [/^(تسلم يا بوت|شكرا يا بوت|متشكر يا بوت|ربنا يخليك يا بوت)$/], reply: 'العفو يا معلم، ده واجبي 🌟' },
+  { id: 'egypt-study-done', patterns: [/^(خلصت مذاكره|خلصت المذاكره|خلصت الامتحان)$/], reply: 'عاش، خدلك راحة شوية بعد المجهود ده 👏' },
   { id: 'egypt-fun', patterns: [/^(ضحكتني|انت مضحك|حلوه دي|يا نهار ابيض|يا سلام|يا سلام عليك)$/], reply: 'يا سيدي ده إنت اللي زي العسل 😄' },
   { id: 'egypt-study', patterns: [/^(ادعيلي|ادعيلي انجح|ادعولي|ادعيلي يا بوت)$/], reply: 'ربنا يوفقك ويسهّل عليك وتفرح باللي بتتمناه 🤲' },
   { id: 'egypt-exam', patterns: [/^(عندي امتحان|عندي امتحان بكره|عندي امتحان بكرة|الامتحان بكره|الامتحان بكرة)$/], reply: 'ربنا يوفقك في الامتحان، خدها واحدة واحدة 💪' },
@@ -52,6 +61,7 @@ export function normalizeSocialMessage(value) {
 }
 
 export function findSocialReply(value) {
+  if (String(value || '').trimStart().startsWith('.')) return null;
   const normalized = normalizeSocialMessage(value);
   if (!normalized || normalized.startsWith('.')) return null;
   for (const entry of REPLIES) {
