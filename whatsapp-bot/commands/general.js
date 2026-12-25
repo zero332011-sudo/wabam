@@ -365,21 +365,16 @@ async function sendSonSection(sock,jid,id,access,quoted,page=0) {
     (!(section.developerCommands || []).includes(command) || access.isDeveloper) &&
     (!(section.ownerCommands || []).includes(command) || access.isOwner)
   );
-  const pageSize = 35;
-  const pages = Math.max(1, Math.ceil(visibleCommands.length / pageSize));
-  const current = Math.max(0, Math.min(pages - 1, Number(page) || 0));
-  const commands = visibleCommands.slice(current * pageSize, (current + 1) * pageSize);
+  const commands = visibleCommands;
   const alias = SON_LEGACY_SECTION_ALIASES.find(item => item.id === id)?.alias;
   const lines = [
     ...sonMenuClock(countHubCommands(SON_COMMAND_SECTIONS.filter(s => (!s.adminOnly || access.canAdmin) && (!s.developerOnly || access.isDeveloper || access.isOwner)), access)),
     sectionEmoji(section.title)+' *'+section.title+'*',
     '------------------------------',
-    'الأوامر المتاحة — صفحة ' + (current + 1) + ' من ' + pages,
+    'الأوامر المتاحة — ' + commands.length,
     '',
-    ...commands.map((command, index) => commandEmoji(command) + ' ' + String(current * pageSize + index + 1) + '. ' + command)
+    ...commands.map((command, index) => commandEmoji(command) + ' ' + String(index + 1) + '. ' + command)
   ];
-  if (current > 0) lines.push('', '⬅️ الصفحة السابقة: .قائمة أوامر ' + id + ' ' + (current - 1));
-  if (current < pages - 1) lines.push('➡️ الصفحة التالية: .قائمة أوامر ' + id + ' ' + (current + 1));
   lines.push('', '↩️ قائمة الأقسام: .اقسام');
   if (alias) lines.push('📌 أمر القسم: ' + alias);
   
