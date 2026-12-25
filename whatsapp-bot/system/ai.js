@@ -75,21 +75,13 @@ function stripSearchLinks(value) {
     .replace(/\[([^\]]+)\]\(https?:\/\/[^)]+\)/gi, '$1')
     .replace(/https?:\/\/[^\s)\]}>]+/gi, '')
     .replace(/\bwww\.[^\s)\]}>]+/gi, '')
+    .replace(/\b[a-z0-9][a-z0-9.-]*\.(?:com|org|net|edu|gov|io|co|uk)\b(?:\/[^\s<>]*)?/gi, '')
     .replace(/[ \t]{2,}/g, ' ')
     .trim();
 }
 
 export function formatReply(result) {
-  const citations = Array.isArray(result?.citations) ? result.citations : [];
-  const sourceNames = [...new Set(citations.slice(0, 5).map(item => {
-    let host = '';
-    try { host = new URL(item?.url).hostname.replace(/^www\./, ''); } catch {}
-    return stripSearchLinks(item?.title || '') || host;
-  }).filter(Boolean))];
-  const sources = sourceNames.length
-    ? '\n\n🔎 المصادر: ' + sourceNames.join('، ')
-    : '';
-  return ('🌀 SON Malek AI\n\n' + stripSearchLinks(result?.text) + sources).slice(0, 6500);
+  return ('🌀 SON Malek AI\n\n' + stripSearchLinks(result?.text)).slice(0, 6500);
 }
 
 async function sendAI(sock, jid, prompt, useSearch, quoted) {
