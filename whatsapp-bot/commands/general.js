@@ -527,7 +527,21 @@ export async function generalCommand(sock, m, text) {
   const botName = 'SON BOT';
 
   const originMessage = m._sonOriginMessage || null;
-  const hubAccess = async () => ({ canAdmin: originMessage ? await canUseDeveloperTools(sock, originMessage, sender) : (jid.endsWith('@g.us') && await canUseDeveloperTools(sock, m, sender)), isDeveloper: isDeveloper(sender), isOwner: isOwner(sender) });
+  const hubAccess = async () => {
+    const isDev = isDeveloper(sender), owner = isOwner(sender);
+    let canAdmin = isDev || owner;
+    if (!canAdmin && (originMessage || jid.endsWith('@g.us'))) {
+      let timer;
+      try {
+        canAdmin = await Promise.race([
+          canUseDeveloperTools(sock, originMessage || m, sender),
+          new Promise(resolve => { timer = setTimeout(() => resolve(false), 2500); })
+        ]);
+      } catch (error) { console.warn('SON menu permissions:', error?.message); }
+      finally { clearTimeout(timer); }
+    }
+    return { canAdmin, isDeveloper: isDev, isOwner: owner };
+  };
   if (trimmed === '.مظهر') { await sendAppearanceMenu(sock,jid,sender,m); return true; }
   if (trimmed.startsWith('.مظهر ')) {
     if (!appearanceAuthorized(sender)) {
