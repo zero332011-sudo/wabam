@@ -37,3 +37,10 @@ test('answers Egyptian colloquial phrases without treating commands as greetings
   }
   assert.equal(findSocialReply('.اشطا'), null);
 });
+
+test('answers new Egyptian phrases but never dotted commands', () => {
+  for (const phrase of ['أنا وصلت', 'أنا زهقان', 'فينك يا بوت', 'خلصت المذاكرة', 'يلا بينا', 'شكرا يا بوت']) {
+    assert.ok(findSocialReply(phrase), phrase);
+    assert.equal(findSocialReply('.' + phrase), null);
+  }
+});
