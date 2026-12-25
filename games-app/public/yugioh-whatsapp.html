@@ -131,7 +131,7 @@ function cardType(type){
   }
   return 'بطاقة';
 }
-function cardImageUrl(value){try{const u=new URL(String(value||''),location.href);return /^https?:$/.test(u.protocol)?u.href:'';}catch{return '';}}
+function cardImageUrl(value){try{if(/^\d+$/.test(String(value||'')))return 'https://images.ygoprodeck.com/images/cards/'+value+'.jpg';const u=new URL(String(value||''),location.href);return /^https?:$/.test(u.protocol)?u.href:'';}catch{return '';}}
 function cardNode(c,click,animate=false){
   const n=document.createElement('article');n.className='card'+(animate?' card-enter':'');
   const image=cardImageUrl(c.image);if(image){const img=document.createElement('img');img.loading='eager';img.src=image;img.alt='';img.decoding='async';n.append(img);}
@@ -200,7 +200,15 @@ function renderZones(id,arr,kind,p){
     const zone=document.createElement('button');zone.type='button';zone.className='zone '+(kind==='spell'?'spell ':'')+(selectedMonster===i&&p===duel.turn&&kind==='monster'?'selected':'');zone.disabled=duel.over||p!==duel.turn||(mode==='cpu'&&p===1);if(!zone.disabled&&!c&&selectedHand>=0)zone.classList.add('available');
     if(c){const image=cardImageUrl(c.image);if(image){const img=document.createElement('img');img.src=image;img.alt='';img.loading='lazy';zone.append(img);}const label=document.createElement('span');label.textContent=String(c.name||'بطاقة بلا اسم');zone.append(label);}
     else{const label=document.createElement('span');label.textContent=kind==='monster'?'منطقة وحش':'منطقة سحر أو فخ';zone.append(label);}
-    zone.addEventListener('click',()=>{if(!c&&kind==='monster'&&selectedHand>=0&&isMonster(duel.hands[p][selectedHand]))summon(i);else if(!c&&kind==='spell'&&selectedHand>=0){const card=duel.hands[p][selectedHand];if(card&&(isSpell(card)||isTrap(card))){duel.hands[p].splice(selectedHand,1);duel.spells[p][i]=card;card.setRound=duel.round;selectedHand=-1;selectedMonster=-1;render();}}else if(c&&kind==='monster'){selectedMonster=i;selectedHand=-1;render();}});host.append(zone);
+    zone.addEventListener('click',()=>{
+ if(zone.disabled||!duel)return;
+ const card=duel.hands[p][selectedHand];
+ if(!c&&card&&kind==='monster'&&isMonster(card)){summon(i);return;}
+ if(!c&&card&&kind==='spell'&&(isSpell(card)||isTrap(card))){
+ duel.hands[p].splice(selectedHand,1);duel.spells[p][i]=card;card.setRound=duel.round;selectedHand=-1;selectedMonster=-1;render();return;}
+ if(c&&kind==='monster'){selectedMonster=i;selectedHand=-1;render();return;}
+ if(c&&kind==='spell'&&isSpell(c)&&typeof activateSpell==='function'){selectedMonster=i;selectedHand=-1;activateSpell();}
+ });host.append(zone);
   });
 }
 let renderedTurn=null;
@@ -245,7 +253,7 @@ $('cpuBtn').parentElement.append(submit);
 const notice=$('builderStatus');
 function cardElement(card,click){
  const node=document.createElement('article');node.className='card';
- if(card?.image){const img=document.createElement('img');img.src=card.image || (card.id ? 'https://images.ygoprodeck.com/images/cards/'+encodeURIComponent(card.id)+'.jpg' : '');img.alt=card.name||'بطاقة';img.loading='eager';node.append(img);}
+ if(card?.image){const img=document.createElement('img');img.src=/^\d+$/.test(String(card.image||''))?'https://images.ygoprodeck.com/images/cards/'+card.image+'.jpg':(card.image || (card.id ? 'https://images.ygoprodeck.com/images/cards/'+encodeURIComponent(card.id)+'.jpg' : ''));img.alt=card.name||'بطاقة';img.loading='eager';node.append(img);}
  const name=document.createElement('b');name.textContent=String(card?.name||'بطاقة');node.append(name);
  const details=document.createElement('small');details.textContent=String(card?.type||'')+(String(card?.type||'').includes('Monster')?'\nATK '+(card.atk??0)+' / DEF '+(card.def??0):'');node.append(details);
  if(click){node.tabIndex=0;node.setAttribute('role','button');node.addEventListener('click',click);}
@@ -272,7 +280,7 @@ function renderZone(id,cards,kind,clickable){
  const host=$(id);host.replaceChildren();
  cards.forEach((card,index)=>{
   const zone=document.createElement('button');zone.type='button';zone.className='zone '+(kind==='spell'?'spell':'');
-  if(card){if(card.image){const img=document.createElement('img');img.src=card.image || (card.id ? 'https://images.ygoprodeck.com/images/cards/'+encodeURIComponent(card.id)+'.jpg' : '');img.alt=card.name||'بطاقة';img.loading='eager';zone.append(img);}const label=document.createElement('span');label.textContent=card.name;zone.append(label);}
+  if(card){if(card.image){const img=document.createElement('img');img.src=/^\d+$/.test(String(card.image||''))?'https://images.ygoprodeck.com/images/cards/'+card.image+'.jpg':(card.image || (card.id ? 'https://images.ygoprodeck.com/images/cards/'+encodeURIComponent(card.id)+'.jpg' : ''));img.alt=card.name||'بطاقة';img.loading='eager';zone.append(img);}const label=document.createElement('span');label.textContent=card.name;zone.append(label);}
   else{const label=document.createElement('span');label.textContent=kind==='monster'?'منطقة وحش':'منطقة سحر أو فخ';zone.append(label);}
   zone.disabled=!clickable||busy; if(clickable&&!card&&selectedHand>=0)zone.classList.add('available');
   if(clickable)zone.addEventListener('click',()=>{if(!card&&selectedHand>=0){const c=state.myHand?.[selectedHand];if(kind==='monster')actSummon(index);else if(kind==='spell'&&c&&(isSpell(c)||isTrap(c)))actSet(index);}else if(card&&kind==='monster'){selectedMonster=index;selectedHand=-1;paint();}});
