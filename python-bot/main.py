@@ -1,5 +1,5 @@
 """Standalone Telegram test bot. Uses only Python standard library.
-Requires PYTHON_TEST_BOT_TOKEN for a separate Telegram bot.
+Uses PYTHON_TEST_BOT_TOKEN or the existing BOT_TOKEN. Stop other polling instances first.
 """
 import json
 import os
@@ -9,9 +9,9 @@ import urllib.error
 from test_commands import respond
 
 def main():
-    token = os.environ.get("PYTHON_TEST_BOT_TOKEN", "").strip()
+    token = (os.environ.get("PYTHON_TEST_BOT_TOKEN") or os.environ.get("BOT_TOKEN", "")).strip()
     if not token:
-        raise SystemExit("Set PYTHON_TEST_BOT_TOKEN to a separate Telegram bot token.")
+        raise SystemExit("Set BOT_TOKEN or PYTHON_TEST_BOT_TOKEN.")
     url = "https://api.telegram.org/bot" + token + "/"
     def call(method, data):
         req = urllib.request.Request(url + method, json.dumps(data).encode(), {"Content-Type": "application/json"})
