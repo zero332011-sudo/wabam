@@ -159,7 +159,7 @@ export async function commandHandler(sock, m, text) {
   }
 
   // Public section navigation must not be intercepted by legacy command guards.
-  if (['.اقسام', '.أقسام', '.قائمة أقسام', '.المطور', '.البوت'].includes(String(text).trim()) ||
+  if (['.اقسام', '.أقسام', '.قائمة أقسام', '.المطور', '.البوت', '.قائمة المطورين', '.المطورر', '.معلومات البوت'].includes(String(text).trim()) ||
       ['.قسم ', '.قائمة أوامر '].some(prefix => String(text).trim().startsWith(prefix))) {
     try {
       if (await generalCommand(sock, m, String(text).trim())) return true;
