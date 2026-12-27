@@ -383,41 +383,30 @@ export function youtubeRequestThumbnail(value) {
   return /^[A-Za-z0-9_-]{11}$/.test(id || '') ? 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg' : null;
  } catch { return null; }
 }
-async function offerDirectDownloadChoices(sock, m, sender, url, expectedKind) {
- const jid = m.key.remoteJid;
- pruneDownloadChoices();
- const key = downloadChoiceKey(sock, sender, jid);
- pendingDownloadChoices.set(key, { url, expectedKind, expiresAt: Date.now() + DOWNLOAD_CHOICE_TTL });
- await sock.sendMessage(jid, {
-  ...(youtubeRequestThumbnail(url)
-   ? { image: { url: youtubeRequestThumbnail(url) }, caption: '📥 *اختار طريقة الاستلام*\\n\\n⏳ الاختيار صالح لمدة 3 دقائق.' }
-   : { text: '📥 *اختار طريقة الاستلام*\\n\\n⏳ الاختيار صالح لمدة 3 دقائق.' }),
-  buttons: [
-   { buttonId: 'son_download:file', buttonText: { displayText: '📁 إرسال الملف نفسه على واتساب' }, type: 1 },
-   { buttonId: 'son_download:link', buttonText: { displayText: '🔗 إرسال رابط الملف المباشر' }, type: 1 },
-   { buttonId: 'son_download:cancel', buttonText: { displayText: '✖️ إلغاء العملية' }, type: 1 }
-  ],
-  headerType: youtubeRequestThumbnail(url) ? 4 : 1
- }, { quoted: m });
+const choiceSignature = '_⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_';
+async function sendNumberedChoice(sock, m, url, heading, options) {
+ const caption = [heading, '', ...options, '', '✍️ أرسل رقم الاختيار فقط.', '', '⏳ الاختيار صالح لمدة 3 دقائق.', '', choiceSignature].join('\n');
+ const thumbnail = youtubeRequestThumbnail(url);
+ await sock.sendMessage(m.key.remoteJid, thumbnail
+  ? { image: { url: thumbnail }, caption }
+  : { text: caption }, { quoted: m });
  return true;
 }
-async function offerSongFormatChoices(sock, m, sender, query) {
- const jid = m.key.remoteJid;
+async function offerDirectDownloadChoices(sock, m, sender, url, expectedKind) {
  pruneDownloadChoices();
- const key = downloadChoiceKey(sock, sender, jid);
+ const key = downloadChoiceKey(sock, sender, m.key.remoteJid);
+ pendingDownloadChoices.set(key, { url, expectedKind, expiresAt: Date.now() + DOWNLOAD_CHOICE_TTL });
+ return sendNumberedChoice(sock, m, url, '📥 *اختر طريقة الاستلام*', [
+  '1️⃣ إرسال الملف نفسه على واتساب', '2️⃣ إرسال رابط الملف المباشر', '0️⃣ إلغاء العملية'
+ ]);
+}
+async function offerSongFormatChoices(sock, m, sender, query) {
+ pruneDownloadChoices();
+ const key = downloadChoiceKey(sock, sender, m.key.remoteJid);
  pendingDownloadChoices.set(key, { mode: 'song', query, expiresAt: Date.now() + DOWNLOAD_CHOICE_TTL });
- await sock.sendMessage(jid, {
-  ...(youtubeRequestThumbnail(query)
-   ? { image: { url: youtubeRequestThumbnail(query) }, caption: '🎵 *اختار نوع الوسائط*\\n\\n⏳ الاختيار صالح لمدة 3 دقائق.' }
-   : { text: '🎵 *اختار نوع الوسائط*\\n\\n⏳ الاختيار صالح لمدة 3 دقائق.' }),
-  buttons: [
-   { buttonId: 'son_song:audio', buttonText: { displayText: '🎵 صوت' }, type: 1 },
-   { buttonId: 'son_song:video', buttonText: { displayText: '🎬 فيديو' }, type: 1 },
-   { buttonId: 'son_song:cancel', buttonText: { displayText: '✖️ إلغاء' }, type: 1 }
-  ],
-  headerType: youtubeRequestThumbnail(query) ? 4 : 1
- }, { quoted: m });
- return true;
+ return sendNumberedChoice(sock, m, query, '🎵 *اختر نوع الوسائط*', [
+  '1️⃣ صوت', '2️⃣ فيديو', '0️⃣ إلغاء العملية'
+ ]);
 }
 export async function handlePendingDownloadSelection(sock, m, rawText, sender) {
  const jid = m.key.remoteJid;
