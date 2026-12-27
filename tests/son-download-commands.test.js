@@ -250,6 +250,7 @@ test('yt-dlp resolves the bundled binary and permits an explicit host override',
 test('platform output and captions use actual newlines and parse the final output path',()=>{
   assert.match(media,/stdout\.trim\(\)\.split\(\/\\r\?\\n\//);
   assert.match(media,/⚙️ الجودة:/);
+  assert.doesNotMatch(media,/parsed\.platform \+ '\\\\n/);
   assert.match(source,/join\('\\n'\)/);
 });
 
