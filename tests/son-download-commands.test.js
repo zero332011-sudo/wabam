@@ -9,10 +9,10 @@ const source=fs.readFileSync(new URL('../whatsapp-bot/system/sonDownloadCommands
 const media=fs.readFileSync(new URL('../whatsapp-bot/system/mediaSearch.js',import.meta.url),'utf8');
 const router=fs.readFileSync(new URL('../whatsapp-bot/handlers/commandHandler.js',import.meta.url),'utf8');
 
-test('SON BOT download section exposes all 42 unique commands',()=>{
+test('SON BOT download section exposes all 45 unique commands',()=>{
   const section=SON_COMMAND_SECTIONS.find(item=>item.id==='section-13');
   assert.ok(section);
-  assert.equal(section.commands.length,42);
+  assert.equal(section.commands.length,45);
   assert.equal(new Set(section.commands).size,42);
   assert.ok(section.commands.every(command=>SON_IMPLEMENTED_COMMANDS.has(command)));
 });
