@@ -70,9 +70,16 @@ async function startOnboardingSweep(sock) {
       const db = reloadDB();
       const primaryId = db.communityGroups?.primary?.id;
       const receptionId = db.communityGroups?.welcome?.id;
-      if (!primaryId || !receptionId || !primaryId.endsWith('@g.us') ||
-          !receptionId.endsWith('@g.us') || primaryId === receptionId) {
-        console.warn('Group verification skipped: primary/reception groups are not configured correctly.');
+      const validGroupId = value => typeof value === 'string' && /^\d{5,25}-\d{5,25}@g\.us$/.test(value);
+      if (!validGroupId(primaryId) || !validGroupId(receptionId) || primaryId === receptionId) {
+        const missing = [];
+        if (!validGroupId(primaryId)) missing.push('الأساسي');
+        if (!validGroupId(receptionId)) missing.push('الاستقبال');
+        const reason = primaryId && receptionId && primaryId === receptionId
+          ? 'المجموعتان متطابقتان'
+          : 'لم يتم تعيين: ' + missing.join(' و ');
+        console.warn('[group-verification] تم تخطي الفحص: ' + reason +
+          '. عيّن كل مجموعة من داخلها بالأمر المناسب: .تحديد الأساسي / .تحديد الاستقبال. لم يتم حذف أي عضو.');
         return;
       }
       const now = Date.now();
