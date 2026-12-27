@@ -1,3 +1,4 @@
+// Regression coverage for media routing, delivery buttons, conversion, and size limits.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
