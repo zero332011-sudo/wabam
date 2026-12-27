@@ -121,7 +121,7 @@ test('song command offers real audio/video buttons and routes the selected forma
 });
 
 test('direct video file passed to .صوت is converted to WhatsApp MP3',()=>{
-  assert.match(media,/convertVideoToAudio = expectedKind === 'audio' && kind === 'video'/);
+  assert.ok(media.includes("const convertVideoToAudio = expectedKind === 'audio' && kind === 'video'"));
   assert.ok(media.includes("kind === 'audio' || convertVideoToAudio"));
   assert.ok(media.includes('toWhatsAppMp3(response.buffer)'));
 });
