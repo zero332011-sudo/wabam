@@ -379,7 +379,7 @@ export async function sonDownloadCommand(sock,m,rawText){
   '.صورة':'image','.بحث صور':'image',
   '.اغنيه':'audio','.أغنية':'audio','.اغنية':'audio','.اغاني':'audio','.أغاني':'audio','.بحث اغنية':'audio','.بحث أغنية':'audio'
  };
- if(directUrlCommands.has(command)&&/^https:\/\//i.test(args)){
+ if(directUrlCommands.has(command)&&/^https?:\/\//i.test(args)){
   remember(db,sender,command,args);
   return downloadDirectMediaUrl(sock,m,args,directExpectedKind[command]||'any');
  }
