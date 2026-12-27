@@ -266,3 +266,7 @@ test('YouTube page choices require HTTPS and pending platform choices are pruned
   assert.match(source,/if\(command==='[.]يوتيوب' && isYouTubePageUrl\(args\)\)\{\s*pruneDownloadChoices\(\);/);
   assert.match(source,/if \(expected === 'any'\) \{\s*pruneDownloadChoices\(\);/);
 });
+
+test('platform downloader checks cancellation after status reply and before spawning yt-dlp',()=>{
+  assert.match(media,/await sock\.sendMessage\(jid, \{ text: '📥 جاري تجهيز '[\s\S]*?if \(job\.cancelled\) throw new Error\('MEDIA_CANCELLED'\);\s*const printedPath = await runYtDlp/);
+});
