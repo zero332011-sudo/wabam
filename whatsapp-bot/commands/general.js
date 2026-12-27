@@ -467,7 +467,7 @@ async function sendSonInfo(sock,jid,quoted) {
   const readCgroup = async paths => {
     const {readFile}=await import('node:fs/promises');
     for (const path of paths) {
-      try { const value=(await readFile(path,'utf8')).trim(); if (/^\\d+$/.test(value)) return BigInt(value); } catch {}
+      try { const value=(await readFile(path,'utf8')).trim(); if (/^\d+$/.test(value)) return BigInt(value); } catch {}
     }
     return null;
   };
@@ -476,14 +476,14 @@ async function sendSonInfo(sock,jid,quoted) {
   const memoryInfo=memoryLimit && memoryLimit < 1152921504606846976n
     ? (memoryCurrent !== null ? mb(Number(memoryCurrent))+' / ' : '')+mb(Number(memoryLimit))
     : 'غير متاح';
-  let diskInfo='حصة الاستضافة غير متاحة';
+  let diskInfo='نظام الملفات: غير متاح';
   try {
     const {statfs}=await import('node:fs/promises');
     const fs=await statfs(process.cwd());
     const total=Number(fs.blocks)*Number(fs.bsize);
     const used=(Number(fs.blocks)-Number(fs.bfree))*Number(fs.bsize);
     const available=Number(fs.bavail)*Number(fs.bsize);
-    if(total>0) diskInfo='نظام الملفات: '+gb(used)+' مستخدم / '+gb(total)+' إجمالي، '+gb(available)+' متاح';
+    if(total>0) diskInfo='نظام الملفات المشترك (ليس حصة التطبيق): '+gb(used)+' مستخدم / '+gb(total)+' إجمالي، '+gb(available)+' متاح';
   } catch {}
   const mem=process.memoryUsage();
   const cpus=os.cpus();
@@ -492,20 +492,26 @@ async function sendSonInfo(sock,jid,quoted) {
   let groups='غير متاح';
   try { groups=Object.keys(await sock.groupFetchAllParticipating()).length; } catch {}
   const lines=[
-    '*⪩ مـعـلـومـات الـبـوت ↯ •*','── ⋅ ⋅ ── 🌒 ── ⋅ ⋅ ──','',
-    '*⦑ 🎪 ⦒ ⦂ الاسم ↜ ⟦ SON BOT ⟧*',
-    '*⦑ ⏱️ ⦒ ⦂ شغال منذ ↜ ⟦ '+duration+' ⟧*',
-    '*⦑ 🌐 ⦒ ⦂ البيئة ↜ ⟦ '+(process.env.HOSTNAME?'Hosting':'Local')+' ⟧*','',
-    '*⦑ 💻 ⦒ ⦂ النظام ↜ ⟦ '+os.platform()+' '+os.arch()+' ⟧*',
-    '*⦑ ⚙️ ⦒ ⦂ المعالج ↜ ⟦ '+(cpus[0]?.model||'غير متاح')+' ⟧*',
-    '*⦑ 🧩 ⦒ ⦂ النوى ↜ ⟦ '+cpus.length+' ⟧*',
-    '*⦑ 📈 ⦒ ⦂ حمل النظام ↜ ⟦ '+os.loadavg()[0].toFixed(2)+' ⟧*','',
-    '*⦑ 🧠 ⦒ ⦂ ذاكرة العملية RSS ↜ ⟦ '+mb(mem.rss)+' ⟧*',
-    '*⦑ 🆓 ⦒ ⦂ ذاكرة الحاوية (مستخدم / حد) ↜ ⟦ '+memoryInfo+' ⟧*',
-    '*⦑ 💾 ⦒ ⦂ تخزين نظام الملفات ↜ ⟦ '+diskInfo+' ⟧*',
-    '*⦑ 📦 ⦒ ⦂ Heap ↜ ⟦ '+mb(mem.heapUsed)+' / '+mb(mem.heapTotal)+' ⟧*','',
-    '*⦑ 📊 ⦒ ⦂ مجموعات هذا الرقم ↜ ⟦ '+groups+' ⟧*',
-    ...(telegramUrl && !telegramUrl.includes('your_bot_username')?['*⦑ 📲 ⦒ ⦂ Telegram ↜ ⟦ '+telegramUrl+' ⟧*']:[]),
+    '*⪩ مـعـلـومـات الـبـوت ⪨*',
+    '── ⋅ ⋅ ── 🌒 ── ⋅ ⋅ ──','',
+    '*🤖 البوت*',
+    '• الاسم: SON BOT',
+    '• مدة التشغيل: '+duration,
+    '• البيئة: '+(process.env.HOSTNAME?'Hosting':'Local'),'',
+    '*💻 النظام*',
+    '• النظام: '+os.platform()+' '+os.arch(),
+    '• المعالج: '+(cpus[0]?.model||'غير متاح'),
+    '• المعالجات المنطقية الظاهرة: '+cpus.length,
+    '• متوسط الحمل (دقيقة): '+os.loadavg()[0].toFixed(2),'',
+    '*🧠 الذاكرة والتخزين*',
+    '• ذاكرة عملية البوت (RSS): '+mb(mem.rss),
+    '• ذاكرة JavaScript: '+mb(mem.heapUsed)+' / '+mb(mem.heapTotal),
+    '• ذاكرة الحاوية (مستخدم / حد): '+memoryInfo,
+    '• حصة تخزين التطبيق: غير متاحة من النظام',
+    '• '+diskInfo,'',
+    '*📊 النشاط*',
+    '• مجموعات هذا الرقم: '+groups,
+    ...(telegramUrl && !telegramUrl.includes('your_bot_username')?['','*📲 تيليجرام*',telegramUrl]:[]),
     '','── ⋅ ⋅ ── 🌒 ── ⋅ ⋅ ──'
   ];
   await sock.sendMessage(jid,{text:lines.join('\n')},{quoted});
