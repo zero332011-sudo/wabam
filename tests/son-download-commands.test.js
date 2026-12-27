@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/commands/general.js';
-import { SON_AUDIO_PRESETS, youtubeRequestThumbnail } from '../whatsapp-bot/system/sonDownloadCommands.js';
+import { SON_AUDIO_PRESETS, youtubeRequestThumbnail, isYouTubePageUrl } from '../whatsapp-bot/system/sonDownloadCommands.js';
 import { mergeMediaProviderResults, getDirectMediaKind, hasExpectedMediaSignature } from '../whatsapp-bot/system/mediaSearch.js';
 import { formatWhatsAppCommandContent } from '../src/bot-message-theme.js';
 import { getText } from '../whatsapp-bot/utils/helpers.js';
@@ -184,4 +184,14 @@ test('download pending-choice sender identity matches command-router sender reso
   assert.match(source,/m\.key\.participantPn\|\|m\.key\.participantAlt\|\|m\.key\.senderPn\|\|m\.key\.participant\|\|jid/);
   assert.match(router,/handlePendingDownloadSelection\(sock, m, text, sender\)/);
   assert.ok(router.indexOf('handlePendingDownloadSelection(sock, m, text, sender)') < router.indexOf('const handlers = ['));
+});
+
+test('YouTube page URLs show a validated thumbnail preview and never enter direct-file download',()=>{
+  assert.equal(isYouTubePageUrl('https://youtu.be/jH_1-d55Rcg?si=example'),true);
+  assert.equal(isYouTubePageUrl('https://www.youtube.com/watch?v=jH_1-d55Rcg'),true);
+  assert.equal(isYouTubePageUrl('https://youtube.com.evil.example/watch?v=jH_1-d55Rcg'),false);
+  assert.match(source,/if\(command==='\.يوتيوب' && isYouTubePageUrl\(args\)\)/);
+  assert.ok(source.indexOf("if(command==='.يوتيوب' && isYouTubePageUrl(args))") < source.indexOf('if(directUrlCommands.has(command)'));
+  assert.match(source,/هذه صورة معاينة للفيديو/);
+  assert.match(source,/رابط صفحة YouTube ليس ملف صوت أو فيديو مباشرًا/);
 });
