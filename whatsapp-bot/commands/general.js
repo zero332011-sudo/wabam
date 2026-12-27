@@ -367,6 +367,21 @@ async function sendSonSection(sock,jid,id,access,quoted,page=0) {
   );
   const commands = visibleCommands;
   const alias = SON_LEGACY_SECTION_ALIASES.find(item => item.id === id)?.alias;
+  if (id === 'section-1') {
+    const lines = [
+      '*⪩ الـرئـيـسـيـة والـخـدمـات ⪨*',
+      '── ⋅ ⋅ ── 🌒 ── ⋅ ⋅ ──',
+      '',
+      '• عدد الأوامر المدرجة: '+commands.length,
+      '',
+      ...commands.map((command, index) => commandEmoji(command)+' '+String(index+1).padStart(2,'0')+' │ '+command),
+      '',
+      '↩️ الأقسام: .اقسام',
+      '🏠 القائمة: .اوامر'
+    ];
+    await sock.sendMessage(jid, { text: lines.join('\\n') }, { quoted });
+    return;
+  }
   const lines = [
     ...sonMenuClock(countHubCommands(SON_COMMAND_SECTIONS.filter(s => (!s.adminOnly || access.canAdmin) && (!s.developerOnly || access.isDeveloper || access.isOwner)), access)),
     sectionEmoji(section.title)+' *'+section.title+'*',
