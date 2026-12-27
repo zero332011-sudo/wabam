@@ -578,8 +578,8 @@ export async function downloadDirectMediaUrl(sock, m, value, expectedKind = 'any
       await sock.sendMessage(jid, { text: '⚠️ الرابط يفتح صفحة منصة أو صفحة ويب، وليس ملف وسائط مباشرًا. أرسل رابط تنزيل مباشرًا توفره المنصة، أو استخدم .وسائط للبحث في المكتبات المفتوحة. لا يتم تجاوز قيود المنصات.' }, { quoted: m });
     } else if (error?.message === 'MEDIA_KIND_MISMATCH') {
       await sock.sendMessage(jid, { text: '⚠️ نوع الملف لا يطابق الأمر. استخدم أمر الصوت للصوت، والفيديو للفيديو، والصورة للصورة.' }, { quoted: m });
-    } else if (error?.message === 'MEDIA_TOO_LARGE') {
-      await sock.sendMessage(jid, { text: '⚠️ الملف أكبر من الحد المسموح به للإرسال عبر البوت.' }, { quoted: m });
+    } else if (['MEDIA_TOO_LARGE', 'CONVERTED_AUDIO_TOO_LARGE', 'CONVERTED_VIDEO_TOO_LARGE'].includes(error?.message)) {
+      await sock.sendMessage(jid, { text: '⚠️ الملف بعد التحويل أكبر من الحد المسموح به للإرسال عبر واتساب. جرّب جودة أو مصدرًا أصغر.' }, { quoted: m });
     } else {
       console.warn('WABAM direct media download failed:', error?.message || 'download failed');
       await sock.sendMessage(jid, { text: '❌ تعذر تنزيل الرابط. تأكد أنه رابط HTTPS مباشر ومتاح للعامة، وأن نوع الملف مدعوم وحجمه ضمن الحد.' }, { quoted: m });
@@ -706,7 +706,10 @@ export async function mediaSearchCommand(sock, m, text) {
     if (!sent) {
       markFailed();
       console.error('WABAM media search could not send a result:', lastError?.name || 'send failed');
-      await sock.sendMessage(jid, { text: 'وجدت نتائج، لكن لم أتمكن من إرسالها بصيغة واتساب المدعومة. جرّب عبارة بحث أخرى.' }, { quoted: m });
+      const tooLarge = ['MEDIA_TOO_LARGE', 'CONVERTED_AUDIO_TOO_LARGE', 'CONVERTED_VIDEO_TOO_LARGE'].includes(lastError?.message);
+      await sock.sendMessage(jid, { text: tooLarge
+        ? '⚠️ الملف أكبر من الحد المسموح به للإرسال عبر واتساب. جرّب جودة أو مصدرًا أصغر.'
+        : 'وجدت نتائج، لكن لم أتمكن من إرسالها بصيغة واتساب المدعومة. جرّب عبارة بحث أخرى.' }, { quoted: m });
     }
   } catch (error) {
     markFailed();
