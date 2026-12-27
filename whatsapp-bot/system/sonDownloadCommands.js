@@ -456,7 +456,7 @@ export async function sonDownloadCommand(sock,m,rawText){
   remember(db,sender,command,args);
   return true;
  }
- if(directUrlCommands.has(command)&&/^https?:\\/\\//i.test(args)){
+ if(directUrlCommands.has(command)&&/^https?:\/\//i.test(args)){
   remember(db,sender,command,args);
   const platformInfo = classifyPlatformMediaUrl(args);
   if (platformInfo) {
