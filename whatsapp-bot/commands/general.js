@@ -464,6 +464,15 @@ async function sendSonInfo(sock,jid,quoted) {
   }
   const mb = n => (n/1024/1024).toFixed(1)+'MB';
   const gb = n => (n/1024/1024/1024).toFixed(1)+'GB';
+  let diskInfo='غير متاح';
+  try {
+    const {statfs}=await import('node:fs/promises');
+    const disk=await statfs(process.cwd());
+    const total=Number(disk.blocks)*Number(disk.bsize);
+    const free=Number(disk.bavail)*Number(disk.bsize);
+    const used=(Number(disk.blocks)-Number(disk.bfree))*Number(disk.bsize);
+    if(total>0) diskInfo='المستخدم '+gb(used)+' / الإجمالي '+gb(total)+' | المتاح '+gb(free)+' | '+(used/total*100).toFixed(1)+'%';
+  } catch {}
   const mem=process.memoryUsage();
   const cpus=os.cpus();
   const up=Math.floor(process.uptime());
@@ -481,6 +490,7 @@ async function sendSonInfo(sock,jid,quoted) {
     '*⦑ 📈 ⦒ ⦂ حمل النظام ↜ ⟦ '+os.loadavg()[0].toFixed(2)+' ⟧*','',
     '*⦑ 🧠 ⦒ ⦂ ذاكرة العملية RSS ↜ ⟦ '+mb(mem.rss)+' ⟧*',
     '*⦑ 🆓 ⦒ ⦂ الرام المتاح للنظام ↜ ⟦ '+gb(os.freemem())+' / '+gb(os.totalmem())+' ⟧*',
+    '*⦑ 💾 ⦒ ⦂ قرص النظام (مسار البوت) ↜ ⟦ '+diskInfo+' ⟧*',
     '*⦑ 📦 ⦒ ⦂ Heap ↜ ⟦ '+mb(mem.heapUsed)+' / '+mb(mem.heapTotal)+' ⟧*','',
     '*⦑ 📊 ⦒ ⦂ مجموعات هذا الرقم ↜ ⟦ '+groups+' ⟧*',
     ...(telegramUrl && !telegramUrl.includes('your_bot_username')?['*⦑ 📲 ⦒ ⦂ Telegram ↜ ⟦ '+telegramUrl+' ⟧*']:[]),
