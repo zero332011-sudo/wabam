@@ -491,7 +491,8 @@ export async function sendDirectMediaLink(sock, m, value, expectedKind = 'any') 
     const contentType = String(response.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
     const kind = getDirectMediaKind(currentUrl.href, contentType);
     if (!kind) throw new Error('MEDIA_NOT_DIRECT_FILE');
-    if (expectedKind !== 'any' && expectedKind !== kind) throw new Error('MEDIA_KIND_MISMATCH');
+    const convertVideoToAudio = expectedKind === 'audio' && kind === 'video';
+    if (expectedKind !== 'any' && expectedKind !== kind && !convertVideoToAudio) throw new Error('MEDIA_KIND_MISMATCH');
     if (response.buffer.length > MAX_BYTES[kind]) throw new Error('MEDIA_TOO_LARGE');
     await sock.sendMessage(jid, { text: '🔗 رابط الملف المباشر (' + kindLabel(kind) + '):\\n' + currentUrl.href + '\\n\\n⚖️ استخدم الرابط فقط إذا كان لديك حق تنزيل الملف وإعادة استخدامه.' }, { quoted: m });
   } catch (error) {
@@ -560,11 +561,11 @@ export async function downloadDirectMediaUrl(sock, m, value, expectedKind = 'any
     const attribution = '📎 ' + filename + '\n📚 المصدر: رابط مباشر\n⚖️ تأكد أن لديك حق تنزيل الملف وإعادة استخدامه.';
     if (kind === 'image') {
       await sock.sendMessage(jid, { image: response.buffer, caption: attribution }, { quoted: m });
-    } else if (kind === 'audio') {
+    } else if (kind === 'audio' || convertVideoToAudio) {
       const audioBuffer = await toWhatsAppMp3(response.buffer);
       if (job.cancelled) throw new Error('MEDIA_CANCELLED');
       await sock.sendMessage(jid, { audio: audioBuffer, mimetype: 'audio/mpeg', ptt: false }, { quoted: m });
-      await sock.sendMessage(jid, { text: attribution }, { quoted: m });
+      await sock.sendMessage(jid, { text: attribution + (convertVideoToAudio ? '\\n🎧 تم استخراج الصوت من ملف الفيديو.' : '') }, { quoted: m });
     } else {
       const videoBuffer = contentType === 'video/mp4' ? response.buffer : await toWhatsAppMp4(response.buffer);
       if (job.cancelled) throw new Error('MEDIA_CANCELLED');
