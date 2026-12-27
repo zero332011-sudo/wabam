@@ -555,6 +555,49 @@ export function buildYtDlpArgs({ url, kind, quality = 'auto', outputDir }) {
   args.push('--', url);
   return args;
 }
+export async function runDownloadEngineFallback({ primary, fallback, isRestricted = error => error?.message === 'YOUTUBE_ACCESS_RESTRICTED' || error?.message === 'MEDIA_CANCELLED' }) {
+  try {
+    return await primary();
+  } catch (primaryError) {
+    if (!fallback || isRestricted(primaryError)) throw primaryError;
+    try {
+      return await fallback(primaryError);
+    } catch (fallbackError) {
+      primaryError.fallbackError = fallbackError;
+      throw primaryError;
+    }
+  }
+}
+
+async function downloadWithYouTubeJs(url, kind) {
+  const { Innertube } = await import('youtubei.js');
+  const client = await Innertube.create();
+  const info = await client.getInfo(url);
+  const stream = await info.download({
+    type: kind === 'audio' ? 'audio' : 'video+audio',
+    quality: 'best',
+    format: kind === 'audio' ? 'any' : 'mp4'
+  });
+  if (!stream || typeof stream.getReader !== 'function') throw new Error('YOUTUBE_JS_STREAM_UNAVAILABLE');
+  const reader = stream.getReader();
+  const chunks = [];
+  let total = 0;
+  try {
+    while (true) {
+      const { done, value } = await reader.read();
+      if (done) break;
+      const chunk = Buffer.from(value);
+      total += chunk.length;
+      if (total > 40 * 1024 * 1024) throw new Error('MEDIA_TOO_LARGE');
+      chunks.push(chunk);
+    }
+  } finally {
+    try { reader.releaseLock(); } catch {}
+  }
+  if (!total) throw new Error('PLATFORM_OUTPUT_MISSING');
+  return Buffer.concat(chunks, total);
+}
+
 function platformSender(m, jid) {
   return jid.endsWith('@g.us')
     ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid)
@@ -584,7 +627,8 @@ async function runYtDlp(args, job) {
     child.once('close', (code, signal) => {
       if (job.cancelled) return finish(new Error('MEDIA_CANCELLED'));
       if (code !== 0) {
-        const error = new Error(code === null ? 'PLATFORM_DOWNLOAD_INTERRUPTED' : 'PLATFORM_DOWNLOAD_FAILED');
+        const restricted = /sign\\s*in\\s+to\\s+confirm|not\\s+a\\s+bot|login\\s+required|private\\s+video|members[- ]only|age[- ]restricted|http\\s+error\\s+403|403\\s+forbidden|drm/i.test(stderr);
+        const error = new Error(restricted ? 'YOUTUBE_ACCESS_RESTRICTED' : code === null ? 'PLATFORM_DOWNLOAD_INTERRUPTED' : 'PLATFORM_DOWNLOAD_FAILED');
         error.exitCode = code;
         error.stderr = stderr;
         error.signal = signal;
@@ -628,7 +672,17 @@ export async function downloadPlatformMedia(sock, m, value, kind, requestedSende
     const args = buildYtDlpArgs({ url: parsed.url.href, kind, quality, outputDir: directory });
     await sock.sendMessage(jid, { text: '📥 جاري تجهيز ' + (kind === 'audio' ? 'الصوت' : 'الفيديو') + ' من ' + parsed.platform + ' بالجودة ' + quality + '...' }, { quoted: m });
     if (job.cancelled) throw new Error('MEDIA_CANCELLED');
-    const printedPath = await runYtDlp(args, job);
+    const printedPath = await runDownloadEngineFallback({
+      primary: () => runYtDlp(args, job),
+      fallback: parsed.platform === 'youtube' ? async () => {
+        if (job.cancelled) throw new Error('MEDIA_CANCELLED');
+        const fallbackBuffer = await downloadWithYouTubeJs(parsed.url.href, kind);
+        if (job.cancelled) throw new Error('MEDIA_CANCELLED');
+        const fallbackPath = path.join(directory, 'youtubejs-fallback.source');
+        await fs.writeFile(fallbackPath, fallbackBuffer, { mode: 0o600 });
+        return fallbackPath;
+      } : null
+    });
     if (job.cancelled) throw new Error('MEDIA_CANCELLED');
     const safePath = printedPath && path.resolve(printedPath).startsWith(path.resolve(directory) + path.sep) ? path.resolve(printedPath) : '';
     const files = await fs.readdir(directory);
@@ -657,8 +711,10 @@ export async function downloadPlatformMedia(sock, m, value, kind, requestedSende
     markFailed();
     if (job.cancelled || error?.message === 'MEDIA_CANCELLED') {
       await sock.sendMessage(jid, { text: '⏹️ تم إلغاء تنزيل الوسائط.' }, { quoted: m });
+    } else if (error?.message === 'YOUTUBE_ACCESS_RESTRICTED') {
+      await sock.sendMessage(jid, { text: '⚠️ يوتيوب رفض طلب الاستضافة أو طلب التحقق من المستخدم. لن يتم تجاوز هذا الرفض باستخدام محرك آخر أو حساب شخصي. جرّب رابطًا عامًا آخر أو ملفًا متاحًا للتنزيل من مصدره.' }, { quoted: m });
     } else if (error?.code === 'ENOENT') {
-      await sock.sendMessage(jid, { text: '⚠️ محرك yt-dlp غير مثبت على الاستضافة. ثبّت yt-dlp واجعل الأمر متاحًا، أو اضبط YT_DLP_PATH لمساره.' }, { quoted: m });
+      await sock.sendMessage(jid, { text: '⚠️ محرك yt-dlp غير مثبت، وتعذر استخدام البديل الاختياري. ثبّت yt-dlp أو تأكد من تثبيت الاعتماد الاختياري youtubei.js.' }, { quoted: m });
     } else if (['MEDIA_TOO_LARGE', 'CONVERTED_AUDIO_TOO_LARGE', 'CONVERTED_VIDEO_TOO_LARGE'].includes(error?.message)) {
       await sock.sendMessage(jid, { text: '⚠️ الملف أكبر من حد واتساب بعد اختيار الجودة والتحويل. جرّب .جودة منخفضة أو مصدرًا آخر.' }, { quoted: m });
     } else if (error?.message === 'PLATFORM_DOWNLOAD_TIMEOUT') {
