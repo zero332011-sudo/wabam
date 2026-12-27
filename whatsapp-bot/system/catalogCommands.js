@@ -29,7 +29,13 @@ export async function catalogCommand(sock,message,rawText){
  const level=Math.max(1,Math.floor(xp/100)+1);
  const rank=Number(user.rank||1);
 
- if(['.مساعدة','.عن البوت','.الخدمات','.القائمة','.رجوع','.الغاء','.تحديث القائمة','.الدعم','.ملاحظات','.سياسة البوت','.نسخة الأوامر','.معلومات الحساب','.وقت','.تاريخ','.اصدار','.معلومات البوت','.بلاغ','.اقتراح','.اللغة','.عربي','.انجليزي'].includes(cmd)){
+ if(['.مساعدة','.عن البوت','.الخدمات','.القائمة','.رجوع','.الغاء','.تحديث القائمة','.الدعم','.ملاحظات','.سياسة البوت','.نسخة الأوامر','.معلومات الحساب','.وقت','.تاريخ','.اصدار','.معلومات البوت','.الموقع','.بلاغ','.اقتراح','.اللغة','.عربي','.انجليزي'].includes(cmd)){
+  if(cmd==='.الموقع'){
+   const websiteUrl=String(process.env.SON_WEBSITE_URL||process.env.GAMES_APP_URL||'https://son.fadehost.app').trim();
+   try{const parsed=new URL(websiteUrl);if(!['http:','https:'].includes(parsed.protocol))throw new Error('invalid protocol');await send('🌐 موقع SON الرسمي:\\n'+parsed.toString());}
+   catch{await send('⚠️ رابط الموقع غير مضبوط. عيّن SON_WEBSITE_URL في متغيرات الاستضافة.');}
+   return true;
+  }
   if(cmd==='.وقت'){await send('🕒 الوقت الحالي: '+new Date().toLocaleTimeString('ar-EG'));return true;}
   if(cmd==='.تاريخ'){await send('📅 التاريخ الحالي: '+new Date().toLocaleDateString('ar-EG'));return true;}
   if(cmd==='.اصدار'){await send('🌀 SON BOT\nالإصدار: '+String(process.env.BOT_VERSION||'2.x')+'\nالمنصة: WhatsApp');return true;}
