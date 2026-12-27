@@ -6,7 +6,7 @@ import { isIP } from 'node:net';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
-import { execFile } from 'node:child_process';
+import { execFile, spawn } from 'node:child_process';
 import { promisify } from 'node:util';
 import { stripSearchUrls } from './webSearchFallback.js';
 import { getDB } from '../database/db.js';
@@ -23,6 +23,7 @@ export function cancelMediaSearch(jid) {
   const job = activeSearches.get(jid);
   if (!job) return false;
   job.cancelled = true;
+  try { job.cancel?.(); } catch {}
   return true;
 }
 const restrictedQuery = /(?:\b(?:gun|firearm|ammo|ammunition|explosive|grenade|bomb|knife|switchblade|taser|pepper spray|poison|toxin|pesticide|cocaine|heroin|meth|fentanyl|porn|pornography|xxx|nude|nudity|self[- ]?harm|suicide|steroid|anabolic|diet pills|laxative|dnp|marijuana|cannabis|weed|thc|vape|cigarette|alcohol|beer|vodka|casino|betting|sportsbook|slot machine)\b|سلاح|اسلحه|مسدس|بندقيه|بندقية|ذخيره|ذخيرة|متفجر|قنبله|قنبلة|سكين|مطواه|مطواة|صاعق|فلفل|سموم|مبيد|مخدر|اباحي|إباحي|عري|محتوى جنسي|إيذاء النفس|انتحار|ستيرويد|منشطات|حبوب تنحيف|ملينات|كوكايين|هيروين|حشيش|ماريجوانا|فيب|سجائر|خمور|كحول|مراهنات|قمار)/i;
@@ -493,6 +494,167 @@ async function toWhatsAppMp3(buffer) {
   }
 }
 
+
+const PLATFORM_HOSTS = {
+  youtube: ['youtube.com', 'youtu.be'],
+  tiktok: ['tiktok.com'],
+  instagram: ['instagram.com'],
+  facebook: ['facebook.com', 'fb.watch'],
+  x: ['x.com', 'twitter.com'],
+  soundcloud: ['soundcloud.com', 'on.soundcloud.com'],
+  spotify: ['spotify.com']
+};
+export function classifyPlatformMediaUrl(value) {
+  try {
+    const url = new URL(String(value || '').trim());
+    if (url.protocol !== 'https:' || url.username || url.password || url.port || isIP(url.hostname)) return null;
+    const host = url.hostname.toLowerCase();
+    for (const [platform, domains] of Object.entries(PLATFORM_HOSTS)) {
+      if (domains.some(domain => host === domain || host.endsWith('.' + domain))) return { platform, url };
+    }
+    return null;
+  } catch { return null; }
+}
+export function buildYtDlpArgs({ url, kind, quality = 'auto', outputDir }) {
+  if (!['audio', 'video'].includes(kind)) throw new Error('UNSUPPORTED_MEDIA_KIND');
+  const maxHeight = ({ low: 360, medium: 480, high: 1080, auto: 720 })[quality] || 720;
+  const args = [
+    '--no-playlist', '--no-warnings', '--no-progress', '--no-colors',
+    '--no-cache-dir', '--no-mtime', '--no-write-info-json', '--no-write-thumbnail',
+    '--no-write-subs', '--no-write-auto-subs', '--restrict-filenames',
+    '--socket-timeout', '20', '--retries', '2', '--fragment-retries', '2',
+    '--max-filesize', '40M', '--paths', outputDir,
+    '--output', 'media.%(ext)s', '--print', 'after_move:filepath'
+  ];
+  if (ffmpegPath || process.env.FFMPEG_PATH) args.push('--ffmpeg-location', ffmpegPath || process.env.FFMPEG_PATH);
+  if (kind === 'audio') {
+    args.push('--format', 'bestaudio[filesize<40M]/bestaudio[filesize_approx<40M]/worstaudio',
+      '--extract-audio', '--audio-format', 'mp3', '--audio-quality', quality === 'high' ? '0' : quality === 'low' ? '8' : '5');
+  } else {
+    args.push('--format', `best[height<=${maxHeight}][filesize<40M]/best[height<=${maxHeight}][filesize_approx<40M]/best[height<=${maxHeight}]/worst`,
+      '--recode-video', 'mp4');
+  }
+  args.push('--', url);
+  return args;
+}
+function platformSender(m, jid) {
+  return jid.endsWith('@g.us')
+    ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid)
+    : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
+}
+async function runYtDlp(args, job) {
+  const executable = process.env.YT_DLP_PATH || 'yt-dlp';
+  return new Promise((resolve, reject) => {
+    let child;
+    try { child = spawn(executable, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }); }
+    catch (error) { reject(error); return; }
+    job.cancel = () => { if (child && !child.killed) child.kill('SIGTERM'); };
+    let stdout = '', stderr = '', settled = false;
+    const finish = (error, value) => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      error ? reject(error) : resolve(value);
+    };
+    const timer = setTimeout(() => {
+      job.cancel();
+      finish(new Error('PLATFORM_DOWNLOAD_TIMEOUT'));
+    }, 150_000);
+    child.stdout.on('data', chunk => { stdout = (stdout + chunk.toString()).slice(-20_000); });
+    child.stderr.on('data', chunk => { stderr = (stderr + chunk.toString()).slice(-20_000); });
+    child.once('error', error => finish(error));
+    child.once('close', (code, signal) => {
+      if (job.cancelled) return finish(new Error('MEDIA_CANCELLED'));
+      if (code !== 0) {
+        const error = new Error(code === null ? 'PLATFORM_DOWNLOAD_INTERRUPTED' : 'PLATFORM_DOWNLOAD_FAILED');
+        error.exitCode = code;
+        error.stderr = stderr;
+        error.signal = signal;
+        return finish(error);
+      }
+      finish(null, stdout.trim().split(/\\r?\\n/).filter(Boolean).at(-1) || '');
+    });
+  });
+}
+export async function downloadPlatformMedia(sock, m, value, kind, requestedSender) {
+  const jid = m.key.remoteJid;
+  const markFailed = () => markCommandFailure(m);
+  const parsed = classifyPlatformMediaUrl(value);
+  if (!parsed || parsed.platform === 'spotify' || !['audio', 'video'].includes(kind)) {
+    markFailed();
+    await sock.sendMessage(jid, { text: parsed?.platform === 'spotify'
+      ? 'ℹ️ روابط Spotify متاحة للبحث عن معلومات المقطع فقط؛ لا أوفر استخراج ملفات من خدمة بث محمية.'
+      : '❌ الرابط غير مدعوم. أرسل رابطًا عامًا من YouTube أو TikTok أو Instagram أو Facebook أو X أو SoundCloud.' }, { quoted: m });
+    return true;
+  }
+  if (activeSearches.has(jid)) {
+    await sock.sendMessage(jid, { text: '⏳ توجد عملية وسائط جارية في هذه المحادثة. انتظر انتهائها أو استخدم .إلغاء التحميل.' }, { quoted: m });
+    return true;
+  }
+  const last = cooldowns.get(jid) || 0;
+  if (Date.now() - last < COOLDOWN_MS) {
+    markFailed();
+    await sock.sendMessage(jid, { text: '⏳ انتظر قليلًا قبل بدء تنزيل آخر.' }, { quoted: m });
+    return true;
+  }
+  cooldowns.set(jid, Date.now());
+  const job = { cancelled: false, cancel: null };
+  activeSearches.set(jid, job);
+  let directory;
+  try {
+    directory = await fs.mkdtemp(path.join(os.tmpdir(), 'wabam-platform-'));
+    await resolvePublicMediaAddresses(parsed.url.hostname);
+    const sender = requestedSender || platformSender(m, jid);
+    const quality = getDB().users?.[sender]?.downloadQuality || 'auto';
+    const args = buildYtDlpArgs({ url: parsed.url.href, kind, quality, outputDir: directory });
+    await sock.sendMessage(jid, { text: '📥 جاري تجهيز ' + (kind === 'audio' ? 'الصوت' : 'الفيديو') + ' من ' + parsed.platform + ' بالجودة ' + quality + '...' }, { quoted: m });
+    const printedPath = await runYtDlp(args, job);
+    if (job.cancelled) throw new Error('MEDIA_CANCELLED');
+    const safePath = printedPath && path.resolve(printedPath).startsWith(path.resolve(directory) + path.sep) ? path.resolve(printedPath) : '';
+    const files = await fs.readdir(directory);
+    const candidates = safePath ? [safePath] : files.filter(name => !name.endsWith('.part') && !name.endsWith('.ytdl')).map(name => path.join(directory, name));
+    let selectedPath = '';
+    for (const candidate of candidates) {
+      const stat = await fs.stat(candidate).catch(() => null);
+      if (stat?.isFile()) { selectedPath = candidate; break; }
+    }
+    if (!selectedPath) throw new Error('PLATFORM_OUTPUT_MISSING');
+    const stat = await fs.stat(selectedPath);
+    if (stat.size <= 0) throw new Error('PLATFORM_OUTPUT_MISSING');
+    if (stat.size > 40 * 1024 * 1024) throw new Error('MEDIA_TOO_LARGE');
+    const sourceBuffer = await fs.readFile(selectedPath);
+    if (job.cancelled) throw new Error('MEDIA_CANCELLED');
+    const finalBuffer = kind === 'audio' ? await toWhatsAppMp3(sourceBuffer) : await toWhatsAppMp4(sourceBuffer);
+    if (job.cancelled) throw new Error('MEDIA_CANCELLED');
+    if (!finalBuffer.length || finalBuffer.length > MAX_BYTES[kind]) throw new Error(kind === 'audio' ? 'CONVERTED_AUDIO_TOO_LARGE' : 'CONVERTED_VIDEO_TOO_LARGE');
+    const mime = kind === 'audio' ? 'audio/mpeg' : 'video/mp4';
+    if (!hasExpectedMediaSignature(finalBuffer, kind, mime)) throw new Error('MEDIA_SIGNATURE_MISMATCH');
+    const caption = '📎 المصدر: ' + parsed.platform + '\\n⚙️ الجودة: ' + quality + '\\n⚖️ استخدم الملف فقط إذا كان لديك حق تنزيله وإعادة استخدامه.';
+    if (kind === 'audio') await sock.sendMessage(jid, { audio: finalBuffer, mimetype: mime, ptt: false }, { quoted: m });
+    else await sock.sendMessage(jid, { video: finalBuffer, mimetype: mime, caption }, { quoted: m });
+    if (kind === 'audio') await sock.sendMessage(jid, { text: caption }, { quoted: m });
+  } catch (error) {
+    markFailed();
+    if (job.cancelled || error?.message === 'MEDIA_CANCELLED') {
+      await sock.sendMessage(jid, { text: '⏹️ تم إلغاء تنزيل الوسائط.' }, { quoted: m });
+    } else if (error?.code === 'ENOENT') {
+      await sock.sendMessage(jid, { text: '⚠️ محرك yt-dlp غير مثبت على الاستضافة. ثبّت yt-dlp واجعل الأمر متاحًا، أو اضبط YT_DLP_PATH لمساره.' }, { quoted: m });
+    } else if (['MEDIA_TOO_LARGE', 'CONVERTED_AUDIO_TOO_LARGE', 'CONVERTED_VIDEO_TOO_LARGE'].includes(error?.message)) {
+      await sock.sendMessage(jid, { text: '⚠️ الملف أكبر من حد واتساب بعد اختيار الجودة والتحويل. جرّب .جودة منخفضة أو مصدرًا آخر.' }, { quoted: m });
+    } else if (error?.message === 'PLATFORM_DOWNLOAD_TIMEOUT') {
+      await sock.sendMessage(jid, { text: '⌛ انتهت مهلة التنزيل. جرّب جودة أقل أو رابطًا عامًا آخر.' }, { quoted: m });
+    } else {
+      console.warn('WABAM platform download failed:', error?.message || 'download failed');
+      await sock.sendMessage(jid, { text: '❌ تعذر جلب الملف من المصدر. تأكد أن الرابط عام ومتاح، وليس خاصًا أو محميًا بتسجيل دخول أو DRM.' }, { quoted: m });
+    }
+  } finally {
+    try { job.cancel?.(); } catch {}
+    if (directory) await fs.rm(directory, { recursive: true, force: true }).catch(() => {});
+    if (activeSearches.get(jid) === job) activeSearches.delete(jid);
+  }
+  return true;
+}
+
 export async function sendDirectMediaLink(sock, m, value, expectedKind = 'any') {
   const jid = m.key.remoteJid;
   const input = String(value || '').trim();
@@ -546,6 +708,10 @@ export async function downloadDirectMediaUrl(sock, m, value, expectedKind = 'any
   catch {
     markFailed();
     await sock.sendMessage(jid, { text: '❌ أرسل رابط HTTPS مباشرًا لملف وسائط، من دون بيانات دخول أو عنوان محلي.' }, { quoted: m });
+    return true;
+  }
+  if (activeSearches.has(jid)) {
+    await sock.sendMessage(jid, { text: '⏳ توجد عملية وسائط جارية في هذه المحادثة. انتظر انتهائها أو استخدم .إلغاء التحميل.' }, { quoted: m });
     return true;
   }
   const last = cooldowns.get(jid) || 0;
@@ -673,6 +839,10 @@ export async function mediaSearchCommand(sock, m, text) {
   if (restrictedQuery.test(query)) {
     markFailed();
     await sock.sendMessage(jid, { text: '⛔ لا أستطيع البحث عن هذا النوع من المحتوى.' }, { quoted: m });
+    return true;
+  }
+  if (activeSearches.has(jid)) {
+    await sock.sendMessage(jid, { text: '⏳ توجد عملية وسائط جارية في هذه المحادثة. انتظر انتهائها أو استخدم .إلغاء التحميل.' }, { quoted: m });
     return true;
   }
   const last = cooldowns.get(jid) || 0;
