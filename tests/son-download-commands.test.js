@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/commands/general.js';
 import { SON_AUDIO_PRESETS } from '../whatsapp-bot/system/sonDownloadCommands.js';
+import { mergeMediaProviderResults } from '../whatsapp-bot/system/mediaSearch.js';
 
 const source=fs.readFileSync(new URL('../whatsapp-bot/system/sonDownloadCommands.js',import.meta.url),'utf8');
 const media=fs.readFileSync(new URL('../whatsapp-bot/system/mediaSearch.js',import.meta.url),'utf8');
@@ -38,4 +39,17 @@ test('Arabic song aliases are listed and routed through the existing audio pipel
     assert.ok(source.includes(command), command+' must have a handler');
   }
   assert.match(source,/mediaSearchCommand\(sock,m,'.صوت '\+args\)/);
+});
+
+
+test('parallel media provider results keep provider order and remove duplicate URLs',()=>{
+  const merged=mergeMediaProviderResults([
+    [{url:'https://media.example/a.mp3',title:'First source'},{url:'https://media.example/b.mp3'}],
+    [{url:'https://media.example/a.mp3',title:'Duplicate source'},{url:'https://media.example/c.mp3'}],
+    null
+  ]);
+  assert.deepEqual(merged.map(item=>item.url),[
+    'https://media.example/a.mp3','https://media.example/b.mp3','https://media.example/c.mp3'
+  ]);
+  assert.equal(merged[0].title,'First source');
 });

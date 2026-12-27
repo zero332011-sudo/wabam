@@ -352,20 +352,38 @@ async function searchInternetArchiveAudio(query) {
   return results;
 }
 
-export async function searchMediaProviders(query, kind) {
-  const errors = [];
+export function mergeMediaProviderResults(providerResults) {
   const collected = new Map();
-  for (const provider of [searchCommons, searchOpenverse, ...(kind === 'video' ? [searchInternetArchiveVideo] : kind === 'audio' ? [searchInternetArchiveAudio] : [])]) {
-    try {
-      const results = await provider(query, kind);
-      for (const item of results) if (item.url && !collected.has(item.url)) collected.set(item.url, item);
-    } catch (error) {
-      errors.push(error?.name || 'provider error');
-      console.warn('WABAM media search provider failed:', error?.name || 'provider error');
+  for (const results of providerResults) {
+    if (!Array.isArray(results)) continue;
+    for (const item of results) {
+      if (item?.url && !collected.has(item.url)) collected.set(item.url, item);
     }
   }
-  if (!collected.size && errors.length) console.warn('WABAM media search providers exhausted:', errors.join(' | '));
   return [...collected.values()].slice(0, 60);
+}
+
+export async function searchMediaProviders(query, kind) {
+  const providers = [
+    searchCommons,
+    searchOpenverse,
+    ...(kind === 'video' ? [searchInternetArchiveVideo] : kind === 'audio' ? [searchInternetArchiveAudio] : [])
+  ];
+  const settled = await Promise.allSettled(providers.map(provider => provider(query, kind)));
+  const errors = [];
+  const providerResults = settled.map(result => {
+    if (result.status === 'fulfilled') return result.value;
+    const reason = result.reason;
+    const errorName = reason?.name || 'provider error';
+    errors.push(errorName);
+    console.warn('WABAM media search provider failed:', errorName);
+    return [];
+  });
+  const results = mergeMediaProviderResults(providerResults);
+  if (!results.length && errors.length) {
+    console.warn('WABAM media search providers exhausted:', errors.join(' | '));
+  }
+  return results;
 }
 
 async function toAnimatedSticker(buffer) {
