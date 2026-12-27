@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/commands/general.js';
 import { SON_AUDIO_PRESETS } from '../whatsapp-bot/system/sonDownloadCommands.js';
-import { mergeMediaProviderResults } from '../whatsapp-bot/system/mediaSearch.js';
+import { mergeMediaProviderResults, getDirectMediaKind } from '../whatsapp-bot/system/mediaSearch.js';
 
 const source=fs.readFileSync(new URL('../whatsapp-bot/system/sonDownloadCommands.js',import.meta.url),'utf8');
 const media=fs.readFileSync(new URL('../whatsapp-bot/system/mediaSearch.js',import.meta.url),'utf8');
@@ -59,4 +59,21 @@ test('direct .وسائط command is registered and routed to the media search pi
   assert.match(source, /'.وسائط'/);
   assert.match(source, /if\(command==='\.وسائط'\)[\s\S]*?mediaSearchCommand\(sock,m,'.وسائط '\+args\)/);
   assert.match(media, /if \(command === '\.وسائط' \|\| command === '\.و'\)/);
+});
+
+test('direct media URL classification accepts supported media and rejects web pages',()=>{
+  assert.equal(getDirectMediaKind('https://cdn.example/video.mp4','application/octet-stream'),'video');
+  assert.equal(getDirectMediaKind('https://cdn.example/audio.mp3','application/octet-stream'),'audio');
+  assert.equal(getDirectMediaKind('https://cdn.example/image.jpg','application/octet-stream'),'image');
+  assert.equal(getDirectMediaKind('https://cdn.example/video.mp4','text/html'),null);
+  assert.equal(getDirectMediaKind('https://cdn.example/download.bin','application/octet-stream'),null);
+});
+
+test('platform and media URL commands use the existing safe direct-download pipeline',()=>{
+  assert.match(source,/downloadDirectMediaUrl/);
+  assert.match(source,/directUrlCommands\.has\(command\)/);
+  assert.match(source,/directExpectedKind/);
+  assert.match(media,/export async function downloadDirectMediaUrl/);
+  assert.match(media,/parseDownloadUrl\(new URL\(response\.location, currentUrl\)\.href\)/);
+  assert.match(media,/MEDIA_NOT_DIRECT_FILE/);
 });
