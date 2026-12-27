@@ -578,7 +578,14 @@ export async function downloadDirectMediaUrl(sock, m, value, expectedKind = 'any
     const convertVideoToAudio = expectedKind === 'audio' && kind === 'video';
     if (expectedKind !== 'any' && expectedKind !== kind && !convertVideoToAudio) throw new Error('MEDIA_KIND_MISMATCH');
     if (response.buffer.length > MAX_BYTES[kind]) throw new Error('MEDIA_TOO_LARGE');
-    if (!hasExpectedMediaSignature(response.buffer, kind, contentType || '')) throw new Error('MEDIA_SIGNATURE_MISMATCH');
+    const extensionMime = ({
+      '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/quicktime',
+      '.webm': 'video/webm', '.mkv': 'video/x-matroska',
+      '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac',
+      '.ogg': 'audio/ogg', '.oga': 'audio/ogg', '.wav': 'audio/wav', '.flac': 'audio/flac'
+    })[path.extname(currentUrl.pathname).toLowerCase()] || '';
+    const signatureMime = !contentType || contentType === 'application/octet-stream' ? extensionMime : contentType;
+    if (!hasExpectedMediaSignature(response.buffer, kind, signatureMime)) throw new Error('MEDIA_SIGNATURE_MISMATCH');
     const filename = (() => {
       try { return decodeURIComponent(path.basename(currentUrl.pathname)).replace(/[\u0000-\u001f]/g, '').slice(0, 100) || 'وسائط مباشرة'; }
       catch { return 'وسائط مباشرة'; }
