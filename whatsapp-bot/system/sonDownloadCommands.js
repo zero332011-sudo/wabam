@@ -427,12 +427,12 @@ export async function sonDownloadCommand(sock,m,rawText){
  if(!command)return false;
  const args=text.slice(command.length).trim(),db=getDB(),replyText=body=>reply(sock,jid,m,body);
  const directUrlCommands=new Set([
-  '.تحميل','.يوتيوب','.بحث يوتيوب','.تيك توك','.انستجرام','.فيسبوك','.تويتر','.اكس','.ساوند كلاود','.سبوتيفاي',
+  '.تحميل','.يوتيوب','.بحث يوتيوب','.فديو','.تيك توك','.انستجرام','.فيسبوك','.تويتر','.اكس','.ساوند كلاود','.سبوتيفاي',
   '.فيديو','.بحث فيديو','.صوت','.بحث صوت','.صورة','.بحث صور',
   '.اغنيه','.أغنية','.اغنية','.اغاني','.أغاني','.بحث اغنية','.بحث أغنية'
  ]);
  const directExpectedKind={
-  '.فيديو':'video','.بحث فيديو':'video',
+  '.فيديو':'video','.فديو':'video','.بحث فيديو':'video',
   '.صوت':'audio','.بحث صوت':'audio',
   '.صورة':'image','.بحث صور':'image',
   '.اغنيه':'audio','.أغنية':'audio','.اغنية':'audio','.اغاني':'audio','.أغاني':'audio','.بحث اغنية':'audio','.بحث أغنية':'audio'
@@ -542,7 +542,7 @@ export async function sonDownloadCommand(sock,m,rawText){
   remember(db,sender,command,args);
   return mediaSearchCommand(sock,m,'.وسائط صورة '+args);
  }
- if(command==='.فيديو'||command==='.بحث فيديو'){
+ if(command==='.فيديو'||command==='.فديو'||command==='.بحث فيديو'){
   if(!args){await replyText('🎞️ اكتب وصف الفيديو بعد الأمر.');return true;}
   remember(db,sender,command,args);
   return mediaSearchCommand(sock,m,'.فيديو '+args);
