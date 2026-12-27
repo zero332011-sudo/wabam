@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { downloadMedia, formatMediaAttribution, getMediaSearchQueries, isSafePublicAddress, searchMediaProviders, runDownloadEngineFallback } from '../whatsapp-bot/system/mediaSearch.js';
+import { downloadMedia, formatMediaAttribution, getMediaSearchQueries, isSafePublicAddress, searchMediaProviders, runDownloadEngineFallback, isYouTubeAccessRestricted } from '../whatsapp-bot/system/mediaSearch.js';
 
 const jsonResponse = data => new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } });
 const noUrls = text => assert.doesNotMatch(text, /https?:\/\/|www\.|[\w.-]+\.(?:com|org|net|edu|gov|io)\b/i);
@@ -126,4 +126,17 @@ test('platform downloader preserves the primary error and records the fallback e
     primary: async () => { throw primaryError; },
     fallback: async () => { throw fallbackError; }
   }), error => error === primaryError && error.fallbackError === fallbackError);
+});
+
+
+test('YouTube access denials are classified so fallback engines do not retry restricted requests', () => {
+  for (const message of [
+    "Sign in to confirm you're not a bot",
+    'HTTP Error 403: Forbidden',
+    'This is a private video',
+    'Members-only content',
+    'Video unavailable',
+    'DRM protected stream'
+  ]) assert.equal(isYouTubeAccessRestricted(message), true, message);
+  assert.equal(isYouTubeAccessRestricted('Requested format is not available; trying a different public format'), false);
 });
