@@ -491,8 +491,7 @@ export async function sendDirectMediaLink(sock, m, value, expectedKind = 'any') 
     const contentType = String(response.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
     const kind = getDirectMediaKind(currentUrl.href, contentType);
     if (!kind) throw new Error('MEDIA_NOT_DIRECT_FILE');
-    const convertVideoToAudio = expectedKind === 'audio' && kind === 'video';
-    if (expectedKind !== 'any' && expectedKind !== kind && !convertVideoToAudio) throw new Error('MEDIA_KIND_MISMATCH');
+    if (expectedKind !== 'any' && expectedKind !== kind) throw new Error('MEDIA_KIND_MISMATCH');
     if (response.buffer.length > MAX_BYTES[kind]) throw new Error('MEDIA_TOO_LARGE');
     await sock.sendMessage(jid, { text: '🔗 رابط الملف المباشر (' + kindLabel(kind) + '):\\n' + currentUrl.href + '\\n\\n⚖️ استخدم الرابط فقط إذا كان لديك حق تنزيل الملف وإعادة استخدامه.' }, { quoted: m });
   } catch (error) {
