@@ -620,6 +620,7 @@ export async function downloadPlatformMedia(sock, m, value, kind, requestedSende
     const quality = getDB().users?.[sender]?.downloadQuality || 'auto';
     const args = buildYtDlpArgs({ url: parsed.url.href, kind, quality, outputDir: directory });
     await sock.sendMessage(jid, { text: '📥 جاري تجهيز ' + (kind === 'audio' ? 'الصوت' : 'الفيديو') + ' من ' + parsed.platform + ' بالجودة ' + quality + '...' }, { quoted: m });
+    if (job.cancelled) throw new Error('MEDIA_CANCELLED');
     const printedPath = await runYtDlp(args, job);
     if (job.cancelled) throw new Error('MEDIA_CANCELLED');
     const safePath = printedPath && path.resolve(printedPath).startsWith(path.resolve(directory) + path.sep) ? path.resolve(printedPath) : '';
