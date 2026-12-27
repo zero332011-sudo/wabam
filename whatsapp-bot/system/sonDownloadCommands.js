@@ -304,7 +304,7 @@ const SON_MEDIA_LIBRARY = [
 ];
 import { getDB, saveDB } from '../database/db.js';
 import { aiCommand } from './ai.js';
-import { mediaSearchCommand, cancelMediaSearch, downloadDirectMediaUrl } from './mediaSearch.js';
+import { mediaSearchCommand, cancelMediaSearch, downloadDirectMediaUrl, sendDirectMediaLink } from './mediaSearch.js';
 import { downloadMediaMessage } from '@whiskeysockets/baileys';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
@@ -361,6 +361,43 @@ function remember(db,sender,command,query){
  if(db.users[sender].downloadHistory.length>30)db.users[sender].downloadHistory=db.users[sender].downloadHistory.slice(-30);
  saveDB(db);
 }
+const pendingDownloadChoices = new Map();
+const DOWNLOAD_CHOICE_TTL = 3 * 60 * 1000;
+const downloadChoiceKey = (sock, sender, jid) => String(sock.user?.id || process.env.INSTANCE_NUMBER || 'default') + ':' + String(sender) + ':' + String(jid);
+function pruneDownloadChoices(now = Date.now()) {
+ for (const [key, value] of pendingDownloadChoices) if (!value || value.expiresAt <= now) pendingDownloadChoices.delete(key);
+ while (pendingDownloadChoices.size > 300) pendingDownloadChoices.delete(pendingDownloadChoices.keys().next().value);
+}
+async function offerDirectDownloadChoices(sock, m, sender, url, expectedKind) {
+ const jid = m.key.remoteJid;
+ pruneDownloadChoices();
+ const key = downloadChoiceKey(sock, sender, jid);
+ pendingDownloadChoices.set(key, { url, expectedKind, expiresAt: Date.now() + DOWNLOAD_CHOICE_TTL });
+ await sock.sendMessage(jid, { text:
+  '📥 *اختار طريقة الاستلام*\\n\\n' +
+  '1️⃣ إرسال الملف نفسه على واتساب\\n' +
+  '2️⃣ إرسال رابط الملف المباشر\\n' +
+  '0️⃣ إلغاء العملية\\n\\n' +
+  '⏳ الاختيار صالح لمدة 3 دقائق. أرسل رقم الاختيار فقط.'
+ }, { quoted: m });
+ return true;
+}
+export async function handlePendingDownloadSelection(sock, m, rawText, sender) {
+ const jid = m.key.remoteJid;
+ const text = String(rawText || '').trim().replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+ if (!/^[012]$/.test(text)) return false;
+ pruneDownloadChoices();
+ const key = downloadChoiceKey(sock, sender, jid);
+ const pending = pendingDownloadChoices.get(key);
+ if (!pending) return false;
+ pendingDownloadChoices.delete(key);
+ if (text === '0') {
+  await sock.sendMessage(jid, { text: '⏹️ تم إلغاء اختيار التحميل.' }, { quoted: m });
+  return true;
+ }
+ if (text === '1') return downloadDirectMediaUrl(sock, m, pending.url, pending.expectedKind);
+ return sendDirectMediaLink(sock, m, pending.url, pending.expectedKind);
+}
 export async function sonDownloadCommand(sock,m,rawText){
  const jid=m.key.remoteJid;
  const sender=jid.endsWith('@g.us')?(m.key.participantPn||m.key.participantAlt||m.key.participant||jid):(m.key.remoteJidAlt||m.key.senderPn||m.key.participantPn||m.key.participantAlt||m.key.participant||jid);
@@ -381,7 +418,7 @@ export async function sonDownloadCommand(sock,m,rawText){
  };
  if(directUrlCommands.has(command)&&/^https?:\/\//i.test(args)){
   remember(db,sender,command,args);
-  return downloadDirectMediaUrl(sock,m,args,directExpectedKind[command]||'any');
+  return offerDirectDownloadChoices(sock,m,sender,args,directExpectedKind[command]||'any');
  }
  if(command==='.وسائط'){
   if(!args){await replyText('📎 حدد نوع الوسائط: .وسائط صورة وصف البحث، أو .وسائط صوت وصف البحث، أو .وسائط فيديو وصف البحث.');return true;}
