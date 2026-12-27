@@ -4,6 +4,7 @@ import https from 'node:https';
 import { lookup as dnsLookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import fs from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { execFile, spawn } from 'node:child_process';
@@ -18,7 +19,7 @@ const mediaModuleDirectory = path.dirname(fileURLToPath(import.meta.url));
 function resolveYtDlpExecutable() {
   if (process.env.YT_DLP_PATH) return process.env.YT_DLP_PATH;
   const bundled = path.resolve(mediaModuleDirectory, '../bin', process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp');
-  return bundled;
+  return existsSync(bundled) ? bundled : 'yt-dlp';
 }
 const API = 'https://commons.wikimedia.org/w/api.php';
 const MAX_BYTES = { image: 8 * 1024 * 1024, audio: 12 * 1024 * 1024, video: 18 * 1024 * 1024 };
