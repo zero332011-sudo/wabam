@@ -101,9 +101,9 @@ test('direct download choices use numeric replies only and route file, link, or 
   assert.match(source,/أرسل رقم الاختيار في رسالة/);
   assert.doesNotMatch(source,/buttons:/);
   assert.doesNotMatch(source,/buttonId:/);
-  assert.match(source,/if \\(text === '0'\\)/);
-  assert.match(source,/if \\(text === '1'\\) return downloadDirectMediaUrl/);
-  assert.match(router,/handlePendingDownloadSelection\\(sock, m, text, sender\\)/);
+  assert.ok(source.includes("if (text === '0')"));
+  assert.ok(source.includes("if (text === '1') return downloadDirectMediaUrl"));
+  assert.ok(router.includes('handlePendingDownloadSelection(sock, m, text, sender)'));
 });
 
 test('WhatsApp command formatting removes old signature variants and adds one SON footer',()=>{
@@ -178,7 +178,7 @@ test('all searched video files are normalized to WhatsApp-compatible MP4',()=>{
 test('numeric download choices accept Arabic and Western digits without button IDs',()=>{
   assert.match(source,/rawChoice/);
   assert.match(source,/٠-٩/);
-  assert.match(source,/!\\/\\^\\[012\\]\\$\\//);
+  assert.ok(source.includes("if (!/^[012]$/.test(text)) return false;"));
   assert.doesNotMatch(source,/choiceIds/);
   assert.doesNotMatch(source,/son_download:|son_song:/);
 });
