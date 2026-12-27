@@ -379,7 +379,7 @@ async function sendSonSection(sock,jid,id,access,quoted,page=0) {
       '↩️ الأقسام: .اقسام',
       '🏠 القائمة: .اوامر'
     ];
-    await sock.sendMessage(jid, { text: lines.join('\\n') }, { quoted });
+    await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted });
     return;
   }
   const lines = [
