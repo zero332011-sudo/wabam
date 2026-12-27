@@ -77,23 +77,18 @@ function plainText(value, limit = 180) {
 }
 
 export function formatTelegramMessage(value, theme = {}) {
-  const content = String(value ?? '').normalize('NFKC').replace(/^\s*>\s?/gm, '').trim();
-  if (!content || content.startsWith(TELEGRAM_BORDER)) return content;
-  const applyLiveFormatting = theme.applyLiveFormatting !== false;
-  const botName = plainText(theme.botName, 32);
-  const configuredHeader = '';
-  const customName = botName ? `🌀 ${botName}` : '';
-  const header = '';
-  const configuredFooter = applyLiveFormatting ? plainText(theme.messageFooter, 180) : '';
-  const footer = TELEGRAM_FOOTER;
-  return [TELEGRAM_BORDER, 'SON BOT', '╰━━━━━━━━━━━━━━━━━━━━━━╯', '', content, '', footer].join('\n');
+  const rawContent = String(value ?? '').normalize('NFKC').replace(/^\\s*>\\s?/gm, '').trim();
+  if (!rawContent || rawContent.startsWith(TELEGRAM_BORDER)) return rawContent;
+  const footer = TELEGRAM_FOOTERS.find(signature => rawContent.includes(signature)) || TELEGRAM_FOOTER;
+  const content = TELEGRAM_FOOTERS.reduce((body, signature) => body.split(signature).join(''), rawContent).trim();
+  return [TELEGRAM_BORDER, 'SON BOT', '╰━━━━━━━━━━━━━━━━━━━━━━╯', '', content, '', footer].join('\\n');
 }
 
 export function formatWhatsAppCommandContent(content, theme = {}, active = isCommandReplyFormattingActive()) {
   if (!active || theme.applyLiveFormatting === false || !content || typeof content !== 'object') return content;
   const botName = plainText(theme.botName, 32);
   const header = '';
-  if (!header && !TELEGRAM_FOOTERS.some(signature => signature)) return content;
+  if (!header && TELEGRAM_FOOTERS.length === 0) return content;
   const menuText = typeof content.text === 'string' ? content.text : typeof content.caption === 'string' ? content.caption : '';
   // Normalize the signature even on preformatted menus.
   const next = { ...content };
