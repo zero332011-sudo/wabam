@@ -8,11 +8,11 @@ const source=fs.readFileSync(new URL('../whatsapp-bot/system/sonDownloadCommands
 const media=fs.readFileSync(new URL('../whatsapp-bot/system/mediaSearch.js',import.meta.url),'utf8');
 const router=fs.readFileSync(new URL('../whatsapp-bot/handlers/commandHandler.js',import.meta.url),'utf8');
 
-test('SON BOT download section exposes all 37 unique commands',()=>{
+test('SON BOT download section exposes all 42 unique commands',()=>{
   const section=SON_COMMAND_SECTIONS.find(item=>item.id==='section-13');
   assert.ok(section);
-  assert.equal(section.commands.length,37);
-  assert.equal(new Set(section.commands).size,37);
+  assert.equal(section.commands.length,42);
+  assert.equal(new Set(section.commands).size,42);
   assert.ok(section.commands.every(command=>SON_IMPLEMENTED_COMMANDS.has(command)));
 });
 
@@ -30,4 +30,12 @@ test('more than ten audio search presets are registered and routed through licen
   assert.ok(Object.keys(SON_AUDIO_PRESETS).every(command=>SON_IMPLEMENTED_COMMANDS.has(command)));
   assert.match(source,/SON_AUDIO_PRESETS\[command\]/);
   assert.match(source,/mediaSearchCommand\(sock,m,'.صوت '\+query\)/);
+});
+
+test('Arabic song aliases are listed and routed through the existing audio pipeline',()=>{
+  for (const command of ['.اغنيه','.أغنية','.اغنية','.بحث اغنية','.بحث أغنية']) {
+    assert.ok(SON_IMPLEMENTED_COMMANDS.has(command), command+' must be listed as implemented');
+    assert.ok(source.includes(command), command+' must have a handler');
+  }
+  assert.match(source,/mediaSearchCommand\(sock,m,'.صوت '\+args\)/);
 });
