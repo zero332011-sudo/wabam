@@ -99,7 +99,7 @@ test('direct download choices are real WhatsApp buttons and button IDs are handl
   assert.match(source,/buttonId: 'son_download:link'/);
   assert.match(source,/buttonId: 'son_download:cancel'/);
   assert.match(source,/choiceIds\[rawChoice\]/);
-  assert.match(router,/handlePendingDownloadSelection\\(sock, m, text, sender\\)/);
+  assert.match(router,/handlePendingDownloadSelection\(sock, m, text, sender\)/);
 });
 
 test('WhatsApp command formatting removes old signature variants and adds one SON footer',()=>{
