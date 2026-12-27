@@ -171,9 +171,26 @@ export async function sourceCodeCommand(sock, message, text, sender) {
   }
   const entry = resolveCodeEntry(fileQuery);
   if (entry) {
-    let sent = 0;
-    for (const relativePath of entry.files) if (await sendSourceFile(sock, jid, message, relativePath)) sent++;
-    await sock.sendMessage(jid, { text: sent ? '✅ تم إرسال ' + sent + ' ملف/ملفات لقسم ' + entry.title + '.' : '⚠️ لا توجد ملفات متاحة لهذا القسم.' }, { quoted: message });
+    try {
+      const selected = [];
+      for (const relativePath of [...new Set(entry.files)]) {
+        if (!isSafeRelativeFile(relativePath)) continue;
+        const full = path.resolve(REPO_ROOT, relativePath);
+        try {
+          const real = await fs.realpath(full);
+          if (real !== full || !real.startsWith(REPO_ROOT + path.sep)) continue;
+          if ((await fs.lstat(full)).isFile()) selected.push(relativePath);
+        } catch (error) {
+          if (error.code !== 'ENOENT') throw error;
+        }
+      }
+      if (!selected.length) throw new Error('No available source files');
+      const archive = await makeProjectZip(selected);
+      await sock.sendMessage(jid, { document: archive, mimetype: 'application/zip', fileName: 'SON-BOT-code-' + entry.key + '.zip' }, { quoted: message });
+    } catch (error) {
+      console.error('Section export failed:', error?.message);
+      await sock.sendMessage(jid, { text: '⚠️ تعذر تجهيز أو إرسال ملف القسم.' }, { quoted: message });
+    }
     return true;
   }
   const normalizedPath = fileQuery.replaceAll('\\', '/').replace(/^\.\//, '');
