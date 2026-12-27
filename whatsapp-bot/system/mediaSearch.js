@@ -7,12 +7,21 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { execFile, spawn } from 'node:child_process';
+import { createRequire } from 'node:module';
 import { promisify } from 'node:util';
 import { stripSearchUrls } from './webSearchFallback.js';
 import { getDB } from '../database/db.js';
 import { markCommandFailure } from '../../src/command-reactions.js';
 
 const execFileAsync = promisify(execFile);
+const require = createRequire(import.meta.url);
+function resolveYtDlpExecutable() {
+  if (process.env.YT_DLP_PATH) return process.env.YT_DLP_PATH;
+  try {
+    const entry = require.resolve('youtube-dl-exec');
+    return path.resolve(path.dirname(entry), '..', 'bin', process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp');
+  } catch { return 'yt-dlp'; }
+}
 const API = 'https://commons.wikimedia.org/w/api.php';
 const MAX_BYTES = { image: 8 * 1024 * 1024, audio: 12 * 1024 * 1024, video: 18 * 1024 * 1024 };
 const MEDIA_LICENSES = new Set(['by', 'by-sa', 'by-nc', 'by-nc-sa', 'by-nd', 'by-nc-nd', 'cc0', 'pdm']);
@@ -518,22 +527,23 @@ export function classifyPlatformMediaUrl(value) {
 export function buildYtDlpArgs({ url, kind, quality = 'auto', outputDir }) {
   if (!['audio', 'video'].includes(kind)) throw new Error('UNSUPPORTED_MEDIA_KIND');
   const maxHeight = ({ low: 360, medium: 480, high: 1080 })[quality] || null;
+  const maxFileSize = Math.floor(MAX_BYTES[kind] / (1024 * 1024)) + 'M';
   const args = [
     '--no-playlist', '--no-warnings', '--no-progress', '--no-colors',
     '--no-cache-dir', '--no-mtime', '--no-write-info-json', '--no-write-thumbnail',
     '--no-write-subs', '--no-write-auto-subs', '--restrict-filenames',
     '--socket-timeout', '20', '--retries', '2', '--fragment-retries', '2',
-    '--max-filesize', '40M', '--paths', outputDir,
+    '--max-filesize', maxFileSize, '--paths', outputDir,
     '--output', 'media.%(ext)s', '--print', 'after_move:filepath'
   ];
   if (ffmpegPath || process.env.FFMPEG_PATH) args.push('--ffmpeg-location', ffmpegPath || process.env.FFMPEG_PATH);
   if (kind === 'audio') {
-    args.push('--format', 'bestaudio[filesize<40M]/bestaudio[filesize_approx<40M]/worstaudio',
+    args.push('--format', `bestaudio[filesize<${maxFileSize}]/bestaudio[filesize_approx<${maxFileSize}]/worstaudio`,
       '--extract-audio', '--audio-format', 'mp3', '--audio-quality', quality === 'low' ? '8' : quality === 'medium' ? '5' : '0');
   } else {
     const format = maxHeight
-      ? `best[height<=${maxHeight}][filesize<40M]/best[height<=${maxHeight}][filesize_approx<40M]/best[height<=${maxHeight}]/worst`
-      : 'best[filesize<40M]/best[filesize_approx<40M]/best';
+      ? `best[height<=${maxHeight}][filesize<${maxFileSize}]/best[height<=${maxHeight}][filesize_approx<${maxFileSize}]/best[height<=${maxHeight}]/worst`
+      : `best[filesize<${maxFileSize}]/best[filesize_approx<${maxFileSize}]/best`;
     args.push('--format', format, '--recode-video', 'mp4');
   }
   args.push('--', url);
@@ -545,7 +555,7 @@ function platformSender(m, jid) {
     : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
 }
 async function runYtDlp(args, job) {
-  const executable = process.env.YT_DLP_PATH || 'yt-dlp';
+  const executable = resolveYtDlpExecutable();
   return new Promise((resolve, reject) => {
     let child;
     try { child = spawn(executable, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }); }
@@ -574,7 +584,7 @@ async function runYtDlp(args, job) {
         error.signal = signal;
         return finish(error);
       }
-      finish(null, stdout.trim().split(/\\r?\\n/).filter(Boolean).at(-1) || '');
+      finish(null, stdout.trim().split(/\r?\n/).filter(Boolean).at(-1) || '');
     });
   });
 }
