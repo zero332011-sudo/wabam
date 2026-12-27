@@ -325,7 +325,7 @@ export const SON_AUDIO_PRESETS = {
  '.صوت تنبيه':'notification chime sound effect'
 };
 const COMMANDS=[
- '.حزمة ملصقات متحركة','.حزمة ملصقات','.مكتبة وسائط','.بحث وسائط','.بحث ملصق','.ملصق بحث','.اغاني','.أغاني',
+ '.حزمة ملصقات متحركة','.حزمة ملصقات','.مكتبة وسائط','.بحث وسائط','.بحث ملصق','.ملصق بحث','.اغنيه','.أغنية','.اغنية','.اغاني','.أغاني','.بحث اغنية','.بحث أغنية',
  '.تحميل','.يوتيوب','.فيديو','.صوت','.بحث يوتيوب','.بحث فيديو','.بحث صوت',
  ...Object.keys(SON_AUDIO_PRESETS),
  '.تيك توك','.انستجرام','.فيسبوك','.تويتر','.اكس','.ساوند كلاود','.سبوتيفاي',
@@ -455,8 +455,9 @@ export async function sonDownloadCommand(sock,m,rawText){
   if(!args){await replyText('اكتب .بحث ملصق اسم الشخصية أو وصف الصورة');return true;}
   return mediaSearchCommand(sock,m,'.وسائط ملصق '+args);
  }
- if(command==='.اغاني'||command==='.أغاني'){
-  if(!args){await replyText('اكتب .اغاني اسم الأغنية أو المقطع');return true;}
+ if(['.اغنيه','.أغنية','.اغنية','.اغاني','.أغاني','.بحث اغنية','.بحث أغنية'].includes(command)){
+  if(!args){await replyText('🎵 اكتب اسم المقطع بعد الأمر. مثال: .اغنيه مؤثرات طبيعة');return true;}
+  remember(db,sender,command,args);
   return mediaSearchCommand(sock,m,'.صوت '+args);
  }
  if(command==='.صورة'||command==='.بحث صور'){
