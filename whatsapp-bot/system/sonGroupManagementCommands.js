@@ -1,5 +1,6 @@
 import { getDB, getUser, saveDB } from '../database/db.js';
 import { isDeveloper } from '../utils/permissions.js';
+import { isBotGroupAdmin } from '../utils/groupAdmin.js';
 import { getTargetJid, jidNumber } from '../utils/helpers.js';
 
 const COMMANDS=['.طلبات','.ريكوستات','.رابط الأساسي','.تغير الاسم','.قبول الكل','.قبول','.إبقاء','.لقبي في المجموعة','.رسالة المجموعة','.إعدادات المجموعة','.لعبي'];
@@ -21,9 +22,9 @@ export async function sonGroupManagementCommand(sock,m,rawText) {
   const command=COMMANDS.sort((a,b)=>b.length-a.length).find(x=>text===x||text.startsWith(x+' '));
   if(!command)return false;
   if(!jid.endsWith('@g.us')){await reply(sock,jid,m,'👥 هذا الأمر متاح داخل مجموعة واتساب.');return true;}
-  if(['.رابط الأساسي','.تغير الاسم','.قبول','.قبول الكل','.إبقاء','.رسالة المجموعة','.إعدادات المجموعة'].includes(command)&&!await isAdmin(sock,jid,sender)){
-    await reply(sock,jid,m,'> _⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_\n\n⛔ استعمل الأمر وأنت أدمن، أيها العبد.');return true;
-  }
+  const privilegedGroupCommands=['.رابط الأساسي','.تغير الاسم','.قبول','.قبول الكل','.إبقاء','.رسالة المجموعة','.إعدادات المجموعة'];
+  if(privilegedGroupCommands.includes(command)&&!await isAdmin(sock,jid,sender)){await reply(sock,jid,m,'⛔ الأمر للمشرفين فقط.');return true;}
+  if(privilegedGroupCommands.includes(command)&&!await isBotGroupAdmin(sock,jid)){await reply(sock,jid,m,'خلي البوت مشرف الأول يا أيها العبد.');return true;}
   const db=getDB();db.groups||={};db.groups[jid]||={};const group=db.groups[jid];
   if(command==='.طلبات'||command==='.ريكوستات'){
     if(!await isAdmin(sock,jid,sender)){await reply(sock,jid,m,'⛔ عرض الطلبات للمشرفين فقط.');return true;}
