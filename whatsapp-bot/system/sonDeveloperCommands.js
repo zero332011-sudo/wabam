@@ -26,15 +26,7 @@ export async function sonDeveloperCommand(sock,m,rawText){
  if(command==='.حالة الاستضافة'||command==='.تست'){
   const started=process.hrtime.bigint();
   const memory=process.memoryUsage();
-  let storage='غير متاح';
-  try {
-   const disk=await fs.statfs(process.cwd());
-   const total=Number(disk.blocks)*Number(disk.bsize);
-   const free=Number(disk.bavail)*Number(disk.bsize);
-   const used=(Number(disk.blocks)-Number(disk.bfree))*Number(disk.bsize);
-   const gib=n=>(n/1024**3).toFixed(2)+' GiB';
-   storage=gib(used)+' مستخدم / '+gib(total)+' إجمالي، '+gib(free)+' متاح، '+(total>0?((used/total)*100).toFixed(1)+'%':'غير متاح');
-  } catch {}
+  const storage='غير متاح (حصة الاستضافة غير مقاسة)';
   const ping=(Number(process.hrtime.bigint()-started)/1e6).toFixed(2);
   await reply(sock,jid,m,'🖥️ فحص SON BOT\nمدة التشغيل: '+formatUptime(process.uptime())+
    '\nالبنج: '+ping+' ms\nRAM: '+(memory.rss/1024/1024).toFixed(1)+' MB مستخدم\nHeap: '+(memory.heapUsed/1024/1024).toFixed(1)+' / '+(memory.heapTotal/1024/1024).toFixed(1)+' MB'+
