@@ -77,3 +77,16 @@ test('platform and media URL commands use the existing safe direct-download pipe
   assert.match(media,/parseDownloadUrl\(new URL\(response\.location, currentUrl\)\.href\)/);
   assert.match(media,/MEDIA_NOT_DIRECT_FILE/);
 });
+
+
+test('direct media downloads offer file or validated direct-link delivery choices',()=>{
+  assert.match(source,/pendingDownloadChoices/);
+  assert.match(source,/offerDirectDownloadChoices/);
+  assert.match(source,/إرسال الملف نفسه على واتساب/);
+  assert.match(source,/إرسال رابط الملف المباشر/);
+  assert.match(source,/handlePendingDownloadSelection/);
+  assert.match(source,/sendDirectMediaLink/);
+  assert.match(router,/handlePendingDownloadSelection\(sock, m, text, sender\)/);
+  assert.match(media,/export async function sendDirectMediaLink/);
+  assert.match(media,/getDirectMediaKind\(currentUrl\.href, contentType\)/);
+});
