@@ -95,13 +95,15 @@ test('direct media downloads offer file or validated direct-link delivery choice
 });
 
 
-test('direct download choices are real WhatsApp buttons and button IDs are handled',()=>{
-  assert.match(source,/buttons:\s*\[/);
-  assert.match(source,/buttonId: 'son_download:file'/);
-  assert.match(source,/buttonId: 'son_download:link'/);
-  assert.match(source,/buttonId: 'son_download:cancel'/);
-  assert.match(source,/choiceIds\[rawChoice\]/);
-  assert.match(router,/handlePendingDownloadSelection\(sock, m, text, sender\)/);
+test('direct download choices use numeric replies only and route file, link, or cancel',()=>{
+  assert.match(source,/إرسال الملف نفسه على واتساب/);
+  assert.match(source,/إرسال رابط الملف المباشر/);
+  assert.match(source,/أرسل رقم الاختيار في رسالة/);
+  assert.doesNotMatch(source,/buttons:/);
+  assert.doesNotMatch(source,/buttonId:/);
+  assert.match(source,/if \\(text === '0'\\)/);
+  assert.match(source,/if \\(text === '1'\\) return downloadDirectMediaUrl/);
+  assert.match(router,/handlePendingDownloadSelection\\(sock, m, text, sender\\)/);
 });
 
 test('WhatsApp command formatting removes old signature variants and adds one SON footer',()=>{
@@ -114,10 +116,11 @@ test('WhatsApp command formatting removes old signature variants and adds one SO
 });
 
 
-test('song command offers real audio/video buttons and routes the selected format',()=>{
+test('song command offers numeric audio/video choices and routes the selected format',()=>{
   assert.match(source,/offerSongFormatChoices/);
-  assert.match(source,/buttonId: 'son_song:audio'/);
-  assert.match(source,/buttonId: 'son_song:video'/);
+  assert.match(source,/1️⃣ صوت/);
+  assert.match(source,/2️⃣ فيديو/);
+  assert.doesNotMatch(source,/son_song:/);
   assert.ok(source.includes("pending.mode === 'song'"));
   assert.ok(source.includes("mediaSearchCommand(sock, m, (text === '1' ? '.صوت ' : '.فيديو ') + pending.query)"));
 });
@@ -172,12 +175,12 @@ test('all searched video files are normalized to WhatsApp-compatible MP4',()=>{
 });
 
 
-test('download selection handler receives IDs from all supported WhatsApp button response shapes',()=>{
-  assert.equal(getText({message:{buttonsResponseMessage:{selectedButtonId:'son_download:file'}}}),'son_download:file');
-  assert.equal(getText({message:{templateButtonReplyMessage:{selectedId:'son_song:audio'}}}),'son_song:audio');
-  assert.equal(getText({message:{listResponseMessage:{singleSelectReply:{selectedRowId:'son_download:link'}}}}),'son_download:link');
-  assert.equal(getText({message:{interactiveResponseMessage:{nativeFlowResponseMessage:{paramsJson:JSON.stringify({id:'son_song:video'})}}}}),'son_song:video');
-  assert.equal(getText({message:{ephemeralMessage:{message:{buttonsResponseMessage:{selectedButtonId:'son_download:cancel'}}}}}),'son_download:cancel');
+test('numeric download choices accept Arabic and Western digits without button IDs',()=>{
+  assert.match(source,/rawChoice/);
+  assert.match(source,/٠-٩/);
+  assert.match(source,/!\\/\\^\\[012\\]\\$\\//);
+  assert.doesNotMatch(source,/choiceIds/);
+  assert.doesNotMatch(source,/son_download:|son_song:/);
 });
 
 test('download pending-choice sender identity matches command-router sender resolution in groups',()=>{
