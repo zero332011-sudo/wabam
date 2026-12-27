@@ -383,6 +383,12 @@ export function youtubeRequestThumbnail(value) {
   return /^[A-Za-z0-9_-]{11}$/.test(id || '') ? 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg' : null;
  } catch { return null; }
 }
+export function isYouTubePageUrl(value) {
+ try {
+  const url = new URL(String(value || '').trim());
+  return ['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com','youtu.be'].includes(url.hostname.toLowerCase()) && ['http:','https:'].includes(url.protocol) && !url.username && !url.password && !url.port;
+ } catch { return false; }
+}
 const choiceSignature = '_⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_';
 async function sendNumberedChoice(sock, m, url, heading, options, buttonIds = []) {
  const caption = [heading, '', ...options, '', '✍️ يمكنك الضغط على الزر أو إرسال رقمه.', '', '⏳ الاختيار صالح لمدة 3 دقائق.', '', choiceSignature].join('\n');
@@ -459,6 +465,13 @@ export async function sonDownloadCommand(sock,m,rawText){
   '.صورة':'image','.بحث صور':'image',
   '.اغنيه':'audio','.أغنية':'audio','.اغنية':'audio','.اغاني':'audio','.أغاني':'audio','.بحث اغنية':'audio','.بحث أغنية':'audio'
  };
+ if(command==='.يوتيوب' && isYouTubePageUrl(args)){
+  const thumbnail = youtubeRequestThumbnail(args);
+  const caption = '▶️ رابط فيديو YouTube\n' + args + '\n\n🖼️ هذه صورة معاينة للفيديو. رابط صفحة YouTube ليس ملف صوت أو فيديو مباشرًا، لذلك لا أقدّم تنزيلًا يتجاوز قيود المنصة. إذا كان لديك ملف تملك حق استخدامه، أرسل رابط الملف المباشر أو استخدم مكتبة الوسائط المرخّصة.';
+  await sock.sendMessage(jid, thumbnail ? { image: { url: thumbnail }, caption } : { text: caption }, { quoted: m });
+  remember(db,sender,command,args);
+  return true;
+ }
  if(directUrlCommands.has(command)&&/^https?:\/\//i.test(args)){
   remember(db,sender,command,args);
   return offerDirectDownloadChoices(sock,m,sender,args,directExpectedKind[command]||'any');
