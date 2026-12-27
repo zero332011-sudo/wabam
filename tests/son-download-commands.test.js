@@ -249,3 +249,9 @@ test('platform output and captions use actual newlines and parse the final outpu
   assert.match(media,/⚙️ الجودة:/);
   assert.match(source,/join\('\\n'\)/);
 });
+
+test('cancel download clears a pending numeric choice as well as active work',()=>{
+  assert.match(source,/pendingDownloadChoices\.delete\(downloadChoiceKey\(sock, sender, jid\)\)/);
+  assert.match(source,/const activeCancelled = cancelMediaSearch\(jid\)/);
+  assert.match(source,/if\(activeCancelled \|\| pendingCancelled\)/);
+});
