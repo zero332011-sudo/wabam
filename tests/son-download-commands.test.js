@@ -125,3 +125,10 @@ test('direct video file passed to .صوت is converted to WhatsApp MP3',()=>{
   assert.ok(media.includes("kind === 'audio' || convertVideoToAudio"));
   assert.ok(media.includes('toWhatsAppMp3(response.buffer)'));
 });
+
+
+test('oversized source or converted media returns a specific WhatsApp size message',()=>{
+  assert.ok(media.includes("['MEDIA_TOO_LARGE', 'CONVERTED_AUDIO_TOO_LARGE', 'CONVERTED_VIDEO_TOO_LARGE'].includes(error?.message)"));
+  assert.ok(media.includes("['MEDIA_TOO_LARGE', 'CONVERTED_AUDIO_TOO_LARGE', 'CONVERTED_VIDEO_TOO_LARGE'].includes(lastError?.message)"));
+  assert.ok(source.includes("'.فديو':'video'"));
+});
