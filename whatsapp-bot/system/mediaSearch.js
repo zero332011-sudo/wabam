@@ -493,8 +493,8 @@ export async function downloadDirectMediaUrl(sock, m, value, expectedKind = 'any
   cooldowns.set(jid, Date.now());
   const job = { cancelled: false };
   activeSearches.set(jid, job);
-  await sock.sendMessage(jid, { text: '📥 بفحص رابط الملف المباشر والتأكد من نوعه وحجمه...' }, { quoted: m });
   try {
+    await sock.sendMessage(jid, { text: '📥 بفحص رابط الملف المباشر والتأكد من نوعه وحجمه...' }, { quoted: m });
     let response;
     for (let attempt = 0; attempt <= 3; attempt++) {
       response = await requestMediaResponse(currentUrl, MAX_BYTES.video);
