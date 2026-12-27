@@ -31,7 +31,9 @@ export async function sonDeveloperCommand(sock,m,rawText){
    const disk=await fs.statfs(process.cwd());
    const total=Number(disk.blocks)*Number(disk.bsize);
    const free=Number(disk.bavail)*Number(disk.bsize);
-   storage=(total/1024/1024/1024).toFixed(2)+' GB إجمالي، '+(free/1024/1024/1024).toFixed(2)+' GB متاح';
+   const used=(Number(disk.blocks)-Number(disk.bfree))*Number(disk.bsize);
+   const gib=n=>(n/1024**3).toFixed(2)+' GiB';
+   storage=gib(used)+' مستخدم / '+gib(total)+' إجمالي، '+gib(free)+' متاح، '+(total>0?((used/total)*100).toFixed(1)+'%':'غير متاح');
   } catch {}
   const ping=(Number(process.hrtime.bigint()-started)/1e6).toFixed(2);
   await reply(sock,jid,m,'🖥️ فحص SON BOT\nمدة التشغيل: '+formatUptime(process.uptime())+
