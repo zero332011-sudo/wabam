@@ -591,8 +591,8 @@ function platformSender(m, jid) {
 }
 
 function redactDownloaderLog(value) {
-  return String(value || '').replace(/https?:\\/\\/[^\\s"'<>]+/gi, '[URL]')
-    .replace(/([?&](?:token|key|sig|signature|auth|password|cookie)=)[^&\\s]+/gi, '$1[REDACTED]').slice(-700);
+  return String(value || '').replace(/https?:\/\/[^\s"'<>]+/gi, '[URL]')
+    .replace(/([?&](?:token|key|sig|signature|auth|password|cookie)=)[^&\s]+/gi, '$1[REDACTED]').slice(-700);
 }
 async function runCliEngine(executable, args, job, engineName) {
   return new Promise((resolve, reject) => {
@@ -617,7 +617,7 @@ async function runCliEngine(executable, args, job, engineName) {
         error.engine = engineName; error.exitCode = code; error.stderr = redactDownloaderLog(stderr); error.signal = signal;
         return finish(error);
       }
-      finish(null, stdout.trim().split(/\\r?\\n/).filter(Boolean).at(-1) || '');
+      finish(null, stdout.trim().split(/\r?\n/).filter(Boolean).at(-1) || '');
     });
   });
 }
@@ -646,7 +646,7 @@ async function downloadWithNodeYtdl(moduleName, url, kind, outputDir, quality, j
     if (total > 40 * 1024 * 1024) return callback(new Error('MEDIA_TOO_LARGE'));
     callback(null, chunk);
   }});
-  const timer = setTimeout(() => job.cancel?.(), 150_000);
+  const timer = setTimeout(() => stream.destroy(new Error('PLATFORM_DOWNLOAD_TIMEOUT')), 150_000);
   try { await pipeline(stream, limiter, createWriteStream(outputPath, { flags: 'wx' })); }
   finally { clearTimeout(timer); }
   if (job.cancelled) throw new Error('MEDIA_CANCELLED');
@@ -659,7 +659,7 @@ async function findDownloadedFile(directory, printedPath) {
     if (stat?.isFile() && stat.size > 0) return candidate;
   }
   for (const name of await fs.readdir(directory)) {
-    if (/\\.(?:part|ytdl|tmp)$/i.test(name)) continue;
+    if (/\.(?:part|ytdl|tmp)$/i.test(name)) continue;
     const filePath = path.join(directory, name), stat = await fs.stat(filePath).catch(() => null);
     if (stat?.isFile() && stat.size > 0) return filePath;
   }
