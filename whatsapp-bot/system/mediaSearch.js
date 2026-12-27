@@ -641,7 +641,7 @@ export async function downloadPlatformMedia(sock, m, value, kind, requestedSende
     if (!finalBuffer.length || finalBuffer.length > MAX_BYTES[kind]) throw new Error(kind === 'audio' ? 'CONVERTED_AUDIO_TOO_LARGE' : 'CONVERTED_VIDEO_TOO_LARGE');
     const mime = kind === 'audio' ? 'audio/mpeg' : 'video/mp4';
     if (!hasExpectedMediaSignature(finalBuffer, kind, mime)) throw new Error('MEDIA_SIGNATURE_MISMATCH');
-    const caption = '📎 المصدر: ' + parsed.platform + '\\n⚙️ الجودة: ' + quality + '\\n⚖️ استخدم الملف فقط إذا كان لديك حق تنزيله وإعادة استخدامه.';
+    const caption = '📎 المصدر: ' + parsed.platform + '\n⚙️ الجودة: ' + quality + '\n⚖️ استخدم الملف فقط إذا كان لديك حق تنزيله وإعادة استخدامه.';
     if (kind === 'audio') await sock.sendMessage(jid, { audio: finalBuffer, mimetype: mime, ptt: false }, { quoted: m });
     else await sock.sendMessage(jid, { video: finalBuffer, mimetype: mime, caption }, { quoted: m });
     if (kind === 'audio') await sock.sendMessage(jid, { text: caption }, { quoted: m });
