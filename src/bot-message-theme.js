@@ -76,25 +76,29 @@ function plainText(value, limit = 180) {
   return String(value ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').slice(0, limit).trim();
 }
 
+function stripSignatures(value) {
+  const signatures = new Set(TELEGRAM_FOOTERS.map(s => s.normalize('NFKC')));
+  return value.split('\n').filter(line => {
+    const normalized = line.normalize('NFKC').trim().replace(/^>\s*/, '');
+    return !signatures.has(normalized);
+  }).join('\n').trim();
+}
+
 export function formatTelegramMessage(value, theme = {}) {
-  const rawContent = String(value ?? '').normalize('NFKC').replace(/^\\s*>\\s?/gm, '').trim();
-  if (!rawContent) return rawContent;
-  const footer = TELEGRAM_FOOTER;
-  const content = TELEGRAM_FOOTERS.reduce((body, signature) => body.split(signature).join(''), rawContent).trim();
-  return [TELEGRAM_BORDER, 'SON BOT', '╰━━━━━━━━━━━━━━━━━━━━━━╯', '', content, '', footer].join('\\n');
+  const raw = String(value ?? '').replace(/^\s*>\s?/gm, '').trim();
+  if (!raw) return raw;
+  const body = stripSignatures(raw);
+  return [TELEGRAM_BORDER, 'SON BOT', '╰━━━━━━━━━━━━━━━━━━━━━━╯', '', body, '', TELEGRAM_FOOTER].join('\n');
 }
 
 export function formatWhatsAppCommandContent(content, theme = {}, active = isCommandReplyFormattingActive()) {
   if (!content || typeof content !== 'object') return content;
-  const enabled = active && theme.applyLiveFormatting !== false;
   const next = { ...content };
   for (const key of ['text', 'caption']) {
     if (typeof next[key] !== 'string' || !next[key].trim()) continue;
     const original = next[key];
-    const hasSignature = TELEGRAM_FOOTERS.some(signature => original.includes(signature));
-    if (!enabled && !hasSignature) continue;
-    const body = TELEGRAM_FOOTERS.reduce((value, signature) => value.split(signature).join(''), original)
-      .replace(/^[ \t]*>[ \t]*$/gm, '').trim();
+    const body = stripSignatures(original);
+    if (!(active && theme.applyLiveFormatting !== false) && body === original.trim()) continue;
     next[key] = [body, '', TELEGRAM_FOOTER].join('\n');
   }
   return next;
