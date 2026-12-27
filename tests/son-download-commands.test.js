@@ -218,8 +218,11 @@ test('yt-dlp arguments apply quality caps, size limits, temp output, and WhatsAp
   const video=buildYtDlpArgs({url:'https://youtu.be/abcdefghijk',kind:'video',quality:'high',outputDir:'/tmp/wabam'});
   const audio=buildYtDlpArgs({url:'https://youtu.be/abcdefghijk',kind:'audio',quality:'low',outputDir:'/tmp/wabam'});
   assert.ok(video.includes('--no-playlist'));
-  assert.ok(video.includes('--max-filesize') && video.includes('40M'));
+  assert.ok(video.includes('--max-filesize') && video.includes('18M'));
+  assert.ok(audio.includes('--max-filesize') && audio.includes('12M'));
   assert.ok(video.includes('best[height<=1080]'));
+  assert.ok(video.includes('filesize<18M'));
+  assert.ok(audio.includes('filesize<12M'));
   assert.ok(video.includes('--recode-video') && video.includes('mp4'));
   assert.ok(audio.includes('--extract-audio'));
   assert.ok(audio.includes('--audio-format') && audio.includes('mp3'));
@@ -233,4 +236,16 @@ test('platform commands route through the shared download engine and support can
   assert.match(cmd,/downloadPlatformMedia\(sock, m, pending.url/);
   assert.match(media,/activeSearches\.has\(jid\)/);
   assert.match(media,/job\.cancel\?\./);
+});
+
+test('yt-dlp resolves the bundled binary and permits an explicit host override',()=>{
+  assert.match(media,/createRequire\(import\.meta\.url\)/);
+  assert.match(media,/require\.resolve\('youtube-dl-exec'\)/);
+  assert.match(media,/process\.env\.YT_DLP_PATH/);
+  assert.match(media,/resolveYtDlpExecutable\(\)/);
+});
+test('platform output and captions use actual newlines and parse the final output path',()=>{
+  assert.match(media,/stdout\.trim\(\)\.split\(\/\\r\?\\n\//);
+  assert.match(media,/⚙️ الجودة:/);
+  assert.match(source,/join\('\\n'\)/);
 });
