@@ -21,3 +21,15 @@ test('developer diagnostics and developer management use owner/developer authori
   assert.match(source,/SON_IMPLEMENTED_COMMANDS\.size/);
   assert.match(source,/saveDB\(db\)/);
 });
+
+
+test('developer aliases route to the developer handler without stealing media display',()=>{
+  assert.match(source,/\.اضافه مطور/);
+  assert.doesNotMatch(source,/if\(command===['"]\.مطور['"]\|\|command===['"]\.عرض['"]\)/);
+  assert.match(source,/if\(command===['"]\.مطور['"]\)/);
+});
+
+test('numeric rank threshold command is not consumed by developer add/remove handler',()=>{
+  const missing=fs.readFileSync(new URL('../whatsapp-bot/system/sonMissingCommands.js',import.meta.url),'utf8');
+  assert.match(missing,/command===['"]\.تغير الصلاحيات['"]\s*&&\s*\/\^\\d\+\$\//);
+});
