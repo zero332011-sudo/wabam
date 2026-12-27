@@ -505,7 +505,21 @@ async function sendSonInfo(sock,jid,quoted) {
   const up=Math.floor(process.uptime());
   const duration=[Math.floor(up/3600),Math.floor(up%3600/60),up%60].map(n=>String(n).padStart(2,'0')).join(':');
   let groups='غير متاح';
-  try { groups=Object.keys(await sock.groupFetchAllParticipating()).length; } catch {}
+  try {
+    const entries=Object.entries(await sock.groupFetchAllParticipating());
+    const rows=[];
+    for (const [id,meta] of entries) {
+      let link='غير متاح';
+      try {
+        if (meta?.announce !== undefined || id.endsWith('@g.us')) {
+          const code=await sock.groupInviteCode(id);
+          if(code) link='https://chat.whatsapp.com/'+code;
+        }
+      } catch {}
+      rows.push('• '+(meta?.subject || id)+'\n  '+link);
+    }
+    groups=rows.length ? rows.join('\n') : 'لا توجد مجموعات';
+  } catch {}
   const lines=[
     '*⪩ مـعـلـومـات الـبـوت ⪨*',
     '── ⋅ ⋅ ── 🌒 ── ⋅ ⋅ ──','',
@@ -525,7 +539,8 @@ async function sendSonInfo(sock,jid,quoted) {
     '• حصة تخزين التطبيق: غير متاحة من النظام',
     '• '+diskInfo,'',
     '*📊 النشاط*',
-    '• مجموعات هذا الرقم: '+groups,
+    '*👥 مجموعات هذا الرقم*',
+    groups,
     ...(telegramUrl && !telegramUrl.includes('your_bot_username')?['','*📲 تيليجرام*',telegramUrl]:[]),
     '','── ⋅ ⋅ ── 🌒 ── ⋅ ⋅ ──'
   ];
