@@ -384,12 +384,18 @@ export function youtubeRequestThumbnail(value) {
  } catch { return null; }
 }
 const choiceSignature = '_⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_';
-async function sendNumberedChoice(sock, m, url, heading, options) {
- const caption = [heading, '', ...options, '', '✍️ أرسل رقم الاختيار فقط.', '', '⏳ الاختيار صالح لمدة 3 دقائق.', '', choiceSignature].join('\n');
+async function sendNumberedChoice(sock, m, url, heading, options, buttonIds = []) {
+ const caption = [heading, '', ...options, '', '✍️ يمكنك الضغط على الزر أو إرسال رقمه.', '', '⏳ الاختيار صالح لمدة 3 دقائق.', '', choiceSignature].join('\\n');
+ const buttons = buttonIds.map((buttonId, index) => ({
+  buttonId,
+  buttonText: { displayText: options[index] },
+  type: 1
+ }));
  const thumbnail = youtubeRequestThumbnail(url);
- await sock.sendMessage(m.key.remoteJid, thumbnail
-  ? { image: { url: thumbnail }, caption }
-  : { text: caption }, { quoted: m });
+ const content = thumbnail
+  ? { image: { url: thumbnail }, caption, ...(buttons.length ? { buttons } : {}) }
+  : { text: caption, ...(buttons.length ? { buttons } : {}) };
+ await sock.sendMessage(m.key.remoteJid, content, { quoted: m });
  return true;
 }
 async function offerDirectDownloadChoices(sock, m, sender, url, expectedKind) {
@@ -398,7 +404,7 @@ async function offerDirectDownloadChoices(sock, m, sender, url, expectedKind) {
  pendingDownloadChoices.set(key, { url, expectedKind, expiresAt: Date.now() + DOWNLOAD_CHOICE_TTL });
  return sendNumberedChoice(sock, m, url, '📥 *اختر طريقة الاستلام*', [
   '1️⃣ إرسال الملف نفسه على واتساب', '2️⃣ إرسال رابط الملف المباشر', '0️⃣ إلغاء العملية'
- ]);
+ ], ['son_download:file', 'son_download:link', 'son_download:cancel']);
 }
 async function offerSongFormatChoices(sock, m, sender, query) {
  pruneDownloadChoices();
@@ -406,7 +412,7 @@ async function offerSongFormatChoices(sock, m, sender, query) {
  pendingDownloadChoices.set(key, { mode: 'song', query, expiresAt: Date.now() + DOWNLOAD_CHOICE_TTL });
  return sendNumberedChoice(sock, m, query, '🎵 *اختر نوع الوسائط*', [
   '1️⃣ صوت', '2️⃣ فيديو', '0️⃣ إلغاء العملية'
- ]);
+ ], ['son_song:audio', 'son_song:video', 'son_song:cancel']);
 }
 export async function handlePendingDownloadSelection(sock, m, rawText, sender) {
  const jid = m.key.remoteJid;
