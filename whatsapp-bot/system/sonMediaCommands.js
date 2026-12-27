@@ -1,6 +1,6 @@
 import { downloadMediaMessage } from '@whiskeysockets/baileys';
 import sharp from 'sharp';
-import ffmpegPath from 'ffmpeg-static';
+import { resolveFFmpegExecutable } from './mediaRuntime.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
@@ -242,7 +242,7 @@ export async function sonMediaCommand(sock,m,rawText){
    try{
     const input=path.join(dir,'input.bin'),output=path.join(dir,'output.'+ext);
     await fs.writeFile(input,media.buffer);
-    await execFileAsync(ffmpegPath,['-y','-i',input,'-vn',...(ext==='mp3'?['-codec:a','libmp3lame','-q:a','4']:['-acodec','pcm_s16le']),output],{timeout:45000,maxBuffer:2*1024*1024});
+    await execFileAsync(resolveFFmpegExecutable(),['-y','-i',input,'-vn',...(ext==='mp3'?['-codec:a','libmp3lame','-q:a','4']:['-acodec','pcm_s16le']),output],{timeout:45000,maxBuffer:2*1024*1024});
     await send(sock,jid,m,{audio:await fs.readFile(output),mimetype:ext==='mp3'?'audio/mpeg':'audio/wav',fileName:'son-converted.'+ext});
    }finally{await fs.rm(dir,{recursive:true,force:true});}
    return true;
