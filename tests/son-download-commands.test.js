@@ -239,10 +239,13 @@ test('platform commands route through the shared download engine and support can
 });
 
 test('yt-dlp resolves the bundled binary and permits an explicit host override',()=>{
-  assert.match(media,/createRequire\(import\.meta\.url\)/);
-  assert.match(media,/require\.resolve\('youtube-dl-exec'\)/);
+  assert.match(media,/fileURLToPath\(import\.meta\.url\)/);
+  assert.match(media,/mediaModuleDirectory/);
   assert.match(media,/process\.env\.YT_DLP_PATH/);
   assert.match(media,/resolveYtDlpExecutable\(\)/);
+  const installer=fs.readFileSync(new URL('../whatsapp-bot/scripts/install-yt-dlp.js',import.meta.url),'utf8');
+  assert.match(installer,/SHA2-256SUMS/);
+  assert.match(installer,/createHash\('sha256'\)/);
 });
 test('platform output and captions use actual newlines and parse the final output path',()=>{
   assert.match(media,/stdout\.trim\(\)\.split\(\/\\r\?\\n\//);
