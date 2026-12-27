@@ -259,3 +259,10 @@ test('cancel download clears a pending numeric choice as well as active work',()
   assert.match(source,/const activeCancelled = cancelMediaSearch\(jid\)/);
   assert.match(source,/if\(activeCancelled \|\| pendingCancelled\)/);
 });
+
+test('YouTube page choices require HTTPS and pending platform choices are pruned before insertion',()=>{
+  assert.equal(isYouTubePageUrl('http://youtu.be/jH_1-d55Rcg'),false);
+  assert.equal(isYouTubePageUrl('https://youtu.be/jH_1-d55Rcg'),true);
+  assert.match(source,/if\(command==='\\.يوتيوب' && isYouTubePageUrl\(args\)\)\{\s*pruneDownloadChoices\(\);/);
+  assert.match(source,/if \(expected === 'any'\) \{\s*pruneDownloadChoices\(\);/);
+});
