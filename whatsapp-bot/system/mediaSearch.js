@@ -34,6 +34,31 @@ function safeFileKind(mime, requested) {
   if (requested === 'video') return value.startsWith('video/');
   return false;
 }
+export function getDirectMediaKind(url, contentType = '') {
+  const mime = String(contentType || '').split(';')[0].trim().toLowerCase();
+  if (mime && mime !== 'application/octet-stream') {
+    if (safeFileKind(mime, 'image')) return 'image';
+    if (safeFileKind(mime, 'audio')) return 'audio';
+    if (safeFileKind(mime, 'video')) return 'video';
+    return null;
+  }
+  let extension = '';
+  try { extension = path.extname(new URL(url).pathname).toLowerCase(); } catch { return null; }
+  const mimeByExtension = {
+    '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png',
+    '.webp': 'image/webp', '.gif': 'image/gif',
+    '.mp3': 'audio/mpeg', '.m4a': 'audio/mp4', '.aac': 'audio/aac',
+    '.ogg': 'audio/ogg', '.oga': 'audio/ogg', '.wav': 'audio/wav', '.flac': 'audio/flac',
+    '.mp4': 'video/mp4', '.m4v': 'video/mp4', '.mov': 'video/quicktime',
+    '.webm': 'video/webm', '.mkv': 'video/x-matroska'
+  };
+  const inferred = mimeByExtension[extension] || '';
+  if (safeFileKind(inferred, 'image')) return 'image';
+  if (safeFileKind(inferred, 'audio')) return 'audio';
+  if (safeFileKind(inferred, 'video')) return 'video';
+  return null;
+}
+
 function sourcePage(title) {
   return 'https://commons.wikimedia.org/wiki/' + encodeURIComponent(String(title || '').replace(/ /g, '_'));
 }
@@ -443,6 +468,88 @@ async function toWhatsAppMp3(buffer) {
     await fs.rm(directory, { recursive: true, force: true }).catch(() => {});
   }
 }
+export async function downloadDirectMediaUrl(sock, m, value, expectedKind = 'any') {
+  const jid = m.key.remoteJid;
+  const markFailed = () => markCommandFailure(m);
+  const input = String(value || '').trim();
+  if (input.length > 2048) {
+    markFailed();
+    await sock.sendMessage(jid, { text: '⚠️ الرابط طويل أكثر من اللازم.' }, { quoted: m });
+    return true;
+  }
+  let currentUrl;
+  try { currentUrl = parseDownloadUrl(input); }
+  catch {
+    markFailed();
+    await sock.sendMessage(jid, { text: '❌ أرسل رابط HTTPS مباشرًا لملف وسائط، من دون بيانات دخول أو عنوان محلي.' }, { quoted: m });
+    return true;
+  }
+  const last = cooldowns.get(jid) || 0;
+  if (Date.now() - last < COOLDOWN_MS) {
+    markFailed();
+    await sock.sendMessage(jid, { text: '⏳ انتظر قليلًا قبل تنزيل ملف آخر.' }, { quoted: m });
+    return true;
+  }
+  cooldowns.set(jid, Date.now());
+  const job = { cancelled: false };
+  activeSearches.set(jid, job);
+  await sock.sendMessage(jid, { text: '📥 بفحص رابط الملف المباشر والتأكد من نوعه وحجمه...' }, { quoted: m });
+  try {
+    let response;
+    for (let attempt = 0; attempt <= 3; attempt++) {
+      response = await requestMediaResponse(currentUrl, MAX_BYTES.video);
+      if ([301, 302, 303, 307, 308].includes(response.status)) {
+        if (!response.location) throw new Error('MEDIA_REDIRECT_WITHOUT_LOCATION');
+        if (attempt === 3) throw new Error('MEDIA_TOO_MANY_REDIRECTS');
+        currentUrl = parseDownloadUrl(new URL(response.location, currentUrl).href);
+        continue;
+      }
+      break;
+    }
+    if (job.cancelled) throw new Error('MEDIA_CANCELLED');
+    if (!response?.buffer?.length) throw new Error('MEDIA_EMPTY_RESPONSE');
+    const contentType = String(response.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+    const kind = getDirectMediaKind(currentUrl.href, contentType);
+    if (!kind) throw new Error('MEDIA_NOT_DIRECT_FILE');
+    if (expectedKind !== 'any' && expectedKind !== kind) throw new Error('MEDIA_KIND_MISMATCH');
+    if (response.buffer.length > MAX_BYTES[kind]) throw new Error('MEDIA_TOO_LARGE');
+    const filename = (() => {
+      try { return decodeURIComponent(path.basename(currentUrl.pathname)).replace(/[\u0000-\u001f]/g, '').slice(0, 100) || 'وسائط مباشرة'; }
+      catch { return 'وسائط مباشرة'; }
+    })();
+    const attribution = '📎 ' + filename + '\n📚 المصدر: رابط مباشر\n⚖️ تأكد أن لديك حق تنزيل الملف وإعادة استخدامه.';
+    if (kind === 'image') {
+      await sock.sendMessage(jid, { image: response.buffer, caption: attribution }, { quoted: m });
+    } else if (kind === 'audio') {
+      const audioBuffer = await toWhatsAppMp3(response.buffer);
+      if (job.cancelled) throw new Error('MEDIA_CANCELLED');
+      await sock.sendMessage(jid, { audio: audioBuffer, mimetype: 'audio/mpeg', ptt: false }, { quoted: m });
+      await sock.sendMessage(jid, { text: attribution }, { quoted: m });
+    } else {
+      const videoBuffer = contentType === 'video/mp4' ? response.buffer : await toWhatsAppMp4(response.buffer);
+      if (job.cancelled) throw new Error('MEDIA_CANCELLED');
+      await sock.sendMessage(jid, { video: videoBuffer, mimetype: 'video/mp4', caption: attribution }, { quoted: m });
+    }
+  } catch (error) {
+    markFailed();
+    if (job.cancelled || error?.message === 'MEDIA_CANCELLED') {
+      await sock.sendMessage(jid, { text: '⏹️ تم إلغاء تنزيل الملف.' }, { quoted: m });
+    } else if (error?.message === 'MEDIA_NOT_DIRECT_FILE') {
+      await sock.sendMessage(jid, { text: '⚠️ الرابط يفتح صفحة منصة أو صفحة ويب، وليس ملف وسائط مباشرًا. أرسل رابط تنزيل مباشرًا توفره المنصة، أو استخدم .وسائط للبحث في المكتبات المفتوحة. لا يتم تجاوز قيود المنصات.' }, { quoted: m });
+    } else if (error?.message === 'MEDIA_KIND_MISMATCH') {
+      await sock.sendMessage(jid, { text: '⚠️ نوع الملف لا يطابق الأمر. استخدم أمر الصوت للصوت، والفيديو للفيديو، والصورة للصورة.' }, { quoted: m });
+    } else if (error?.message === 'MEDIA_TOO_LARGE') {
+      await sock.sendMessage(jid, { text: '⚠️ الملف أكبر من الحد المسموح به للإرسال عبر البوت.' }, { quoted: m });
+    } else {
+      console.warn('WABAM direct media download failed:', error?.message || 'download failed');
+      await sock.sendMessage(jid, { text: '❌ تعذر تنزيل الرابط. تأكد أنه رابط HTTPS مباشر ومتاح للعامة، وأن نوع الملف مدعوم وحجمه ضمن الحد.' }, { quoted: m });
+    }
+  } finally {
+    if (activeSearches.get(jid) === job) activeSearches.delete(jid);
+  }
+  return true;
+}
+
 function kindLabel(kind) {
   return ({ image: 'صورة', audio: 'صوت', video: 'فيديو', sticker: 'ملصق', pack: 'حزمة ملصقات', animatedPack: 'حزمة ملصقات متحركة' })[kind] || 'وسائط';
 }
