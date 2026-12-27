@@ -1,6 +1,6 @@
 import { getDB, saveDB } from '../database/db.js';
 import { isDeveloper, isOwner } from '../utils/permissions.js';
-import { isGroupAdmin as checkGroupAdmin } from '../utils/groupAdmin.js';
+import { isGroupAdmin as checkGroupAdmin, isBotGroupAdmin } from '../utils/groupAdmin.js';
 import { getTargetJid, getMentioned, getRepliedJid, jidNumber } from '../utils/helpers.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
@@ -21,7 +21,8 @@ export async function adminCommand(sock,m,text) {
 
   if (command === '.مشرف' || trimmed.startsWith('.رفع مشرف') || trimmed.startsWith('.الغاء مشرف') || trimmed.startsWith('.تنزيل مشرف')) {
     if (!jid.endsWith('@g.us')) { await sock.sendMessage(jid,{text:'استخدم الأمر داخل الجروب.'}); return true; }
-    if (!(await isGroupAdmin(sock, jid, s, m))) { await sock.sendMessage(jid,{text:'> _⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_\n\n⛔ استعمل الأمر وأنت أدمن، أيها العبد.'}); return true; }
+    if (!(await isGroupAdmin(sock, jid, s, m))) { await sock.sendMessage(jid,{text:'⛔ الأمر للمشرفين فقط.'},{quoted:m}); return true; }
+    if (!(await isBotGroupAdmin(sock, jid))) { await sock.sendMessage(jid,{text:'خلي البوت مشرف الأول يا أيها العبد.'},{quoted:m}); return true; }
     const target=getTargetJid(m);
     if(!target){await sock.sendMessage(jid,{text:'اعمل منشن للشخص أو رد على رسالته.'});return true;}
     let participant=target;
