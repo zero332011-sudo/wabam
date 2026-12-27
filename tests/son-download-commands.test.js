@@ -155,16 +155,25 @@ test('Internet Archive audio search selects supported audio extensions, includin
 });
 
 
-test('media bytes must match their declared audio/video container before sending',()=>{
+test('media bytes must match their declared image/audio/video container before sending',()=>{
   const mp4=Buffer.from([0,0,0,24,0x66,0x74,0x79,0x70,0x69,0x73,0x6f,0x6d]);
-  const mp3=Buffer.from('ID3\x04\x00\x00\x00\x00\x00\x00');
-  const ogg=Buffer.from('OggS\x00\x02\x00\x00');
+  const mp3=Buffer.from('ID3\\x04\\x00\\x00\\x00\\x00\\x00\\x00');
+  const ogg=Buffer.from('OggS\\x00\\x02\\x00\\x00');
+  const png=Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]);
+  const jpeg=Buffer.from([0xff,0xd8,0xff,0xe0,0,0,0,0]);
+  const gif=Buffer.from('GIF89a\\x00\\x00');
+  const webp=Buffer.from('RIFF\\x00\\x00\\x00\\x00WEBP');
   const html=Buffer.from('<html><body>not media</body></html>');
   assert.equal(hasExpectedMediaSignature(mp4,'video','video/mp4'),true);
   assert.equal(hasExpectedMediaSignature(mp3,'audio','audio/mpeg'),true);
   assert.equal(hasExpectedMediaSignature(ogg,'audio','audio/ogg'),true);
+  assert.equal(hasExpectedMediaSignature(png,'image','image/png'),true);
+  assert.equal(hasExpectedMediaSignature(jpeg,'image','image/jpeg'),true);
+  assert.equal(hasExpectedMediaSignature(gif,'image','image/gif'),true);
+  assert.equal(hasExpectedMediaSignature(webp,'image','image/webp'),true);
   assert.equal(hasExpectedMediaSignature(html,'video','video/mp4'),false);
   assert.equal(hasExpectedMediaSignature(html,'audio','audio/mpeg'),false);
+  assert.equal(hasExpectedMediaSignature(html,'image','image/png'),false);
 });
 
 test('all searched video files are normalized to WhatsApp-compatible MP4',()=>{
