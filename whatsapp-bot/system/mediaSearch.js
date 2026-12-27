@@ -7,20 +7,18 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import os from 'node:os';
 import { execFile, spawn } from 'node:child_process';
-import { createRequire } from 'node:module';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { stripSearchUrls } from './webSearchFallback.js';
 import { getDB } from '../database/db.js';
 import { markCommandFailure } from '../../src/command-reactions.js';
 
 const execFileAsync = promisify(execFile);
-const require = createRequire(import.meta.url);
+const mediaModuleDirectory = path.dirname(fileURLToPath(import.meta.url));
 function resolveYtDlpExecutable() {
   if (process.env.YT_DLP_PATH) return process.env.YT_DLP_PATH;
-  try {
-    const entry = require.resolve('youtube-dl-exec');
-    return path.resolve(path.dirname(entry), '..', 'bin', process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp');
-  } catch { return 'yt-dlp'; }
+  const bundled = path.resolve(mediaModuleDirectory, '../bin', process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp');
+  return bundled;
 }
 const API = 'https://commons.wikimedia.org/w/api.php';
 const MAX_BYTES = { image: 8 * 1024 * 1024, audio: 12 * 1024 * 1024, video: 18 * 1024 * 1024 };
