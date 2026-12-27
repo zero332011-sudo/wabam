@@ -267,7 +267,14 @@ export function hasExpectedMediaSignature(buffer, kind, mime = '') {
     if (type === 'audio/mp4' || type === 'audio/aac') return b.toString('ascii', 4, 8) === 'ftyp' || (b[0] === 0xff && (b[1] & 0xf6) === 0xf0);
     return false;
   }
-  return kind === 'image';
+  if (kind === 'image') {
+    if (type === 'image/jpeg' || type === 'image/jpg') return b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
+    if (type === 'image/png') return b.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
+    if (type === 'image/gif') return ['GIF87a', 'GIF89a'].includes(b.subarray(0, 6).toString('ascii'));
+    if (type === 'image/webp') return b.subarray(0, 4).toString('ascii') === 'RIFF' && b.subarray(8, 12).toString('ascii') === 'WEBP';
+    return false;
+  }
+  return false;
 }
 
 function openverseMime(filetype, kind) {
