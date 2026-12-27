@@ -1,4 +1,4 @@
-import { resolveFFmpegExecutable, resolveFFmpegLocation, getFFmpegRuntimeStatus } from './mediaRuntime.js';
+import { resolveFFmpegLocation, getFFmpegRuntimeStatus, runFFmpeg } from './mediaRuntime.js';
 import sharp from 'sharp';
 import https from 'node:https';
 import { lookup as dnsLookup } from 'node:dns/promises';
@@ -39,12 +39,16 @@ async function probeNodeModule(name) {
   catch { return { available: false, version: '', reason: 'غير مثبت' }; }
 }
 export async function getMediaEngineStatus() {
-  const ffmpegRuntime = getFFmpegRuntimeStatus();
-  const [ytDlp, youtubeDl, ytdlCore, distube, ffmpeg] = await Promise.all([
+  const [ytDlp, youtubeDl, ytdlCore, distube, ffmpegRuntime] = await Promise.all([
     probeExecutable(resolveYtDlpExecutable()), probeExecutable(resolveYoutubeDlExecutable()),
     probeNodeModule('ytdl-core'), probeNodeModule('@distube/ytdl-core'),
-    probeExecutable(ffmpegRuntime.executable)
+    getFFmpegRuntimeStatus()
   ]);
+  const ffmpeg = {
+    available: ffmpegRuntime.available,
+    version: ffmpegRuntime.version || '',
+    reason: ffmpegRuntime.available ? '' : 'تعذر تشغيل كل النسخ: ' + ffmpegRuntime.reason
+  };
   return [
     { name: 'yt-dlp', ...ytDlp, role: 'أساسي — جميع المصادر المدعومة' },
     { name: 'youtube-dl', ...youtubeDl, role: 'بديل CLI اختياري — لا يتجاوز تحقق المنصة' },
@@ -507,7 +511,7 @@ async function toAnimatedSticker(buffer) {
   try {
     await fs.writeFile(input, buffer);
     for (const [fps, quality] of [[12, 55], [9, 40], [7, 28]]) {
-      await execFileAsync(resolveFFmpegExecutable(), [
+      await runFFmpeg([
         '-y', '-i', input, '-t', '3', '-an',
         '-vf', 'fps=' + fps + ',scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000,format=yuva420p',
         '-c:v', 'libwebp_anim', '-loop', '0', '-quality', String(quality), output
@@ -526,7 +530,7 @@ async function toWhatsAppMp4(buffer) {
   try {
     await fs.writeFile(input, buffer);
     try {
-      await execFileAsync(resolveFFmpegExecutable(), [
+      await runFFmpeg([
         '-y', '-i', input, '-map', '0:v:0', '-map', '0:a?',
         '-vf', 'scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2',
         '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '30', '-pix_fmt', 'yuv420p',
