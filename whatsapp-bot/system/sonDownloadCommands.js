@@ -373,18 +373,38 @@ async function offerDirectDownloadChoices(sock, m, sender, url, expectedKind) {
  pruneDownloadChoices();
  const key = downloadChoiceKey(sock, sender, jid);
  pendingDownloadChoices.set(key, { url, expectedKind, expiresAt: Date.now() + DOWNLOAD_CHOICE_TTL });
- await sock.sendMessage(jid, { text:
-  '📥 *اختار طريقة الاستلام*\\n\\n' +
-  '1️⃣ إرسال الملف نفسه على واتساب\\n' +
-  '2️⃣ إرسال رابط الملف المباشر\\n' +
-  '0️⃣ إلغاء العملية\\n\\n' +
-  '⏳ الاختيار صالح لمدة 3 دقائق. أرسل رقم الاختيار فقط.'
+ await sock.sendMessage(jid, {
+  text: '📥 *اختار طريقة الاستلام*\\n\\n⏳ الاختيار صالح لمدة 3 دقائق.',
+  buttons: [
+   { buttonId: 'son_download:file', buttonText: { displayText: '📁 إرسال الملف نفسه على واتساب' }, type: 1 },
+   { buttonId: 'son_download:link', buttonText: { displayText: '🔗 إرسال رابط الملف المباشر' }, type: 1 },
+   { buttonId: 'son_download:cancel', buttonText: { displayText: '✖️ إلغاء العملية' }, type: 1 }
+  ],
+  headerType: 1
+ }, { quoted: m });
+ return true;
+}
+async function offerSongFormatChoices(sock, m, sender, query) {
+ const jid = m.key.remoteJid;
+ pruneDownloadChoices();
+ const key = downloadChoiceKey(sock, sender, jid);
+ pendingDownloadChoices.set(key, { mode: 'song', query, expiresAt: Date.now() + DOWNLOAD_CHOICE_TTL });
+ await sock.sendMessage(jid, {
+  text: '🎵 *اختار نوع الوسائط*\\n\\n⏳ الاختيار صالح لمدة 3 دقائق.',
+  buttons: [
+   { buttonId: 'son_song:audio', buttonText: { displayText: '🎵 صوت' }, type: 1 },
+   { buttonId: 'son_song:video', buttonText: { displayText: '🎬 فيديو' }, type: 1 },
+   { buttonId: 'son_song:cancel', buttonText: { displayText: '✖️ إلغاء' }, type: 1 }
+  ],
+  headerType: 1
  }, { quoted: m });
  return true;
 }
 export async function handlePendingDownloadSelection(sock, m, rawText, sender) {
  const jid = m.key.remoteJid;
- const text = String(rawText || '').trim().replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+ const choiceIds = { 'son_download:file': '1', 'son_download:link': '2', 'son_download:cancel': '0', 'son_song:audio': '1', 'son_song:video': '2', 'son_song:cancel': '0' };
+ const rawChoice = String(rawText || '').trim();
+ const text = choiceIds[rawChoice] || rawChoice.replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
  if (!/^[012]$/.test(text)) return false;
  pruneDownloadChoices();
  const key = downloadChoiceKey(sock, sender, jid);
@@ -392,9 +412,10 @@ export async function handlePendingDownloadSelection(sock, m, rawText, sender) {
  if (!pending) return false;
  pendingDownloadChoices.delete(key);
  if (text === '0') {
-  await sock.sendMessage(jid, { text: '⏹️ تم إلغاء اختيار التحميل.' }, { quoted: m });
+  await sock.sendMessage(jid, { text: '⏹️ تم إلغاء الاختيار.' }, { quoted: m });
   return true;
  }
+ if (pending.mode === 'song') return mediaSearchCommand(sock, m, (text === '1' ? '.صوت ' : '.فيديو ') + pending.query);
  if (text === '1') return downloadDirectMediaUrl(sock, m, pending.url, pending.expectedKind);
  return sendDirectMediaLink(sock, m, pending.url, pending.expectedKind);
 }
@@ -406,12 +427,12 @@ export async function sonDownloadCommand(sock,m,rawText){
  if(!command)return false;
  const args=text.slice(command.length).trim(),db=getDB(),replyText=body=>reply(sock,jid,m,body);
  const directUrlCommands=new Set([
-  '.تحميل','.يوتيوب','.بحث يوتيوب','.تيك توك','.انستجرام','.فيسبوك','.تويتر','.اكس','.ساوند كلاود','.سبوتيفاي',
+  '.تحميل','.يوتيوب','.بحث يوتيوب','.فديو','.تيك توك','.انستجرام','.فيسبوك','.تويتر','.اكس','.ساوند كلاود','.سبوتيفاي',
   '.فيديو','.بحث فيديو','.صوت','.بحث صوت','.صورة','.بحث صور',
   '.اغنيه','.أغنية','.اغنية','.اغاني','.أغاني','.بحث اغنية','.بحث أغنية'
  ]);
  const directExpectedKind={
-  '.فيديو':'video','.بحث فيديو':'video',
+  '.فيديو':'video','.فديو':'video','.بحث فيديو':'video',
   '.صوت':'audio','.بحث صوت':'audio',
   '.صورة':'image','.بحث صور':'image',
   '.اغنيه':'audio','.أغنية':'audio','.اغنية':'audio','.اغاني':'audio','.أغاني':'audio','.بحث اغنية':'audio','.بحث أغنية':'audio'
@@ -514,14 +535,14 @@ export async function sonDownloadCommand(sock,m,rawText){
  if(['.اغنيه','.أغنية','.اغنية','.اغاني','.أغاني','.بحث اغنية','.بحث أغنية'].includes(command)){
   if(!args){await replyText('🎵 اكتب اسم المقطع بعد الأمر. مثال: .اغنيه مؤثرات طبيعة');return true;}
   remember(db,sender,command,args);
-  return mediaSearchCommand(sock,m,'.صوت '+args);
+  return offerSongFormatChoices(sock,m,sender,args);
  }
  if(command==='.صورة'||command==='.بحث صور'){
   if(!args){await replyText('🖼️ اكتب وصف الصورة بعد الأمر.');return true;}
   remember(db,sender,command,args);
   return mediaSearchCommand(sock,m,'.وسائط صورة '+args);
  }
- if(command==='.فيديو'||command==='.بحث فيديو'){
+ if(command==='.فيديو'||command==='.فديو'||command==='.بحث فيديو'){
   if(!args){await replyText('🎞️ اكتب وصف الفيديو بعد الأمر.');return true;}
   remember(db,sender,command,args);
   return mediaSearchCommand(sock,m,'.فيديو '+args);
