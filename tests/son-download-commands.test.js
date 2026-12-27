@@ -230,10 +230,10 @@ test('yt-dlp arguments apply quality caps, size limits, temp output, and WhatsAp
   assert.ok(video.includes('--paths') && video.includes('/tmp/wabam'));
 });
 test('platform commands route through the shared download engine and support cancellation',()=>{
-  assert.match(cmd,/classifyPlatformMediaUrl\(args\)/);
-  assert.match(cmd,/downloadPlatformMedia\(sock, m, args, expected, sender\)/);
+  assert.match(source,/classifyPlatformMediaUrl\(args\)/);
+  assert.match(source,/downloadPlatformMedia\(sock, m, args, expected, sender\)/);
   assert.match(source,/mode: 'platform'/);
-  assert.match(cmd,/downloadPlatformMedia\(sock, m, pending.url/);
+  assert.match(source,/downloadPlatformMedia\(sock, m, pending.url/);
   assert.match(media,/activeSearches\.has\(jid\)/);
   assert.match(media,/job\.cancel\?\./);
 });
