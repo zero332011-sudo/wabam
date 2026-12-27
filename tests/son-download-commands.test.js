@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/commands/general.js';
 import { SON_AUDIO_PRESETS, youtubeRequestThumbnail, isYouTubePageUrl } from '../whatsapp-bot/system/sonDownloadCommands.js';
-import { mergeMediaProviderResults, getDirectMediaKind, hasExpectedMediaSignature } from '../whatsapp-bot/system/mediaSearch.js';
+import { mergeMediaProviderResults, getDirectMediaKind, hasExpectedMediaSignature, classifyPlatformMediaUrl, buildYtDlpArgs } from '../whatsapp-bot/system/mediaSearch.js';
 import { formatWhatsAppCommandContent } from '../src/bot-message-theme.js';
 import { getText } from '../whatsapp-bot/utils/helpers.js';
 
@@ -198,4 +198,37 @@ test('YouTube page URLs show a validated thumbnail preview and never enter direc
   assert.ok(source.indexOf("if(command==='.يوتيوب' && isYouTubePageUrl(args))") < source.indexOf('if(directUrlCommands.has(command)'));
   assert.match(source,/هذه صورة معاينة للفيديو/);
   assert.match(source,/رابط صفحة YouTube ليس ملف صوت أو فيديو مباشرًا/);
+});
+
+test('platform URL classification allows supported domains and rejects deceptive URLs',()=>{
+  assert.equal(classifyPlatformMediaUrl('https://www.youtube.com/watch?v=abc').platform,'youtube');
+  assert.equal(classifyPlatformMediaUrl('https://www.tiktok.com/@public/video/123').platform,'tiktok');
+  assert.equal(classifyPlatformMediaUrl('https://www.instagram.com/reel/abc/').platform,'instagram');
+  assert.equal(classifyPlatformMediaUrl('https://www.facebook.com/watch/abc').platform,'facebook');
+  assert.equal(classifyPlatformMediaUrl('https://x.com/example/status/123').platform,'x');
+  assert.equal(classifyPlatformMediaUrl('https://soundcloud.com/artist/track').platform,'soundcloud');
+  assert.equal(classifyPlatformMediaUrl('https://open.spotify.com/track/abc').platform,'spotify');
+  assert.equal(classifyPlatformMediaUrl('https://youtube.com.evil.example/watch?v=abc'),null);
+  assert.equal(classifyPlatformMediaUrl('http://youtube.com/watch?v=abc'),null);
+  assert.equal(classifyPlatformMediaUrl('https://user:pass@youtube.com/watch?v=abc'),null);
+});
+test('yt-dlp arguments apply quality caps, size limits, temp output, and WhatsApp formats',()=>{
+  const video=buildYtDlpArgs({url:'https://youtu.be/abcdefghijk',kind:'video',quality:'high',outputDir:'/tmp/wabam'});
+  const audio=buildYtDlpArgs({url:'https://youtu.be/abcdefghijk',kind:'audio',quality:'low',outputDir:'/tmp/wabam'});
+  assert.ok(video.includes('--no-playlist'));
+  assert.ok(video.includes('--max-filesize') && video.includes('40M'));
+  assert.ok(video.includes('best[height<=1080]'));
+  assert.ok(video.includes('--recode-video') && video.includes('mp4'));
+  assert.ok(audio.includes('--extract-audio'));
+  assert.ok(audio.includes('--audio-format') && audio.includes('mp3'));
+  assert.ok(audio.includes('--audio-quality') && audio.includes('8'));
+  assert.ok(video.includes('--paths') && video.includes('/tmp/wabam'));
+});
+test('platform commands route through the shared download engine and support cancellation',()=>{
+  assert.match(cmd,/classifyPlatformMediaUrl\(args\)/);
+  assert.match(cmd,/downloadPlatformMedia\(sock, m, args, expected, sender\)/);
+  assert.match(cmd,/mode: 'platform'/);
+  assert.match(cmd,/downloadPlatformMedia\(sock, m, pending.url/);
+  assert.match(media,/activeSearches\.has\(jid\)/);
+  assert.match(media,/job\.cancel\?\./);
 });
