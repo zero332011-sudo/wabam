@@ -386,7 +386,7 @@ export function youtubeRequestThumbnail(value) {
 export function isYouTubePageUrl(value) {
  try {
   const url = new URL(String(value || '').trim());
-  return ['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com','youtu.be'].includes(url.hostname.toLowerCase()) && ['http:','https:'].includes(url.protocol) && !url.username && !url.password && !url.port;
+  return ['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com','youtu.be'].includes(url.hostname.toLowerCase()) && url.protocol === 'https:' && !url.username && !url.password && !url.port;
  } catch { return false; }
 }
 const choiceSignature = '_⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_';
@@ -451,6 +451,7 @@ export async function sonDownloadCommand(sock,m,rawText){
   '.اغنيه':'audio','.أغنية':'audio','.اغنية':'audio','.اغاني':'audio','.أغاني':'audio','.بحث اغنية':'audio','.بحث أغنية':'audio'
  };
  if(command==='.يوتيوب' && isYouTubePageUrl(args)){
+  pruneDownloadChoices();
   pendingDownloadChoices.set(downloadChoiceKey(sock, sender, jid), { mode: 'platform', url: args, platform: 'youtube', expiresAt: Date.now() + DOWNLOAD_CHOICE_TTL });
   await sendNumberedChoice(sock, m, args, '▶️ *اختار نوع التحميل*', ['1️⃣ فيديو MP4', '2️⃣ صوت MP3', '0️⃣ إلغاء العملية']);
   remember(db,sender,command,args);
@@ -466,6 +467,7 @@ export async function sonDownloadCommand(sock,m,rawText){
    }
    const expected = directExpectedKind[command] || (command === '.يوتيوب' || command === '.تحميل' ? 'any' : command === '.ساوند كلاود' ? 'audio' : 'video');
    if (expected === 'any') {
+    pruneDownloadChoices();
     pendingDownloadChoices.set(downloadChoiceKey(sock, sender, jid), { mode: 'platform', url: args, platform: platformInfo.platform, expiresAt: Date.now() + DOWNLOAD_CHOICE_TTL });
     return sendNumberedChoice(sock, m, args, '📥 *اختار نوع التحميل*', ['1️⃣ فيديو MP4', '2️⃣ صوت MP3', '0️⃣ إلغاء العملية']);
    }
