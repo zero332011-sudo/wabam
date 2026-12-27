@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { BOT_APPEARANCES, formatTelegramMessage, readBotMessageTheme } from '../src/bot-message-theme.js';
+import { BOT_APPEARANCES, formatTelegramMessage, formatWhatsAppCommandContent, readBotMessageTheme } from '../src/bot-message-theme.js';
 
 test('Telegram messages remove quote markers and normalize decorative Unicode letters', () => {
   const formatted = formatTelegramMessage('> 𝐇𝐞𝐥𝐥𝐨');
@@ -34,4 +34,15 @@ test('legacy anime appearance settings are normalized to SON', t => {
   assert.equal(theme.appearanceId, 'son');
   assert.equal(theme.messageHeader, BOT_APPEARANCES.son.header);
   assert.equal(theme.messageFooter, BOT_APPEARANCES.son.footer);
+});
+
+test('formatters keep exactly one SON signature and preserve the signature style selected by the command', () => {
+  const plain = '_⌬ ULTRA ⏤͟͟͞͞ SON⃝⃕🐉𝆺𝅥_';
+  const bold = '_⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_';
+  const telegram = formatTelegramMessage('رد\\n' + plain + '\\n' + bold + '\\n' + plain);
+  assert.equal(telegram.split(plain).length - 1, 1);
+  assert.equal(telegram.split(bold).length - 1, 0);
+  const whatsapp = formatWhatsAppCommandContent({ text: 'رد\\n' + plain + '\\n' + plain }, {}, true);
+  assert.equal(whatsapp.text.split(plain).length - 1, 1);
+  assert.equal(whatsapp.text.split(bold).length - 1, 0);
 });
