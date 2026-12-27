@@ -190,14 +190,16 @@ test('download pending-choice sender identity matches command-router sender reso
   assert.ok(router.indexOf('handlePendingDownloadSelection(sock, m, text, sender)') < router.indexOf('const handlers = ['));
 });
 
-test('YouTube page URLs show a validated thumbnail preview and never enter direct-file download',()=>{
+test('YouTube page URLs show a thumbnail and offer numeric audio/video download choices',()=>{
   assert.equal(isYouTubePageUrl('https://youtu.be/jH_1-d55Rcg?si=example'),true);
   assert.equal(isYouTubePageUrl('https://www.youtube.com/watch?v=jH_1-d55Rcg'),true);
   assert.equal(isYouTubePageUrl('https://youtube.com.evil.example/watch?v=jH_1-d55Rcg'),false);
   assert.match(source,/if\(command==='\.يوتيوب' && isYouTubePageUrl\(args\)\)/);
   assert.ok(source.indexOf("if(command==='.يوتيوب' && isYouTubePageUrl(args))") < source.indexOf('if(directUrlCommands.has(command)'));
-  assert.match(source,/هذه صورة معاينة للفيديو/);
-  assert.match(source,/رابط صفحة YouTube ليس ملف صوت أو فيديو مباشرًا/);
+  assert.match(source,/mode: 'platform', url: args, platform: 'youtube'/);
+  assert.match(source,/اختار نوع التحميل/);
+  assert.match(source,/downloadPlatformMedia\(sock, m, pending.url/);
+  assert.doesNotMatch(source,/لا أقدّم تنزيلًا يتجاوز قيود المنصة/);
 });
 
 test('platform URL classification allows supported domains and rejects deceptive URLs',()=>{
