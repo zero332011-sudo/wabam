@@ -8,6 +8,9 @@ import { existsSync } from 'node:fs';
 import path from 'node:path';
 import os from 'node:os';
 import { execFile, spawn } from 'node:child_process';
+import { createWriteStream } from 'node:fs';
+import { Transform } from 'node:stream';
+import { pipeline } from 'node:stream/promises';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
 import { stripSearchUrls } from './webSearchFallback.js';
@@ -20,6 +23,32 @@ function resolveYtDlpExecutable() {
   if (process.env.YT_DLP_PATH) return process.env.YT_DLP_PATH;
   const bundled = path.resolve(mediaModuleDirectory, '../bin', process.platform === 'win32' ? 'yt-dlp.exe' : 'yt-dlp');
   return existsSync(bundled) ? bundled : 'yt-dlp';
+}
+
+function resolveYoutubeDlExecutable() { return process.env.YOUTUBE_DL_PATH || 'youtube-dl'; }
+async function probeExecutable(executable) {
+  try {
+    const { stdout } = await execFileAsync(executable, ['--version'], { timeout: 5_000, windowsHide: true, maxBuffer: 1024 * 1024 });
+    return { available: true, version: String(stdout || '').trim().slice(0, 80) || 'متاح' };
+  } catch (error) {
+    return { available: false, version: '', reason: error?.code === 'ENOENT' ? 'غير مثبت' : 'تعذر الفحص' };
+  }
+}
+async function probeNodeModule(name) {
+  try { await import(name); return { available: true, version: 'مثبت' }; }
+  catch { return { available: false, version: '', reason: 'غير مثبت' }; }
+}
+export async function getMediaEngineStatus() {
+  const [ytDlp, youtubeDl, ytdlCore, distube] = await Promise.all([
+    probeExecutable(resolveYtDlpExecutable()), probeExecutable(resolveYoutubeDlExecutable()),
+    probeNodeModule('ytdl-core'), probeNodeModule('@distube/ytdl-core')
+  ]);
+  return [
+    { name: 'yt-dlp', ...ytDlp, role: 'أساسي — جميع المصادر المدعومة' },
+    { name: 'youtube-dl', ...youtubeDl, role: 'بديل — YouTube' },
+    { name: 'ytdl-core', ...ytdlCore, role: 'بديل Node.js — YouTube' },
+    { name: '@distube/ytdl-core', ...distube, role: 'بديل Node.js — YouTube' }
+  ];
 }
 const API = 'https://commons.wikimedia.org/w/api.php';
 const MAX_BYTES = { image: 8 * 1024 * 1024, audio: 12 * 1024 * 1024, video: 18 * 1024 * 1024 };
@@ -560,6 +589,121 @@ function platformSender(m, jid) {
     ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid)
     : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
 }
+
+function redactDownloaderLog(value) {
+  return String(value || '').replace(/https?:\\/\\/[^\\s"'<>]+/gi, '[URL]')
+    .replace(/([?&](?:token|key|sig|signature|auth|password|cookie)=)[^&\\s]+/gi, '$1[REDACTED]').slice(-700);
+}
+async function runCliEngine(executable, args, job, engineName) {
+  return new Promise((resolve, reject) => {
+    let child;
+    try { child = spawn(executable, args, { stdio: ['ignore', 'pipe', 'pipe'], windowsHide: true }); }
+    catch (error) { reject(error); return; }
+    job.cancel = () => { if (child && !child.killed) child.kill('SIGTERM'); };
+    let stdout = '', stderr = '', settled = false;
+    const finish = (error, value) => {
+      if (settled) return;
+      settled = true; clearTimeout(timer);
+      error ? reject(error) : resolve(value);
+    };
+    const timer = setTimeout(() => { job.cancel(); finish(new Error('PLATFORM_DOWNLOAD_TIMEOUT')); }, 150_000);
+    child.stdout.on('data', chunk => { stdout = (stdout + chunk.toString()).slice(-8_000); });
+    child.stderr.on('data', chunk => { stderr = (stderr + chunk.toString()).slice(-8_000); });
+    child.once('error', error => finish(error));
+    child.once('close', (code, signal) => {
+      if (job.cancelled) return finish(new Error('MEDIA_CANCELLED'));
+      if (code !== 0) {
+        const error = new Error(code === null ? 'PLATFORM_DOWNLOAD_INTERRUPTED' : 'PLATFORM_DOWNLOAD_FAILED');
+        error.engine = engineName; error.exitCode = code; error.stderr = redactDownloaderLog(stderr); error.signal = signal;
+        return finish(error);
+      }
+      finish(null, stdout.trim().split(/\\r?\\n/).filter(Boolean).at(-1) || '');
+    });
+  });
+}
+async function downloadWithNodeYtdl(moduleName, url, kind, outputDir, quality, job) {
+  const imported = await import(moduleName);
+  const ytdl = imported.default || imported;
+  const info = await ytdl.getInfo(url);
+  if (job.cancelled) throw new Error('MEDIA_CANCELLED');
+  const maxHeight = ({ low: 360, medium: 480, high: 1080 })[quality] || Infinity;
+  const formats = Array.isArray(info.formats) ? info.formats : [];
+  const eligible = formats.filter(format => kind === 'audio'
+    ? format.hasAudio && !format.hasVideo
+    : format.hasAudio && format.hasVideo && (!Number(format.height) || Number(format.height) <= maxHeight));
+  eligible.sort((a, b) => kind === 'audio'
+    ? Number(b.audioBitrate || 0) - Number(a.audioBitrate || 0)
+    : Number(b.height || 0) - Number(a.height || 0) || Number(b.bitrate || 0) - Number(a.bitrate || 0));
+  const format = eligible[0];
+  if (!format) throw new Error('YTDL_NO_COMPATIBLE_FORMAT');
+  const extension = String(format.container || (kind === 'audio' ? 'm4a' : 'mp4')).replace(/[^a-z0-9]/gi, '').slice(0, 8);
+  const outputPath = path.join(outputDir, 'media.' + extension);
+  const stream = ytdl.downloadFromInfo(info, { format, highWaterMark: 1 << 20 });
+  job.cancel = () => { try { stream.destroy(new Error('MEDIA_CANCELLED')); } catch {} };
+  let total = 0;
+  const limiter = new Transform({ transform(chunk, encoding, callback) {
+    total += chunk.length;
+    if (total > 40 * 1024 * 1024) return callback(new Error('MEDIA_TOO_LARGE'));
+    callback(null, chunk);
+  }});
+  const timer = setTimeout(() => job.cancel?.(), 150_000);
+  try { await pipeline(stream, limiter, createWriteStream(outputPath, { flags: 'wx' })); }
+  finally { clearTimeout(timer); }
+  if (job.cancelled) throw new Error('MEDIA_CANCELLED');
+  return outputPath;
+}
+async function findDownloadedFile(directory, printedPath) {
+  const root = path.resolve(directory), candidate = printedPath ? path.resolve(printedPath) : '';
+  if (candidate && candidate.startsWith(root + path.sep)) {
+    const stat = await fs.stat(candidate).catch(() => null);
+    if (stat?.isFile() && stat.size > 0) return candidate;
+  }
+  for (const name of await fs.readdir(directory)) {
+    if (/\\.(?:part|ytdl|tmp)$/i.test(name)) continue;
+    const filePath = path.join(directory, name), stat = await fs.stat(filePath).catch(() => null);
+    if (stat?.isFile() && stat.size > 0) return filePath;
+  }
+  throw new Error('PLATFORM_OUTPUT_MISSING');
+}
+async function runPlatformEngines(parsed, kind, quality, directory, job) {
+  const isYoutube = parsed.platform === 'youtube';
+  const engines = [
+    { name: 'yt-dlp', run: async () => runYtDlp(buildYtDlpArgs({ url: parsed.url.href, kind, quality, outputDir: directory }), job) },
+    ...(isYoutube ? [{
+      name: 'youtube-dl',
+      run: async () => {
+        const args = ['--no-playlist','--no-warnings','--no-progress','--no-part','--socket-timeout','20',
+          '--retries','1','--max-filesize','40M','--output',path.join(directory,'media.%(ext)s')];
+        if (kind === 'audio') args.push('--extract-audio','--audio-format','mp3');
+        else args.push('--recode-video','mp4','--format','best');
+        if (ffmpegPath || process.env.FFMPEG_PATH) args.push('--ffmpeg-location',ffmpegPath || process.env.FFMPEG_PATH);
+        args.push('--',parsed.url.href);
+        await runCliEngine(resolveYoutubeDlExecutable(),args,job,'youtube-dl');
+        return '';
+      }
+    }] : []),
+    ...(isYoutube ? [
+      { name: 'ytdl-core', run: () => downloadWithNodeYtdl('ytdl-core',parsed.url.href,kind,directory,quality,job) },
+      { name: '@distube/ytdl-core', run: () => downloadWithNodeYtdl('@distube/ytdl-core',parsed.url.href,kind,directory,quality,job) }
+    ] : [])
+  ];
+  const attempts = [];
+  for (const engine of engines) {
+    if (job.cancelled) throw new Error('MEDIA_CANCELLED');
+    try {
+      const output = await engine.run();
+      return { path: await findDownloadedFile(directory,output), engine: engine.name, attempts };
+    } catch (error) {
+      if (job.cancelled || error?.message === 'MEDIA_CANCELLED') throw error;
+      attempts.push({ engine:engine.name, code:error?.code || error?.message || 'FAILED', exitCode:error?.exitCode ?? null, stderr:redactDownloaderLog(error?.stderr) });
+      console.warn('[WABAM_MEDIA_ENGINE]',engine.name,error?.code || error?.message || 'FAILED',error?.exitCode ?? '',redactDownloaderLog(error?.stderr));
+      await fs.rm(directory,{recursive:true,force:true}).catch(()=>{});
+      await fs.mkdir(directory,{recursive:true});
+    }
+  }
+  const error = new Error('ALL_MEDIA_ENGINES_FAILED'); error.attempts = attempts; throw error;
+}
+
 async function runYtDlp(args, job) {
   const executable = resolveYtDlpExecutable();
   return new Promise((resolve, reject) => {
@@ -625,20 +769,11 @@ export async function downloadPlatformMedia(sock, m, value, kind, requestedSende
     if (job.cancelled) throw new Error('MEDIA_CANCELLED');
     const sender = requestedSender || platformSender(m, jid);
     const quality = getDB().users?.[sender]?.downloadQuality || 'auto';
-    const args = buildYtDlpArgs({ url: parsed.url.href, kind, quality, outputDir: directory });
     await sock.sendMessage(jid, { text: '📥 جاري تجهيز ' + (kind === 'audio' ? 'الصوت' : 'الفيديو') + ' من ' + parsed.platform + ' بالجودة ' + quality + '...' }, { quoted: m });
     if (job.cancelled) throw new Error('MEDIA_CANCELLED');
-    const printedPath = await runYtDlp(args, job);
+    const download = await runPlatformEngines(parsed, kind, quality, directory, job);
+    const selectedPath = download.path;
     if (job.cancelled) throw new Error('MEDIA_CANCELLED');
-    const safePath = printedPath && path.resolve(printedPath).startsWith(path.resolve(directory) + path.sep) ? path.resolve(printedPath) : '';
-    const files = await fs.readdir(directory);
-    const candidates = safePath ? [safePath] : files.filter(name => !name.endsWith('.part') && !name.endsWith('.ytdl')).map(name => path.join(directory, name));
-    let selectedPath = '';
-    for (const candidate of candidates) {
-      const stat = await fs.stat(candidate).catch(() => null);
-      if (stat?.isFile()) { selectedPath = candidate; break; }
-    }
-    if (!selectedPath) throw new Error('PLATFORM_OUTPUT_MISSING');
     const stat = await fs.stat(selectedPath);
     if (stat.size <= 0) throw new Error('PLATFORM_OUTPUT_MISSING');
     if (stat.size > 40 * 1024 * 1024) throw new Error('MEDIA_TOO_LARGE');
@@ -649,7 +784,7 @@ export async function downloadPlatformMedia(sock, m, value, kind, requestedSende
     if (!finalBuffer.length || finalBuffer.length > MAX_BYTES[kind]) throw new Error(kind === 'audio' ? 'CONVERTED_AUDIO_TOO_LARGE' : 'CONVERTED_VIDEO_TOO_LARGE');
     const mime = kind === 'audio' ? 'audio/mpeg' : 'video/mp4';
     if (!hasExpectedMediaSignature(finalBuffer, kind, mime)) throw new Error('MEDIA_SIGNATURE_MISMATCH');
-    const caption = '📎 المصدر: ' + parsed.platform + '\n⚙️ الجودة: ' + quality + '\n⚖️ استخدم الملف فقط إذا كان لديك حق تنزيله وإعادة استخدامه.';
+    const caption = '📎 المصدر: ' + parsed.platform + '\n⚙️ المحرك: ' + download.engine + '\n⚙️ الجودة: ' + quality + '\n⚖️ استخدم الملف فقط إذا كان لديك حق تنزيله وإعادة استخدامه.';
     if (kind === 'audio') await sock.sendMessage(jid, { audio: finalBuffer, mimetype: mime, ptt: false }, { quoted: m });
     else await sock.sendMessage(jid, { video: finalBuffer, mimetype: mime, caption }, { quoted: m });
     if (kind === 'audio') await sock.sendMessage(jid, { text: caption }, { quoted: m });
@@ -663,9 +798,13 @@ export async function downloadPlatformMedia(sock, m, value, kind, requestedSende
       await sock.sendMessage(jid, { text: '⚠️ الملف أكبر من حد واتساب بعد اختيار الجودة والتحويل. جرّب .جودة منخفضة أو مصدرًا آخر.' }, { quoted: m });
     } else if (error?.message === 'PLATFORM_DOWNLOAD_TIMEOUT') {
       await sock.sendMessage(jid, { text: '⌛ انتهت مهلة التنزيل. جرّب جودة أقل أو رابطًا عامًا آخر.' }, { quoted: m });
+    } else if (error?.message === 'ALL_MEDIA_ENGINES_FAILED') {
+      const failed = (error.attempts || []).map(item => item.engine + ':' + item.code).join(' | ');
+      console.warn('WABAM all media engines failed:', failed);
+      await sock.sendMessage(jid, { text: '❌ فشلت محركات التحميل المتاحة لهذا الرابط. قد يكون السبب عطلًا مؤقتًا بالمصدر أو عدم توافق المحرك. جرّب لاحقًا أو رابطًا عامًا آخر.' }, { quoted: m });
     } else {
-      console.warn('WABAM platform download failed:', error?.message || 'download failed');
-      await sock.sendMessage(jid, { text: '❌ تعذر جلب الملف من المصدر. تأكد أن الرابط عام ومتاح، وليس خاصًا أو محميًا بتسجيل دخول أو DRM.' }, { quoted: m });
+      console.warn('WABAM platform download failed:', error?.message || 'download failed', redactDownloaderLog(error?.stderr));
+      await sock.sendMessage(jid, { text: '❌ تعذر تنزيل الوسائط. راجع حالة المحركات أو جرّب رابطًا عامًا آخر.' }, { quoted: m });
     }
   } finally {
     try { job.cancel?.(); } catch {}
