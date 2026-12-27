@@ -451,9 +451,8 @@ export async function sonDownloadCommand(sock,m,rawText){
   '.اغنيه':'audio','.أغنية':'audio','.اغنية':'audio','.اغاني':'audio','.أغاني':'audio','.بحث اغنية':'audio','.بحث أغنية':'audio'
  };
  if(command==='.يوتيوب' && isYouTubePageUrl(args)){
-  const thumbnail = youtubeRequestThumbnail(args);
-  const caption = '▶️ رابط فيديو YouTube\n' + args + '\n\n🖼️ هذه صورة معاينة للفيديو. رابط صفحة YouTube ليس ملف صوت أو فيديو مباشرًا، لذلك لا أقدّم تنزيلًا يتجاوز قيود المنصة. إذا كان لديك ملف تملك حق استخدامه، أرسل رابط الملف المباشر أو استخدم مكتبة الوسائط المرخّصة.';
-  await sock.sendMessage(jid, thumbnail ? { image: { url: thumbnail }, caption } : { text: caption }, { quoted: m });
+  pendingDownloadChoices.set(downloadChoiceKey(sock, sender, jid), { mode: 'platform', url: args, platform: 'youtube', expiresAt: Date.now() + DOWNLOAD_CHOICE_TTL });
+  await sendNumberedChoice(sock, m, args, '▶️ *اختار نوع التحميل*', ['1️⃣ فيديو MP4', '2️⃣ صوت MP3', '0️⃣ إلغاء العملية']);
   remember(db,sender,command,args);
   return true;
  }
