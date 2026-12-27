@@ -79,7 +79,7 @@ function plainText(value, limit = 180) {
 export function formatTelegramMessage(value, theme = {}) {
   const rawContent = String(value ?? '').normalize('NFKC').replace(/^\\s*>\\s?/gm, '').trim();
   if (!rawContent || rawContent.startsWith(TELEGRAM_BORDER)) return rawContent;
-  const footer = TELEGRAM_FOOTERS.find(signature => rawContent.includes(signature)) || TELEGRAM_FOOTER;
+  const footer = TELEGRAM_FOOTER;
   const content = TELEGRAM_FOOTERS.reduce((body, signature) => body.split(signature).join(''), rawContent).trim();
   return [TELEGRAM_BORDER, 'SON BOT', '╰━━━━━━━━━━━━━━━━━━━━━━╯', '', content, '', footer].join('\\n');
 }
@@ -95,7 +95,7 @@ export function formatWhatsAppCommandContent(content, theme = {}, active = isCom
   for (const key of ['text', 'caption']) {
     if (typeof next[key] !== 'string' || !next[key].trim()) continue;
     const original = next[key];
-    const footer = TELEGRAM_FOOTERS.find(signature => original.includes(signature)) || TELEGRAM_FOOTER;
+    const footer = TELEGRAM_FOOTER;
     const body = TELEGRAM_FOOTERS.reduce((value, signature) => value.split(signature).join(''), original).trim();
     const parts = [];
     if (header && !body.startsWith(header)) parts.push(header, '');
