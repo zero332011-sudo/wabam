@@ -116,12 +116,12 @@ test('song command offers real audio/video buttons and routes the selected forma
   assert.match(source,/offerSongFormatChoices/);
   assert.match(source,/buttonId: 'son_song:audio'/);
   assert.match(source,/buttonId: 'son_song:video'/);
-  assert.match(source,/pending\\.mode === 'song'/);
-  assert.match(source,/mediaSearchCommand\\(sock, m, \\(text === '1' \\? '\\.صوت ' : '\\.فيديو '\\) \\+ pending\\.query\\)/);
+  assert.ok(source.includes("pending.mode === 'song'"));
+  assert.ok(source.includes("mediaSearchCommand(sock, m, (text === '1' ? '.صوت ' : '.فيديو ') + pending.query)"));
 });
 
 test('direct video file passed to .صوت is converted to WhatsApp MP3',()=>{
   assert.match(media,/convertVideoToAudio = expectedKind === 'audio' && kind === 'video'/);
-  assert.match(media,/kind === 'audio' \\|\\| convertVideoToAudio/);
-  assert.match(media,/toWhatsAppMp3\\(response\\.buffer\\)/);
+  assert.ok(media.includes("kind === 'audio' || convertVideoToAudio"));
+  assert.ok(media.includes('toWhatsAppMp3(response.buffer)'));
 });
