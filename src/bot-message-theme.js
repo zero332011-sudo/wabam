@@ -5,6 +5,8 @@ import path from 'node:path';
 const commandReplyContext = new AsyncLocalStorage();
 const TELEGRAM_BORDER = '╭━━━━━━━━━━━━━━━━━━━━━━╮';
 const TELEGRAM_FOOTER = '_⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_';
+const TELEGRAM_FOOTER_PLAIN = '_⌬ ULTRA ⏤͟͟͞͞ SON⃝⃕🐉𝆺𝅥_';
+const TELEGRAM_FOOTERS = [TELEGRAM_FOOTER, TELEGRAM_FOOTER_PLAIN];
 const SON_HEADER = '🌀 SON BOT • SMART WHATSAPP';
 
 function resolveThemePaths(rootOrShared) {
@@ -91,18 +93,19 @@ export function formatWhatsAppCommandContent(content, theme = {}, active = isCom
   if (!active || theme.applyLiveFormatting === false || !content || typeof content !== 'object') return content;
   const botName = plainText(theme.botName, 32);
   const header = '';
-  const footer = TELEGRAM_FOOTER;
-  if (!header && !footer) return content;
+  if (!header && !TELEGRAM_FOOTERS.some(signature => signature)) return content;
   const menuText = typeof content.text === 'string' ? content.text : typeof content.caption === 'string' ? content.caption : '';
   // Normalize the signature even on preformatted menus.
   const next = { ...content };
   for (const key of ['text', 'caption']) {
     if (typeof next[key] !== 'string' || !next[key].trim()) continue;
-    const body = next[key].split(TELEGRAM_FOOTER).join('').split(TELEGRAM_FOOTER.normalize('NFKC')).join('').trim();
+    const original = next[key];
+    const footer = TELEGRAM_FOOTERS.find(signature => original.includes(signature)) || TELEGRAM_FOOTER;
+    const body = TELEGRAM_FOOTERS.reduce((value, signature) => value.split(signature).join(''), original).trim();
     const parts = [];
     if (header && !body.startsWith(header)) parts.push(header, '');
     parts.push(body);
-    if (footer && !body.endsWith(footer)) parts.push('', footer);
+    if (footer) parts.push('', footer);
     next[key] = parts.join('\n');
   }
   return next;
