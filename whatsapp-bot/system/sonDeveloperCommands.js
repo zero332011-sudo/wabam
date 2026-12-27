@@ -6,7 +6,7 @@ import { getTargetJid, jidNumber } from '../utils/helpers.js';
 import { SON_COMMAND_COUNT, SON_COMMAND_CATALOG } from '../commands/commandCatalog.js';
 import { SON_IMPLEMENTED_COMMANDS } from '../commands/general.js';
 
-const COMMANDS=['.لوحة المطور','.إحصائيات المطور','.إعدادات البوت','.حالة الاستضافة','.فحص البوت','.فحص الأوامر','.قائمة المطورين','.إضافة مطور','.حذف مطور','.عرض','.مطور','.تست','.بنج','.ram'];
+const COMMANDS=['.لوحة المطور','.إحصائيات المطور','.إعدادات البوت','.حالة الاستضافة','.فحص البوت','.فحص الأوامر','.قائمة المطورين','.إضافة مطور','.اضافه مطور','.حذف مطور','.مطور','.تست','.بنج','.ram'];
 const commandOf=text=>COMMANDS.slice().sort((a,b)=>b.length-a.length).find(x=>text===x||text.startsWith(x+' '));
 const mention=id=>'@'+String(id||'').split('@')[0].split(':')[0];
 const formatUptime=seconds=>{const s=Math.floor(seconds||0);return Math.floor(s/86400)+' يوم، '+Math.floor(s%86400/3600)+' ساعة، '+Math.floor(s%3600/60)+' دقيقة';};
@@ -80,7 +80,7 @@ export async function sonDeveloperCommand(sock,m,rawText){
    '\nتنبيه: هذا فحص تسجيل وربط، وليس اختبارًا حيًا لكل أمر على واتساب.');
   return true;
  }
- if(command==='.مطور'||command==='.عرض'){
+ if(command==='.مطور'){
   const profile=db.developerProfile||{};
   await reply(sock,jid,m,'👑 معلومات مطور SON BOT\nالاسم: '+(profile.name||'غير محدد')+
    '\nالصفة: مطور معتمد'+(profile.age?'\nالعمر المسجل: '+profile.age:'')+
@@ -94,13 +94,13 @@ export async function sonDeveloperCommand(sock,m,rawText){
    '\nالمطورون الإضافيون:\n'+(values.length?values.map((id,i)=>(i+1)+'. '+mention(id)).join('\n'):'لا يوجد مطورون إضافيون مسجلون.'),{mentions:[...owners,...values]});
   return true;
  }
- if(command==='.إضافة مطور'||command==='.حذف مطور'){
+ if(command==='.إضافة مطور'||command==='.اضافه مطور'||command==='.حذف مطور'){
   if(!isOwner(sender)){await reply(sock,jid,m,'⛔ إضافة أو حذف المطورين من صلاحية المالك الأصلي فقط.');return true;}
   const target=getTargetJid(m);
   if(!target){await reply(sock,jid,m,'👤 اعمل منشن للمطور أو رد على رسالته.');return true;}
   if(isOwner(target)){await reply(sock,jid,m,'⛔ لا يمكن تعديل صلاحيات المالك الأصلي.');return true;}
   db.developers=Array.isArray(db.developers)?db.developers:[];
-  if(command==='.إضافة مطور'){
+  if(command==='.إضافة مطور'||command==='.اضافه مطور'){
    if(!db.developers.some(id=>id===target||jidNumber(id)&&jidNumber(id)===jidNumber(target)))db.developers.push(target);
    db.developerJids=Array.isArray(db.developerJids)?db.developerJids:[];
    if(!db.developerJids.includes(target))db.developerJids.push(target);
