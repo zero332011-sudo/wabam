@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { downloadMedia, formatMediaAttribution, getMediaSearchQueries, isSafePublicAddress, searchMediaProviders } from '../whatsapp-bot/system/mediaSearch.js';
+import { downloadMedia, formatMediaAttribution, getMediaSearchQueries, isSafePublicAddress, searchMediaProviders, runDownloadEngineFallback } from '../whatsapp-bot/system/mediaSearch.js';
 
 const jsonResponse = data => new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } });
 const noUrls = text => assert.doesNotMatch(text, /https?:\/\/|www\.|[\w.-]+\.(?:com|org|net|edu|gov|io)\b/i);
@@ -95,4 +95,35 @@ test('media address validation accepts public IPs and rejects reserved IPv4/IPv6
   ]) {
     assert.equal(isSafePublicAddress(address), false, address);
   }
+});
+
+
+test('platform downloader falls through to the next engine after a recoverable failure', async () => {
+  const calls = [];
+  const result = await runDownloadEngineFallback({
+    primary: async () => { calls.push('primary'); throw new Error('ENGINE_UNAVAILABLE'); },
+    fallback: async () => { calls.push('fallback'); return 'fallback-result'; }
+  });
+  assert.equal(result, 'fallback-result');
+  assert.deepEqual(calls, ['primary', 'fallback']);
+});
+
+test('platform downloader never tries another engine after an access restriction or cancellation', async () => {
+  for (const message of ['YOUTUBE_ACCESS_RESTRICTED', 'MEDIA_CANCELLED']) {
+    let fallbackCalled = false;
+    await assert.rejects(runDownloadEngineFallback({
+      primary: async () => { throw new Error(message); },
+      fallback: async () => { fallbackCalled = true; return 'must-not-run'; }
+    }), new RegExp(message));
+    assert.equal(fallbackCalled, false, message);
+  }
+});
+
+test('platform downloader preserves the primary error and records the fallback error', async () => {
+  const primaryError = new Error('PRIMARY_FAILED');
+  const fallbackError = new Error('FALLBACK_FAILED');
+  await assert.rejects(runDownloadEngineFallback({
+    primary: async () => { throw primaryError; },
+    fallback: async () => { throw fallbackError; }
+  }), error => error === primaryError && error.fallbackError === fallbackError);
 });
