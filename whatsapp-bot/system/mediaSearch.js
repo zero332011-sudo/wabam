@@ -1113,7 +1113,9 @@ export async function mediaSearchCommand(sock, m, text) {
       const tooLarge = ['MEDIA_TOO_LARGE', 'CONVERTED_AUDIO_TOO_LARGE', 'CONVERTED_VIDEO_TOO_LARGE'].includes(lastError?.message);
       await sock.sendMessage(jid, { text: tooLarge
         ? '⚠️ الملف أكبر من الحد المسموح به للإرسال عبر واتساب. جرّب جودة أو مصدرًا أصغر.'
-        : 'وجدت نتائج، لكن لم أتمكن من إرسالها بصيغة واتساب المدعومة. جرّب عبارة بحث أخرى.' }, { quoted: m });
+        : lastError?.message === 'FFMPEG_NOT_AVAILABLE'
+          ? '⚠️ بعض النتائج تحتاج FFmpeg للتحويل، لكنه غير متاح على الاستضافة. ثبّت FFmpeg أو اضبط FFMPEG_PATH؛ ويمكن إرسال ملفات MP3 وMP4 المتوافقة مباشرة دون تحويل.'
+          : 'وجدت نتائج، لكن لم أتمكن من إرسالها بصيغة واتساب المدعومة. جرّب عبارة بحث أخرى.' }, { quoted: m });
     }
   } catch (error) {
     markFailed();
