@@ -6,7 +6,7 @@ const file = path.resolve(process.env.DB_FILE || path.join(dataRoot, 'database',
 const dir = path.dirname(file);
 const defaults = () => ({
   schemaVersion: 5,
-  users: {}, groups: {}, developers: [], ownerJids: [], botName: '', messageStats: {}, welcomedPrivate: [], packageInvites: {}, welcomeProfiles: {}, onboardingScans: {},
+  users: {}, groups: {}, developers: [], ownerJids: [], botName: '', messageStats: {}, welcomedPrivate: [], packageInvites: {}, welcomeProfiles: {}, onboardingScans: {}, communityGroups: { primary: null, welcome: null },
   communityAwards: { lastDailyRun: '', lastWeeklyRun: '', dailySent: {}, weeklySent: {} },
   muted: {}, blockedWords: [], blockedEmojis: [], anime: {},
   games: {}, marriages: {}, transfers: [], mediaCache: {}, islamicSessions: {}, storeItems: [], timezoneSessions: {}
@@ -46,6 +46,10 @@ function normalize(data = {}) {
     developers: data.developers || [], ownerJids: data.ownerJids || [],
     botName: data.botName || '', messageStats: Number(data.schemaVersion || 1) < 5 ? {} : (data.messageStats || {}), welcomedPrivate: data.welcomedPrivate || [],
     packageInvites: data.packageInvites || {},
+    communityGroups: {
+      primary: data.communityGroups?.primary && typeof data.communityGroups.primary.id === 'string' ? data.communityGroups.primary : null,
+      welcome: data.communityGroups?.welcome && typeof data.communityGroups.welcome.id === 'string' ? data.communityGroups.welcome : null
+    },
     communityAwards: { ...base.communityAwards, ...(data.communityAwards || {}) },
     muted: data.muted || {}, anime: data.anime || {}, games: data.games || {},
     blockedWords: data.blockedWords || [], blockedEmojis: data.blockedEmojis || [],
