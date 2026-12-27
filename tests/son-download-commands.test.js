@@ -53,3 +53,10 @@ test('parallel media provider results keep provider order and remove duplicate U
   ]);
   assert.equal(merged[0].title,'First source');
 });
+
+
+test('direct .وسائط command is registered and routed to the media search pipeline',()=>{
+  assert.match(source, /'.وسائط'/);
+  assert.match(source, /if\(command==='\.وسائط'\)[\s\S]*?mediaSearchCommand\(sock,m,'.وسائط '\+args\)/);
+  assert.match(media, /if \(command === '\.وسائط' \|\| command === '\.و'\)/);
+});
