@@ -373,18 +373,22 @@ async function offerDirectDownloadChoices(sock, m, sender, url, expectedKind) {
  pruneDownloadChoices();
  const key = downloadChoiceKey(sock, sender, jid);
  pendingDownloadChoices.set(key, { url, expectedKind, expiresAt: Date.now() + DOWNLOAD_CHOICE_TTL });
- await sock.sendMessage(jid, { text:
-  '📥 *اختار طريقة الاستلام*\\n\\n' +
-  '1️⃣ إرسال الملف نفسه على واتساب\\n' +
-  '2️⃣ إرسال رابط الملف المباشر\\n' +
-  '0️⃣ إلغاء العملية\\n\\n' +
-  '⏳ الاختيار صالح لمدة 3 دقائق. أرسل رقم الاختيار فقط.'
+ await sock.sendMessage(jid, {
+  text: '📥 *اختار طريقة الاستلام*\\n\\n⏳ الاختيار صالح لمدة 3 دقائق.',
+  buttons: [
+   { buttonId: 'son_download:file', buttonText: { displayText: '📁 إرسال الملف نفسه' }, type: 1 },
+   { buttonId: 'son_download:link', buttonText: { displayText: '🔗 إرسال رابط الملف' }, type: 1 },
+   { buttonId: 'son_download:cancel', buttonText: { displayText: '✖️ إلغاء العملية' }, type: 1 }
+  ],
+  headerType: 1
  }, { quoted: m });
  return true;
 }
 export async function handlePendingDownloadSelection(sock, m, rawText, sender) {
  const jid = m.key.remoteJid;
- const text = String(rawText || '').trim().replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+ const choiceIds = { 'son_download:file': '1', 'son_download:link': '2', 'son_download:cancel': '0' };
+ const rawChoice = String(rawText || '').trim();
+ const text = choiceIds[rawChoice] || rawChoice.replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
  if (!/^[012]$/.test(text)) return false;
  pruneDownloadChoices();
  const key = downloadChoiceKey(sock, sender, jid);
