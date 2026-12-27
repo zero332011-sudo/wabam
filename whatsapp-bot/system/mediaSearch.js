@@ -235,10 +235,32 @@ export async function downloadMedia(item, kind) {
     const responseMime = String(response.headers['content-type'] || '').split(';')[0].trim();
     const mime = responseMime && responseMime !== 'application/octet-stream' ? responseMime : item.mime;
     if (!safeFileKind(mime, kind)) throw new Error('MEDIA_MIME_MISMATCH');
+    if (!hasExpectedMediaSignature(response.buffer, kind, mime)) throw new Error('MEDIA_SIGNATURE_MISMATCH');
     return response.buffer;
   }
   throw new Error('MEDIA_TOO_MANY_REDIRECTS');
 }
+// Validate container signatures before handing downloaded bytes to WhatsApp/FFmpeg.
+export function hasExpectedMediaSignature(buffer, kind, mime = '') {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 8) return false;
+  const b = buffer;
+  const type = String(mime || '').toLowerCase().split(';')[0].trim();
+  if (kind === 'video') {
+    if (type === 'video/mp4' || type === 'video/quicktime') return b.toString('ascii', 4, 8) === 'ftyp' || b.includes(Buffer.from('moov'));
+    if (type === 'video/webm' || type === 'video/x-matroska') return b.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
+    return false;
+  }
+  if (kind === 'audio') {
+    if (type === 'audio/mpeg' || type === 'audio/mp3') return b.subarray(0, 3).toString('ascii') === 'ID3' || (b[0] === 0xff && (b[1] & 0xe0) === 0xe0);
+    if (type === 'audio/ogg' || type === 'application/ogg') return b.subarray(0, 4).toString('ascii') === 'OggS';
+    if (type === 'audio/wav' || type === 'audio/x-wav') return b.subarray(0, 4).toString('ascii') === 'RIFF' && b.subarray(8, 12).toString('ascii') === 'WAVE';
+    if (type === 'audio/flac') return b.subarray(0, 4).toString('ascii') === 'fLaC';
+    if (type === 'audio/mp4' || type === 'audio/aac') return b.toString('ascii', 4, 8) === 'ftyp' || (b[0] === 0xff && (b[1] & 0xf6) === 0xf0);
+    return false;
+  }
+  return kind === 'image';
+}
+
 function openverseMime(filetype, kind) {
   const value = String(filetype || '').toLowerCase().replace(/^\./, '');
   if (kind === 'image') {
@@ -556,6 +578,7 @@ export async function downloadDirectMediaUrl(sock, m, value, expectedKind = 'any
     const convertVideoToAudio = expectedKind === 'audio' && kind === 'video';
     if (expectedKind !== 'any' && expectedKind !== kind && !convertVideoToAudio) throw new Error('MEDIA_KIND_MISMATCH');
     if (response.buffer.length > MAX_BYTES[kind]) throw new Error('MEDIA_TOO_LARGE');
+    if (!hasExpectedMediaSignature(response.buffer, kind, contentType || '')) throw new Error('MEDIA_SIGNATURE_MISMATCH');
     const filename = (() => {
       try { return decodeURIComponent(path.basename(currentUrl.pathname)).replace(/[\u0000-\u001f]/g, '').slice(0, 100) || 'وسائط مباشرة'; }
       catch { return 'وسائط مباشرة'; }
@@ -569,7 +592,8 @@ export async function downloadDirectMediaUrl(sock, m, value, expectedKind = 'any
       await sock.sendMessage(jid, { audio: audioBuffer, mimetype: 'audio/mpeg', ptt: false }, { quoted: m });
       await sock.sendMessage(jid, { text: attribution + (convertVideoToAudio ? '\n🎧 تم استخراج الصوت من ملف الفيديو.' : '') }, { quoted: m });
     } else {
-      const videoBuffer = contentType === 'video/mp4' ? response.buffer : await toWhatsAppMp4(response.buffer);
+      // Normalize codec/container for WhatsApp instead of trusting the source extension.
+      const videoBuffer = await toWhatsAppMp4(response.buffer);
       if (job.cancelled) throw new Error('MEDIA_CANCELLED');
       await sock.sendMessage(jid, { video: videoBuffer, mimetype: 'video/mp4', caption: attribution }, { quoted: m });
     }
@@ -693,7 +717,8 @@ export async function mediaSearchCommand(sock, m, text) {
           await sock.sendMessage(jid, { audio: audioBuffer, mimetype: 'audio/mpeg', ptt: false }, { quoted: m });
           await sock.sendMessage(jid, { text: attribution }, { quoted: m });
         } else {
-          const videoBuffer = item.mime === 'video/mp4' ? buffer : await toWhatsAppMp4(buffer);
+          // Normalize codec/container for WhatsApp instead of trusting the source extension.
+          const videoBuffer = await toWhatsAppMp4(buffer);
           await sock.sendMessage(jid, { video: videoBuffer, mimetype: 'video/mp4', caption: attribution }, { quoted: m });
         }
         sent = true;
