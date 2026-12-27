@@ -517,7 +517,7 @@ export function classifyPlatformMediaUrl(value) {
 }
 export function buildYtDlpArgs({ url, kind, quality = 'auto', outputDir }) {
   if (!['audio', 'video'].includes(kind)) throw new Error('UNSUPPORTED_MEDIA_KIND');
-  const maxHeight = ({ low: 360, medium: 480, high: 1080, auto: 720 })[quality] || 720;
+  const maxHeight = ({ low: 360, medium: 480, high: 1080 })[quality] || null;
   const args = [
     '--no-playlist', '--no-warnings', '--no-progress', '--no-colors',
     '--no-cache-dir', '--no-mtime', '--no-write-info-json', '--no-write-thumbnail',
@@ -529,10 +529,12 @@ export function buildYtDlpArgs({ url, kind, quality = 'auto', outputDir }) {
   if (ffmpegPath || process.env.FFMPEG_PATH) args.push('--ffmpeg-location', ffmpegPath || process.env.FFMPEG_PATH);
   if (kind === 'audio') {
     args.push('--format', 'bestaudio[filesize<40M]/bestaudio[filesize_approx<40M]/worstaudio',
-      '--extract-audio', '--audio-format', 'mp3', '--audio-quality', quality === 'high' ? '0' : quality === 'low' ? '8' : '5');
+      '--extract-audio', '--audio-format', 'mp3', '--audio-quality', quality === 'low' ? '8' : quality === 'medium' ? '5' : '0');
   } else {
-    args.push('--format', `best[height<=${maxHeight}][filesize<40M]/best[height<=${maxHeight}][filesize_approx<40M]/best[height<=${maxHeight}]/worst`,
-      '--recode-video', 'mp4');
+    const format = maxHeight
+      ? `best[height<=${maxHeight}][filesize<40M]/best[height<=${maxHeight}][filesize_approx<40M]/best[height<=${maxHeight}]/worst`
+      : 'best[filesize<40M]/best[filesize_approx<40M]/best';
+    args.push('--format', format, '--recode-video', 'mp4');
   }
   args.push('--', url);
   return args;
@@ -604,6 +606,7 @@ export async function downloadPlatformMedia(sock, m, value, kind, requestedSende
   try {
     directory = await fs.mkdtemp(path.join(os.tmpdir(), 'wabam-platform-'));
     await resolvePublicMediaAddresses(parsed.url.hostname);
+    if (job.cancelled) throw new Error('MEDIA_CANCELLED');
     const sender = requestedSender || platformSender(m, jid);
     const quality = getDB().users?.[sender]?.downloadQuality || 'auto';
     const args = buildYtDlpArgs({ url: parsed.url.href, kind, quality, outputDir: directory });
