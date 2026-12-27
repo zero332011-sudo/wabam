@@ -13,7 +13,7 @@ test('SON BOT download section exposes all 45 unique commands',()=>{
   const section=SON_COMMAND_SECTIONS.find(item=>item.id==='section-13');
   assert.ok(section);
   assert.equal(section.commands.length,45);
-  assert.equal(new Set(section.commands).size,42);
+  assert.equal(new Set(section.commands).size,45);
   assert.ok(section.commands.every(command=>SON_IMPLEMENTED_COMMANDS.has(command)));
 });
 
