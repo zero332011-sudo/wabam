@@ -551,7 +551,8 @@ export async function downloadDirectMediaUrl(sock, m, value, expectedKind = 'any
     const contentType = String(response.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
     const kind = getDirectMediaKind(currentUrl.href, contentType);
     if (!kind) throw new Error('MEDIA_NOT_DIRECT_FILE');
-    if (expectedKind !== 'any' && expectedKind !== kind) throw new Error('MEDIA_KIND_MISMATCH');
+    const convertVideoToAudio = expectedKind === 'audio' && kind === 'video';
+    if (expectedKind !== 'any' && expectedKind !== kind && !convertVideoToAudio) throw new Error('MEDIA_KIND_MISMATCH');
     if (response.buffer.length > MAX_BYTES[kind]) throw new Error('MEDIA_TOO_LARGE');
     const filename = (() => {
       try { return decodeURIComponent(path.basename(currentUrl.pathname)).replace(/[\u0000-\u001f]/g, '').slice(0, 100) || 'وسائط مباشرة'; }
