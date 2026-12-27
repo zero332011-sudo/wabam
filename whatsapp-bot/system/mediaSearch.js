@@ -280,7 +280,7 @@ async function searchOpenverse(query, kind) {
 async function searchInternetArchiveVideo(query) {
   const searchParams = new URLSearchParams({
     q: '(' + query.replace(/"/g, ' ') + ') AND mediatype:movies',
-    'fl[]': 'identifier,title,licenseurl',
+    'fl[]': 'identifier',
     output: 'json',
     rows: '60'
   });
@@ -301,7 +301,7 @@ async function searchInternetArchiveVideo(query) {
       });
       if (!metadataResponse.ok) continue;
       const metadata = await metadataResponse.json();
-      const license = String(metadata?.metadata?.licenseurl || doc.licenseurl || '').toLowerCase();
+      const license = String(metadata?.metadata?.licenseurl || '').toLowerCase();
       if (!license.includes('creativecommons.org') && !license.includes('publicdomain')) continue;
       const videoFiles = (metadata?.files || []).map(file => ({
         name: String(file.name || ''), size: Number(file.size || 0)
@@ -330,7 +330,7 @@ async function searchInternetArchiveVideo(query) {
 async function searchInternetArchiveAudio(query) {
   const searchParams = new URLSearchParams({
     q: '(' + query.replace(/"/g, ' ') + ') AND mediatype:audio',
-    'fl[]': 'identifier,title,licenseurl',
+    'fl[]': 'identifier',
     output: 'json',
     rows: '60'
   });
@@ -351,7 +351,7 @@ async function searchInternetArchiveAudio(query) {
       });
       if (!metadataResponse.ok) continue;
       const metadata = await metadataResponse.json();
-      const license = String(metadata?.metadata?.licenseurl || doc.licenseurl || '').toLowerCase();
+      const license = String(metadata?.metadata?.licenseurl || '').toLowerCase();
       if (!license.includes('creativecommons.org') && !license.includes('publicdomain')) continue;
       const videoFiles = (metadata?.files || []).map(file => ({
         name: String(file.name || ''), size: Number(file.size || 0)
@@ -493,7 +493,7 @@ export async function sendDirectMediaLink(sock, m, value, expectedKind = 'any') 
     if (!kind) throw new Error('MEDIA_NOT_DIRECT_FILE');
     if (expectedKind !== 'any' && expectedKind !== kind) throw new Error('MEDIA_KIND_MISMATCH');
     if (response.buffer.length > MAX_BYTES[kind]) throw new Error('MEDIA_TOO_LARGE');
-    await sock.sendMessage(jid, { text: '🔗 رابط الملف المباشر (' + kindLabel(kind) + '):\\n' + currentUrl.href + '\\n\\n⚖️ استخدم الرابط فقط إذا كان لديك حق تنزيل الملف وإعادة استخدامه.' }, { quoted: m });
+    await sock.sendMessage(jid, { text: '🔗 رابط الملف المباشر (' + kindLabel(kind) + '):\n' + currentUrl.href + '\n\n⚖️ استخدم الرابط فقط إذا كان لديك حق تنزيل الملف وإعادة استخدامه.' }, { quoted: m });
   } catch (error) {
     const message = error?.message;
     const text = message === 'MEDIA_NOT_DIRECT_FILE'
@@ -565,7 +565,7 @@ export async function downloadDirectMediaUrl(sock, m, value, expectedKind = 'any
       const audioBuffer = await toWhatsAppMp3(response.buffer);
       if (job.cancelled) throw new Error('MEDIA_CANCELLED');
       await sock.sendMessage(jid, { audio: audioBuffer, mimetype: 'audio/mpeg', ptt: false }, { quoted: m });
-      await sock.sendMessage(jid, { text: attribution + (convertVideoToAudio ? '\\n🎧 تم استخراج الصوت من ملف الفيديو.' : '') }, { quoted: m });
+      await sock.sendMessage(jid, { text: attribution + (convertVideoToAudio ? '\n🎧 تم استخراج الصوت من ملف الفيديو.' : '') }, { quoted: m });
     } else {
       const videoBuffer = contentType === 'video/mp4' ? response.buffer : await toWhatsAppMp4(response.buffer);
       if (job.cancelled) throw new Error('MEDIA_CANCELLED');
