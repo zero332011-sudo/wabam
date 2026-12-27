@@ -627,7 +627,7 @@ async function runYtDlp(args, job) {
     child.once('close', (code, signal) => {
       if (job.cancelled) return finish(new Error('MEDIA_CANCELLED'));
       if (code !== 0) {
-        const restricted = /sign\\s*in\\s+to\\s+confirm|not\\s+a\\s+bot|login\\s+required|private\\s+video|members[- ]only|age[- ]restricted|http\\s+error\\s+403|403\\s+forbidden|drm/i.test(stderr);
+        const restricted = /sign\s*in\s+to\s+confirm|not\s+a\s+bot|login\s+required|private\s+video|members[- ]only|age[- ]restricted|http\s+error\s+403|403\s+forbidden|drm/i.test(stderr);
         const error = new Error(restricted ? 'YOUTUBE_ACCESS_RESTRICTED' : code === null ? 'PLATFORM_DOWNLOAD_INTERRUPTED' : 'PLATFORM_DOWNLOAD_FAILED');
         error.exitCode = code;
         error.stderr = stderr;
