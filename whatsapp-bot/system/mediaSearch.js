@@ -1,4 +1,4 @@
-import ffmpegPath from 'ffmpeg-static';
+import { resolveFFmpegExecutable, resolveFFmpegLocation } from './mediaRuntime.js';
 import sharp from 'sharp';
 import https from 'node:https';
 import { lookup as dnsLookup } from 'node:dns/promises';
@@ -487,7 +487,7 @@ async function toAnimatedSticker(buffer) {
   try {
     await fs.writeFile(input, buffer);
     for (const [fps, quality] of [[12, 55], [9, 40], [7, 28]]) {
-      await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [
+      await execFileAsync(resolveFFmpegExecutable(), [
         '-y', '-i', input, '-t', '3', '-an',
         '-vf', 'fps=' + fps + ',scale=512:512:force_original_aspect_ratio=decrease,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000,format=yuva420p',
         '-c:v', 'libwebp_anim', '-loop', '0', '-quality', String(quality), output
@@ -505,13 +505,19 @@ async function toWhatsAppMp4(buffer) {
   const output = path.join(directory, 'converted.mp4');
   try {
     await fs.writeFile(input, buffer);
-    await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [
-      '-y', '-i', input, '-map', '0:v:0', '-map', '0:a?',
-      '-vf', 'scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2',
-      '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '30', '-pix_fmt', 'yuv420p',
-      '-c:a', 'aac', '-b:a', '80k', '-movflags', '+faststart',
-      output
-    ], { timeout: 90_000, maxBuffer: 2 * 1024 * 1024 });
+    try {
+      await execFileAsync(resolveFFmpegExecutable(), [
+        '-y', '-i', input, '-map', '0:v:0', '-map', '0:a?',
+        '-vf', 'scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2',
+        '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '30', '-pix_fmt', 'yuv420p',
+        '-c:a', 'aac', '-b:a', '80k', '-movflags', '+faststart',
+        output
+      ], { timeout: 90_000, maxBuffer: 2 * 1024 * 1024 });
+    } catch (error) {
+      if (error?.code === 'ENOENT' && hasExpectedMediaSignature(buffer, 'video', 'video/mp4') && buffer.length <= MAX_BYTES.video) return buffer;
+      if (error?.code === 'ENOENT') throw new Error('FFMPEG_NOT_AVAILABLE');
+      throw error;
+    }
     const converted = await fs.readFile(output);
     if (!converted.length || converted.length > MAX_BYTES.video) throw new Error('CONVERTED_VIDEO_TOO_LARGE');
     return converted;
@@ -526,10 +532,16 @@ async function toWhatsAppMp3(buffer) {
   const output = path.join(directory, 'converted.mp3');
   try {
     await fs.writeFile(input, buffer);
-    await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [
-      '-y', '-i', input, '-vn', '-ac', '1', '-ar', '44100',
-      '-c:a', 'libmp3lame', '-b:a', '96k', output
-    ], { timeout: 60_000, maxBuffer: 2 * 1024 * 1024 });
+    try {
+      await execFileAsync(resolveFFmpegExecutable(), [
+        '-y', '-i', input, '-vn', '-ac', '1', '-ar', '44100',
+        '-c:a', 'libmp3lame', '-b:a', '96k', output
+      ], { timeout: 60_000, maxBuffer: 2 * 1024 * 1024 });
+    } catch (error) {
+      if (error?.code === 'ENOENT' && hasExpectedMediaSignature(buffer, 'audio', 'audio/mpeg')) return buffer;
+      if (error?.code === 'ENOENT') throw new Error('FFMPEG_NOT_AVAILABLE');
+      throw error;
+    }
     const converted = await fs.readFile(output);
     if (!converted.length || converted.length > MAX_BYTES.audio) throw new Error('CONVERTED_AUDIO_TOO_LARGE');
     return converted;
@@ -571,7 +583,8 @@ export function buildYtDlpArgs({ url, kind, quality = 'auto', outputDir }) {
     '--max-filesize', maxFileSize, '--paths', outputDir,
     '--output', 'media.%(ext)s', '--print', 'after_move:filepath'
   ];
-  if (ffmpegPath || process.env.FFMPEG_PATH) args.push('--ffmpeg-location', ffmpegPath || process.env.FFMPEG_PATH);
+  const ffmpegLocation = resolveFFmpegLocation();
+  if (ffmpegLocation) args.push('--ffmpeg-location', ffmpegLocation);
   if (kind === 'audio') {
     args.push('--format', `bestaudio[filesize<${maxFileSize}]/bestaudio[filesize_approx<${maxFileSize}]/worstaudio`,
       '--extract-audio', '--audio-format', 'mp3', '--audio-quality', quality === 'low' ? '8' : quality === 'medium' ? '5' : '0');
@@ -613,7 +626,9 @@ async function runCliEngine(executable, args, job, engineName) {
     child.once('close', (code, signal) => {
       if (job.cancelled) return finish(new Error('MEDIA_CANCELLED'));
       if (code !== 0) {
-        const error = new Error(code === null ? 'PLATFORM_DOWNLOAD_INTERRUPTED' : 'PLATFORM_DOWNLOAD_FAILED');
+        const blocked = /sign in to confirm.{0,80}not a bot|confirm you.?re not a bot/i.test(stderr);
+        const error = new Error(blocked ? 'YOUTUBE_ACCESS_RESTRICTED' : code === null ? 'PLATFORM_DOWNLOAD_INTERRUPTED' : 'PLATFORM_DOWNLOAD_FAILED');
+        if (blocked) error.code = 'YOUTUBE_ACCESS_RESTRICTED';
         error.engine = engineName; error.exitCode = code; error.stderr = redactDownloaderLog(stderr); error.signal = signal;
         return finish(error);
       }
@@ -676,7 +691,8 @@ async function runPlatformEngines(parsed, kind, quality, directory, job) {
           '--retries','1','--max-filesize','40M','--output',path.join(directory,'media.%(ext)s')];
         if (kind === 'audio') args.push('--extract-audio','--audio-format','mp3');
         else args.push('--recode-video','mp4','--format','best');
-        if (ffmpegPath || process.env.FFMPEG_PATH) args.push('--ffmpeg-location',ffmpegPath || process.env.FFMPEG_PATH);
+        const ffmpegLocation = resolveFFmpegLocation();
+        if (ffmpegLocation) args.push('--ffmpeg-location',ffmpegLocation);
         args.push('--',parsed.url.href);
         await runCliEngine(resolveYoutubeDlExecutable(),args,job,'youtube-dl');
         return '';
@@ -695,6 +711,7 @@ async function runPlatformEngines(parsed, kind, quality, directory, job) {
       return { path: await findDownloadedFile(directory,output), engine: engine.name, attempts };
     } catch (error) {
       if (job.cancelled || error?.message === 'MEDIA_CANCELLED') throw error;
+      if (error?.message === 'YOUTUBE_ACCESS_RESTRICTED') throw error;
       attempts.push({ engine:engine.name, code:error?.code || error?.message || 'FAILED', exitCode:error?.exitCode ?? null, stderr:redactDownloaderLog(error?.stderr) });
       console.warn('[WABAM_MEDIA_ENGINE]',engine.name,error?.code || error?.message || 'FAILED',error?.exitCode ?? '',redactDownloaderLog(error?.stderr));
       await fs.rm(directory,{recursive:true,force:true}).catch(()=>{});
@@ -728,7 +745,9 @@ async function runYtDlp(args, job) {
     child.once('close', (code, signal) => {
       if (job.cancelled) return finish(new Error('MEDIA_CANCELLED'));
       if (code !== 0) {
-        const error = new Error(code === null ? 'PLATFORM_DOWNLOAD_INTERRUPTED' : 'PLATFORM_DOWNLOAD_FAILED');
+        const blocked = /sign in to confirm.{0,80}not a bot|confirm you.?re not a bot/i.test(stderr);
+        const error = new Error(blocked ? 'YOUTUBE_ACCESS_RESTRICTED' : code === null ? 'PLATFORM_DOWNLOAD_INTERRUPTED' : 'PLATFORM_DOWNLOAD_FAILED');
+        if (blocked) error.code = 'YOUTUBE_ACCESS_RESTRICTED';
         error.exitCode = code;
         error.stderr = stderr;
         error.signal = signal;
@@ -796,6 +815,10 @@ export async function downloadPlatformMedia(sock, m, value, kind, requestedSende
       await sock.sendMessage(jid, { text: '⚠️ محرك yt-dlp غير مثبت على الاستضافة. ثبّت yt-dlp واجعل الأمر متاحًا، أو اضبط YT_DLP_PATH لمساره.' }, { quoted: m });
     } else if (['MEDIA_TOO_LARGE', 'CONVERTED_AUDIO_TOO_LARGE', 'CONVERTED_VIDEO_TOO_LARGE'].includes(error?.message)) {
       await sock.sendMessage(jid, { text: '⚠️ الملف أكبر من حد واتساب بعد اختيار الجودة والتحويل. جرّب .جودة منخفضة أو مصدرًا آخر.' }, { quoted: m });
+    } else if (error?.message === 'YOUTUBE_ACCESS_RESTRICTED') {
+      await sock.sendMessage(jid, { text: '⚠️ YouTube رفض طلب الاستضافة وطلب التحقق من المستخدم. لا يمكن للبوت تجاوز هذا التحقق أو استخدام جلسات/ملفات تعريف شخصية. جرّب رابطًا عامًا آخر أو استخدم الملف الذي تتيحه المنصة للتنزيل.' }, { quoted: m });
+    } else if (error?.message === 'FFMPEG_NOT_AVAILABLE') {
+      await sock.sendMessage(jid, { text: '⚠️ أداة تحويل الوسائط FFmpeg غير متاحة على الاستضافة. ثبّت FFmpeg أو اضبط FFMPEG_PATH لمساره الصحيح، ثم أعد المحاولة.' }, { quoted: m });
     } else if (error?.message === 'PLATFORM_DOWNLOAD_TIMEOUT') {
       await sock.sendMessage(jid, { text: '⌛ انتهت مهلة التنزيل. جرّب جودة أقل أو رابطًا عامًا آخر.' }, { quoted: m });
     } else if (error?.message === 'ALL_MEDIA_ENGINES_FAILED') {
