@@ -325,7 +325,7 @@ export const SON_AUDIO_PRESETS = {
  '.صوت تنبيه':'notification chime sound effect'
 };
 const COMMANDS=[
- '.حزمة ملصقات متحركة','.حزمة ملصقات','.مكتبة وسائط','.بحث وسائط','.بحث ملصق','.ملصق بحث','.اغنيه','.أغنية','.اغنية','.اغاني','.أغاني','.بحث اغنية','.بحث أغنية',
+ '.حزمة ملصقات متحركة','.حزمة ملصقات','.مكتبة وسائط','.بحث وسائط','.وسائط','.بحث ملصق','.ملصق بحث','.اغنيه','.أغنية','.اغنية','.اغاني','.أغاني','.بحث اغنية','.بحث أغنية',
  '.تحميل','.يوتيوب','.فيديو','.صوت','.بحث يوتيوب','.بحث فيديو','.بحث صوت',
  ...Object.keys(SON_AUDIO_PRESETS),
  '.تيك توك','.انستجرام','.فيسبوك','.تويتر','.اكس','.ساوند كلاود','.سبوتيفاي',
@@ -368,6 +368,10 @@ export async function sonDownloadCommand(sock,m,rawText){
  const command=match(text);
  if(!command)return false;
  const args=text.slice(command.length).trim(),db=getDB(),replyText=body=>reply(sock,jid,m,body);
+ if(command==='.وسائط'){
+  if(!args){await replyText('📎 حدد نوع الوسائط: .وسائط صورة وصف البحث، أو .وسائط صوت وصف البحث، أو .وسائط فيديو وصف البحث.');return true;}
+  return mediaSearchCommand(sock,m,'.وسائط '+args);
+ }
  if(command==='.مكتبة وسائط'||command==='.بحث وسائط'){
   if(!args){
    const labels={image:'🖼️ صور',audio:'🎵 أصوات',video:'🎬 فيديوهات'};
