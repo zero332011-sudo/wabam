@@ -385,7 +385,7 @@ export function youtubeRequestThumbnail(value) {
 }
 const choiceSignature = '_⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_';
 async function sendNumberedChoice(sock, m, url, heading, options, buttonIds = []) {
- const caption = [heading, '', ...options, '', '✍️ يمكنك الضغط على الزر أو إرسال رقمه.', '', '⏳ الاختيار صالح لمدة 3 دقائق.', '', choiceSignature].join('\\n');
+ const caption = [heading, '', ...options, '', '✍️ يمكنك الضغط على الزر أو إرسال رقمه.', '', '⏳ الاختيار صالح لمدة 3 دقائق.', '', choiceSignature].join('\n');
  const buttons = buttonIds.map((buttonId, index) => ({
   buttonId,
   buttonText: { displayText: options[index] },
