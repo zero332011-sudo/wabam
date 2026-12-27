@@ -94,17 +94,17 @@ test('direct media downloads offer file or validated direct-link delivery choice
 
 
 test('direct download choices are real WhatsApp buttons and button IDs are handled',()=>{
-  assert.match(source,/buttons:\\s*\\[/);
+  assert.match(source,/buttons:\s*\[/);
   assert.match(source,/buttonId: 'son_download:file'/);
   assert.match(source,/buttonId: 'son_download:link'/);
   assert.match(source,/buttonId: 'son_download:cancel'/);
-  assert.match(source,/choiceIds\\[rawChoice\\]/);
+  assert.match(source,/choiceIds\[rawChoice\]/);
   assert.match(router,/handlePendingDownloadSelection\\(sock, m, text, sender\\)/);
 });
 
 test('WhatsApp command formatting removes old signature variants and adds one SON footer',()=>{
   const formatted=formatWhatsAppCommandContent({
-    text: 'اختار طريقة الاستلام\\n\\n_⌬ ULTRA ⏤͟͟͞͞ SON⃝⃕🐉𝆺𝅥_\\n_⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_'
+    text: 'اختار طريقة الاستلام\n\n_⌬ ULTRA ⏤͟͟͞͞ SON⃝⃕🐉𝆺𝅥_\n_⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_'
   }, {}, true);
   const signatures=(formatted.text.match(/⌬/g)||[]).length;
   assert.equal(signatures,1);
