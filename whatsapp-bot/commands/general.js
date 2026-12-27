@@ -611,6 +611,25 @@ export async function generalCommand(sock, m, text) {
     return true;
   }
   if (trimmed === '.المطور' || trimmed === '.قائمة المطورين' || trimmed === '.المطورر') { await sendDeveloperAccounts(sock,jid,m); return true; }
+  if (trimmed === '.مجموعات') {
+    if (!isDeveloper(sender) && !isOwner(sender)) {
+      await sock.sendMessage(jid,{text:'⛔ الأمر متاح للمالك والمطور فقط.'},{quoted:m});
+      return true;
+    }
+    try {
+      const entries=Object.entries(await sock.groupFetchAllParticipating());
+      const rows=[];
+      for (const [id,meta] of entries) {
+        let link='الرابط غير متاح';
+        try { const code=await sock.groupInviteCode(id); if(code) link='https://chat.whatsapp.com/'+code; } catch {}
+        rows.push('• '+(meta?.subject || id)+'\\n  '+link);
+      }
+      await sock.sendMessage(jid,{text:['*👥 مجموعات هذا الرقم*','',...(rows.length?rows:['لا توجد مجموعات'])].join('\\n')},{quoted:m});
+    } catch {
+      await sock.sendMessage(jid,{text:'تعذر جلب المجموعات حاليًا.'},{quoted:m});
+    }
+    return true;
+  }
   if (trimmed === '.البوت' || trimmed === '.معلومات البوت') { await sendSonInfo(sock,jid,m); return true; }
 
 
