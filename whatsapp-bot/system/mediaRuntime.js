@@ -46,6 +46,7 @@ function isExecutableFailure(error) {
 // not prevent using another package or the host's ffmpeg command.
 export async function runFFmpeg(args, options = {}) {
   const failures = [];
+  let lastError = null;
   for (const candidate of getFFmpegCandidates()) {
     try {
       return await execFileAsync(candidate.path, args, {
@@ -54,9 +55,13 @@ export async function runFFmpeg(args, options = {}) {
         ...options
       });
     } catch (error) {
-      if (!isExecutableFailure(error)) throw error;
+      lastError = error;
       failures.push(candidate.source + ':' + String(error?.code || error?.message || 'unavailable').slice(0, 160));
     }
+  }
+  if (lastError && !failures.every(item => /ENOENT|EACCES|ENOEXEC|127|not found/i.test(item))) {
+    lastError.ffmpegAttempts = failures;
+    throw lastError;
   }
   const error = new Error('FFMPEG_NOT_AVAILABLE');
   error.code = 'FFMPEG_NOT_AVAILABLE';
