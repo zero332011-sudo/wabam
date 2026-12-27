@@ -13,7 +13,9 @@ async function fetchBytes(url) {
   if (!response.ok) throw new Error('HTTP_' + response.status + ' while fetching yt-dlp release asset');
   const length = Number(response.headers.get('content-length') || 0);
   if (length > 100 * 1024 * 1024) throw new Error('yt-dlp release asset exceeds the installer size limit');
-  return Buffer.from(await response.arrayBuffer());
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (bytes.length > 100 * 1024 * 1024) throw new Error('yt-dlp release asset exceeds the installer size limit');
+  return bytes;
 }
 
 async function install() {
