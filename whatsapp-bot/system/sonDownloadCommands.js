@@ -391,7 +391,7 @@ export function isYouTubePageUrl(value) {
 }
 const choiceSignature = '_⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_';
 async function sendNumberedChoice(sock, m, url, heading, options) {
- const caption = [heading, '', ...options, '', '✍️ أرسل رقم الاختيار في رسالة.', '', '⏳ الاختيار صالح لمدة 3 دقائق.', '', choiceSignature].join('\\n');
+ const caption = [heading, '', ...options, '', '✍️ أرسل رقم الاختيار في رسالة.', '', '⏳ الاختيار صالح لمدة 3 دقائق.', '', choiceSignature].join('\n');
  const thumbnail = youtubeRequestThumbnail(url);
  const content = thumbnail ? { image: { url: thumbnail }, caption } : { text: caption };
  await sock.sendMessage(m.key.remoteJid, content, { quoted: m });
