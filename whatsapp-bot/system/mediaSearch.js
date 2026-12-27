@@ -1,4 +1,4 @@
-import { resolveFFmpegExecutable, resolveFFmpegLocation, getFFmpegRuntimeStatus, runFFmpeg } from './mediaRuntime.js';
+import { resolveFFmpegLocation, getFFmpegRuntimeStatus, runFFmpeg } from './mediaRuntime.js';
 import sharp from 'sharp';
 import https from 'node:https';
 import { lookup as dnsLookup } from 'node:dns/promises';
@@ -530,7 +530,7 @@ async function toWhatsAppMp4(buffer) {
   try {
     await fs.writeFile(input, buffer);
     try {
-      await execFileAsync(resolveFFmpegExecutable(), [
+      await runFFmpeg([
         '-y', '-i', input, '-map', '0:v:0', '-map', '0:a?',
         '-vf', 'scale=1280:1280:force_original_aspect_ratio=decrease:force_divisible_by=2',
         '-c:v', 'libx264', '-preset', 'veryfast', '-crf', '30', '-pix_fmt', 'yuv420p',
