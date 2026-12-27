@@ -603,6 +603,10 @@ function platformSender(m, jid) {
     ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid)
     : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
 }
+export function isYouTubeAccessRestricted(stderr) {
+  return /sign\s*in\s+to\s+confirm|not\s+a\s+bot|login\s+required|private\s+video|members[- ]only|age[- ]restricted|http\s+error\s+403|403\s+forbidden|video\s+unavailable|not\s+available|drm/i.test(String(stderr || ''));
+}
+
 async function runYtDlp(args, job) {
   const executable = resolveYtDlpExecutable();
   return new Promise((resolve, reject) => {
@@ -627,8 +631,7 @@ async function runYtDlp(args, job) {
     child.once('close', (code, signal) => {
       if (job.cancelled) return finish(new Error('MEDIA_CANCELLED'));
       if (code !== 0) {
-        const restricted = /sign\s*in\s+to\s+confirm|not\s+a\s+bot|login\s+required|private\s+video|members[- ]only|age[- ]restricted|http\s+error\s+403|403\s+forbidden|drm/i.test(stderr);
-        const error = new Error(restricted ? 'YOUTUBE_ACCESS_RESTRICTED' : code === null ? 'PLATFORM_DOWNLOAD_INTERRUPTED' : 'PLATFORM_DOWNLOAD_FAILED');
+        const error = new Error(isYouTubeAccessRestricted(stderr) ? 'YOUTUBE_ACCESS_RESTRICTED' : code === null ? 'PLATFORM_DOWNLOAD_INTERRUPTED' : 'PLATFORM_DOWNLOAD_FAILED');
         error.exitCode = code;
         error.stderr = stderr;
         error.signal = signal;
