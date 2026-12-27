@@ -519,8 +519,10 @@ export async function sonDownloadCommand(sock,m,rawText){
   return true;
  }
  if(command==='.إلغاء التحميل'){
-  if(cancelMediaSearch(jid))await replyText('⏹️ تم إرسال طلب إلغاء البحث/التحميل الجاري. سيتوقف قبل إرسال الملف التالي.');
-  else await replyText('ℹ️ لا توجد عملية بحث وسائط نشطة في هذه المحادثة.');
+  const pendingCancelled = pendingDownloadChoices.delete(downloadChoiceKey(sock, sender, jid));
+  const activeCancelled = cancelMediaSearch(jid);
+  if(activeCancelled || pendingCancelled) await replyText('⏹️ تم إلغاء الاختيار أو إرسال طلب إيقاف التحميل الجاري.');
+  else await replyText('ℹ️ لا توجد عملية بحث أو اختيار تحميل نشط في هذه المحادثة.');
   return true;
  }
  if(command==='.سجل التحميلات'){
