@@ -24,6 +24,12 @@ export async function isGroupAdmin(sock, jid, sender, aliases = []) {
     return false;
   }
 }
+export async function isBotGroupAdmin(sock, jid) {
+  const identities = [sock?.user?.id, sock?.user?.lid, sock?.user?.phoneNumber].filter(Boolean);
+  if (!identities.length) return false;
+  return isGroupAdmin(sock, jid, identities[0], identities.slice(1));
+}
+
 export async function canUseDeveloperTools(sock, message, sender) {
   const key = message?.key || {};
   const aliases = [key.participant, key.participantAlt, key.participantPn, key.senderPn, key.senderLid, key.remoteJidAlt];
