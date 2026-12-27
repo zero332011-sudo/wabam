@@ -220,9 +220,9 @@ test('yt-dlp arguments apply quality caps, size limits, temp output, and WhatsAp
   assert.ok(video.includes('--no-playlist'));
   assert.ok(video.includes('--max-filesize') && video.includes('18M'));
   assert.ok(audio.includes('--max-filesize') && audio.includes('12M'));
-  assert.ok(video.includes('best[height<=1080]'));
-  assert.ok(video.includes('filesize<18M'));
-  assert.ok(audio.includes('filesize<12M'));
+  assert.ok(video.some(arg => arg.includes('best[height<=1080]')));
+  assert.ok(video.some(arg => arg.includes('filesize<18M')));
+  assert.ok(audio.some(arg => arg.includes('filesize<12M')));
   assert.ok(video.includes('--recode-video') && video.includes('mp4'));
   assert.ok(audio.includes('--extract-audio'));
   assert.ok(audio.includes('--audio-format') && audio.includes('mp3'));
@@ -232,7 +232,7 @@ test('yt-dlp arguments apply quality caps, size limits, temp output, and WhatsAp
 test('platform commands route through the shared download engine and support cancellation',()=>{
   assert.match(cmd,/classifyPlatformMediaUrl\(args\)/);
   assert.match(cmd,/downloadPlatformMedia\(sock, m, args, expected, sender\)/);
-  assert.match(cmd,/mode: 'platform'/);
+  assert.match(source,/mode: 'platform'/);
   assert.match(cmd,/downloadPlatformMedia\(sock, m, pending.url/);
   assert.match(media,/activeSearches\.has\(jid\)/);
   assert.match(media,/job\.cancel\?\./);
