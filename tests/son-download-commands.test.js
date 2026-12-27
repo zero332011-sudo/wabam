@@ -3,7 +3,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/commands/general.js';
-import { SON_AUDIO_PRESETS } from '../whatsapp-bot/system/sonDownloadCommands.js';
+import { SON_AUDIO_PRESETS, youtubeRequestThumbnail } from '../whatsapp-bot/system/sonDownloadCommands.js';
 import { mergeMediaProviderResults, getDirectMediaKind } from '../whatsapp-bot/system/mediaSearch.js';
 import { formatWhatsAppCommandContent } from '../src/bot-message-theme.js';
 
@@ -132,4 +132,20 @@ test('oversized source or converted media returns a specific WhatsApp size messa
   assert.ok(media.includes("['MEDIA_TOO_LARGE', 'CONVERTED_AUDIO_TOO_LARGE', 'CONVERTED_VIDEO_TOO_LARGE'].includes(error?.message)"));
   assert.ok(media.includes("['MEDIA_TOO_LARGE', 'CONVERTED_AUDIO_TOO_LARGE', 'CONVERTED_VIDEO_TOO_LARGE'].includes(lastError?.message)"));
   assert.ok(source.includes("'.فديو':'video'"));
+});
+
+
+test('YouTube request thumbnails are generated only for valid video IDs',()=>{
+  assert.equal(youtubeRequestThumbnail('https://youtu.be/jH_1-d55Rcg?si=example'),'https://i.ytimg.com/vi/jH_1-d55Rcg/hqdefault.jpg');
+  assert.equal(youtubeRequestThumbnail('https://www.youtube.com/watch?v=jH_1-d55Rcg'),'https://i.ytimg.com/vi/jH_1-d55Rcg/hqdefault.jpg');
+  assert.equal(youtubeRequestThumbnail('https://www.youtube.com/shorts/jH_1-d55Rcg'),'https://i.ytimg.com/vi/jH_1-d55Rcg/hqdefault.jpg');
+  assert.equal(youtubeRequestThumbnail('https://www.youtube.com/watch?v=invalid'),null);
+  assert.equal(youtubeRequestThumbnail('https://youtube.com.evil.example/watch?v=jH_1-d55Rcg'),null);
+  assert.equal(youtubeRequestThumbnail('https://www.youtube.com/watch?v=jH_1-d55Rcg&x=1#fragment'),'https://i.ytimg.com/vi/jH_1-d55Rcg/hqdefault.jpg');
+});
+
+test('Internet Archive audio search selects supported audio extensions, including AAC',()=>{
+  assert.match(media,/const audioFiles = \(metadata\?\.files \|\| \[\]\)/);
+  assert.match(media,/mp3\|ogg\|wav\|flac\|m4a\|aac/);
+  assert.match(media,/const file = audioFiles\[0\]/);
 });
