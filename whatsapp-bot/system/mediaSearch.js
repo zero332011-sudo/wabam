@@ -314,16 +314,33 @@ function openverseMime(filetype, kind) {
   return ({ mp3: 'audio/mpeg', mpeg: 'audio/mpeg', ogg: 'audio/ogg', oga: 'audio/ogg', wav: 'audio/wav', flac: 'audio/flac', m4a: 'audio/mp4', aac: 'audio/aac' })[value] || '';
 }
 
+async function fetchOpenverseWithRetry(url) {
+  let lastResponse;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const response = await fetch(url, {
+      headers: { 'User-Agent': 'WABAM/2.0 (open media search)' },
+      signal: AbortSignal.timeout(15_000)
+    });
+    if (response.status !== 429) return response;
+    lastResponse = response;
+    if (attempt < 2) {
+      const retryAfter = Number(response.headers.get('retry-after'));
+      const delay = Number.isFinite(retryAfter) && retryAfter > 0
+        ? Math.min(retryAfter * 1000, 3000)
+        : (attempt + 1) * 1000;
+      await new Promise(resolve => setTimeout(resolve, delay));
+    }
+  }
+  return lastResponse;
+}
+
 async function searchOpenverse(query, kind) {
   if (!['image', 'audio'].includes(kind)) return [];
   const endpoint = kind === 'image' ? 'images' : 'audio';
   const collected = new Map();
   for (const term of getMediaSearchQueries(query)) {
     const params = new URLSearchParams({ q: term, page_size: '12', mature: 'false' });
-    const response = await fetch('https://api.openverse.org/v1/' + endpoint + '/?' + params, {
-      headers: { 'User-Agent': 'WABAM/2.0 (open media search)' },
-      signal: AbortSignal.timeout(15_000)
-    });
+    const response = await fetchOpenverseWithRetry('https://api.openverse.org/v1/' + endpoint + '/?' + params);
     if (!response.ok) throw new Error('OPENVERSE_HTTP_' + response.status);
     const data = await response.json();
     const results = (data?.results || []).map(item => ({
@@ -470,7 +487,7 @@ export async function searchMediaProviders(query, kind) {
     const reason = result.reason;
     const errorName = reason?.name || 'provider error';
     errors.push(errorName);
-    console.warn('WABAM media search provider failed:', errorName);
+    console.warn('WABAM media search provider failed:', reason?.message || errorName);
     return [];
   });
   const results = mergeMediaProviderResults(providerResults);
