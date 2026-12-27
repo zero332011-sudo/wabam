@@ -368,19 +368,36 @@ function pruneDownloadChoices(now = Date.now()) {
  for (const [key, value] of pendingDownloadChoices) if (!value || value.expiresAt <= now) pendingDownloadChoices.delete(key);
  while (pendingDownloadChoices.size > 300) pendingDownloadChoices.delete(pendingDownloadChoices.keys().next().value);
 }
+// Only construct thumbnail URLs from validated YouTube video IDs.
+export function youtubeRequestThumbnail(value) {
+ try {
+  const u = new URL(value);
+  if (!['https:', 'http:'].includes(u.protocol) || u.username || u.password || u.port) return null;
+  const host = u.hostname.toLowerCase();
+  let id;
+  if (host === 'youtu.be') id = u.pathname.split('/')[1];
+  else if (['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com'].includes(host)) {
+   if (u.pathname === '/watch') id = u.searchParams.get('v');
+   else if (/^\/(shorts|live|embed)\//.test(u.pathname)) id = u.pathname.split('/')[2];
+  }
+  return /^[A-Za-z0-9_-]{11}$/.test(id || '') ? 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg' : null;
+ } catch { return null; }
+}
 async function offerDirectDownloadChoices(sock, m, sender, url, expectedKind) {
  const jid = m.key.remoteJid;
  pruneDownloadChoices();
  const key = downloadChoiceKey(sock, sender, jid);
  pendingDownloadChoices.set(key, { url, expectedKind, expiresAt: Date.now() + DOWNLOAD_CHOICE_TTL });
  await sock.sendMessage(jid, {
-  text: '📥 *اختار طريقة الاستلام*\\n\\n⏳ الاختيار صالح لمدة 3 دقائق.',
+  ...(youtubeRequestThumbnail(url)
+   ? { image: { url: youtubeRequestThumbnail(url) }, caption: '📥 *اختار طريقة الاستلام*\\n\\n⏳ الاختيار صالح لمدة 3 دقائق.' }
+   : { text: '📥 *اختار طريقة الاستلام*\\n\\n⏳ الاختيار صالح لمدة 3 دقائق.' }),
   buttons: [
    { buttonId: 'son_download:file', buttonText: { displayText: '📁 إرسال الملف نفسه على واتساب' }, type: 1 },
    { buttonId: 'son_download:link', buttonText: { displayText: '🔗 إرسال رابط الملف المباشر' }, type: 1 },
    { buttonId: 'son_download:cancel', buttonText: { displayText: '✖️ إلغاء العملية' }, type: 1 }
   ],
-  headerType: 1
+  headerType: youtubeRequestThumbnail(url) ? 4 : 1
  }, { quoted: m });
  return true;
 }
@@ -390,13 +407,15 @@ async function offerSongFormatChoices(sock, m, sender, query) {
  const key = downloadChoiceKey(sock, sender, jid);
  pendingDownloadChoices.set(key, { mode: 'song', query, expiresAt: Date.now() + DOWNLOAD_CHOICE_TTL });
  await sock.sendMessage(jid, {
-  text: '🎵 *اختار نوع الوسائط*\\n\\n⏳ الاختيار صالح لمدة 3 دقائق.',
+  ...(youtubeRequestThumbnail(query)
+   ? { image: { url: youtubeRequestThumbnail(query) }, caption: '🎵 *اختار نوع الوسائط*\\n\\n⏳ الاختيار صالح لمدة 3 دقائق.' }
+   : { text: '🎵 *اختار نوع الوسائط*\\n\\n⏳ الاختيار صالح لمدة 3 دقائق.' }),
   buttons: [
    { buttonId: 'son_song:audio', buttonText: { displayText: '🎵 صوت' }, type: 1 },
    { buttonId: 'son_song:video', buttonText: { displayText: '🎬 فيديو' }, type: 1 },
    { buttonId: 'son_song:cancel', buttonText: { displayText: '✖️ إلغاء' }, type: 1 }
   ],
-  headerType: 1
+  headerType: youtubeRequestThumbnail(query) ? 4 : 1
  }, { quoted: m });
  return true;
 }
