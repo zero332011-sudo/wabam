@@ -353,14 +353,16 @@ async function searchInternetArchiveAudio(query) {
       const metadata = await metadataResponse.json();
       const license = String(metadata?.metadata?.licenseurl || '').toLowerCase();
       if (!license.includes('creativecommons.org') && !license.includes('publicdomain')) continue;
-      const videoFiles = (metadata?.files || []).map(file => ({
+      // Audio results must be selected from audio files only; keep the variable
+      // name aligned with the MIME/extension filter to avoid future video mix-ups.
+      const audioFiles = (metadata?.files || []).map(file => ({
         name: String(file.name || ''), size: Number(file.size || 0)
-      })).filter(file => /\.(mp3|ogg|wav|flac|m4a)$/i.test(file.name) && file.size > 0 && file.size <= MAX_BYTES.audio)
+      })).filter(file => /\.(mp3|ogg|wav|flac|m4a|aac)$/i.test(file.name) && file.size > 0 && file.size <= MAX_BYTES.audio)
         .sort((a, b) => {
           const compact = name => /(?:256|512)kb|_small|_mobile/i.test(name) ? 0 : 1;
           return compact(a.name) - compact(b.name) || a.size - b.size;
         });
-      const file = videoFiles[0];
+      const file = audioFiles[0];
       if (!file) continue;
       results.push({
         title: String(doc.title || file.name),
