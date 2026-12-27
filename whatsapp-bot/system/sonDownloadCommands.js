@@ -443,16 +443,17 @@ export async function sonDownloadCommand(sock,m,rawText){
  if(command==='.حالة_التحميل'){
   if(!isDeveloper(sender)){await replyText('⛔ الأمر متاح للمطور فقط.');return true;}
   const engines=await getMediaEngineStatus();
-  const lines=engines.map((engine,index)=>(index+1)+'. '+engine.name+' — '+(engine.available?'✅ '+engine.version:'❌ '+(engine.reason||'غير متاح'))+'\\n   '+engine.role);
+  const lines=engines.map((engine,index)=>(index+1)+'. '+engine.name+' — '+(engine.available?'✅ '+engine.version:'❌ '+(engine.reason||'غير متاح'))+'\n   '+engine.role);
   const platforms=[
-   'YouTube: yt-dlp + بدائل YouTube عند الحاجة',
+   'YouTube: yt-dlp — قد يرفض المصدر طلبات الاستضافة أحيانًا',
    'TikTok: yt-dlp',
    'Instagram: yt-dlp',
    'Facebook: yt-dlp',
    'X / Twitter: yt-dlp',
    'SoundCloud: yt-dlp'
   ];
-  await replyText('🧰 *حالة محركات التحميل*\\n\\n'+lines.join('\\n\\n')+'\\n\\n🌐 *دعم المنصات*\\n'+platforms.join('\\n')+'\\n\\nملاحظة: المنصات غير YouTube تستخدم مستخرجات yt-dlp المدمجة؛ نجاح كل رابط غير مضمون وقد يتأثر بتحديثات المنصة. البدائل الإضافية تعمل مع روابط YouTube العامة فقط.');
+  const statusMessage='🧰 *حالة محركات التحميل*\n\n'+lines.join('\n\n')+'\n\n🌐 *دعم المنصات*\n'+platforms.join('\n')+'\n\nFFmpeg مسؤول عن تحويل وتهيئة الملفات، ولا يحتاج حساب Google.\nإذا طلب YouTube تحققًا من المستخدم، فلن نحاول تجاوزه أو استخدام حسابات شخصية؛ جرّب مصدرًا عامًا آخر أو الملف الذي تتيحه المنصة.\n\n'+choiceSignature;
+  await replyText(statusMessage);
   return true;
  }
  const directUrlCommands=new Set([
