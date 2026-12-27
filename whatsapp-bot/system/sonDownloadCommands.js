@@ -304,7 +304,7 @@ const SON_MEDIA_LIBRARY = [
 ];
 import { getDB, saveDB } from '../database/db.js';
 import { aiCommand } from './ai.js';
-import { mediaSearchCommand, cancelMediaSearch, downloadDirectMediaUrl, sendDirectMediaLink } from './mediaSearch.js';
+import { mediaSearchCommand, cancelMediaSearch, downloadDirectMediaUrl, sendDirectMediaLink, downloadPlatformMedia, classifyPlatformMediaUrl } from './mediaSearch.js';
 import { downloadMediaMessage } from '@whiskeysockets/baileys';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
@@ -428,6 +428,7 @@ export async function handlePendingDownloadSelection(sock, m, rawText, sender) {
   return true;
  }
  if (pending.mode === 'song') return mediaSearchCommand(sock, m, (text === '1' ? '.صوت ' : '.فيديو ') + pending.query);
+ if (pending.mode === 'platform') return downloadPlatformMedia(sock, m, pending.url, text === '1' ? 'video' : 'audio', sender);
  if (text === '1') return downloadDirectMediaUrl(sock, m, pending.url, pending.expectedKind);
  return sendDirectMediaLink(sock, m, pending.url, pending.expectedKind);
 }
@@ -456,8 +457,21 @@ export async function sonDownloadCommand(sock,m,rawText){
   remember(db,sender,command,args);
   return true;
  }
- if(directUrlCommands.has(command)&&/^https?:\/\//i.test(args)){
+ if(directUrlCommands.has(command)&&/^https?:\\/\\//i.test(args)){
   remember(db,sender,command,args);
+  const platformInfo = classifyPlatformMediaUrl(args);
+  if (platformInfo) {
+   if (platformInfo.platform === 'spotify') {
+    await replyText('ℹ️ رابط Spotify للبحث عن معلومات المقطع فقط؛ لا أوفر استخراج ملفات من خدمة بث محمية.');
+    return true;
+   }
+   const expected = directExpectedKind[command] || (command === '.يوتيوب' || command === '.تحميل' ? 'any' : command === '.ساوند كلاود' ? 'audio' : 'video');
+   if (expected === 'any') {
+    pendingDownloadChoices.set(downloadChoiceKey(sock, sender, jid), { mode: 'platform', url: args, platform: platformInfo.platform, expiresAt: Date.now() + DOWNLOAD_CHOICE_TTL });
+    return sendNumberedChoice(sock, m, args, '📥 *اختار نوع التحميل*', ['1️⃣ فيديو MP4', '2️⃣ صوت MP3', '0️⃣ إلغاء العملية']);
+   }
+   return downloadPlatformMedia(sock, m, args, expected, sender);
+  }
   return offerDirectDownloadChoices(sock,m,sender,args,directExpectedKind[command]||'any');
  }
  if(command==='.وسائط'){
@@ -480,7 +494,7 @@ export async function sonDownloadCommand(sock,m,rawText){
  }
 
  if(command==='.تحميل'){
-  await replyText('📥 تحميل وبحث الوسائط في SON BOT\n• بحث وسائط مرخّصة: .فيديو أو .صوت أو .صورة مع وصف البحث.\n• رابط ملف مباشر: .تحميل https://example.com/video.mp4 أو .صوت https://example.com/audio.mp3 أو .صورة https://example.com/image.jpg.\n• أوامر المنصات: .يوتيوب، .تيك توك، .انستجرام، .فيسبوك، .اكس، .ساوند كلاود، .سبوتيفاي. تقبل رابط ملف مباشر متاحًا، أما صفحة المنصة نفسها فقد لا توفر تنزيلًا مباشرًا.\n• فحص الروابط والملفات: .معلومات الرابط، .فحص الرابط، .ملف، .حجم الملف.\nيتم رفض صفحات الويب غير المباشرة، ولا يتم تجاوز قيود المنصات أو تنزيل محتوى لا تملك حق استخدامه.');
+  await replyText('📥 تحميل وبحث الوسائط في SON BOT\n• بحث وسائط مرخّصة: .فيديو أو .صوت أو .صورة مع وصف البحث.\n• رابط ملف مباشر: .تحميل https://example.com/video.mp4 أو .صوت https://example.com/audio.mp3 أو .صورة https://example.com/image.jpg.\n• الروابط العامة المدعومة: .يوتيوب، .تيك توك، .انستجرام، .فيسبوك، .اكس، .ساوند كلاود عبر محرك yt-dlp؛ Spotify للمعلومات فقط.\n• فحص الروابط والملفات: .معلومات الرابط، .فحص الرابط، .ملف، .حجم الملف.\nيتم رفض صفحات الويب غير المباشرة، ولا يتم استخدام تسجيل دخول أو تجاوز DRM أو تنزيل محتوى لا تملك حق استخدامه.');
   return true;
  }
  if(command==='.مصادر التحميل'){
