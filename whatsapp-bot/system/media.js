@@ -1,5 +1,5 @@
 import { downloadMediaMessage } from 'baileys';
-import ffmpegPath from 'ffmpeg-static';
+import { resolveFFmpegExecutable } from './mediaRuntime.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -220,7 +220,7 @@ export async function showMedia(sock, message) {
 const execFileAsync = promisify(execFile);
 
 async function encodeAudioToOgg(inputPath, outputPath) {
-  await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [
+  await execFileAsync(resolveFFmpegExecutable(), [
     '-y', '-i', inputPath, '-vn', '-t', '60', '-c:a', 'libopus',
     '-b:a', '48k', '-ac', '1', '-f', 'ogg', outputPath
   ], { timeout: 45000, maxBuffer: 1024 * 1024 });
@@ -229,7 +229,7 @@ async function encodeAudioToOgg(inputPath, outputPath) {
 
 async function createAudioWaveSticker(inputPath, outputPath) {
   const waveformPath = path.join(path.dirname(outputPath), 'waveform.png');
-  await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [
+  await execFileAsync(resolveFFmpegExecutable(), [
     '-y', '-t', '60', '-i', inputPath,
     '-filter_complex', '[0:a:0]aformat=channel_layouts=mono,showwavespic=s=480x220:colors=0x52e0b0:scale=sqrt[w];color=c=0x111827:s=512x512:d=1[bg];[bg][w]overlay=16:146,format=rgba[v]',
     '-map', '[v]', '-frames:v', '1', '-vcodec', 'png', waveformPath
@@ -258,7 +258,7 @@ export async function createAudioFromVideoAsset(input, directory) {
   const inputPath = path.join(directory, 'source-video');
   const outputPath = path.join(directory, 'extracted-audio.ogg');
   await fs.writeFile(inputPath, input);
-  await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [
+  await execFileAsync(resolveFFmpegExecutable(), [
     '-y', '-i', inputPath, '-vn', '-sn', '-dn', '-map', '0:a:0', '-t', '600',
     '-c:a', 'libopus', '-b:a', '64k', '-ac', '1', '-f', 'ogg', outputPath
   ], { timeout: 120000, maxBuffer: 2 * 1024 * 1024 });
@@ -340,7 +340,7 @@ export async function createVideoStickerAsset(input, directory) {
   for (const profile of profiles) {
     await fs.rm(outputPath, { force: true }).catch(() => {});
     try {
-      await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [
+      await execFileAsync(resolveFFmpegExecutable(), [
         '-y', '-i', inputPath, '-t', '6', '-an', '-sn', '-dn',
         '-vf', `fps=${profile.fps},scale=512:512:force_original_aspect_ratio=decrease:flags=lanczos,pad=512:512:(ow-iw)/2:(oh-ih)/2:color=0x00000000`,
         '-frames:v', String(profile.fps * 6), '-vcodec', 'libwebp', '-lossless', '0',
@@ -464,7 +464,7 @@ export async function createVideoSticker(sock, message, commandText = '') {
         '-vf', 'fps=' + profile.fps + ',scale=' + profile.size + ':' + profile.size + ':force_original_aspect_ratio=decrease:flags=lanczos,pad=' + profile.size + ':' + profile.size + ':(ow-iw)/2:(oh-ih)/2:color=0x00000000,format=yuva420p',
         '-vcodec', 'libwebp', '-lossless', '0', '-q:v', String(profile.quality), '-loop', '0',
         '-preset', 'default', '-an', outputPath);
-      await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', ffmpegArgs, { timeout: 120000, maxBuffer: 4 * 1024 * 1024 });
+      await execFileAsync(resolveFFmpegExecutable(), ffmpegArgs, { timeout: 120000, maxBuffer: 4 * 1024 * 1024 });
       sticker = await fs.readFile(outputPath);
       if (sticker.length <= 500 * 1024) break;
     }
@@ -476,7 +476,7 @@ export async function createVideoSticker(sock, message, commandText = '') {
     // WhatsApp stickers cannot contain audio; send the video's audio separately when available.
     const audioPath = path.join(directory, 'audio.ogg');
     try {
-      await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [
+      await execFileAsync(resolveFFmpegExecutable(), [
         '-y', '-i', inputPath, '-vn', '-t', '6', '-c:a', 'libopus',
         '-b:a', '64k', '-ac', '1', audioPath
       ], { timeout: 30000, maxBuffer: 1024 * 1024 });

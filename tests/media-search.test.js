@@ -96,3 +96,23 @@ test('media address validation accepts public IPs and rejects reserved IPv4/IPv6
     assert.equal(isSafePublicAddress(address), false, address);
   }
 });
+
+test('Openverse rate limits are retried before media search gives up', async t => {
+  let openverseCalls = 0;
+  t.mock.method(globalThis, 'fetch', async input => {
+    const url = new URL(String(input));
+    if (url.hostname === 'commons.wikimedia.org') return jsonResponse({ query: { pages: [] } });
+    if (url.hostname === 'api.openverse.org') {
+      openverseCalls++;
+      if (openverseCalls === 1) return new Response('rate limited', { status: 429, headers: { 'retry-after': '0.01' } });
+      return jsonResponse({ results: [] });
+    }
+    if (url.hostname === 'archive.org' && url.pathname === '/advancedsearch.php') {
+      return jsonResponse({ response: { docs: [] } });
+    }
+    throw new Error('Unexpected fetch destination: ' + url.hostname);
+  });
+
+  await searchMediaProviders('rain ambience', 'audio');
+  assert.equal(openverseCalls, 2, 'Openverse should be retried once after a 429 response');
+});
