@@ -376,8 +376,8 @@ async function offerDirectDownloadChoices(sock, m, sender, url, expectedKind) {
  await sock.sendMessage(jid, {
   text: '📥 *اختار طريقة الاستلام*\\n\\n⏳ الاختيار صالح لمدة 3 دقائق.',
   buttons: [
-   { buttonId: 'son_download:file', buttonText: { displayText: '📁 إرسال الملف نفسه' }, type: 1 },
-   { buttonId: 'son_download:link', buttonText: { displayText: '🔗 إرسال رابط الملف' }, type: 1 },
+   { buttonId: 'son_download:file', buttonText: { displayText: '📁 إرسال الملف نفسه على واتساب' }, type: 1 },
+   { buttonId: 'son_download:link', buttonText: { displayText: '🔗 إرسال رابط الملف المباشر' }, type: 1 },
    { buttonId: 'son_download:cancel', buttonText: { displayText: '✖️ إلغاء العملية' }, type: 1 }
   ],
   headerType: 1
