@@ -443,7 +443,7 @@ export async function handlePendingDownloadSelection(sock, m, rawText, sender) {
 }
 export async function sonDownloadCommand(sock,m,rawText){
  const jid=m.key.remoteJid;
- const sender=jid.endsWith('@g.us')?(m.key.participantPn||m.key.participantAlt||m.key.participant||jid):(m.key.remoteJidAlt||m.key.senderPn||m.key.participantPn||m.key.participantAlt||m.key.participant||jid);
+ const sender=jid.endsWith('@g.us')?(m.key.participantPn||m.key.participantAlt||m.key.senderPn||m.key.participant||jid):(m.key.remoteJidAlt||m.key.senderPn||m.key.participantPn||m.key.participantAlt||m.key.participant||jid);
  const text=String(rawText||'').trim().replace(/\s+/g,' ');
  const command=match(text);
  if(!command)return false;
