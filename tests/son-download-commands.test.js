@@ -110,3 +110,18 @@ test('WhatsApp command formatting removes old signature variants and adds one SO
   assert.equal(signatures,1);
   assert.match(formatted.text,/𝐔𝐋𝐓𝐑𝐀/);
 });
+
+
+test('song command offers real audio/video buttons and routes the selected format',()=>{
+  assert.match(source,/offerSongFormatChoices/);
+  assert.match(source,/buttonId: 'son_song:audio'/);
+  assert.match(source,/buttonId: 'son_song:video'/);
+  assert.match(source,/pending\\.mode === 'song'/);
+  assert.match(source,/mediaSearchCommand\\(sock, m, \\(text === '1' \\? '\\.صوت ' : '\\.فيديو '\\) \\+ pending\\.query\\)/);
+});
+
+test('direct video file passed to .صوت is converted to WhatsApp MP3',()=>{
+  assert.match(media,/convertVideoToAudio = expectedKind === 'audio' && kind === 'video'/);
+  assert.match(media,/kind === 'audio' \\|\\| convertVideoToAudio/);
+  assert.match(media,/toWhatsAppMp3\\(response\\.buffer\\)/);
+});
