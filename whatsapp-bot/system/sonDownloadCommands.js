@@ -304,7 +304,8 @@ const SON_MEDIA_LIBRARY = [
 ];
 import { getDB, saveDB } from '../database/db.js';
 import { aiCommand } from './ai.js';
-import { mediaSearchCommand, cancelMediaSearch, downloadDirectMediaUrl, sendDirectMediaLink, downloadPlatformMedia, classifyPlatformMediaUrl } from './mediaSearch.js';
+import { mediaSearchCommand, cancelMediaSearch, downloadDirectMediaUrl, sendDirectMediaLink, downloadPlatformMedia, classifyPlatformMediaUrl, getMediaEngineStatus } from './mediaSearch.js';
+import { isDeveloper } from '../utils/permissions.js';
 import { downloadMediaMessage } from '@whiskeysockets/baileys';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
@@ -330,7 +331,7 @@ const COMMANDS=[
  ...Object.keys(SON_AUDIO_PRESETS),
  '.تيك توك','.انستجرام','.فيسبوك','.تويتر','.اكس','.ساوند كلاود','.سبوتيفاي',
  '.صورة','.بحث صور','.ملف','.معلومات الرابط','.فحص الرابط','.جودة',
- '.جودة تلقائية','.حجم الملف','.إلغاء التحميل','.سجل التحميلات','.مصادر التحميل'
+ '.جودة تلقائية','.حجم الملف','.إلغاء التحميل','.سجل التحميلات','.مصادر التحميل','.حالة_التحميل'
 ];
 const match=text=>COMMANDS.slice().sort((a,b)=>b.length-a.length).find(x=>text===x||text.startsWith(x+' '));
 function attachmentNode(m){
@@ -439,6 +440,13 @@ export async function sonDownloadCommand(sock,m,rawText){
  const command=match(text);
  if(!command)return false;
  const args=text.slice(command.length).trim(),db=getDB(),replyText=body=>reply(sock,jid,m,body);
+ if(command==='.حالة_التحميل'){
+  if(!isDeveloper(sender)){await replyText('⛔ الأمر متاح للمطور فقط.');return true;}
+  const engines=await getMediaEngineStatus();
+  const lines=engines.map((engine,index)=>(index+1)+'. '+engine.name+' — '+(engine.available?'✅ '+engine.version:'❌ '+(engine.reason||'غير متاح'))+'\\n   '+engine.role);
+  await replyText('🧰 *حالة محركات التحميل*\\n\\n'+lines.join('\\n\\n')+'\\n\\nملاحظة: المحركات البديلة الخاصة بيوتيوب تعمل فقط مع روابط YouTube العامة.');
+  return true;
+ }
  const directUrlCommands=new Set([
   '.تحميل','.يوتيوب','.بحث يوتيوب','.فديو','.تيك توك','.انستجرام','.فيسبوك','.تويتر','.اكس','.ساوند كلاود','.سبوتيفاي',
   '.فيديو','.بحث فيديو','.صوت','.بحث صوت','.صورة','.بحث صور',
