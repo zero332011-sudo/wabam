@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/commands/general.js';
 import { SON_AUDIO_PRESETS, youtubeRequestThumbnail } from '../whatsapp-bot/system/sonDownloadCommands.js';
-import { mergeMediaProviderResults, getDirectMediaKind } from '../whatsapp-bot/system/mediaSearch.js';
+import { mergeMediaProviderResults, getDirectMediaKind, hasExpectedMediaSignature } from '../whatsapp-bot/system/mediaSearch.js';
 import { formatWhatsAppCommandContent } from '../src/bot-message-theme.js';
 
 const source=fs.readFileSync(new URL('../whatsapp-bot/system/sonDownloadCommands.js',import.meta.url),'utf8');
@@ -148,4 +148,24 @@ test('Internet Archive audio search selects supported audio extensions, includin
   assert.match(media,/const audioFiles = \(metadata\?\.files \|\| \[\]\)/);
   assert.match(media,/mp3\|ogg\|wav\|flac\|m4a\|aac/);
   assert.match(media,/const file = audioFiles\[0\]/);
+});
+
+
+test('media bytes must match their declared audio/video container before sending',()=>{
+  const mp4=Buffer.from([0,0,0,24,0x66,0x74,0x79,0x70,0x69,0x73,0x6f,0x6d]);
+  const mp3=Buffer.from('ID3\x04\x00\x00\x00\x00\x00\x00');
+  const ogg=Buffer.from('OggS\x00\x02\x00\x00');
+  const html=Buffer.from('<html><body>not media</body></html>');
+  assert.equal(hasExpectedMediaSignature(mp4,'video','video/mp4'),true);
+  assert.equal(hasExpectedMediaSignature(mp3,'audio','audio/mpeg'),true);
+  assert.equal(hasExpectedMediaSignature(ogg,'audio','audio/ogg'),true);
+  assert.equal(hasExpectedMediaSignature(html,'video','video/mp4'),false);
+  assert.equal(hasExpectedMediaSignature(html,'audio','audio/mpeg'),false);
+});
+
+test('all searched video files are normalized to WhatsApp-compatible MP4',()=>{
+  assert.match(media,/const videoBuffer = await toWhatsAppMp4\(buffer\)/);
+  assert.match(media,/const videoBuffer = await toWhatsAppMp4\(response\.buffer\)/);
+  assert.doesNotMatch(media,/item\.mime === 'video\/mp4' \? buffer/);
+  assert.doesNotMatch(media,/contentType === 'video\/mp4' \? response\.buffer/);
 });
