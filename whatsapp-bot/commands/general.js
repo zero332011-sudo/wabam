@@ -464,7 +464,27 @@ async function sendSonInfo(sock,jid,quoted) {
   }
   const mb = n => (n/1024/1024).toFixed(1)+'MB';
   const gb = n => (n/1024/1024/1024).toFixed(1)+'GB';
-  const diskInfo='غير متاح (حصة الاستضافة غير مقاسة)';
+  const readCgroup = async paths => {
+    const {readFile}=await import('node:fs/promises');
+    for (const path of paths) {
+      try { const value=(await readFile(path,'utf8')).trim(); if (/^\\d+$/.test(value)) return BigInt(value); } catch {}
+    }
+    return null;
+  };
+  const memoryLimit=await readCgroup(['/sys/fs/cgroup/memory.max','/sys/fs/cgroup/memory/memory.limit_in_bytes']);
+  const memoryCurrent=await readCgroup(['/sys/fs/cgroup/memory.current','/sys/fs/cgroup/memory/memory.usage_in_bytes']);
+  const memoryInfo=memoryLimit && memoryLimit < 1152921504606846976n
+    ? (memoryCurrent !== null ? mb(Number(memoryCurrent))+' / ' : '')+mb(Number(memoryLimit))
+    : 'غير متاح';
+  let diskInfo='حصة الاستضافة غير متاحة';
+  try {
+    const {statfs}=await import('node:fs/promises');
+    const fs=await statfs(process.cwd());
+    const total=Number(fs.blocks)*Number(fs.bsize);
+    const used=(Number(fs.blocks)-Number(fs.bfree))*Number(fs.bsize);
+    const available=Number(fs.bavail)*Number(fs.bsize);
+    if(total>0) diskInfo='نظام الملفات: '+gb(used)+' مستخدم / '+gb(total)+' إجمالي، '+gb(available)+' متاح';
+  } catch {}
   const mem=process.memoryUsage();
   const cpus=os.cpus();
   const up=Math.floor(process.uptime());
@@ -481,8 +501,8 @@ async function sendSonInfo(sock,jid,quoted) {
     '*⦑ 🧩 ⦒ ⦂ النوى ↜ ⟦ '+cpus.length+' ⟧*',
     '*⦑ 📈 ⦒ ⦂ حمل النظام ↜ ⟦ '+os.loadavg()[0].toFixed(2)+' ⟧*','',
     '*⦑ 🧠 ⦒ ⦂ ذاكرة العملية RSS ↜ ⟦ '+mb(mem.rss)+' ⟧*',
-    '*⦑ 🆓 ⦒ ⦂ حد ذاكرة الحاوية ↜ ⟦ '+(process.env.BOT_MEMORY_LIMIT_LABEL||'غير متاح')+' ⟧*',
-    '*⦑ 💾 ⦒ ⦂ تخزين التطبيق ↜ ⟦ '+diskInfo+' ⟧*',
+    '*⦑ 🆓 ⦒ ⦂ ذاكرة الحاوية (مستخدم / حد) ↜ ⟦ '+memoryInfo+' ⟧*',
+    '*⦑ 💾 ⦒ ⦂ تخزين نظام الملفات ↜ ⟦ '+diskInfo+' ⟧*',
     '*⦑ 📦 ⦒ ⦂ Heap ↜ ⟦ '+mb(mem.heapUsed)+' / '+mb(mem.heapTotal)+' ⟧*','',
     '*⦑ 📊 ⦒ ⦂ مجموعات هذا الرقم ↜ ⟦ '+groups+' ⟧*',
     ...(telegramUrl && !telegramUrl.includes('your_bot_username')?['*⦑ 📲 ⦒ ⦂ Telegram ↜ ⟦ '+telegramUrl+' ⟧*']:[]),
