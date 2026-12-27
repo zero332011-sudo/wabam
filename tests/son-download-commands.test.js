@@ -4,6 +4,7 @@ import fs from 'node:fs';
 import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/commands/general.js';
 import { SON_AUDIO_PRESETS } from '../whatsapp-bot/system/sonDownloadCommands.js';
 import { mergeMediaProviderResults, getDirectMediaKind } from '../whatsapp-bot/system/mediaSearch.js';
+import { formatWhatsAppCommandContent } from '../src/bot-message-theme.js';
 
 const source=fs.readFileSync(new URL('../whatsapp-bot/system/sonDownloadCommands.js',import.meta.url),'utf8');
 const media=fs.readFileSync(new URL('../whatsapp-bot/system/mediaSearch.js',import.meta.url),'utf8');
@@ -89,4 +90,23 @@ test('direct media downloads offer file or validated direct-link delivery choice
   assert.match(router,/handlePendingDownloadSelection\(sock, m, text, sender\)/);
   assert.match(media,/export async function sendDirectMediaLink/);
   assert.match(media,/getDirectMediaKind\(currentUrl\.href, contentType\)/);
+});
+
+
+test('direct download choices are real WhatsApp buttons and button IDs are handled',()=>{
+  assert.match(source,/buttons:\\s*\\[/);
+  assert.match(source,/buttonId: 'son_download:file'/);
+  assert.match(source,/buttonId: 'son_download:link'/);
+  assert.match(source,/buttonId: 'son_download:cancel'/);
+  assert.match(source,/choiceIds\\[rawChoice\\]/);
+  assert.match(router,/handlePendingDownloadSelection\\(sock, m, text, sender\\)/);
+});
+
+test('WhatsApp command formatting removes old signature variants and adds one SON footer',()=>{
+  const formatted=formatWhatsAppCommandContent({
+    text: 'اختار طريقة الاستلام\\n\\n_⌬ ULTRA ⏤͟͟͞͞ SON⃝⃕🐉𝆺𝅥_\\n_⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_'
+  }, {}, true);
+  const signatures=(formatted.text.match(/⌬/g)||[]).length;
+  assert.equal(signatures,1);
+  assert.match(formatted.text,/𝐔𝐋𝐓𝐑𝐀/);
 });
