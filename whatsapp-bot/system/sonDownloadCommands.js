@@ -390,17 +390,10 @@ export function isYouTubePageUrl(value) {
  } catch { return false; }
 }
 const choiceSignature = '_⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_';
-async function sendNumberedChoice(sock, m, url, heading, options, buttonIds = []) {
- const caption = [heading, '', ...options, '', '✍️ يمكنك الضغط على الزر أو إرسال رقمه.', '', '⏳ الاختيار صالح لمدة 3 دقائق.', '', choiceSignature].join('\n');
- const buttons = buttonIds.map((button, index) => ({
-  buttonId: button.buttonId,
-  buttonText: { displayText: button.label || options[index] },
-  type: 1
- }));
+async function sendNumberedChoice(sock, m, url, heading, options) {
+ const caption = [heading, '', ...options, '', '✍️ أرسل رقم الاختيار في رسالة.', '', '⏳ الاختيار صالح لمدة 3 دقائق.', '', choiceSignature].join('\\n');
  const thumbnail = youtubeRequestThumbnail(url);
- const content = thumbnail
-  ? { image: { url: thumbnail }, caption, buttons: [...buttons] }
-  : { text: caption, buttons: [...buttons] };
+ const content = thumbnail ? { image: { url: thumbnail }, caption } : { text: caption };
  await sock.sendMessage(m.key.remoteJid, content, { quoted: m });
  return true;
 }
@@ -410,10 +403,6 @@ async function offerDirectDownloadChoices(sock, m, sender, url, expectedKind) {
  pendingDownloadChoices.set(key, { url, expectedKind, expiresAt: Date.now() + DOWNLOAD_CHOICE_TTL });
  return sendNumberedChoice(sock, m, url, '📥 *اختر طريقة الاستلام*', [
   '1️⃣ إرسال الملف نفسه على واتساب', '2️⃣ إرسال رابط الملف المباشر', '0️⃣ إلغاء العملية'
- ], [
-  { buttonId: 'son_download:file', label: '1️⃣ إرسال الملف نفسه على واتساب' },
-  { buttonId: 'son_download:link', label: '2️⃣ إرسال رابط الملف المباشر' },
-  { buttonId: 'son_download:cancel', label: '0️⃣ إلغاء العملية' }
  ]);
 }
 async function offerSongFormatChoices(sock, m, sender, query) {
@@ -422,17 +411,12 @@ async function offerSongFormatChoices(sock, m, sender, query) {
  pendingDownloadChoices.set(key, { mode: 'song', query, expiresAt: Date.now() + DOWNLOAD_CHOICE_TTL });
  return sendNumberedChoice(sock, m, query, '🎵 *اختر نوع الوسائط*', [
   '1️⃣ صوت', '2️⃣ فيديو', '0️⃣ إلغاء العملية'
- ], [
-  { buttonId: 'son_song:audio', label: '1️⃣ صوت' },
-  { buttonId: 'son_song:video', label: '2️⃣ فيديو' },
-  { buttonId: 'son_song:cancel', label: '0️⃣ إلغاء العملية' }
  ]);
 }
 export async function handlePendingDownloadSelection(sock, m, rawText, sender) {
  const jid = m.key.remoteJid;
- const choiceIds = { 'son_download:file': '1', 'son_download:link': '2', 'son_download:cancel': '0', 'son_song:audio': '1', 'son_song:video': '2', 'son_song:cancel': '0' };
  const rawChoice = String(rawText || '').trim();
- const text = choiceIds[rawChoice] || rawChoice.replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+ const text = rawChoice.replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
  if (!/^[012]$/.test(text)) return false;
  pruneDownloadChoices();
  const key = downloadChoiceKey(sock, sender, jid);
@@ -449,7 +433,7 @@ export async function handlePendingDownloadSelection(sock, m, rawText, sender) {
 }
 export async function sonDownloadCommand(sock,m,rawText){
  const jid=m.key.remoteJid;
- const sender=jid.endsWith('@g.us')?(m.key.participantPn||m.key.participantAlt||m.key.senderPn||m.key.participant||jid):(m.key.remoteJidAlt||m.key.senderPn||m.key.participantPn||m.key.participantAlt||m.key.participant||jid);
+ const sender=jid.endsWith('@g.us')?(m.key.participantPn||m.key.participantAlt||m.key.senderPn||m.key.participant||sock.user?.id||jid):(m.key.remoteJidAlt||m.key.senderPn||m.key.participantPn||m.key.participantAlt||m.key.participant||jid);
  const text=String(rawText||'').trim().replace(/\s+/g,' ');
  const command=match(text);
  if(!command)return false;
