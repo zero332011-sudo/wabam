@@ -184,8 +184,9 @@ test('numeric download choices accept Arabic and Western digits without button I
 });
 
 test('download pending-choice sender identity matches command-router sender resolution in groups',()=>{
-  assert.match(source,/m\.key\.participantPn\|\|m\.key\.participantAlt\|\|m\.key\.senderPn\|\|m\.key\.participant\|\|jid/);
-  assert.match(router,/handlePendingDownloadSelection\(sock, m, text, sender\)/);
+  assert.ok(source.includes('m.key.participant||sock.user?.id||jid'));
+  assert.ok(router.includes('m.key.participant || sock.user?.id || jid'));
+  assert.ok(router.includes('handlePendingDownloadSelection(sock, m, text, sender)'));
   assert.ok(router.indexOf('handlePendingDownloadSelection(sock, m, text, sender)') < router.indexOf('const handlers = ['));
 });
 
