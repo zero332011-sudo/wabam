@@ -7,7 +7,7 @@ import { sonCommunityCommand } from '../system/sonCommunityCommands.js';
 import { sonGroupSecurityCommand } from '../system/sonGroupSecurityCommands.js';
 import { sonGroupManagementCommand } from '../system/sonGroupManagementCommands.js';
 import { sonMediaCommand } from '../system/sonMediaCommands.js';
-import { sonDownloadCommand } from '../system/sonDownloadCommands.js';
+import { sonDownloadCommand, handlePendingDownloadSelection } from '../system/sonDownloadCommands.js';
 import { sonDeveloperCommand } from '../system/sonDeveloperCommands.js';
 import { groupFeaturesCommand } from '../commands/groupFeatures.js';
 import { adminCommand } from '../commands/admin.js';
@@ -189,6 +189,7 @@ export async function commandHandler(sock, m, text) {
   const sender = jid.endsWith('@g.us')
     ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || sock.user?.id || jid)
     : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
+  if (await handlePendingDownloadSelection(sock, m, text, sender)) return true;
 
   // Route the public menu before unrelated command handlers.
   // Group-scoped actions still perform their own permission checks.
