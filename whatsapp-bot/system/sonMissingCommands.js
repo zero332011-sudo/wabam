@@ -208,6 +208,8 @@ export async function sonMissingCommand(sock,m,rawText) {
   const text=String(rawText||'').trim().replace(/\s+/g,' ');
   const command=commandOf(text);
   if(!command) return handleCustomLink(sock,m,text,sender);
+  // Numeric rank-threshold changes belong to generalCommand; do not consume them as developer add/remove.
+  if(command==='.تغير الصلاحيات' && /^\d+$/.test(text.slice(command.length).trim())) return false;
   const args=text.slice(command.length).trim();
   if(command==='.مساعدة التنصيب') {
     await reply(sock,jid,m,'📱 『 مساعدة تنصيب أرقام SON BOT 』\n1. اكتب .تنصيب في الخاص أو من مجموعة وسيحوّلك البوت للخاص.\n2. أرسل الرقم الدولي مع مفتاح الدولة.\n3. أكمل تأكيد ملكية الرقم الأساسي.\n4. رمز الربط يُرسل في الخاص فقط ولا تشاركه مع أحد.\n5. إدارة الأرقام للمطور المعتمد: .ارقام البوت ثم استخدم أوامر قسم تنصيب الأرقام.\nمهم: لا ترسل رمز الربط أو كلمة مرورك لأي شخص.');
