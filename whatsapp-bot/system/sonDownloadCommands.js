@@ -304,7 +304,7 @@ const SON_MEDIA_LIBRARY = [
 ];
 import { getDB, saveDB } from '../database/db.js';
 import { aiCommand } from './ai.js';
-import { mediaSearchCommand, cancelMediaSearch, downloadDirectMediaUrl, sendDirectMediaLink } from './mediaSearch.js';
+import { mediaSearchCommand, cancelMediaSearch, downloadDirectMediaUrl, sendDirectMediaLink, downloadPlatformMedia, classifyPlatformMediaUrl } from './mediaSearch.js';
 import { downloadMediaMessage } from '@whiskeysockets/baileys';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
@@ -383,13 +383,18 @@ export function youtubeRequestThumbnail(value) {
   return /^[A-Za-z0-9_-]{11}$/.test(id || '') ? 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg' : null;
  } catch { return null; }
 }
+export function isYouTubePageUrl(value) {
+ try {
+  const url = new URL(String(value || '').trim());
+  return ['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com','youtu.be'].includes(url.hostname.toLowerCase()) && url.protocol === 'https:' && !url.username && !url.password && !url.port;
+ } catch { return false; }
+}
 const choiceSignature = '_⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_';
 async function sendNumberedChoice(sock, m, url, heading, options) {
- const caption = [heading, '', ...options, '', '✍️ أرسل رقم الاختيار فقط.', '', '⏳ الاختيار صالح لمدة 3 دقائق.', '', choiceSignature].join('\n');
+ const caption = [heading, '', ...options, '', '✍️ أرسل رقم الاختيار في رسالة.', '', '⏳ الاختيار صالح لمدة 3 دقائق.', '', choiceSignature].join('\n');
  const thumbnail = youtubeRequestThumbnail(url);
- await sock.sendMessage(m.key.remoteJid, thumbnail
-  ? { image: { url: thumbnail }, caption }
-  : { text: caption }, { quoted: m });
+ const content = thumbnail ? { image: { url: thumbnail }, caption } : { text: caption };
+ await sock.sendMessage(m.key.remoteJid, content, { quoted: m });
  return true;
 }
 async function offerDirectDownloadChoices(sock, m, sender, url, expectedKind) {
@@ -410,9 +415,8 @@ async function offerSongFormatChoices(sock, m, sender, query) {
 }
 export async function handlePendingDownloadSelection(sock, m, rawText, sender) {
  const jid = m.key.remoteJid;
- const choiceIds = { 'son_download:file': '1', 'son_download:link': '2', 'son_download:cancel': '0', 'son_song:audio': '1', 'son_song:video': '2', 'son_song:cancel': '0' };
  const rawChoice = String(rawText || '').trim();
- const text = choiceIds[rawChoice] || rawChoice.replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+ const text = rawChoice.replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
  if (!/^[012]$/.test(text)) return false;
  pruneDownloadChoices();
  const key = downloadChoiceKey(sock, sender, jid);
@@ -424,12 +428,13 @@ export async function handlePendingDownloadSelection(sock, m, rawText, sender) {
   return true;
  }
  if (pending.mode === 'song') return mediaSearchCommand(sock, m, (text === '1' ? '.صوت ' : '.فيديو ') + pending.query);
+ if (pending.mode === 'platform') return downloadPlatformMedia(sock, m, pending.url, text === '1' ? 'video' : 'audio', sender);
  if (text === '1') return downloadDirectMediaUrl(sock, m, pending.url, pending.expectedKind);
  return sendDirectMediaLink(sock, m, pending.url, pending.expectedKind);
 }
 export async function sonDownloadCommand(sock,m,rawText){
  const jid=m.key.remoteJid;
- const sender=jid.endsWith('@g.us')?(m.key.participantPn||m.key.participantAlt||m.key.participant||jid):(m.key.remoteJidAlt||m.key.senderPn||m.key.participantPn||m.key.participantAlt||m.key.participant||jid);
+ const sender=jid.endsWith('@g.us')?(m.key.participantPn||m.key.participantAlt||m.key.senderPn||m.key.participant||sock.user?.id||jid):(m.key.remoteJidAlt||m.key.senderPn||m.key.participantPn||m.key.participantAlt||m.key.participant||jid);
  const text=String(rawText||'').trim().replace(/\s+/g,' ');
  const command=match(text);
  if(!command)return false;
@@ -445,8 +450,29 @@ export async function sonDownloadCommand(sock,m,rawText){
   '.صورة':'image','.بحث صور':'image',
   '.اغنيه':'audio','.أغنية':'audio','.اغنية':'audio','.اغاني':'audio','.أغاني':'audio','.بحث اغنية':'audio','.بحث أغنية':'audio'
  };
+ if(command==='.يوتيوب' && isYouTubePageUrl(args)){
+  pruneDownloadChoices();
+  pendingDownloadChoices.set(downloadChoiceKey(sock, sender, jid), { mode: 'platform', url: args, platform: 'youtube', expiresAt: Date.now() + DOWNLOAD_CHOICE_TTL });
+  await sendNumberedChoice(sock, m, args, '▶️ *اختار نوع التحميل*', ['1️⃣ فيديو MP4', '2️⃣ صوت MP3', '0️⃣ إلغاء العملية']);
+  remember(db,sender,command,args);
+  return true;
+ }
  if(directUrlCommands.has(command)&&/^https?:\/\//i.test(args)){
   remember(db,sender,command,args);
+  const platformInfo = classifyPlatformMediaUrl(args);
+  if (platformInfo) {
+   if (platformInfo.platform === 'spotify') {
+    await replyText('ℹ️ رابط Spotify للبحث عن معلومات المقطع فقط؛ لا أوفر استخراج ملفات من خدمة بث محمية.');
+    return true;
+   }
+   const expected = directExpectedKind[command] || (command === '.يوتيوب' || command === '.تحميل' ? 'any' : command === '.ساوند كلاود' ? 'audio' : 'video');
+   if (expected === 'any') {
+    pruneDownloadChoices();
+    pendingDownloadChoices.set(downloadChoiceKey(sock, sender, jid), { mode: 'platform', url: args, platform: platformInfo.platform, expiresAt: Date.now() + DOWNLOAD_CHOICE_TTL });
+    return sendNumberedChoice(sock, m, args, '📥 *اختار نوع التحميل*', ['1️⃣ فيديو MP4', '2️⃣ صوت MP3', '0️⃣ إلغاء العملية']);
+   }
+   return downloadPlatformMedia(sock, m, args, expected, sender);
+  }
   return offerDirectDownloadChoices(sock,m,sender,args,directExpectedKind[command]||'any');
  }
  if(command==='.وسائط'){
@@ -469,7 +495,7 @@ export async function sonDownloadCommand(sock,m,rawText){
  }
 
  if(command==='.تحميل'){
-  await replyText('📥 تحميل وبحث الوسائط في SON BOT\n• بحث وسائط مرخّصة: .فيديو أو .صوت أو .صورة مع وصف البحث.\n• رابط ملف مباشر: .تحميل https://example.com/video.mp4 أو .صوت https://example.com/audio.mp3 أو .صورة https://example.com/image.jpg.\n• أوامر المنصات: .يوتيوب، .تيك توك، .انستجرام، .فيسبوك، .اكس، .ساوند كلاود، .سبوتيفاي. تقبل رابط ملف مباشر متاحًا، أما صفحة المنصة نفسها فقد لا توفر تنزيلًا مباشرًا.\n• فحص الروابط والملفات: .معلومات الرابط، .فحص الرابط، .ملف، .حجم الملف.\nيتم رفض صفحات الويب غير المباشرة، ولا يتم تجاوز قيود المنصات أو تنزيل محتوى لا تملك حق استخدامه.');
+  await replyText('📥 تحميل وبحث الوسائط في SON BOT\n• بحث وسائط مرخّصة: .فيديو أو .صوت أو .صورة مع وصف البحث.\n• رابط ملف مباشر: .تحميل https://example.com/video.mp4 أو .صوت https://example.com/audio.mp3 أو .صورة https://example.com/image.jpg.\n• الروابط العامة المدعومة: .يوتيوب، .تيك توك، .انستجرام، .فيسبوك، .اكس، .ساوند كلاود عبر محرك yt-dlp؛ Spotify للمعلومات فقط.\n• فحص الروابط والملفات: .معلومات الرابط، .فحص الرابط، .ملف، .حجم الملف.\nيتم رفض صفحات الويب غير المباشرة، ولا يتم استخدام تسجيل دخول أو تجاوز DRM أو تنزيل محتوى لا تملك حق استخدامه.');
   return true;
  }
  if(command==='.مصادر التحميل'){
@@ -495,8 +521,10 @@ export async function sonDownloadCommand(sock,m,rawText){
   return true;
  }
  if(command==='.إلغاء التحميل'){
-  if(cancelMediaSearch(jid))await replyText('⏹️ تم إرسال طلب إلغاء البحث/التحميل الجاري. سيتوقف قبل إرسال الملف التالي.');
-  else await replyText('ℹ️ لا توجد عملية بحث وسائط نشطة في هذه المحادثة.');
+  const pendingCancelled = pendingDownloadChoices.delete(downloadChoiceKey(sock, sender, jid));
+  const activeCancelled = cancelMediaSearch(jid);
+  if(activeCancelled || pendingCancelled) await replyText('⏹️ تم إلغاء الاختيار أو إرسال طلب إيقاف التحميل الجاري.');
+  else await replyText('ℹ️ لا توجد عملية بحث أو اختيار تحميل نشط في هذه المحادثة.');
   return true;
  }
  if(command==='.سجل التحميلات'){

@@ -3,9 +3,10 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/commands/general.js';
-import { SON_AUDIO_PRESETS } from '../whatsapp-bot/system/sonDownloadCommands.js';
-import { mergeMediaProviderResults, getDirectMediaKind } from '../whatsapp-bot/system/mediaSearch.js';
+import { SON_AUDIO_PRESETS, youtubeRequestThumbnail, isYouTubePageUrl } from '../whatsapp-bot/system/sonDownloadCommands.js';
+import { mergeMediaProviderResults, getDirectMediaKind, hasExpectedMediaSignature, classifyPlatformMediaUrl, buildYtDlpArgs } from '../whatsapp-bot/system/mediaSearch.js';
 import { formatWhatsAppCommandContent } from '../src/bot-message-theme.js';
+import { getText } from '../whatsapp-bot/utils/helpers.js';
 
 const source=fs.readFileSync(new URL('../whatsapp-bot/system/sonDownloadCommands.js',import.meta.url),'utf8');
 const media=fs.readFileSync(new URL('../whatsapp-bot/system/mediaSearch.js',import.meta.url),'utf8');
@@ -94,13 +95,15 @@ test('direct media downloads offer file or validated direct-link delivery choice
 });
 
 
-test('direct download choices are real WhatsApp buttons and button IDs are handled',()=>{
-  assert.match(source,/buttons:\s*\[/);
-  assert.match(source,/buttonId: 'son_download:file'/);
-  assert.match(source,/buttonId: 'son_download:link'/);
-  assert.match(source,/buttonId: 'son_download:cancel'/);
-  assert.match(source,/choiceIds\[rawChoice\]/);
-  assert.match(router,/handlePendingDownloadSelection\(sock, m, text, sender\)/);
+test('direct download choices use numeric replies only and route file, link, or cancel',()=>{
+  assert.match(source,/إرسال الملف نفسه على واتساب/);
+  assert.match(source,/إرسال رابط الملف المباشر/);
+  assert.match(source,/أرسل رقم الاختيار في رسالة/);
+  assert.doesNotMatch(source,/buttons:/);
+  assert.doesNotMatch(source,/buttonId:/);
+  assert.ok(source.includes("if (text === '0')"));
+  assert.ok(source.includes("if (text === '1') return downloadDirectMediaUrl"));
+  assert.ok(router.includes('handlePendingDownloadSelection(sock, m, text, sender)'));
 });
 
 test('WhatsApp command formatting removes old signature variants and adds one SON footer',()=>{
@@ -113,10 +116,11 @@ test('WhatsApp command formatting removes old signature variants and adds one SO
 });
 
 
-test('song command offers real audio/video buttons and routes the selected format',()=>{
+test('song command offers numeric audio/video choices and routes the selected format',()=>{
   assert.match(source,/offerSongFormatChoices/);
-  assert.match(source,/buttonId: 'son_song:audio'/);
-  assert.match(source,/buttonId: 'son_song:video'/);
+  assert.match(source,/1️⃣ صوت/);
+  assert.match(source,/2️⃣ فيديو/);
+  assert.doesNotMatch(source,/son_song:/);
   assert.ok(source.includes("pending.mode === 'song'"));
   assert.ok(source.includes("mediaSearchCommand(sock, m, (text === '1' ? '.صوت ' : '.فيديو ') + pending.query)"));
 });
@@ -132,4 +136,146 @@ test('oversized source or converted media returns a specific WhatsApp size messa
   assert.ok(media.includes("['MEDIA_TOO_LARGE', 'CONVERTED_AUDIO_TOO_LARGE', 'CONVERTED_VIDEO_TOO_LARGE'].includes(error?.message)"));
   assert.ok(media.includes("['MEDIA_TOO_LARGE', 'CONVERTED_AUDIO_TOO_LARGE', 'CONVERTED_VIDEO_TOO_LARGE'].includes(lastError?.message)"));
   assert.ok(source.includes("'.فديو':'video'"));
+});
+
+
+test('YouTube request thumbnails are generated only for valid video IDs',()=>{
+  assert.equal(youtubeRequestThumbnail('https://youtu.be/jH_1-d55Rcg?si=example'),'https://i.ytimg.com/vi/jH_1-d55Rcg/hqdefault.jpg');
+  assert.equal(youtubeRequestThumbnail('https://www.youtube.com/watch?v=jH_1-d55Rcg'),'https://i.ytimg.com/vi/jH_1-d55Rcg/hqdefault.jpg');
+  assert.equal(youtubeRequestThumbnail('https://www.youtube.com/shorts/jH_1-d55Rcg'),'https://i.ytimg.com/vi/jH_1-d55Rcg/hqdefault.jpg');
+  assert.equal(youtubeRequestThumbnail('https://www.youtube.com/watch?v=invalid'),null);
+  assert.equal(youtubeRequestThumbnail('https://youtube.com.evil.example/watch?v=jH_1-d55Rcg'),null);
+  assert.equal(youtubeRequestThumbnail('https://www.youtube.com/watch?v=jH_1-d55Rcg&x=1#fragment'),'https://i.ytimg.com/vi/jH_1-d55Rcg/hqdefault.jpg');
+});
+
+test('Internet Archive audio search selects supported audio extensions, including AAC',()=>{
+  assert.match(media,/const audioFiles = \(metadata\?\.files \|\| \[\]\)/);
+  assert.match(media,/mp3\|ogg\|wav\|flac\|m4a\|aac/);
+  assert.match(media,/const file = audioFiles\[0\]/);
+});
+
+
+test('media bytes must match their declared image/audio/video container before sending',()=>{
+  const mp4=Buffer.from([0,0,0,24,0x66,0x74,0x79,0x70,0x69,0x73,0x6f,0x6d]);
+  const mp3=Buffer.from('ID3\\x04\\x00\\x00\\x00\\x00\\x00\\x00');
+  const ogg=Buffer.from('OggS\\x00\\x02\\x00\\x00');
+  const png=Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a]);
+  const jpeg=Buffer.from([0xff,0xd8,0xff,0xe0,0,0,0,0]);
+  const gif=Buffer.from('GIF89a\\x00\\x00');
+  const webp=Buffer.from([0x52,0x49,0x46,0x46,0x00,0x00,0x00,0x00,0x57,0x45,0x42,0x50]);
+  const html=Buffer.from('<html><body>not media</body></html>');
+  assert.equal(hasExpectedMediaSignature(mp4,'video','video/mp4'),true);
+  assert.equal(hasExpectedMediaSignature(mp3,'audio','audio/mpeg'),true);
+  assert.equal(hasExpectedMediaSignature(ogg,'audio','audio/ogg'),true);
+  assert.equal(hasExpectedMediaSignature(png,'image','image/png'),true);
+  assert.equal(hasExpectedMediaSignature(jpeg,'image','image/jpeg'),true);
+  assert.equal(hasExpectedMediaSignature(gif,'image','image/gif'),true);
+  assert.equal(hasExpectedMediaSignature(webp,'image','image/webp'),true);
+  assert.equal(hasExpectedMediaSignature(html,'video','video/mp4'),false);
+  assert.equal(hasExpectedMediaSignature(html,'audio','audio/mpeg'),false);
+  assert.equal(hasExpectedMediaSignature(html,'image','image/png'),false);
+});
+
+test('all searched video files are normalized to WhatsApp-compatible MP4',()=>{
+  assert.match(media,/const videoBuffer = await toWhatsAppMp4\(buffer\)/);
+  assert.match(media,/const videoBuffer = await toWhatsAppMp4\(response\.buffer\)/);
+  assert.doesNotMatch(media,/item\.mime === 'video\/mp4' \? buffer/);
+  assert.doesNotMatch(media,/contentType === 'video\/mp4' \? response\.buffer/);
+});
+
+
+test('numeric download choices accept Arabic and Western digits without button IDs',()=>{
+  assert.match(source,/rawChoice/);
+  assert.match(source,/٠-٩/);
+  assert.ok(source.includes("if (!/^[012]$/.test(text)) return false;"));
+  assert.doesNotMatch(source,/choiceIds/);
+  assert.doesNotMatch(source,/son_download:|son_song:/);
+});
+
+test('download pending-choice sender identity matches command-router sender resolution in groups',()=>{
+  assert.ok(source.includes('m.key.participant||sock.user?.id||jid'));
+  assert.ok(router.includes('m.key.participant || sock.user?.id || jid'));
+  assert.ok(router.includes('handlePendingDownloadSelection(sock, m, text, sender)'));
+  assert.ok(router.indexOf('handlePendingDownloadSelection(sock, m, text, sender)') < router.indexOf('const handlers = ['));
+});
+
+test('YouTube page URLs show a thumbnail and offer numeric audio/video download choices',()=>{
+  assert.equal(isYouTubePageUrl('https://youtu.be/jH_1-d55Rcg?si=example'),true);
+  assert.equal(isYouTubePageUrl('https://www.youtube.com/watch?v=jH_1-d55Rcg'),true);
+  assert.equal(isYouTubePageUrl('https://youtube.com.evil.example/watch?v=jH_1-d55Rcg'),false);
+  assert.match(source,/if\(command==='\.يوتيوب' && isYouTubePageUrl\(args\)\)/);
+  assert.ok(source.indexOf("if(command==='.يوتيوب' && isYouTubePageUrl(args))") < source.indexOf('if(directUrlCommands.has(command)'));
+  assert.match(source,/mode: 'platform', url: args, platform: 'youtube'/);
+  assert.match(source,/اختار نوع التحميل/);
+  assert.match(source,/downloadPlatformMedia\(sock, m, pending.url/);
+  assert.doesNotMatch(source,/لا أقدّم تنزيلًا يتجاوز قيود المنصة/);
+});
+
+test('platform URL classification allows supported domains and rejects deceptive URLs',()=>{
+  assert.equal(classifyPlatformMediaUrl('https://www.youtube.com/watch?v=abc').platform,'youtube');
+  assert.equal(classifyPlatformMediaUrl('https://www.tiktok.com/@public/video/123').platform,'tiktok');
+  assert.equal(classifyPlatformMediaUrl('https://www.instagram.com/reel/abc/').platform,'instagram');
+  assert.equal(classifyPlatformMediaUrl('https://www.facebook.com/watch/abc').platform,'facebook');
+  assert.equal(classifyPlatformMediaUrl('https://x.com/example/status/123').platform,'x');
+  assert.equal(classifyPlatformMediaUrl('https://soundcloud.com/artist/track').platform,'soundcloud');
+  assert.equal(classifyPlatformMediaUrl('https://open.spotify.com/track/abc').platform,'spotify');
+  assert.equal(classifyPlatformMediaUrl('https://youtube.com.evil.example/watch?v=abc'),null);
+  assert.equal(classifyPlatformMediaUrl('http://youtube.com/watch?v=abc'),null);
+  assert.equal(classifyPlatformMediaUrl('https://user:pass@youtube.com/watch?v=abc'),null);
+});
+test('yt-dlp arguments apply quality caps, size limits, temp output, and WhatsApp formats',()=>{
+  const video=buildYtDlpArgs({url:'https://youtu.be/abcdefghijk',kind:'video',quality:'high',outputDir:'/tmp/wabam'});
+  const audio=buildYtDlpArgs({url:'https://youtu.be/abcdefghijk',kind:'audio',quality:'low',outputDir:'/tmp/wabam'});
+  assert.ok(video.includes('--no-playlist'));
+  assert.ok(video.includes('--max-filesize') && video.includes('18M'));
+  assert.ok(audio.includes('--max-filesize') && audio.includes('12M'));
+  assert.ok(video.some(arg => arg.includes('best[height<=1080]')));
+  assert.ok(video.some(arg => arg.includes('filesize<18M')));
+  assert.ok(audio.some(arg => arg.includes('filesize<12M')));
+  assert.ok(video.includes('--recode-video') && video.includes('mp4'));
+  assert.ok(audio.includes('--extract-audio'));
+  assert.ok(audio.includes('--audio-format') && audio.includes('mp3'));
+  assert.ok(audio.includes('--audio-quality') && audio.includes('8'));
+  assert.ok(video.includes('--paths') && video.includes('/tmp/wabam'));
+});
+test('platform commands route through the shared download engine and support cancellation',()=>{
+  assert.match(source,/classifyPlatformMediaUrl\(args\)/);
+  assert.match(source,/downloadPlatformMedia\(sock, m, args, expected, sender\)/);
+  assert.match(source,/mode: 'platform'/);
+  assert.match(source,/downloadPlatformMedia\(sock, m, pending.url/);
+  assert.match(media,/activeSearches\.has\(jid\)/);
+  assert.match(media,/job\.cancel\?\./);
+});
+
+test('yt-dlp resolves the bundled binary and permits an explicit host override',()=>{
+  assert.match(media,/fileURLToPath\(import\.meta\.url\)/);
+  assert.match(media,/mediaModuleDirectory/);
+  assert.match(media,/process\.env\.YT_DLP_PATH/);
+  assert.match(media,/resolveYtDlpExecutable\(\)/);
+  const installer=fs.readFileSync(new URL('../whatsapp-bot/scripts/install-yt-dlp.js',import.meta.url),'utf8');
+  assert.match(installer,/SHA2-256SUMS/);
+  assert.match(installer,/createHash\('sha256'\)/);
+});
+test('platform output and captions use actual newlines and parse the final output path',()=>{
+  assert.match(media,/stdout\.trim\(\)\.split\(\/\\r\?\\n\//);
+  assert.match(media,/⚙️ الجودة:/);
+  assert.doesNotMatch(media,/parsed\.platform \+ '\\\\n/);
+  assert.match(source,/join\('\\n'\)/);
+});
+
+test('cancel download clears a pending numeric choice as well as active work',()=>{
+  assert.match(source,/pendingDownloadChoices\.delete\(downloadChoiceKey\(sock, sender, jid\)\)/);
+  assert.match(source,/const activeCancelled = cancelMediaSearch\(jid\)/);
+  assert.match(source,/if\(activeCancelled \|\| pendingCancelled\)/);
+});
+
+test('YouTube page choices require HTTPS and pending platform choices are pruned before insertion',()=>{
+  assert.equal(isYouTubePageUrl('http://youtu.be/jH_1-d55Rcg'),false);
+  assert.equal(isYouTubePageUrl('https://youtu.be/jH_1-d55Rcg'),true);
+  assert.match(source,/if\(command==='[.]يوتيوب' && isYouTubePageUrl\(args\)\)\{\s*pruneDownloadChoices\(\);/);
+  assert.match(source,/if \(expected === 'any'\) \{\s*pruneDownloadChoices\(\);/);
+});
+
+test('platform downloader checks cancellation after status reply and before spawning yt-dlp',()=>{
+  assert.match(media,/await sock\.sendMessage\(jid, \{ text: '📥 جاري تجهيز '[\s\S]*?if \(job\.cancelled\) throw new Error\('MEDIA_CANCELLED'\);\s*const printedPath = await runYtDlp/);
 });
