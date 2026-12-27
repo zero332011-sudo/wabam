@@ -468,6 +468,46 @@ async function toWhatsAppMp3(buffer) {
     await fs.rm(directory, { recursive: true, force: true }).catch(() => {});
   }
 }
+
+export async function sendDirectMediaLink(sock, m, value, expectedKind = 'any') {
+  const jid = m.key.remoteJid;
+  const input = String(value || '').trim();
+  let currentUrl;
+  try {
+    if (input.length > 2048) throw new Error('MEDIA_URL_TOO_LONG');
+    currentUrl = parseDownloadUrl(input);
+    let response;
+    for (let attempt = 0; attempt <= 3; attempt++) {
+      response = await requestMediaResponse(currentUrl, MAX_BYTES.video);
+      if ([301, 302, 303, 307, 308].includes(response.status)) {
+        if (!response.location) throw new Error('MEDIA_REDIRECT_WITHOUT_LOCATION');
+        if (attempt === 3) throw new Error('MEDIA_TOO_MANY_REDIRECTS');
+        currentUrl = parseDownloadUrl(new URL(response.location, currentUrl).href);
+        continue;
+      }
+      break;
+    }
+    if (!response?.buffer?.length) throw new Error('MEDIA_EMPTY_RESPONSE');
+    const contentType = String(response.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+    const kind = getDirectMediaKind(currentUrl.href, contentType);
+    if (!kind) throw new Error('MEDIA_NOT_DIRECT_FILE');
+    if (expectedKind !== 'any' && expectedKind !== kind) throw new Error('MEDIA_KIND_MISMATCH');
+    if (response.buffer.length > MAX_BYTES[kind]) throw new Error('MEDIA_TOO_LARGE');
+    await sock.sendMessage(jid, { text: '🔗 رابط الملف المباشر (' + kindLabel(kind) + '):\\n' + currentUrl.href + '\\n\\n⚖️ استخدم الرابط فقط إذا كان لديك حق تنزيل الملف وإعادة استخدامه.' }, { quoted: m });
+  } catch (error) {
+    const message = error?.message;
+    const text = message === 'MEDIA_NOT_DIRECT_FILE'
+      ? '⚠️ الرابط يفتح صفحة ويب وليس ملف وسائط مباشرًا؛ لا يمكن تقديم رابط تنزيل مباشر منه.'
+      : message === 'MEDIA_KIND_MISMATCH'
+        ? '⚠️ نوع الملف لا يطابق الأمر الذي استخدمته.'
+        : message === 'MEDIA_TOO_LARGE'
+          ? '⚠️ الملف أكبر من الحد المسموح به.'
+          : '❌ تعذر التحقق من رابط الملف. تأكد أنه رابط HTTPS مباشر ومتاح للعامة.';
+    await sock.sendMessage(jid, { text }, { quoted: m });
+  }
+  return true;
+}
+
 export async function downloadDirectMediaUrl(sock, m, value, expectedKind = 'any') {
   const jid = m.key.remoteJid;
   const markFailed = () => markCommandFailure(m);
