@@ -1,4 +1,4 @@
-import { resolveFFmpegExecutable, resolveFFmpegLocation } from './mediaRuntime.js';
+import { resolveFFmpegExecutable, resolveFFmpegLocation, getFFmpegRuntimeStatus } from './mediaRuntime.js';
 import sharp from 'sharp';
 import https from 'node:https';
 import { lookup as dnsLookup } from 'node:dns/promises';
@@ -39,15 +39,18 @@ async function probeNodeModule(name) {
   catch { return { available: false, version: '', reason: 'غير مثبت' }; }
 }
 export async function getMediaEngineStatus() {
-  const [ytDlp, youtubeDl, ytdlCore, distube] = await Promise.all([
+  const ffmpegRuntime = getFFmpegRuntimeStatus();
+  const [ytDlp, youtubeDl, ytdlCore, distube, ffmpeg] = await Promise.all([
     probeExecutable(resolveYtDlpExecutable()), probeExecutable(resolveYoutubeDlExecutable()),
-    probeNodeModule('ytdl-core'), probeNodeModule('@distube/ytdl-core')
+    probeNodeModule('ytdl-core'), probeNodeModule('@distube/ytdl-core'),
+    probeExecutable(ffmpegRuntime.executable)
   ]);
   return [
     { name: 'yt-dlp', ...ytDlp, role: 'أساسي — جميع المصادر المدعومة' },
-    { name: 'youtube-dl', ...youtubeDl, role: 'بديل — YouTube' },
-    { name: 'ytdl-core', ...ytdlCore, role: 'بديل Node.js — YouTube' },
-    { name: '@distube/ytdl-core', ...distube, role: 'بديل Node.js — YouTube' }
+    { name: 'youtube-dl', ...youtubeDl, role: 'بديل CLI اختياري — لا يتجاوز تحقق المنصة' },
+    { name: 'ytdl-core', ...ytdlCore, role: 'بديل Node.js — يخضع لقيود المصدر نفسها' },
+    { name: '@distube/ytdl-core', ...distube, role: 'بديل Node.js — يخضع لقيود المصدر نفسها' },
+    { name: 'FFmpeg', ...ffmpeg, role: 'تحويل وتهيئة الوسائط — المصدر: ' + ffmpegRuntime.source }
   ];
 }
 const API = 'https://commons.wikimedia.org/w/api.php';
