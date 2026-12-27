@@ -304,7 +304,7 @@ const SON_MEDIA_LIBRARY = [
 ];
 import { getDB, saveDB } from '../database/db.js';
 import { aiCommand } from './ai.js';
-import { mediaSearchCommand, cancelMediaSearch } from './mediaSearch.js';
+import { mediaSearchCommand, cancelMediaSearch, downloadDirectMediaUrl } from './mediaSearch.js';
 import { downloadMediaMessage } from '@whiskeysockets/baileys';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
@@ -368,6 +368,21 @@ export async function sonDownloadCommand(sock,m,rawText){
  const command=match(text);
  if(!command)return false;
  const args=text.slice(command.length).trim(),db=getDB(),replyText=body=>reply(sock,jid,m,body);
+ const directUrlCommands=new Set([
+  '.تحميل','.يوتيوب','.بحث يوتيوب','.تيك توك','.انستجرام','.فيسبوك','.تويتر','.اكس','.ساوند كلاود','.سبوتيفاي',
+  '.فيديو','.بحث فيديو','.صوت','.بحث صوت','.صورة','.بحث صور',
+  '.اغنيه','.أغنية','.اغنية','.اغاني','.أغاني','.بحث اغنية','.بحث أغنية'
+ ]);
+ const directExpectedKind={
+  '.فيديو':'video','.بحث فيديو':'video',
+  '.صوت':'audio','.بحث صوت':'audio',
+  '.صورة':'image','.بحث صور':'image',
+  '.اغنيه':'audio','.أغنية':'audio','.اغنية':'audio','.اغاني':'audio','.أغاني':'audio','.بحث اغنية':'audio','.بحث أغنية':'audio'
+ };
+ if(directUrlCommands.has(command)&&/^https:\/\//i.test(args)){
+  remember(db,sender,command,args);
+  return downloadDirectMediaUrl(sock,m,args,directExpectedKind[command]||'any');
+ }
  if(command==='.وسائط'){
   if(!args){await replyText('📎 حدد نوع الوسائط: .وسائط صورة وصف البحث، أو .وسائط صوت وصف البحث، أو .وسائط فيديو وصف البحث.');return true;}
   return mediaSearchCommand(sock,m,'.وسائط '+args);
