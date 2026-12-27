@@ -6,6 +6,7 @@ import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/
 import { SON_AUDIO_PRESETS, youtubeRequestThumbnail } from '../whatsapp-bot/system/sonDownloadCommands.js';
 import { mergeMediaProviderResults, getDirectMediaKind, hasExpectedMediaSignature } from '../whatsapp-bot/system/mediaSearch.js';
 import { formatWhatsAppCommandContent } from '../src/bot-message-theme.js';
+import { getText } from '../whatsapp-bot/utils/helpers.js';
 
 const source=fs.readFileSync(new URL('../whatsapp-bot/system/sonDownloadCommands.js',import.meta.url),'utf8');
 const media=fs.readFileSync(new URL('../whatsapp-bot/system/mediaSearch.js',import.meta.url),'utf8');
@@ -168,4 +169,19 @@ test('all searched video files are normalized to WhatsApp-compatible MP4',()=>{
   assert.match(media,/const videoBuffer = await toWhatsAppMp4\(response\.buffer\)/);
   assert.doesNotMatch(media,/item\.mime === 'video\/mp4' \? buffer/);
   assert.doesNotMatch(media,/contentType === 'video\/mp4' \? response\.buffer/);
+});
+
+
+test('download selection handler receives IDs from all supported WhatsApp button response shapes',()=>{
+  assert.equal(getText({message:{buttonsResponseMessage:{selectedButtonId:'son_download:file'}}}),'son_download:file');
+  assert.equal(getText({message:{templateButtonReplyMessage:{selectedId:'son_song:audio'}}}),'son_song:audio');
+  assert.equal(getText({message:{listResponseMessage:{singleSelectReply:{selectedRowId:'son_download:link'}}}}),'son_download:link');
+  assert.equal(getText({message:{interactiveResponseMessage:{nativeFlowResponseMessage:{paramsJson:JSON.stringify({id:'son_song:video'})}}}}),'son_song:video');
+  assert.equal(getText({message:{ephemeralMessage:{message:{buttonsResponseMessage:{selectedButtonId:'son_download:cancel'}}}}}),'son_download:cancel');
+});
+
+test('download pending-choice sender identity matches command-router sender resolution in groups',()=>{
+  assert.match(source,/m\.key\.participantPn\|\|m\.key\.participantAlt\|\|m\.key\.senderPn\|\|m\.key\.participant\|\|jid/);
+  assert.match(router,/handlePendingDownloadSelection\(sock, m, text, sender\)/);
+  assert.ok(router.indexOf('handlePendingDownloadSelection(sock, m, text, sender)') < router.indexOf('const handlers = ['));
 });
