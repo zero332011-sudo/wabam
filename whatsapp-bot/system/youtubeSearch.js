@@ -61,14 +61,92 @@ export function parseYouTubeSearchOutput(value, limit = MAX_RESULTS) {
   return normalizeYouTubeSearchItems(parsed?.entries || parsed?.playlist?.entries || [], limit);
 }
 
-export async function searchYouTubeVideos(query, limit = MAX_RESULTS) {
-  const search = buildYouTubeSearchQuery(query, limit);
+let anonymousYouTubeClientPromise;
+
+async function getAnonymousYouTubeClient() {
+  if (!anonymousYouTubeClientPromise) {
+    anonymousYouTubeClientPromise = import('youtubei.js')
+      .then(({ Innertube }) => Innertube.create({
+        lang: 'ar',
+        location: 'EG',
+        retrieve_player: false,
+        enable_session_cache: true
+      }))
+      .catch(error => {
+        anonymousYouTubeClientPromise = null;
+        throw error;
+      });
+  }
+  return anonymousYouTubeClientPromise;
+}
+
+function parseCount(value) {
+  const text = String(value?.toString?.() ?? value ?? '').trim().replace(/,/g, '');
+  const match = text.match(/^([0-9]+(?:[.][0-9]+)?)[ ]*([KMB])?/i);
+  if (!match) return 0;
+  const multiplier = ({ K: 1e3, M: 1e6, B: 1e9 })[String(match[2] || '').toUpperCase()] || 1;
+  return Math.floor(Number(match[1]) * multiplier);
+}
+
+function durationSeconds(video) {
+  const seconds = Number(video?.duration?.seconds);
+  if (Number.isFinite(seconds) && seconds > 0) return Math.floor(seconds);
+  const value = String(video?.duration?.text || video?.duration || '').trim();
+  const parts = value.split(':').map(Number);
+  if (!parts.length || parts.some(part => !Number.isFinite(part))) return 0;
+  return parts.reduce((total, part) => total * 60 + part, 0);
+}
+
+async function searchWithYouTubeJs(query, limit, createClient = getAnonymousYouTubeClient) {
+  const client = await createClient();
+  let feed = await client.search(query, { type: 'video', sort_by: 'relevance' });
+  const entries = [];
+  for (let page = 0; page < 4 && entries.length < limit; page++) {
+    const videos = Array.from(feed?.videos || []);
+    for (const video of videos) {
+      if (!video?.id) continue;
+      entries.push({
+        id: video.id,
+        title: video.title?.toString?.() || video.title || '',
+        channel: video.author?.name || video.author?.toString?.() || '',
+        duration: durationSeconds(video),
+        view_count: parseCount(video.view_count),
+        upload_date: ''
+      });
+      if (entries.length >= limit) break;
+    }
+    if (entries.length >= limit || !feed?.has_continuation) break;
+    feed = await feed.getContinuation();
+  }
+  return normalizeYouTubeSearchItems(entries, limit);
+}
+
+export async function searchYouTubeVideos(query, limit = MAX_RESULTS, options = {}) {
+  const normalizedQuery = String(query || '').trim().replace(/\s+/g, ' ');
+  buildYouTubeSearchQuery(normalizedQuery, limit);
+  const count = Math.max(1, Math.min(MAX_RESULTS, Math.trunc(Number(limit) || MAX_RESULTS)));
+  const createClient = typeof options.createClient === 'function'
+    ? options.createClient
+    : getAnonymousYouTubeClient;
+
+  try {
+    const results = await searchWithYouTubeJs(normalizedQuery, count, createClient);
+    if (results.length) return results;
+  } catch (error) {
+    console.warn('WABAM anonymous YouTube.js search unavailable:', error?.name || 'request failed');
+  }
+
+  // Keep the existing public yt-dlp search as a fallback; no cookies or account session.
+  if (typeof options.fallbackSearch === 'function') {
+    return options.fallbackSearch(normalizedQuery, count);
+  }
+  const search = buildYouTubeSearchQuery(normalizedQuery, count);
   const { stdout } = await execFileAsync(resolveYtDlp(), [
     '--flat-playlist', '--dump-single-json', '--no-warnings', '--no-call-home',
-    '--skip-download', '--playlist-end', String(Math.max(1,Math.min(MAX_RESULTS,Math.trunc(Number(limit)||MAX_RESULTS)))),
+    '--skip-download', '--playlist-end', String(count),
     search
   ], { timeout: 60_000, windowsHide: true, maxBuffer: 12 * 1024 * 1024 });
-  return parseYouTubeSearchOutput(stdout, limit);
+  return parseYouTubeSearchOutput(stdout, count);
 }
 
 async function thumbnailBuffer(id) {
