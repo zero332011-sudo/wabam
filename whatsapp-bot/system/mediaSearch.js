@@ -591,11 +591,12 @@ export function isYouTubeAccessRestricted(value) {
 export function classifyYouTubeDownloadError(value) {
   const message = String(value || '');
   if (isYouTubeAccessRestricted(message)) return 'YOUTUBE_ACCESS_RESTRICTED';
+  if (/ffmpeg.{0,80}(?:not found|not installed|not available|missing)|(?:not found|not installed).{0,80}ffmpeg/i.test(message)) return 'FFMPEG_NOT_AVAILABLE';
   if (/requested format is not available|no video formats found|no compatible formats/i.test(message)) return 'YOUTUBE_FORMAT_UNAVAILABLE';
   if (/video unavailable|this video is unavailable|video has been removed/i.test(message)) return 'YOUTUBE_VIDEO_UNAVAILABLE';
   if (/unsupported url|not a valid url|invalid url/i.test(message)) return 'YOUTUBE_URL_INVALID';
   if (/yt-dlp.{0,80}(?:out of date|outdated)|please update yt-dlp|update yt-dlp/i.test(message)) return 'YOUTUBE_ENGINE_OUTDATED';
-  if (/timed? ?out|temporary failure|unable to download webpage|connection reset|network is unreachable|name or service not known/i.test(message)) return 'YOUTUBE_NETWORK_ERROR';
+  if (/timed? ?out|temporary failure|unable to download webpage|connection reset|network is unreachable|name or service not known|too many requests|http error (?:429|5\\d\\d)|connection refused/i.test(message)) return 'YOUTUBE_NETWORK_ERROR';
   return 'YOUTUBE_DOWNLOAD_FAILED';
 }
 
