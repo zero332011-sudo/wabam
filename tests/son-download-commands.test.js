@@ -205,8 +205,13 @@ test('YouTube page URLs show a thumbnail and offer numeric audio/video download 
   assert.equal(isYouTubePageUrl('https://youtube.com.evil.example/watch?v=jH_1-d55Rcg'),false);
   assert.match(source,/if\(command==='\.يوتيوب' && isYouTubePageUrl\(args\)\)/);
   assert.ok(source.indexOf("if(command==='.يوتيوب' && isYouTubePageUrl(args))") < source.indexOf('if(directUrlCommands.has(command)'));
-  assert.match(source,/mode: 'platform', url: args, platform: 'youtube'/);
-  assert.match(source,/اختار نوع التحميل/);
+  assert.match(source,/mode: 'youtube', url: args, platform: 'youtube'/);
+  assert.match(source,/اختار الإجراء المطلوب/);
+  assert.match(source,/فتح الفيديو على YouTube/);
+  assert.match(source,/تنزيل الفيديو MP4/);
+  assert.match(source,/تنزيل الصوت MP3/);
+  assert.match(source,/pending.mode === 'youtube'/);
+  assert.match(source,/if \(!\/\^\[0123\]\$\//);
   assert.match(source,/downloadPlatformMedia\(sock, m, pending.url/);
   assert.doesNotMatch(source,/لا أقدّم تنزيلًا يتجاوز قيود المنصة/);
 });
