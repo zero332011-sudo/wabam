@@ -311,6 +311,7 @@ import { downloadMediaMessage } from '@whiskeysockets/baileys';
 import { lookup } from 'node:dns/promises';
 import { isIP } from 'node:net';
 import { isSafePublicAddress } from './mediaSearch.js';
+import { normalizeSnapTubeQuality, getSnapTubeQualityProfile } from './snapTubeEngine.js';
 
 export const SON_AUDIO_PRESETS = {
  '.صوت انمي':'anime sound effect',
@@ -567,7 +568,7 @@ export async function sonDownloadCommand(sock,m,rawText){
  }
 
  if(command==='.تحميل'){
-  await replyText('📥 تحميل وبحث الوسائط في SON BOT\n• بحث وسائط مرخّصة: .فيديو أو .صوت أو .صورة مع وصف البحث.\n• رابط فيديو من أي مصدر مدعوم: .تحميل https://... لتنزيله وإرساله كفيديو داخل واتساب مباشرةً؛ للصوت استخدم .صوت https://... وللصورة .صورة https://....\n• YouTube: أرسل .يوتيوب ثم رابط الفيديو لتنزيله وإرساله كفيديو MP4 داخل واتساب؛ وللصوت استخدم .صوت ثم الرابط. يعتمد التنزيل على إتاحة الفيديو للعامة وقد لا يتاح لكل فيديو.\n• مصادر أخرى: .تيك توك، .انستجرام، .فيسبوك، .اكس، .ساوند كلاود، وروابط Vimeo وDailymotion وOK.ru وYouku وiQIYI وSapo العامة عبر yt-dlp؛ Spotify للمعلومات فقط.\n• فحص الروابط والملفات: .معلومات الرابط، .فحص الرابط، .ملف، .حجم الملف.\nيتم رفض صفحات الويب غير المباشرة، ولا يتم استخدام تسجيل دخول أو تجاوز DRM أو تنزيل محتوى لا تملك حق استخدامه.');
+  await replyText('📥 تحميل وبحث الوسائط في SON BOT\n• بحث وسائط مرخّصة: .فيديو أو .صوت أو .صورة مع وصف البحث.\n• رابط فيديو من أي مصدر مدعوم: .تحميل https://... لتنزيله وإرساله كفيديو داخل واتساب مباشرةً؛ للصوت استخدم .صوت https://... وللصورة .صورة https://....\n• YouTube: أرسل .يوتيوب ثم رابط الفيديو لتنزيله وإرساله كفيديو MP4 داخل واتساب؛ وللصوت استخدم .صوت ثم الرابط. يعتمد التنزيل على إتاحة الفيديو للعامة وقد لا يتاح لكل فيديو.\n• مصادر أخرى: .تيك توك، .انستجرام، .فيسبوك، .اكس، .ساوند كلاود، وروابط Vimeo وDailymotion وOK.ru وYouku وiQIYI وSapo العامة عبر yt-dlp؛ Spotify للمعلومات فقط.\n• فحص الروابط والملفات: .معلومات الرابط، .فحص الرابط، .ملف، .حجم الملف.\n• جودة الفيديو: .جودة تلقائية أو .جودة 360p أو .جودة 720p أو .جودة 1080p.\nيتم رفض صفحات الويب غير المباشرة، ولا يتم استخدام تسجيل دخول أو تجاوز DRM أو تنزيل محتوى لا تملك حق استخدامه.');
   return true;
  }
  if(command==='.مصادر التحميل'){
@@ -581,15 +582,16 @@ export async function sonDownloadCommand(sock,m,rawText){
   return true;
  }
  if(command==='.جودة'){
+  const allowed=['منخفضة','متوسطة','عالية','تلقائي','low','medium','high','auto','144p','240p','360p','480p','720p','1080p','1440p','2160p','4k'];
   if(args){
-   const value=args.toLowerCase();
-   if(!['منخفضة','متوسطة','عالية','تلقائي','low','medium','high','auto'].includes(value)){
-    await replyText('⚙️ الجودة المتاحة: منخفضة أو متوسطة أو عالية أو تلقائي.');return true;
+   const normalized=normalizeSnapTubeQuality(args);
+   if(!normalized){
+    await replyText('⚙️ الجودة المتاحة: تلقائي، منخفضة، متوسطة، عالية، أو 144p و240p و360p و480p و720p و1080p و1440p و2160p.');return true;
    }
-   const normalized=({منخفضة:'low',متوسطة:'medium',عالية:'high',تلقائي:'auto'})[value]||value;
    db.users[sender]||={jid:sender,nickname:'عضو جديد'};db.users[sender].downloadQuality=normalized;saveDB(db);
   }
-  await replyText('⚙️ جودة التحميل الحالية: '+(db.users?.[sender]?.downloadQuality||'auto')+'\nاستخدم .جودة منخفضة أو متوسطة أو عالية، أو .جودة تلقائية.');
+  const current=getSnapTubeQualityProfile(db.users?.[sender]?.downloadQuality||'auto');
+  await replyText('⚙️ جودة التحميل الحالية: '+current.label+'\\n\\nلتغيير الجودة اكتب مثلًا: .جودة 720p أو .جودة تلقائية.\\nملاحظة: الجودة الفعلية تعتمد على ما يوفره الفيديو والمصدر وحجم الملف المسموح.');
   return true;
  }
  if(command==='.إلغاء التحميل'){
