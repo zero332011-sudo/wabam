@@ -365,11 +365,15 @@ function remember(db,sender,command,query){
  saveDB(db);
 }
 const pendingDownloadChoices = new Map();
+const pendingDownloadUrls = new Map();
 const DOWNLOAD_CHOICE_TTL = 3 * 60 * 1000;
+const DOWNLOAD_URL_TTL = 90 * 1000;
 const downloadChoiceKey = (sock, sender, jid) => String(sock.user?.id || process.env.INSTANCE_NUMBER || 'default') + ':' + String(sender) + ':' + String(jid);
 function pruneDownloadChoices(now = Date.now()) {
  for (const [key, value] of pendingDownloadChoices) if (!value || value.expiresAt <= now) pendingDownloadChoices.delete(key);
+ for (const [key, value] of pendingDownloadUrls) if (!value || value.expiresAt <= now) pendingDownloadUrls.delete(key);
  while (pendingDownloadChoices.size > 300) pendingDownloadChoices.delete(pendingDownloadChoices.keys().next().value);
+ while (pendingDownloadUrls.size > 300) pendingDownloadUrls.delete(pendingDownloadUrls.keys().next().value);
 }
 // Only construct thumbnail URLs from validated YouTube video IDs.
 export function youtubeRequestThumbnail(value) {
@@ -420,9 +424,18 @@ export async function handlePendingDownloadSelection(sock, m, rawText, sender) {
  const jid = m.key.remoteJid;
  const rawChoice = String(rawText || '').trim();
  const text = rawChoice.replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
- if (!/^[012]$/.test(text)) return false;
  pruneDownloadChoices();
  const key = downloadChoiceKey(sock, sender, jid);
+ const pendingUrl = pendingDownloadUrls.get(key);
+ if (pendingUrl && /^https:\/\//i.test(rawChoice)) {
+  pendingDownloadUrls.delete(key);
+  remember(getDB(), sender, pendingUrl.command, rawChoice);
+  const platformInfo = classifyPlatformMediaUrl(rawChoice);
+  if (platformInfo && platformInfo.platform !== 'spotify') return downloadPlatformMedia(sock, m, rawChoice, pendingUrl.kind, sender);
+  return offerDirectDownloadChoices(sock, m, sender, rawChoice, pendingUrl.kind);
+ }
+ if (pendingUrl && rawChoice.startsWith('.')) pendingDownloadUrls.delete(key);
+ if (!/^[012]$/.test(text)) return false;
  const pending = pendingDownloadChoices.get(key);
  if (!pending) return false;
  pendingDownloadChoices.delete(key);
@@ -462,6 +475,12 @@ export async function sonDownloadCommand(sock,m,rawText){
   ];
   const statusMessage='🧰 *حالة محركات التحميل*\n\n'+lines.join('\n\n')+'\n\n🌐 *دعم المنصات*\n'+platforms.join('\n')+'\n\nYouTube له مسار مستقل يعتمد على yt-dlp فقط؛ أزلنا محركات Node.js القديمة وyoutube-dl من سلسلة المحاولات.\nFFmpeg مسؤول عن تحويل وتهيئة الملفات، ولا يحتاج حساب Google.\nإذا طلب YouTube تحققًا من المستخدم، فلن نحاول تجاوزه أو استخدام حسابات شخصية.\n\n'+choiceSignature;
   await replyText(statusMessage);
+  return true;
+ }
+ if (['.تحميل', '.يوتيوب', '.صوت'].includes(command) && !args) {
+  pendingDownloadUrls.set(downloadChoiceKey(sock, sender, jid), { command, kind: command === '.صوت' ? 'audio' : 'video', expiresAt: Date.now() + DOWNLOAD_URL_TTL });
+  pruneDownloadChoices();
+  await replyText('📎 أرسل رابط الفيديو أو الصوت في الرسالة التالية خلال 90 ثانية، أو أرسل الأمر والرابط معًا في رسالة واحدة.\nمثال: .تحميل https://youtu.be/...');
   return true;
  }
  const directUrlCommands=new Set([
@@ -594,7 +613,8 @@ export async function sonDownloadCommand(sock,m,rawText){
   return true;
  }
  if(command==='.إلغاء التحميل'){
-  const pendingCancelled = pendingDownloadChoices.delete(downloadChoiceKey(sock, sender, jid));
+  const pendingKey = downloadChoiceKey(sock, sender, jid);
+  const pendingCancelled = pendingDownloadChoices.delete(pendingKey) || pendingDownloadUrls.delete(pendingKey);
   const activeCancelled = cancelMediaSearch(jid);
   if(activeCancelled || pendingCancelled) await replyText('⏹️ تم إلغاء الاختيار أو إرسال طلب إيقاف التحميل الجاري.');
   else await replyText('ℹ️ لا توجد عملية بحث أو اختيار تحميل نشط في هذه المحادثة.');
