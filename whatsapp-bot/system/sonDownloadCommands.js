@@ -590,7 +590,7 @@ export async function sonDownloadCommand(sock,m,rawText){
    db.users[sender]||={jid:sender,nickname:'عضو جديد'};db.users[sender].downloadQuality=normalized;saveDB(db);
   }
   const current=getSnapTubeQualityProfile(db.users?.[sender]?.downloadQuality||'auto');
-  await replyText('⚙️ جودة التحميل الحالية: '+current.label+'\\n\\nلتغيير الجودة اكتب مثلًا: .جودة 720p أو .جودة تلقائية.\\nملاحظة: الجودة الفعلية تعتمد على ما يوفره الفيديو والمصدر وحجم الملف المسموح.');
+  await replyText('⚙️ جودة التحميل الحالية: '+current.label+'\n\nلتغيير الجودة اكتب مثلًا: .جودة 720p أو .جودة تلقائية.\nملاحظة: الجودة الفعلية تعتمد على ما يوفره الفيديو والمصدر وحجم الملف المسموح.');
   return true;
  }
  if(command==='.إلغاء التحميل'){
