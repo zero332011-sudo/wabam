@@ -199,18 +199,28 @@ test('download pending-choice sender identity matches command-router sender reso
   assert.ok(router.indexOf('handlePendingDownloadSelection(sock, m, text, sender)') < router.indexOf('const handlers = ['));
 });
 
-test('YouTube page URLs show a thumbnail and offer numeric audio/video download choices',()=>{
+test('.تحميل with a supported platform URL downloads a video directly without a format menu',()=>{
+  assert.ok(source.includes("'.تحميل':'video'"));
+  assert.ok(source.includes("const expected = directExpectedKind[command] ||"));
+  assert.ok(source.includes("if (expected === 'any')"));
+  assert.ok(source.includes("return downloadPlatformMedia(sock, m, args, expected, sender)"));
+  assert.ok(source.includes('رابط فيديو من أي مصدر مدعوم: .تحميل'));
+});
+
+
+test('YouTube page URLs download directly as WhatsApp video; audio uses the audio command',()=>{
   assert.equal(isYouTubePageUrl('https://youtu.be/jH_1-d55Rcg?si=example'),true);
   assert.equal(isYouTubePageUrl('https://www.youtube.com/watch?v=jH_1-d55Rcg'),true);
   assert.equal(isYouTubePageUrl('https://youtube.com.evil.example/watch?v=jH_1-d55Rcg'),false);
   assert.match(source,/if\(command==='\.يوتيوب' && isYouTubePageUrl\(args\)\)/);
   assert.ok(source.indexOf("if(command==='.يوتيوب' && isYouTubePageUrl(args))") < source.indexOf('if(directUrlCommands.has(command)'));
-  assert.match(source,/mode: 'platform', url: args, platform: 'youtube'/);
-  assert.match(source,/اختار نوع التحميل/);
-  assert.match(source,/downloadPlatformMedia\(sock, m, pending.url/);
+  assert.match(source,/downloadPlatformMedia\(sock, m, args, 'video', sender\)/);
+  assert.match(source,/downloadPlatformMedia\(sock, m, args, expected, sender\)/);
+  assert.doesNotMatch(source,/فتح الفيديو على YouTube/);
+  assert.doesNotMatch(source,/pending\.mode === 'youtube'/);
+  assert.match(media,/sock\.sendMessage\(jid, \{ video: finalBuffer, mimetype: mime, caption \}/);
   assert.doesNotMatch(source,/لا أقدّم تنزيلًا يتجاوز قيود المنصة/);
 });
-
 test('YouTube engine errors are classified precisely without trying legacy downloader fallbacks', () => {
   assert.equal(classifyYouTubeDownloadError('Sign in to confirm you are not a bot'), 'YOUTUBE_ACCESS_RESTRICTED');
   assert.equal(classifyYouTubeDownloadError('Requested format is not available'), 'YOUTUBE_FORMAT_UNAVAILABLE');

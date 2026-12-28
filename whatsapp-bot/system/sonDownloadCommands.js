@@ -462,17 +462,14 @@ export async function sonDownloadCommand(sock,m,rawText){
   '.اغنيه','.أغنية','.اغنية','.اغاني','.أغاني','.بحث اغنية','.بحث أغنية'
  ]);
  const directExpectedKind={
-  '.فيديو':'video','.فديو':'video','.بحث فيديو':'video',
+  '.تحميل':'video','.فيديو':'video','.فديو':'video','.بحث فيديو':'video',
   '.صوت':'audio','.بحث صوت':'audio',
   '.صورة':'image','.بحث صور':'image',
   '.اغنيه':'audio','.أغنية':'audio','.اغنية':'audio','.اغاني':'audio','.أغاني':'audio','.بحث اغنية':'audio','.بحث أغنية':'audio'
  };
  if(command==='.يوتيوب' && isYouTubePageUrl(args)){
-  pruneDownloadChoices();
-  pendingDownloadChoices.set(downloadChoiceKey(sock, sender, jid), { mode: 'platform', url: args, platform: 'youtube', expiresAt: Date.now() + DOWNLOAD_CHOICE_TTL });
-  await sendNumberedChoice(sock, m, args, '▶️ *اختار نوع التحميل*', ['1️⃣ فيديو MP4', '2️⃣ صوت MP3', '0️⃣ إلغاء العملية']);
   remember(db,sender,command,args);
-  return true;
+  return downloadPlatformMedia(sock, m, args, 'video', sender);
  }
  if(directUrlCommands.has(command)&&/^https?:\/\//i.test(args)){
   remember(db,sender,command,args);
@@ -512,7 +509,7 @@ export async function sonDownloadCommand(sock,m,rawText){
  }
 
  if(command==='.تحميل'){
-  await replyText('📥 تحميل وبحث الوسائط في SON BOT\n• بحث وسائط مرخّصة: .فيديو أو .صوت أو .صورة مع وصف البحث.\n• رابط ملف مباشر: .تحميل https://example.com/video.mp4 أو .صوت https://example.com/audio.mp3 أو .صورة https://example.com/image.jpg.\n• الروابط العامة المدعومة: .يوتيوب، .تيك توك، .انستجرام، .فيسبوك، .اكس، .ساوند كلاود عبر محركات التحميل المتاحة؛ روابط YouTube العامة تُجرّب بمحركات بديلة عند الفشل التقني، ويتوقف النظام عند طلب التحقق أو رفض الوصول؛ Spotify للمعلومات فقط.\n• فحص الروابط والملفات: .معلومات الرابط، .فحص الرابط، .ملف، .حجم الملف.\nيتم رفض صفحات الويب غير المباشرة، ولا يتم استخدام تسجيل دخول أو تجاوز DRM أو تنزيل محتوى لا تملك حق استخدامه.');
+  await replyText('📥 تحميل وبحث الوسائط في SON BOT\n• بحث وسائط مرخّصة: .فيديو أو .صوت أو .صورة مع وصف البحث.\n• رابط فيديو من أي مصدر مدعوم: .تحميل https://... لتنزيله وإرساله كفيديو داخل واتساب مباشرةً؛ للصوت استخدم .صوت https://... وللصورة .صورة https://....\n• YouTube: أرسل .يوتيوب ثم رابط الفيديو لتنزيله وإرساله كفيديو MP4 داخل واتساب؛ وللصوت استخدم .صوت ثم الرابط. يعتمد التنزيل على إتاحة الفيديو للعامة وقد لا يتاح لكل فيديو.\n• مصادر أخرى: .تيك توك، .انستجرام، .فيسبوك، .اكس، .ساوند كلاود عبر محركات التحميل المتاحة؛ Spotify للمعلومات فقط.\n• فحص الروابط والملفات: .معلومات الرابط، .فحص الرابط، .ملف، .حجم الملف.\nيتم رفض صفحات الويب غير المباشرة، ولا يتم استخدام تسجيل دخول أو تجاوز DRM أو تنزيل محتوى لا تملك حق استخدامه.');
   return true;
  }
  if(command==='.مصادر التحميل'){
