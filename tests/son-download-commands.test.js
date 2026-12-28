@@ -287,10 +287,10 @@ test('yt-dlp arguments apply quality caps, size limits, temp output, and WhatsAp
   const video=buildYtDlpArgs({url:'https://youtu.be/abcdefghijk',kind:'video',quality:'high',outputDir:'/tmp/wabam'});
   const audio=buildYtDlpArgs({url:'https://youtu.be/abcdefghijk',kind:'audio',quality:'low',outputDir:'/tmp/wabam'});
   assert.ok(video.includes('--no-playlist'));
-  assert.ok(video.includes('--max-filesize') && video.includes('18M'));
+  assert.ok(video.includes('--max-filesize') && video.includes('15M'));
   assert.ok(audio.includes('--max-filesize') && audio.includes('12M'));
   assert.ok(video.some(arg => arg.includes('best[height<=1080]')));
-  assert.ok(video.some(arg => arg.includes('filesize<18M')));
+  assert.ok(video.some(arg => arg.includes('filesize<15M')));
   assert.ok(audio.some(arg => arg.includes('filesize<12M')));
   assert.ok(video.includes('--recode-video') && video.includes('mp4'));
   assert.ok(audio.includes('--extract-audio'));
