@@ -452,7 +452,7 @@ export async function sonDownloadCommand(sock,m,rawText){
    'X / Twitter: yt-dlp',
    'SoundCloud: yt-dlp'
   ];
-  const statusMessage='🧰 *حالة محركات التحميل*\n\n'+lines.join('\n\n')+'\n\n🌐 *دعم المنصات*\n'+platforms.join('\n')+'\n\nFFmpeg مسؤول عن تحويل وتهيئة الملفات، ولا يحتاج حساب Google.\nإذا طلب YouTube تحققًا من المستخدم، فلن نحاول تجاوزه أو استخدام حسابات شخصية؛ جرّب مصدرًا عامًا آخر أو الملف الذي تتيحه المنصة.\n\n'+choiceSignature;
+  const statusMessage='🧰 *حالة محركات التحميل*\n\n'+lines.join('\n\n')+'\n\n🌐 *دعم المنصات*\n'+platforms.join('\n')+'\n\nYouTube له مسار مستقل يعتمد على yt-dlp فقط؛ أزلنا محركات Node.js القديمة وyoutube-dl من سلسلة المحاولات.\nFFmpeg مسؤول عن تحويل وتهيئة الملفات، ولا يحتاج حساب Google.\nإذا طلب YouTube تحققًا من المستخدم، فلن نحاول تجاوزه أو استخدام حسابات شخصية.\n\n'+choiceSignature;
   await replyText(statusMessage);
   return true;
  }

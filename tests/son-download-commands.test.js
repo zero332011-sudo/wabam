@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/commands/general.js';
 import { SON_AUDIO_PRESETS, youtubeRequestThumbnail, isYouTubePageUrl } from '../whatsapp-bot/system/sonDownloadCommands.js';
-import { mergeMediaProviderResults, getDirectMediaKind, hasExpectedMediaSignature, classifyPlatformMediaUrl, buildYtDlpArgs } from '../whatsapp-bot/system/mediaSearch.js';
+import { mergeMediaProviderResults, getDirectMediaKind, hasExpectedMediaSignature, classifyPlatformMediaUrl, buildYtDlpArgs, classifyYouTubeDownloadError } from '../whatsapp-bot/system/mediaSearch.js';
 import { formatWhatsAppCommandContent } from '../src/bot-message-theme.js';
 import { getText } from '../whatsapp-bot/utils/helpers.js';
 
@@ -209,6 +209,56 @@ test('YouTube page URLs show a thumbnail and offer numeric audio/video download 
   assert.match(source,/اختار نوع التحميل/);
   assert.match(source,/downloadPlatformMedia\(sock, m, pending.url/);
   assert.doesNotMatch(source,/لا أقدّم تنزيلًا يتجاوز قيود المنصة/);
+});
+
+test('YouTube engine errors are classified precisely without trying legacy downloader fallbacks', () => {
+  assert.equal(classifyYouTubeDownloadError('Sign in to confirm you are not a bot'), 'YOUTUBE_ACCESS_RESTRICTED');
+  assert.equal(classifyYouTubeDownloadError('Requested format is not available'), 'YOUTUBE_FORMAT_UNAVAILABLE');
+  assert.equal(classifyYouTubeDownloadError('This video is unavailable'), 'YOUTUBE_VIDEO_UNAVAILABLE');
+  assert.equal(classifyYouTubeDownloadError('Unsupported URL'), 'YOUTUBE_URL_INVALID');
+  assert.equal(classifyYouTubeDownloadError('yt-dlp is out of date, please update yt-dlp'), 'YOUTUBE_ENGINE_OUTDATED');
+  assert.equal(classifyYouTubeDownloadError('Unable to download webpage: connection reset'), 'YOUTUBE_NETWORK_ERROR');
+  assert.equal(classifyYouTubeDownloadError('HTTP Error 429: Too Many Requests'), 'YOUTUBE_NETWORK_ERROR');
+  assert.equal(classifyYouTubeDownloadError('ffmpeg not found'), 'FFMPEG_NOT_AVAILABLE');
+  assert.equal(classifyYouTubeDownloadError('unexpected extractor error'), 'YOUTUBE_DOWNLOAD_FAILED');
+  assert.match(media, /const engineName = isYoutube \? 'yt-dlp\/YouTube' : 'yt-dlp'/);
+  assert.doesNotMatch(media, /downloadWithNodeYtdl|resolveYoutubeDlExecutable|@distube\/ytdl-core|ytdl-core/);
+  assert.doesNotMatch(media, /runCliEngine/);
+});
+
+test('YouTube download arguments retain public-link support and explicit output/quality limits', () => {
+  const args = buildYtDlpArgs({
+    url: 'https://youtu.be/0gK_1nZh5fE?si=share',
+    kind: 'video',
+    quality: 'medium',
+    outputDir: '/tmp/wabam-test'
+  });
+  assert.ok(args.includes('--no-playlist'));
+  assert.ok(args.includes('--retries'));
+  assert.ok(args.includes('--max-filesize'));
+  assert.ok(args.includes('--recode-video'));
+  assert.ok(args.includes('mp4'));
+  assert.equal(args.at(-1), 'https://youtu.be/0gK_1nZh5fE?si=share');
+  assert.ok(args.some(value => String(value).includes('height<=480')));
+});
+
+test('common shortened share-link domains are classified without rewriting their URLs', () => {
+  const cases = [
+    ['https://instagr.am/p/ABC123/', 'instagram'],
+    ['https://t.co/AbCdEf1234', 'x'],
+    ['https://vm.tiktok.com/ZM123456/', 'tiktok'],
+    ['https://vt.tiktok.com/ZM123456/', 'tiktok'],
+    ['https://m.youtube.com/shorts/abcdefghijk?si=share', 'youtube'],
+    ['https://music.youtube.com/watch?v=abcdefghijk&si=share', 'youtube']
+  ];
+  for (const [url, platform] of cases) {
+    const parsed = classifyPlatformMediaUrl(url);
+    assert.ok(parsed, url + ' should be recognized');
+    assert.equal(parsed.platform, platform, url);
+    assert.equal(parsed.url.href, url);
+  }
+  assert.equal(classifyPlatformMediaUrl('https://t.co.evil.example/video'), null);
+  assert.equal(classifyPlatformMediaUrl('https://instagr.am.evil.example/p/ABC123/'), null);
 });
 
 test('platform URL classification allows supported domains and rejects deceptive URLs',()=>{
