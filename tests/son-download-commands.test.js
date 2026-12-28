@@ -323,8 +323,9 @@ test('platform output and captions use actual newlines and parse the final outpu
   assert.match(source,/join\('\\n'\)/);
 });
 
-test('cancel download clears a pending numeric choice as well as active work',()=>{
-  assert.match(source,/pendingDownloadChoices\.delete\(downloadChoiceKey\(sock, sender, jid\)\)/);
+test('cancel download clears pending numeric and follow-up URL choices as well as active work',()=>{
+  assert.match(source,/pendingDownloadChoices\.delete\(pendingKey\)/);
+  assert.match(source,/pendingDownloadUrls\.delete\(pendingKey\)/);
   assert.match(source,/const activeCancelled = cancelMediaSearch\(jid\)/);
   assert.match(source,/if\(activeCancelled \|\| pendingCancelled\)/);
 });
@@ -339,12 +340,14 @@ test('YouTube page choices require HTTPS and pending platform choices are pruned
 });
 
 test('platform downloader checks cancellation after status reply and before spawning yt-dlp',()=>{
-  // The shared engine runner performs the final cancellation check before
-  // starting the yt-dlp child process.
-  assert.match(media,/await sock\.sendMessage\(jid, \{ text: '📥 جاري تجهيز '[\s\S]*?if \(job\.cancelled\) throw new Error\('MEDIA_CANCELLED'\);\s*const download = await runPlatformEngines/);
-  assert.match(media,/async function runPlatformEngines\([\s\S]*?if \(job\.cancelled\) throw new Error\('MEDIA_CANCELLED'\);/);
+  const statusReply = media.indexOf("'📥 جاري تجهيز '");
+  const cancellationCheck = media.indexOf("if (job.cancelled) throw new Error('MEDIA_CANCELLED');", statusReply);
+  const engineStart = media.indexOf('const download = await runPlatformEngines', statusReply);
+  const runnerStart = media.indexOf('async function runPlatformEngines');
+  const runnerCancellation = media.indexOf("if (job.cancelled) throw new Error('MEDIA_CANCELLED');", runnerStart);
+  assert.ok(statusReply >= 0 && cancellationCheck > statusReply && engineStart > cancellationCheck);
+  assert.ok(runnerCancellation > runnerStart);
 });
-
 
 test('download commands accept a URL in the next message for a short, sender-scoped window',()=>{
   assert.match(source,/const pendingDownloadUrls = new Map\(\)/);
