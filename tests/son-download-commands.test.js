@@ -187,7 +187,7 @@ test('all searched video files are normalized to WhatsApp-compatible MP4',()=>{
 test('numeric download choices accept Arabic and Western digits without button IDs',()=>{
   assert.match(source,/rawChoice/);
   assert.match(source,/٠-٩/);
-  assert.ok(source.includes("if (!/^[0123]$/.test(text)) return false;"));
+  assert.ok(source.includes("if (!/^[012]$/.test(text)) return false;"));
   assert.doesNotMatch(source,/choiceIds/);
   assert.doesNotMatch(source,/son_download:|son_song:/);
 });
