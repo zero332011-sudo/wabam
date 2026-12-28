@@ -595,6 +595,11 @@ export function classifyPlatformMediaUrl(value) {
     return null;
   } catch { return null; }
 }
+export function isYouTubeAccessRestricted(value) {
+  const message = String(value || '');
+  return /sign\\s*in\\s+to\\s+confirm|confirm\\s+you.?re\\s+not\\s+a\\s+bot|not\\s+a\\s+bot|login\\s+required|authentication\\s+required|http\\s+error\\s+403|403\\s+forbidden|private\\s+video|members[- ]only|age[- ]restricted|unavailable\\s+in\\s+your\\s+(?:country|region)|drm\\s+(?:protected|protected\\s+stream)/i.test(message);
+}
+
 export function buildYtDlpArgs({ url, kind, quality = 'auto', outputDir }) {
   if (!['audio', 'video'].includes(kind)) throw new Error('UNSUPPORTED_MEDIA_KIND');
   const maxHeight = ({ low: 360, medium: 480, high: 1080 })[quality] || null;
@@ -650,7 +655,7 @@ async function runCliEngine(executable, args, job, engineName) {
     child.once('close', (code, signal) => {
       if (job.cancelled) return finish(new Error('MEDIA_CANCELLED'));
       if (code !== 0) {
-        const blocked = /sign in to confirm.{0,80}not a bot|confirm you.?re not a bot/i.test(stderr);
+        const blocked = isYouTubeAccessRestricted(stderr);
         const error = new Error(blocked ? 'YOUTUBE_ACCESS_RESTRICTED' : code === null ? 'PLATFORM_DOWNLOAD_INTERRUPTED' : 'PLATFORM_DOWNLOAD_FAILED');
         if (blocked) error.code = 'YOUTUBE_ACCESS_RESTRICTED';
         error.engine = engineName; error.exitCode = code; error.stderr = redactDownloaderLog(stderr); error.signal = signal;
@@ -736,6 +741,13 @@ async function runPlatformEngines(parsed, kind, quality, directory, job) {
     } catch (error) {
       if (job.cancelled || error?.message === 'MEDIA_CANCELLED') throw error;
       if (error?.message === 'YOUTUBE_ACCESS_RESTRICTED') throw error;
+      if (isYoutube && isYouTubeAccessRestricted([error?.message, error?.stderr, error?.code].filter(Boolean).join(' '))) {
+        const restricted = new Error('YOUTUBE_ACCESS_RESTRICTED');
+        restricted.code = 'YOUTUBE_ACCESS_RESTRICTED';
+        restricted.engine = engine.name;
+        restricted.stderr = redactDownloaderLog(error?.stderr || error?.message);
+        throw restricted;
+      }
       attempts.push({ engine:engine.name, code:error?.code || error?.message || 'FAILED', exitCode:error?.exitCode ?? null, stderr:redactDownloaderLog(error?.stderr) });
       console.warn('[WABAM_MEDIA_ENGINE]',engine.name,error?.code || error?.message || 'FAILED',error?.exitCode ?? '',redactDownloaderLog(error?.stderr));
       await fs.rm(directory,{recursive:true,force:true}).catch(()=>{});
