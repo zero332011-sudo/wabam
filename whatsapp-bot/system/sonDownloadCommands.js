@@ -418,7 +418,7 @@ export async function handlePendingDownloadSelection(sock, m, rawText, sender) {
  const jid = m.key.remoteJid;
  const rawChoice = String(rawText || '').trim();
  const text = rawChoice.replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
- if (!/^[0123]$/.test(text)) return false;
+ if (!/^[012]$/.test(text)) return false;
  pruneDownloadChoices();
  const key = downloadChoiceKey(sock, sender, jid);
  const pending = pendingDownloadChoices.get(key);
