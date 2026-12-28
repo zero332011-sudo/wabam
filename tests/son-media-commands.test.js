@@ -22,8 +22,8 @@ test('media commands are routed and use image/audio processing plus persistent s
   assert.match(media,/sharp\(/);
   assert.match(media,/createVideoSticker/);
   assert.match(media,/stickers/);
-  assert.match(media,/import \\{ resolveFFmpegExecutable \\} from '\\.\\/mediaRuntime\\.js'/);
-  assert.match(media,/execFileAsync\\(resolveFFmpegExecutable\\(\\)/);
+  assert.ok(media.includes("import { resolveFFmpegExecutable } from './mediaRuntime.js'"));
+  assert.ok(media.includes('execFileAsync(resolveFFmpegExecutable()'));
   assert.equal(typeof resolveFFmpegExecutable(), 'string');
 });
 
