@@ -82,7 +82,7 @@ async function getAnonymousYouTubeClient() {
 
 function parseCount(value) {
   const text = String(value?.toString?.() ?? value ?? '').trim().replace(/,/g, '');
-  const match = text.match(/([0-9]+(?:\\.[0-9]+)?)\\s*([KMB])?/i);
+  const match = text.match(/^([0-9]+(?:[.][0-9]+)?)[ ]*([KMB])?/i);
   if (!match) return 0;
   const multiplier = ({ K: 1e3, M: 1e6, B: 1e9 })[String(match[2] || '').toUpperCase()] || 1;
   return Math.floor(Number(match[1]) * multiplier);
