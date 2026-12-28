@@ -582,7 +582,6 @@ export async function sonDownloadCommand(sock,m,rawText){
   return true;
  }
  if(command==='.جودة'){
-  const allowed=['منخفضة','متوسطة','عالية','تلقائي','low','medium','high','auto','144p','240p','360p','480p','720p','1080p','1440p','2160p','4k'];
   if(args){
    const normalized=normalizeSnapTubeQuality(args);
    if(!normalized){
