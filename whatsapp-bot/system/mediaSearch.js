@@ -597,7 +597,7 @@ export function classifyPlatformMediaUrl(value) {
 }
 export function isYouTubeAccessRestricted(value) {
   const message = String(value || '');
-  return /sign\\s*in\\s+to\\s+confirm|confirm\\s+you.?re\\s+not\\s+a\\s+bot|not\\s+a\\s+bot|login\\s+required|authentication\\s+required|http\\s+error\\s+403|403\\s+forbidden|private\\s+video|members[- ]only|age[- ]restricted|unavailable\\s+in\\s+your\\s+(?:country|region)|drm\\s+(?:protected|protected\\s+stream)/i.test(message);
+  return /sign\s*in\s+to\s+confirm|confirm\s+you.?re\s+not\s+a\s+bot|not\s+a\s+bot|login\s+required|authentication\s+required|http\s+error\s+403|403\s+forbidden|private\s+video|members[- ]only|age[- ]restricted|unavailable\s+in\s+your\s+(?:country|region)|drm\s+(?:protected|protected\s+stream)/i.test(message);
 }
 
 export function buildYtDlpArgs({ url, kind, quality = 'auto', outputDir }) {
