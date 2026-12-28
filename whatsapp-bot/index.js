@@ -13,6 +13,7 @@ import { startBroadcastReceiver } from './system/broadcast.js';
 import { trackBotMessages } from './system/messageTracker.js';
 import { getText } from './utils/helpers.js';
 import { getDB, getUser, saveDB, reloadDB } from './database/db.js';
+import { communityGroupsAreDistinct } from './utils/communityGroups.js';
 import { startChessFromTelegram, sendChessAppFileFromTelegram } from './games/chess.js';
 import { extendPairingCooldown, getPairingCooldownRemaining, pairingGuardPath, PAIRING_COOLDOWN_MS } from '../src/utils/pairing-attempt-guard.js';
 
@@ -481,8 +482,10 @@ async function startBot() {
         const db = reloadDB();
         const primaryId = db.communityGroups?.primary?.id;
         const receptionId = db.communityGroups?.welcome?.id;
-        const isPrimary = primaryId === groupJid;
-        const isReception = receptionId === groupJid;
+        // Enable onboarding roles only after both different groups are configured.
+        const communitySetupComplete = communityGroupsAreDistinct(db);
+        const isPrimary = communitySetupComplete && primaryId === groupJid;
+        const isReception = communitySetupComplete && receptionId === groupJid;
         if (db.groups?.[groupJid]?.welcomeEnabled === false) return;
         const groupSettings = db.groups?.[groupJid] || {};
         // Send a basic welcome in every enabled group; primary/reception groups keep their onboarding extras.
