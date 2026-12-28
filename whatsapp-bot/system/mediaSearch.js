@@ -604,7 +604,7 @@ function platformSender(m, jid) {
     : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
 }
 export function isYouTubeAccessRestricted(stderr) {
-  return /sign\s*in\s+to\s+confirm|not\s+a\s+bot|login\s+required|private\s+video|members[- ]only|age[- ]restricted|http\s+error\s+403|403\s+forbidden|video\s+unavailable|not\s+available|drm/i.test(String(stderr || ''));
+  return /sign\s*in\s+to\s+confirm|not\s+a\s+bot|login\s+required|private\s+video|members[- ]only|age[- ]restricted|http\s+error\s+403|403\s+forbidden|video\s+unavailable|unavailable\s+in\s+your\s+(?:country|region)|drm/i.test(String(stderr || ''));
 }
 
 async function runYtDlp(args, job) {
