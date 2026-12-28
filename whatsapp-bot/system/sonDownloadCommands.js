@@ -432,7 +432,7 @@ export async function handlePendingDownloadSelection(sock, m, rawText, sender) {
  if (pending.mode === 'youtube') {
   if (text === '1') {
    const thumbnail = youtubeRequestThumbnail(pending.url);
-   const caption = '▶️ *فتح الفيديو على YouTube*\\n' + pending.url + '\\n\\nاضغط على الرابط لفتح صفحة الفيديو الأصلية.';
+   const caption = '▶️ *فتح الفيديو على YouTube*\n' + pending.url + '\n\nاضغط على الرابط لفتح صفحة الفيديو الأصلية.';
    await sock.sendMessage(jid, thumbnail ? { image: { url: thumbnail }, caption } : { text: caption }, { quoted: m });
    return true;
   }
