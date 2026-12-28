@@ -363,3 +363,10 @@ test('platform downloads preflight free disk space, limit concurrency, and clean
   assert.match(media,/wabam-platform-/);
   assert.match(media,/24 \* 60 \* 60 \* 1000/);
 });
+
+
+test('video aliases prompt for a follow-up URL and keep the WhatsApp video payload below 16 MiB',()=>{
+  assert.match(source,/\['\.تحميل', '\.يوتيوب', '\.فيديو', '\.فديو', '\.صوت'\]\.includes\(command\)/);
+  assert.match(media,/video: 15 \* 1024 \* 1024/);
+  assert.match(media,/--max-filesize', maxFileSize/);
+});
