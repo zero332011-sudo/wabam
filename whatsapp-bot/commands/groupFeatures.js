@@ -400,7 +400,13 @@ export async function groupFeaturesCommand(sock, m, text) {
         updatedAt: Date.now()
       };
       saveDB(db);
-      await sock.sendMessage(jid, { text: '✅ تم تعيين هذا الجروب كـ' + (role === 'primary' ? 'الجروب الأساسي' : 'جروب الاستقبال') + '.\n🏷️ الاسم المحفوظ: ' + db.communityGroups[role].name + '\n🔗 تم حفظ رابط الدعوة.' });
+      const setupReady = communityGroupsAreDistinct(db);
+      const statusMessage = setupReady
+        ? '\n\n🟢 تم تحديد الأساسي والاستقبال بشكل صحيح. نظام المجموعتين أصبح مفعّلًا.'
+        : '\n\n⏳ النظام لم يبدأ بعد. ما زال مطلوبًا تحديد ' +
+          (db.communityGroups?.primary?.id ? 'جروب الاستقبال' : 'الجروب الأساسي') +
+          ' من داخل المجموعة الأخرى باستخدام أمر التحديد المناسب.';
+      await sock.sendMessage(jid, { text: '✅ تم تعيين هذا الجروب كـ' + (role === 'primary' ? 'الجروب الأساسي' : 'جروب الاستقبال') + '.\n🏷️ الاسم المحفوظ: ' + db.communityGroups[role].name + '\n🔗 تم حفظ رابط الدعوة.' + statusMessage });
     } catch (error) {
       await sock.sendMessage(jid, { text: '❌ تعذر تعيين الجروب. تأكد أن البوت مشرف ويمكنه إنشاء رابط دعوة.' });
     }
