@@ -9,7 +9,7 @@ const defaults = () => ({
   users: {}, groups: {}, developers: [], ownerJids: [], botName: '', messageStats: {}, welcomedPrivate: [], packageInvites: {}, welcomeProfiles: {}, onboardingScans: {}, communityGroups: { primary: null, welcome: null },
   communityAwards: { lastDailyRun: '', lastWeeklyRun: '', dailySent: {}, weeklySent: {} },
   muted: {}, blockedWords: [], blockedEmojis: [], anime: {},
-  games: {}, marriages: {}, transfers: [], mediaCache: {}, islamicSessions: {}, storeItems: [], timezoneSessions: {}
+  games: {}, marriages: {}, transfers: [], mediaCache: {}, youtubeSearches: {}, islamicSessions: {}, storeItems: [], timezoneSessions: {}
 });
 
 fs.mkdirSync(dir, { recursive: true });

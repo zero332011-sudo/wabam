@@ -305,6 +305,7 @@ const SON_MEDIA_LIBRARY = [
 import { getDB, saveDB } from '../database/db.js';
 import { aiCommand } from './ai.js';
 import { mediaSearchCommand, cancelMediaSearch, downloadDirectMediaUrl, sendDirectMediaLink, downloadPlatformMedia, classifyPlatformMediaUrl, getMediaEngineStatus } from './mediaSearch.js';
+import { searchYouTubeVideos, createYouTubeResultsSheet } from './youtubeSearch.js';
 import { isDeveloper } from '../utils/permissions.js';
 import { downloadMediaMessage } from '@whiskeysockets/baileys';
 import { lookup } from 'node:dns/promises';
@@ -467,6 +468,50 @@ export async function sonDownloadCommand(sock,m,rawText){
   '.صورة':'image','.بحث صور':'image',
   '.اغنيه':'audio','.أغنية':'audio','.اغنية':'audio','.اغاني':'audio','.أغاني':'audio','.بحث اغنية':'audio','.بحث أغنية':'audio'
  };
+ if(command==='.بحث يوتيوب'){
+  const previous=db.youtubeSearches?.[jid]?.items;
+  let items;
+  let heading;
+  if(args){
+   if(args.length>120){await replyText('⚠️ اجعل عبارة البحث أقل من 120 حرفًا.');return true;}
+   await replyText('🔎 جاري البحث في YouTube عن: '+args+' — أول 40 نتيجة متاحة.');
+   try{
+    items=await searchYouTubeVideos(args,40);
+    if(!items.length){await replyText('لم تظهر نتائج فيديو عامة لهذا البحث. جرّب عبارة أخرى.');return true;}
+    db.youtubeSearches||={};
+    db.youtubeSearches[jid]={updatedAt:Date.now(),query:args,items:items.slice(0,40)};
+    saveDB(db);
+    heading='🔎 نتائج YouTube لعبارة: '+args;
+   }catch(error){
+    console.warn('[SON YOUTUBE SEARCH]',error?.message||error);
+    const message=String(error?.message||'');
+    await replyText(/YOUTUBE_SEARCH_RESTRICTED|SEARCH_NOT_AVAILABLE_FOR_THIS_QUERY/.test(message)
+     ? '⛔ لا يمكن تنفيذ البحث بهذه العبارة.'
+     : /ENOENT/.test(message) ? '⚠️ محرك yt-dlp غير متاح على الاستضافة حاليًا.'
+     : '⚠️ تعذر جلب نتائج YouTube الآن. قد يكون محرك البحث غير متاح أو طلب YouTube التحقق؛ لن نحاول تجاوز التحقق.');
+    return true;
+   }
+  }else{
+   items=Array.isArray(previous)?previous.slice(0,40):[];
+   if(!items.length){await replyText('📺 لا توجد نتائج محفوظة ظهرت للبوت بعد. ابدأ بكتابة: .بحث يوتيوب اسم الفيديو\nبعد أول بحث، سيعرض الأمر بدون كلمات آخر 40 فيديو ظهرت في نتائج البحث السابقة داخل هذه المحادثة.');return true;}
+   heading='📺 آخر 40 فيديو ظهرت في نتائج بحث البوت';
+  }
+  const sheet=await createYouTubeResultsSheet(items).catch(error=>{console.warn('[SON YOUTUBE THUMBNAILS]',error?.message||error);return null;});
+  if(sheet) await sock.sendMessage(jid,{image:sheet,caption:heading+'\n🖼️ معاينة مصغرة للنتائج 1–'+items.length},{quoted:m});
+  else await replyText(heading+'\nتعذر تجهيز لوحة الصور؛ ستظهر قائمة النتائج نصيًا.');
+  const lines=items.map((item,index)=>{
+   const details=[];
+   if(item.channel)details.push('القناة: '+item.channel);
+   if(item.duration)details.push('المدة: '+item.duration);
+   if(item.uploadDate)details.push('النشر: '+item.uploadDate);
+   if(item.viewCount)details.push('المشاهدات: '+item.viewCount.toLocaleString('en-US'));
+   return (index+1)+'. '+item.title+(details.length?'\n   '+details.join(' • '):'');
+  });
+  for(let offset=0;offset<lines.length;offset+=10){
+   await sock.sendMessage(jid,{text:lines.slice(offset,offset+10).join('\n\n')+'\n\n📥 للتنزيل: .يوتيوب رقم الفيديو'},{quoted:m});
+  }
+  return true;
+ }
  if(command==='.يوتيوب' && isYouTubePageUrl(args)){
   remember(db,sender,command,args);
   return downloadPlatformMedia(sock, m, args, 'video', sender);
@@ -488,6 +533,13 @@ export async function sonDownloadCommand(sock,m,rawText){
    return downloadPlatformMedia(sock, m, args, expected, sender);
   }
   return offerDirectDownloadChoices(sock,m,sender,args,directExpectedKind[command]||'any');
+ }
+ if((command==='.يوتيوب'||command==='.تحميل') && /^\d+$/.test(args)){
+  const selected=Number(args);
+  const items=db.youtubeSearches?.[jid]?.items||[];
+  const item=items[selected-1];
+  if(!item){await replyText('⚠️ رقم الفيديو غير موجود في آخر نتائج البحث. اكتب .بحث يوتيوب لعرض النتائج المحفوظة.');return true;}
+  return downloadPlatformMedia(sock,m,'https://www.youtube.com/watch?v='+item.id,'video',sender);
  }
  if(command==='.وسائط'){
   if(!args){await replyText('📎 حدد نوع الوسائط: .وسائط صورة وصف البحث، أو .وسائط صوت وصف البحث، أو .وسائط فيديو وصف البحث.');return true;}
@@ -565,7 +617,7 @@ export async function sonDownloadCommand(sock,m,rawText){
   return true;
  }
  const platform={
-  '.يوتيوب':'YouTube','.بحث يوتيوب':'YouTube','.تيك توك':'TikTok',
+  '.يوتيوب':'YouTube','.تيك توك':'TikTok',
   '.انستجرام':'Instagram','.فيسبوك':'Facebook','.تويتر':'X','.اكس':'X',
   '.ساوند كلاود':'SoundCloud','.سبوتيفاي':'Spotify'
  };
