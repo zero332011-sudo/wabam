@@ -344,3 +344,19 @@ test('platform downloader checks cancellation after status reply and before spaw
   assert.match(media,/await sock\.sendMessage\(jid, \{ text: '📥 جاري تجهيز '[\s\S]*?if \(job\.cancelled\) throw new Error\('MEDIA_CANCELLED'\);\s*const download = await runPlatformEngines/);
   assert.match(media,/async function runPlatformEngines\([\s\S]*?if \(job\.cancelled\) throw new Error\('MEDIA_CANCELLED'\);/);
 });
+
+
+test('download commands accept a URL in the next message for a short, sender-scoped window',()=>{
+  assert.match(source,/const pendingDownloadUrls = new Map\(\)/);
+  assert.match(source,/const DOWNLOAD_URL_TTL = 90 \* 1000/);
+  assert.match(source,/pendingDownloadUrls\.set\(downloadChoiceKey\(sock, sender, jid\)/);
+  assert.match(source,/pendingDownloadUrls\.delete\(key\)/);
+});
+
+test('platform downloads preflight free disk space, limit concurrency, and clean only stale WABAM temp folders',()=>{
+  assert.match(media,/assertDownloadDiskCapacity/);
+  assert.match(media,/MEDIA_DISK_SPACE_LOW/);
+  assert.match(media,/MAX_CONCURRENT_PLATFORM_DOWNLOADS = 2/);
+  assert.match(media,/wabam-platform-/);
+  assert.match(media,/24 \* 60 \* 60 \* 1000/);
+});
