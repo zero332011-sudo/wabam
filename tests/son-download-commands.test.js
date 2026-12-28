@@ -199,6 +199,14 @@ test('download pending-choice sender identity matches command-router sender reso
   assert.ok(router.indexOf('handlePendingDownloadSelection(sock, m, text, sender)') < router.indexOf('const handlers = ['));
 });
 
+test('.تحميل with a supported platform URL downloads a video directly without a format menu',()=>{
+  assert.match(source,/const directExpectedKind=\\{[\\s\\S]*?'.تحميل':'video'/);
+  assert.match(source,/const expected = directExpectedKind\\[command\\] \\|\\|/);
+  assert.match(source,/if \\(expected === 'any'\\)/);
+  assert.match(source,/return downloadPlatformMedia\\(sock, m, args, expected, sender\\)/);
+  assert.match(source,/رابط فيديو من أي مصدر مدعوم: \\.تحميل/);
+});
+
 test('YouTube page URLs download directly as WhatsApp video; audio uses the audio command',()=>{
   assert.equal(isYouTubePageUrl('https://youtu.be/jH_1-d55Rcg?si=example'),true);
   assert.equal(isYouTubePageUrl('https://www.youtube.com/watch?v=jH_1-d55Rcg'),true);
