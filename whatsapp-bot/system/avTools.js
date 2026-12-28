@@ -1,12 +1,9 @@
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
-import ffmpeg from 'ffmpeg-static';
+import { runFFmpeg } from './mediaRuntime.js';
 import { downloadMediaMessage } from 'baileys';
 
-const run=promisify(execFile);
 const audio={
  'رفع صوت':['-af','volume=1.5'], 'خفض صوت':['-af','volume=0.6'],
  'تسريع صوت':['-af','atempo=1.25'], 'إبطاء صوت':['-af','atempo=0.8'],
@@ -54,7 +51,7 @@ export async function avTools(sock,m,text){
   if(isAudio)args.push('-vn','-c:a','libmp3lame','-b:a','96k');
   else if(!pic)args.push('-c:v','libx264','-preset','fast','-crf','26','-pix_fmt','yuv420p','-c:a','aac','-movflags','+faststart');
   args.push(output);
-  await run(ffmpeg||'ffmpeg',args,{timeout:90000,maxBuffer:1024*1024});
+  await runFFmpeg(args,{timeout:90000,maxBuffer:1024*1024});
   const out=await fs.readFile(output);
   if(out.length>25*1024*1024)throw Error('النتيجة كبيرة جدًا');
   await sock.sendMessage(jid,isAudio?{audio:out,mimetype:'audio/mpeg'}:pic?{image:out,caption:'✨ '+cmd}:{video:out,caption:'✨ '+cmd},{quoted:m});
