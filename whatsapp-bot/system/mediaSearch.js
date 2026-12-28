@@ -546,13 +546,13 @@ async function toWhatsAppMp3(buffer) {
   try {
     await fs.writeFile(input, buffer);
     try {
-      await execFileAsync(resolveFFmpegExecutable(), [
+      await runFFmpeg([
         '-y', '-i', input, '-vn', '-ac', '1', '-ar', '44100',
         '-c:a', 'libmp3lame', '-b:a', '96k', output
       ], { timeout: 60_000, maxBuffer: 2 * 1024 * 1024 });
     } catch (error) {
-      if (error?.code === 'ENOENT' && hasExpectedMediaSignature(buffer, 'audio', 'audio/mpeg')) return buffer;
-      if (error?.code === 'ENOENT') throw new Error('FFMPEG_NOT_AVAILABLE');
+      if (error?.code === 'FFMPEG_NOT_AVAILABLE' && hasExpectedMediaSignature(buffer, 'audio', 'audio/mpeg')) return buffer;
+      if (error?.code === 'FFMPEG_NOT_AVAILABLE') throw error;
       throw error;
     }
     const converted = await fs.readFile(output);
