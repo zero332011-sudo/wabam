@@ -21,7 +21,7 @@ function resolveYtDlp() {
 }
 
 export function buildYouTubeSearchQuery(query, limit = MAX_RESULTS) {
-  const text = String(query || '').trim().replace(/\s+/g, ' ');
+  const text = String(query || '').trim().replace(/\\s+/g, ' ');
   const count = Math.max(1, Math.min(MAX_RESULTS, Math.trunc(Number(limit) || MAX_RESULTS)));
   if (text.length < 2 || text.length > 120) throw new Error('YOUTUBE_SEARCH_QUERY_INVALID');
   if (!isSearchAllowed(text)) throw new Error('YOUTUBE_SEARCH_RESTRICTED');
@@ -36,9 +36,9 @@ export function normalizeYouTubeSearchItems(entries, limit = MAX_RESULTS) {
     const id = String(entry?.id || '').trim();
     if (!VIDEO_ID.test(id) || seen.has(id)) continue;
     seen.add(id);
-    const clean = value => String(value || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180);
+    const clean = value => String(value || '').replace(/[\\u0000-\\u001f\\u007f]/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 180);
     const date = String(entry.upload_date || entry.release_date || '').trim();
-    const uploadDate = /^\d{8}$/.test(date) ? date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8) : '';
+    const uploadDate = /^\\d{8}$/.test(date) ? date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8) : '';
     output.push({
       id,
       title: clean(entry.title) || 'فيديو YouTube',
@@ -97,6 +97,43 @@ function durationSeconds(video) {
   return parts.reduce((total, part) => total * 60 + part, 0);
 }
 
+async function searchWithGoogleDataApi(query, limit, apiKey, fetchImpl = fetch) {
+  if (!apiKey) return [];
+  const params = new URLSearchParams({
+    key: apiKey,
+    part: 'snippet',
+    type: 'video',
+    maxResults: String(Math.max(1, Math.min(50, limit))),
+    q: query,
+    regionCode: 'EG',
+    safeSearch: 'strict',
+    fields: 'items(id/videoId,snippet(title,channelTitle,publishedAt))'
+  });
+  const response = await fetchImpl('https://www.googleapis.com/youtube/v3/search?' + params.toString(), {
+    method: 'GET',
+    headers: { accept: 'application/json' },
+    signal: AbortSignal.timeout(12000)
+  });
+  if (!response.ok) {
+    const error = new Error('YOUTUBE_DATA_API_HTTP_' + response.status);
+    error.status = response.status;
+    throw error;
+  }
+  const payload = await response.json();
+  if (payload?.error) {
+    const error = new Error('YOUTUBE_DATA_API_REJECTED');
+    error.status = Number(payload.error.code) || response.status;
+    throw error;
+  }
+  const entries = (Array.isArray(payload?.items) ? payload.items : []).map(item => ({
+    id: item?.id?.videoId,
+    title: item?.snippet?.title,
+    channel: item?.snippet?.channelTitle,
+    upload_date: String(item?.snippet?.publishedAt || '').slice(0, 10).replace(/-/g, '')
+  }));
+  return normalizeYouTubeSearchItems(entries, limit);
+}
+
 async function searchWithYouTubeJs(query, limit, createClient = getAnonymousYouTubeClient) {
   const client = await createClient();
   let feed = await client.search(query, { type: 'video', sort_by: 'relevance' });
@@ -122,13 +159,25 @@ async function searchWithYouTubeJs(query, limit, createClient = getAnonymousYouT
 }
 
 export async function searchYouTubeVideos(query, limit = MAX_RESULTS, options = {}) {
-  const normalizedQuery = String(query || '').trim().replace(/\s+/g, ' ');
+  const normalizedQuery = String(query || '').trim().replace(/\\s+/g, ' ');
   buildYouTubeSearchQuery(normalizedQuery, limit);
   const count = Math.max(1, Math.min(MAX_RESULTS, Math.trunc(Number(limit) || MAX_RESULTS)));
+  const apiKey = options.googleApiKey ?? process.env.YOUTUBE_API_KEY ?? '';
+  const apiFetch = typeof options.googleApiFetch === 'function' ? options.googleApiFetch : fetch;
+
+  // Official YouTube Data API v3 is the preferred search source when configured.
+  if (apiKey) {
+    try {
+      const results = await searchWithGoogleDataApi(normalizedQuery, count, apiKey, apiFetch);
+      if (results.length) return results;
+    } catch (error) {
+      console.warn('WABAM YouTube Data API search unavailable:', error?.status || error?.name || 'request failed');
+    }
+  }
+
   const createClient = typeof options.createClient === 'function'
     ? options.createClient
     : getAnonymousYouTubeClient;
-
   try {
     const results = await searchWithYouTubeJs(normalizedQuery, count, createClient);
     if (results.length) return results;
