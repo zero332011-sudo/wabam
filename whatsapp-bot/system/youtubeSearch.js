@@ -97,8 +97,8 @@ function durationSeconds(video) {
   return parts.reduce((total, part) => total * 60 + part, 0);
 }
 
-async function searchWithYouTubeJs(query, limit) {
-  const client = await getAnonymousYouTubeClient();
+async function searchWithYouTubeJs(query, limit, createClient = getAnonymousYouTubeClient) {
+  const client = await createClient();
   let feed = await client.search(query, { type: 'video', sort_by: 'relevance' });
   const entries = [];
   for (let page = 0; page < 4 && entries.length < limit; page++) {
@@ -121,18 +121,25 @@ async function searchWithYouTubeJs(query, limit) {
   return normalizeYouTubeSearchItems(entries, limit);
 }
 
-export async function searchYouTubeVideos(query, limit = MAX_RESULTS) {
-  const normalizedQuery = String(query || '').trim().replace(/\\s+/g, ' ');
+export async function searchYouTubeVideos(query, limit = MAX_RESULTS, options = {}) {
+  const normalizedQuery = String(query || '').trim().replace(/\s+/g, ' ');
   buildYouTubeSearchQuery(normalizedQuery, limit);
   const count = Math.max(1, Math.min(MAX_RESULTS, Math.trunc(Number(limit) || MAX_RESULTS)));
+  const createClient = typeof options.createClient === 'function'
+    ? options.createClient
+    : getAnonymousYouTubeClient;
+
   try {
-    const results = await searchWithYouTubeJs(normalizedQuery, count);
+    const results = await searchWithYouTubeJs(normalizedQuery, count, createClient);
     if (results.length) return results;
   } catch (error) {
     console.warn('WABAM anonymous YouTube.js search unavailable:', error?.name || 'request failed');
   }
 
   // Keep the existing public yt-dlp search as a fallback; no cookies or account session.
+  if (typeof options.fallbackSearch === 'function') {
+    return options.fallbackSearch(normalizedQuery, count);
+  }
   const search = buildYouTubeSearchQuery(normalizedQuery, count);
   const { stdout } = await execFileAsync(resolveYtDlp(), [
     '--flat-playlist', '--dump-single-json', '--no-warnings', '--no-call-home',
