@@ -34,5 +34,5 @@ test('primary and reception onboarding extras stay disabled until both distinct 
   assert.match(index,/communitySetupComplete && primaryId === groupJid/);
   assert.match(index,/communitySetupComplete && receptionId === groupJid/);
   assert.match(links,/if\(!communityGroupsAreDistinct\(db\)\)/);
-  assert.match(moduleSource,/const setupReady = communityGroupsAreDistinct\(db\)/);
+  assert.match(groupFeatures,/const setupReady = communityGroupsAreDistinct\(db\)/);
 });
