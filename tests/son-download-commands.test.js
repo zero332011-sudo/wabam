@@ -211,6 +211,25 @@ test('YouTube page URLs show a thumbnail and offer numeric audio/video download 
   assert.doesNotMatch(source,/لا أقدّم تنزيلًا يتجاوز قيود المنصة/);
 });
 
+test('common shortened share-link domains are classified without rewriting their URLs', () => {
+  const cases = [
+    ['https://instagr.am/p/ABC123/', 'instagram'],
+    ['https://t.co/AbCdEf1234', 'x'],
+    ['https://vm.tiktok.com/ZM123456/', 'tiktok'],
+    ['https://vt.tiktok.com/ZM123456/', 'tiktok'],
+    ['https://m.youtube.com/shorts/abcdefghijk?si=share', 'youtube'],
+    ['https://music.youtube.com/watch?v=abcdefghijk&si=share', 'youtube']
+  ];
+  for (const [url, platform] of cases) {
+    const parsed = classifyPlatformMediaUrl(url);
+    assert.ok(parsed, url + ' should be recognized');
+    assert.equal(parsed.platform, platform, url);
+    assert.equal(parsed.url.href, url);
+  }
+  assert.equal(classifyPlatformMediaUrl('https://t.co.evil.example/video'), null);
+  assert.equal(classifyPlatformMediaUrl('https://instagr.am.evil.example/p/ABC123/'), null);
+});
+
 test('platform URL classification allows supported domains and rejects deceptive URLs',()=>{
   assert.equal(classifyPlatformMediaUrl('https://www.youtube.com/watch?v=abc').platform,'youtube');
   assert.equal(classifyPlatformMediaUrl('https://www.tiktok.com/@public/video/123').platform,'tiktok');
