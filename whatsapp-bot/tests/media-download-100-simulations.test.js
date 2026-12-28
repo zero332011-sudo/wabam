@@ -80,10 +80,22 @@ const signatures = [
   ['image', 'image/gif', Buffer.from('GIF89a00')],
   ['image', 'image/webp', Buffer.from('RIFF0000WEBP')]
 ];
-const validCases = Array.from({length: 25}, (_, i) => signatures[i % signatures.length]);
+const invalidSignatures = [
+  ['video','video/mp4',Buffer.from('ID3xxxx0')],
+  ['video','video/webm',Buffer.from('0000ftyp')],
+  ['audio','audio/mpeg',Buffer.from('RIFF0000')],
+  ['audio','audio/ogg',Buffer.from('ID3xxxx0')],
+  ['audio','audio/wav',Buffer.from('OggS0000')],
+  ['audio','audio/flac',Buffer.from('ftypM4A00')],
+  ['audio','audio/mp4',Buffer.from('fLaC0000')],
+  ['image','image/jpeg',Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a])],
+  ['image','image/png',Buffer.from('GIF89a00')],
+  ['image','image/gif',Buffer.from([0xff,0xd8,0xff,0xe0,0,0,0,0])],
+  ['image','image/webp',Buffer.from('PNG00000')]
+];
 for (let i = 0; i < 25; i++) {
-  test('simulation ' + (i + 76) + ': valid media signature is recognized', () => {
-    const [kind, mime, buffer] = validCases[i];
-    assert.equal(hasExpectedMediaSignature(buffer, kind, mime), true);
+  test('simulation ' + (i + 76) + ': mismatched media signature is rejected', () => {
+    const [kind, mime, buffer] = invalidSignatures[i % invalidSignatures.length];
+    assert.equal(hasExpectedMediaSignature(buffer, kind, mime), false);
   });
 }
