@@ -434,7 +434,7 @@ export async function handlePendingDownloadSelection(sock, m, rawText, sender) {
   if (platformInfo && platformInfo.platform !== 'spotify') return downloadPlatformMedia(sock, m, rawChoice, pendingUrl.kind, sender);
   return offerDirectDownloadChoices(sock, m, sender, rawChoice, pendingUrl.kind);
  }
- if (pendingUrl && rawChoice.startsWith('.')) pendingDownloadUrls.delete(key);
+ if (pendingUrl) pendingDownloadUrls.delete(key);
  if (!/^[012]$/.test(text)) return false;
  const pending = pendingDownloadChoices.get(key);
  if (!pending) return false;
