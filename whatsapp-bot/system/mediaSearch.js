@@ -660,6 +660,7 @@ async function runPlatformEngines(parsed, kind, quality, directory, job) {
     return { path: await findDownloadedFile(directory, output), engine: engineName, attempts: [] };
   } catch (error) {
     if (job.cancelled || error?.message === 'MEDIA_CANCELLED') throw error;
+    if (error?.code === 'ENOENT' || error?.message === 'PLATFORM_DOWNLOAD_TIMEOUT') throw error;
     if (isYoutube) {
       const category = classifyYouTubeDownloadError([
         error?.message, error?.stderr, error?.code
