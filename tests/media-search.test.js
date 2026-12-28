@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { downloadMedia, formatMediaAttribution, getMediaSearchQueries, isSafePublicAddress, searchMediaProviders } from '../whatsapp-bot/system/mediaSearch.js';
+import { downloadMedia, formatMediaAttribution, getMediaSearchQueries, isSafePublicAddress, searchMediaProviders, classifyPlatformMediaUrl, buildYtDlpArgs, isYouTubeAccessRestricted } from '../whatsapp-bot/system/mediaSearch.js';
 
 const jsonResponse = data => new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } });
 const noUrls = text => assert.doesNotMatch(text, /https?:\/\/|www\.|[\w.-]+\.(?:com|org|net|edu|gov|io)\b/i);
@@ -115,4 +115,27 @@ test('Openverse rate limits are retried before media search gives up', async t =
 
   await searchMediaProviders('rain ambience', 'audio');
   assert.equal(openverseCalls, 2, 'Openverse should be retried once after a 429 response');
+});
+
+
+test('shared youtu.be URL with si query is accepted as a public YouTube source', () => {
+  const sharedUrl = 'https://youtu.be/0gK_1nZh5fE?si=M0pGI6FF9HiPch1z';
+  const parsed = classifyPlatformMediaUrl(sharedUrl);
+  assert.ok(parsed);
+  assert.equal(parsed.platform, 'youtube');
+  assert.equal(parsed.url.href, sharedUrl);
+  const args = buildYtDlpArgs({ url: parsed.url.href, kind: 'video', quality: 'auto', outputDir: '/tmp/wabam-test' });
+  assert.equal(args.at(-1), sharedUrl);
+});
+
+test('YouTube access restrictions stop fallback but recoverable format errors do not', () => {
+  for (const message of [
+    "Sign in to confirm you're not a bot",
+    'HTTP Error 403: Forbidden',
+    'This is a private video',
+    'Members-only content',
+    'This video is unavailable in your country',
+    'DRM protected stream'
+  ]) assert.equal(isYouTubeAccessRestricted(message), true, message);
+  assert.equal(isYouTubeAccessRestricted('Requested format is not available; try a different format'), false);
 });
