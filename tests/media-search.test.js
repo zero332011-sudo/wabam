@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { downloadMedia, formatMediaAttribution, getMediaSearchQueries, isSafePublicAddress, searchMediaProviders, runDownloadEngineFallback, isYouTubeAccessRestricted } from '../whatsapp-bot/system/mediaSearch.js';
+import { downloadMedia, formatMediaAttribution, getMediaSearchQueries, isSafePublicAddress, searchMediaProviders, runDownloadEngineFallback, isYouTubeAccessRestricted, classifyPlatformMediaUrl, buildYtDlpArgs } from '../whatsapp-bot/system/mediaSearch.js';
 
 const jsonResponse = data => new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } });
 const noUrls = text => assert.doesNotMatch(text, /https?:\/\/|www\.|[\w.-]+\.(?:com|org|net|edu|gov|io)\b/i);
@@ -139,4 +139,20 @@ test('YouTube access denials are classified so fallback engines do not retry res
     'DRM protected stream'
   ]) assert.equal(isYouTubeAccessRestricted(message), true, message);
   assert.equal(isYouTubeAccessRestricted('Requested format is not available; trying a different public format'), false);
+});
+
+
+test('shared youtu.be link with si query is accepted as a YouTube video source', () => {
+  const sharedUrl = 'https://youtu.be/0gK_1nZh5fE?si=M0pGI6FF9HiPch1z';
+  const parsed = classifyPlatformMediaUrl(sharedUrl);
+  assert.ok(parsed);
+  assert.equal(parsed.platform, 'youtube');
+  assert.equal(parsed.url.href, sharedUrl);
+  const args = buildYtDlpArgs({ url: parsed.url.href, kind: 'video', quality: 'auto', outputDir: '/tmp/wabam-test' });
+  assert.equal(args.at(-1), sharedUrl);
+});
+
+test('recoverable YouTube format errors are not mistaken for access restrictions', () => {
+  assert.equal(isYouTubeAccessRestricted('Requested format is not available; try a different format'), false);
+  assert.equal(isYouTubeAccessRestricted('This video is unavailable in your country'), true);
 });
