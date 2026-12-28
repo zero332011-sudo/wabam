@@ -1,3 +1,4 @@
+import { SUPPORTED_MEDIA_SOURCE_HOSTS, getMediaSourceName } from './mediaSourceRegistry.js';
 import { resolveFFmpegLocation, getFFmpegRuntimeStatus, runFFmpeg } from './mediaRuntime.js';
 import sharp from 'sharp';
 import https from 'node:https';
@@ -563,15 +564,7 @@ async function toWhatsAppMp3(buffer) {
 }
 
 
-const PLATFORM_HOSTS = {
-  youtube: ['youtube.com', 'youtu.be'],
-  tiktok: ['tiktok.com'],
-  instagram: ['instagram.com', 'instagr.am'],
-  facebook: ['facebook.com', 'fb.watch'],
-  x: ['x.com', 'twitter.com', 't.co'],
-  soundcloud: ['soundcloud.com', 'on.soundcloud.com'],
-  spotify: ['spotify.com']
-};
+const PLATFORM_HOSTS = SUPPORTED_MEDIA_SOURCE_HOSTS;
 export function classifyPlatformMediaUrl(value) {
   try {
     const url = new URL(String(value || '').trim());
@@ -729,7 +722,7 @@ export async function downloadPlatformMedia(sock, m, value, kind, requestedSende
     markFailed();
     await sock.sendMessage(jid, { text: parsed?.platform === 'spotify'
       ? 'ℹ️ روابط Spotify متاحة للبحث عن معلومات المقطع فقط؛ لا أوفر استخراج ملفات من خدمة بث محمية.'
-      : '❌ الرابط غير مدعوم. أرسل رابطًا عامًا من YouTube أو TikTok أو Instagram أو Facebook أو X أو SoundCloud.' }, { quoted: m });
+      : '❌ الرابط غير مدعوم. أرسل رابطًا عامًا من YouTube أو TikTok أو Instagram أو Facebook أو X أو SoundCloud أو Vimeo أو Dailymotion أو OK.ru أو Youku أو iQIYI أو Sapo.' }, { quoted: m });
     return true;
   }
   if (activeSearches.has(jid)) {
@@ -752,7 +745,7 @@ export async function downloadPlatformMedia(sock, m, value, kind, requestedSende
     if (job.cancelled) throw new Error('MEDIA_CANCELLED');
     const sender = requestedSender || platformSender(m, jid);
     const quality = getDB().users?.[sender]?.downloadQuality || 'auto';
-    await sock.sendMessage(jid, { text: '📥 جاري تجهيز ' + (kind === 'audio' ? 'الصوت' : 'الفيديو') + ' من ' + parsed.platform + ' بالجودة ' + quality + '...' }, { quoted: m });
+    await sock.sendMessage(jid, { text: '📥 جاري تجهيز ' + (kind === 'audio' ? 'الصوت' : 'الفيديو') + ' من ' + getMediaSourceName(parsed.platform) + ' بالجودة ' + quality + '...' }, { quoted: m });
     if (job.cancelled) throw new Error('MEDIA_CANCELLED');
     const download = await runPlatformEngines(parsed, kind, quality, directory, job);
     const selectedPath = download.path;
@@ -767,7 +760,7 @@ export async function downloadPlatformMedia(sock, m, value, kind, requestedSende
     if (!finalBuffer.length || finalBuffer.length > MAX_BYTES[kind]) throw new Error(kind === 'audio' ? 'CONVERTED_AUDIO_TOO_LARGE' : 'CONVERTED_VIDEO_TOO_LARGE');
     const mime = kind === 'audio' ? 'audio/mpeg' : 'video/mp4';
     if (!hasExpectedMediaSignature(finalBuffer, kind, mime)) throw new Error('MEDIA_SIGNATURE_MISMATCH');
-    const caption = '📎 المصدر: ' + parsed.platform + '\n⚙️ المحرك: ' + download.engine + '\n⚙️ الجودة: ' + quality + '\n⚖️ استخدم الملف فقط إذا كان لديك حق تنزيله وإعادة استخدامه.';
+    const caption = '📎 المصدر: ' + getMediaSourceName(parsed.platform) + '\n⚙️ المحرك: ' + download.engine + '\n⚙️ الجودة: ' + quality + '\n⚖️ استخدم الملف فقط إذا كان لديك حق تنزيله وإعادة استخدامه.';
     if (kind === 'audio') await sock.sendMessage(jid, { audio: finalBuffer, mimetype: mime, ptt: false }, { quoted: m });
     else await sock.sendMessage(jid, { video: finalBuffer, mimetype: mime, caption }, { quoted: m });
     if (kind === 'audio') await sock.sendMessage(jid, { text: caption }, { quoted: m });
