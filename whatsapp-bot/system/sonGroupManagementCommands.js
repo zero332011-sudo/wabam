@@ -2,6 +2,7 @@ import { getDB, getUser, saveDB } from '../database/db.js';
 import { isDeveloper } from '../utils/permissions.js';
 import { isBotGroupAdmin } from '../utils/groupAdmin.js';
 import { getTargetJid, jidNumber } from '../utils/helpers.js';
+import { communityGroupsAreDistinct } from '../utils/communityGroups.js';
 
 const COMMANDS=['.طلبات','.ريكوستات','.رابط الأساسي','.تغير الاسم','.قبول الكل','.قبول','.إبقاء','.لقبي في المجموعة','.رسالة المجموعة','.إعدادات المجموعة','.لعبي'];
 const mention=id=>'@'+String(id||'').split('@')[0].split(':')[0];
@@ -37,6 +38,7 @@ export async function sonGroupManagementCommand(sock,m,rawText) {
   }
   if(command==='.رابط الأساسي'){
     const primary=db.communityGroups?.primary?.id;
+    if(!communityGroupsAreDistinct(db)){await reply(sock,jid,m,'⚠️ نظام الأساسي والاستقبال متوقف حتى تعيين مجموعتين مختلفتين بهذا الرقم باستخدام .تحديد الأساسي و.تحديد الاستقبال.');return true;}
     if(!primary){await reply(sock,jid,m,'⚠️ لم يتم تعيين مجموعة أساسية لهذا الرقم بعد.');return true;}
     try{
       const saved=db.communityGroups.primary.link;
