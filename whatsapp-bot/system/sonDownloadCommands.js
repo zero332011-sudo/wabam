@@ -534,7 +534,7 @@ export async function sonDownloadCommand(sock,m,rawText){
   }
   return offerDirectDownloadChoices(sock,m,sender,args,directExpectedKind[command]||'any');
  }
- if((command==='.يوتيوب'||command==='.تحميل') && /^\\d+$/.test(args)){
+ if((command==='.يوتيوب'||command==='.تحميل') && /^\d+$/.test(args)){
   const selected=Number(args);
   const items=db.youtubeSearches?.[jid]?.items||[];
   const item=items[selected-1];
