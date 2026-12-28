@@ -21,7 +21,7 @@ function resolveYtDlp() {
 }
 
 export function buildYouTubeSearchQuery(query, limit = MAX_RESULTS) {
-  const text = String(query || '').trim().replace(/\\s+/g, ' ');
+  const text = String(query || '').trim().replace(/\s+/g, ' ');
   const count = Math.max(1, Math.min(MAX_RESULTS, Math.trunc(Number(limit) || MAX_RESULTS)));
   if (text.length < 2 || text.length > 120) throw new Error('YOUTUBE_SEARCH_QUERY_INVALID');
   if (!isSearchAllowed(text)) throw new Error('YOUTUBE_SEARCH_RESTRICTED');
@@ -36,9 +36,9 @@ export function normalizeYouTubeSearchItems(entries, limit = MAX_RESULTS) {
     const id = String(entry?.id || '').trim();
     if (!VIDEO_ID.test(id) || seen.has(id)) continue;
     seen.add(id);
-    const clean = value => String(value || '').replace(/[\\u0000-\\u001f\\u007f]/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 180);
+    const clean = value => String(value || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180);
     const date = String(entry.upload_date || entry.release_date || '').trim();
-    const uploadDate = /^\\d{8}$/.test(date) ? date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8) : '';
+    const uploadDate = /^\d{8}$/.test(date) ? date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8) : '';
     output.push({
       id,
       title: clean(entry.title) || 'فيديو YouTube',
@@ -159,7 +159,7 @@ async function searchWithYouTubeJs(query, limit, createClient = getAnonymousYouT
 }
 
 export async function searchYouTubeVideos(query, limit = MAX_RESULTS, options = {}) {
-  const normalizedQuery = String(query || '').trim().replace(/\\s+/g, ' ');
+  const normalizedQuery = String(query || '').trim().replace(/\s+/g, ' ');
   buildYouTubeSearchQuery(normalizedQuery, limit);
   const count = Math.max(1, Math.min(MAX_RESULTS, Math.trunc(Number(limit) || MAX_RESULTS)));
   const apiKey = options.googleApiKey ?? process.env.YOUTUBE_API_KEY ?? '';
