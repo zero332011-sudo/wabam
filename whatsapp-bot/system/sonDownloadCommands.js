@@ -451,7 +451,13 @@ export async function sonDownloadCommand(sock,m,rawText){
    'Instagram: yt-dlp',
    'Facebook: yt-dlp',
    'X / Twitter: yt-dlp',
-   'SoundCloud: yt-dlp'
+   'SoundCloud: yt-dlp',
+   'Vimeo: yt-dlp',
+   'Dailymotion: yt-dlp',
+   'OK.ru: yt-dlp',
+   'Youku: yt-dlp',
+   'iQIYI: yt-dlp',
+   'Sapo: yt-dlp'
   ];
   const statusMessage='🧰 *حالة محركات التحميل*\n\n'+lines.join('\n\n')+'\n\n🌐 *دعم المنصات*\n'+platforms.join('\n')+'\n\nYouTube له مسار مستقل يعتمد على yt-dlp فقط؛ أزلنا محركات Node.js القديمة وyoutube-dl من سلسلة المحاولات.\nFFmpeg مسؤول عن تحويل وتهيئة الملفات، ولا يحتاج حساب Google.\nإذا طلب YouTube تحققًا من المستخدم، فلن نحاول تجاوزه أو استخدام حسابات شخصية.\n\n'+choiceSignature;
   await replyText(statusMessage);
@@ -561,11 +567,11 @@ export async function sonDownloadCommand(sock,m,rawText){
  }
 
  if(command==='.تحميل'){
-  await replyText('📥 تحميل وبحث الوسائط في SON BOT\n• بحث وسائط مرخّصة: .فيديو أو .صوت أو .صورة مع وصف البحث.\n• رابط فيديو من أي مصدر مدعوم: .تحميل https://... لتنزيله وإرساله كفيديو داخل واتساب مباشرةً؛ للصوت استخدم .صوت https://... وللصورة .صورة https://....\n• YouTube: أرسل .يوتيوب ثم رابط الفيديو لتنزيله وإرساله كفيديو MP4 داخل واتساب؛ وللصوت استخدم .صوت ثم الرابط. يعتمد التنزيل على إتاحة الفيديو للعامة وقد لا يتاح لكل فيديو.\n• مصادر أخرى: .تيك توك، .انستجرام، .فيسبوك، .اكس، .ساوند كلاود عبر محركات التحميل المتاحة؛ Spotify للمعلومات فقط.\n• فحص الروابط والملفات: .معلومات الرابط، .فحص الرابط، .ملف، .حجم الملف.\nيتم رفض صفحات الويب غير المباشرة، ولا يتم استخدام تسجيل دخول أو تجاوز DRM أو تنزيل محتوى لا تملك حق استخدامه.');
+  await replyText('📥 تحميل وبحث الوسائط في SON BOT\n• بحث وسائط مرخّصة: .فيديو أو .صوت أو .صورة مع وصف البحث.\n• رابط فيديو من أي مصدر مدعوم: .تحميل https://... لتنزيله وإرساله كفيديو داخل واتساب مباشرةً؛ للصوت استخدم .صوت https://... وللصورة .صورة https://....\n• YouTube: أرسل .يوتيوب ثم رابط الفيديو لتنزيله وإرساله كفيديو MP4 داخل واتساب؛ وللصوت استخدم .صوت ثم الرابط. يعتمد التنزيل على إتاحة الفيديو للعامة وقد لا يتاح لكل فيديو.\n• مصادر أخرى: .تيك توك، .انستجرام، .فيسبوك، .اكس، .ساوند كلاود، وروابط Vimeo وDailymotion وOK.ru وYouku وiQIYI وSapo العامة عبر yt-dlp؛ Spotify للمعلومات فقط.\n• فحص الروابط والملفات: .معلومات الرابط، .فحص الرابط، .ملف، .حجم الملف.\nيتم رفض صفحات الويب غير المباشرة، ولا يتم استخدام تسجيل دخول أو تجاوز DRM أو تنزيل محتوى لا تملك حق استخدامه.');
   return true;
  }
  if(command==='.مصادر التحميل'){
-  await replyText('🌐 مصادر SON BOT الحالية\n• Wikimedia Commons — صور وصوت وفيديو بترخيص معلن.\n• Openverse — صور وصوت بترخيص مفتوح.\n• Internet Archive — فيديوهات عامة أو مرخّصة.\n• بحث الويب — معلومات وروابط عامة لمنصات YouTube وTikTok وInstagram وFacebook وX وSoundCloud وSpotify.\nلا يتم تجاوز قيود المنصات أو حقوق الوصول.');
+  await replyText('🌐 مصادر SON BOT الحالية\n• Wikimedia Commons — صور وصوت وفيديو بترخيص معلن.\n• Openverse — صور وصوت بترخيص مفتوح.\n• Internet Archive — فيديوهات عامة أو مرخّصة.\n• بحث الويب — معلومات وروابط عامة لمنصات YouTube وTikTok وInstagram وFacebook وX وSoundCloud وSpotify وVimeo وDailymotion وOK.ru وYouku وiQIYI وSapo.\nلا يتم تجاوز قيود المنصات أو حقوق الوصول.');
   return true;
  }
  if(command==='.جودة تلقائية'){
