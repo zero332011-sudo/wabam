@@ -14,6 +14,7 @@ import { promisify } from 'node:util';
 import { stripSearchUrls } from './webSearchFallback.js';
 import { getDB } from '../database/db.js';
 import { markCommandFailure } from '../../src/command-reactions.js';
+import { buildSnapTubeFormatSelector } from './snapTubeEngine.js';
 
 const execFileAsync = promisify(execFile);
 const mediaModuleDirectory = path.dirname(fileURLToPath(import.meta.url));
@@ -595,8 +596,8 @@ export function classifyYouTubeDownloadError(value) {
 
 export function buildYtDlpArgs({ url, kind, quality = 'auto', outputDir }) {
   if (!['audio', 'video'].includes(kind)) throw new Error('UNSUPPORTED_MEDIA_KIND');
-  const maxHeight = ({ low: 360, medium: 480, high: 1080 })[quality] || null;
   const maxFileSize = Math.floor(MAX_BYTES[kind] / (1024 * 1024)) + 'M';
+  const snapTubeFormat = buildSnapTubeFormatSelector({ kind, quality, maxFileSize });
   const args = [
     '--no-playlist', '--no-warnings', '--no-progress', '--no-colors',
     '--no-cache-dir', '--no-mtime', '--no-write-info-json', '--no-write-thumbnail',
@@ -608,13 +609,10 @@ export function buildYtDlpArgs({ url, kind, quality = 'auto', outputDir }) {
   const ffmpegLocation = resolveFFmpegLocation();
   if (ffmpegLocation) args.push('--ffmpeg-location', ffmpegLocation);
   if (kind === 'audio') {
-    args.push('--format', `bestaudio[filesize<${maxFileSize}]/bestaudio[filesize_approx<${maxFileSize}]/worstaudio`,
-      '--extract-audio', '--audio-format', 'mp3', '--audio-quality', quality === 'low' ? '8' : quality === 'medium' ? '5' : '0');
+    args.push('--format', snapTubeFormat.selector,
+      '--extract-audio', '--audio-format', 'mp3', '--audio-quality', snapTubeFormat.audioQuality);
   } else {
-    const format = maxHeight
-      ? `best[height<=${maxHeight}][filesize<${maxFileSize}]/best[height<=${maxHeight}][filesize_approx<${maxFileSize}]/best[height<=${maxHeight}]/worst`
-      : `best[filesize<${maxFileSize}]/best[filesize_approx<${maxFileSize}]/best`;
-    args.push('--format', format, '--recode-video', 'mp4');
+    args.push('--format', snapTubeFormat.selector, '--recode-video', 'mp4');
   }
   args.push('--', url);
   return args;
