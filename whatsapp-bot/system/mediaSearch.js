@@ -53,6 +53,26 @@ const MEDIA_LICENSES = new Set(['by', 'by-sa', 'by-nc', 'by-nc-sa', 'by-nd', 'by
 const cooldowns = new Map();
 const COOLDOWN_MS = 10_000;
 const activeSearches = new Map();
+const MAX_CONCURRENT_PLATFORM_DOWNLOADS = 2;
+const MIN_DOWNLOAD_FREE_BYTES = 128 * 1024 * 1024;
+const PLATFORM_TEMP_PREFIX = 'wabam-platform-';
+let lastPlatformTempCleanup = 0;
+async function cleanupStalePlatformTempDirectories(now = Date.now()) {
+  if (now - lastPlatformTempCleanup < 10 * 60 * 1000) return;
+  lastPlatformTempCleanup = now;
+  let entries;
+  try { entries = await fs.readdir(os.tmpdir(), { withFileTypes: true }); } catch { return; }
+  await Promise.all(entries.filter(entry => entry.isDirectory() && entry.name.startsWith(PLATFORM_TEMP_PREFIX)).map(async entry => {
+    const target = path.join(os.tmpdir(), entry.name);
+    try { const stat = await fs.stat(target); if (now - stat.mtimeMs > 24 * 60 * 60 * 1000) await fs.rm(target, { recursive: true, force: true }); } catch {}
+  }));
+}
+async function assertDownloadDiskCapacity() {
+  if (typeof fs.statfs !== 'function') return;
+  const stats = await fs.statfs(os.tmpdir());
+  const available = Number(stats.bavail) * Number(stats.bsize);
+  if (Number.isFinite(available) && available < MIN_DOWNLOAD_FREE_BYTES) throw new Error('MEDIA_DISK_SPACE_LOW');
+}
 export function cancelMediaSearch(jid) {
   const job = activeSearches.get(jid);
   if (!job) return false;
@@ -733,18 +753,25 @@ export async function downloadPlatformMedia(sock, m, value, kind, requestedSende
     await sock.sendMessage(jid, { text: '⏳ انتظر قليلًا قبل بدء تنزيل آخر.' }, { quoted: m });
     return true;
   }
+  if (activeSearches.size >= MAX_CONCURRENT_PLATFORM_DOWNLOADS) {
+    await sock.sendMessage(jid, { text: '⏳ توجد عمليتا تنزيل على الاستضافة حاليًا. انتظر انتهاء إحداهما ثم أعد المحاولة.' }, { quoted: m });
+    return true;
+  }
   cooldowns.set(jid, Date.now());
   const job = { cancelled: false, cancel: null };
   activeSearches.set(jid, job);
   let directory;
   try {
-    directory = await fs.mkdtemp(path.join(os.tmpdir(), 'wabam-platform-'));
+    await cleanupStalePlatformTempDirectories();
+    await assertDownloadDiskCapacity();
+    directory = await fs.mkdtemp(path.join(os.tmpdir(), PLATFORM_TEMP_PREFIX));
     await resolvePublicMediaAddresses(parsed.url.hostname);
     if (job.cancelled) throw new Error('MEDIA_CANCELLED');
     const sender = requestedSender || platformSender(m, jid);
     const quality = getDB().users?.[sender]?.downloadQuality || 'auto';
     await sock.sendMessage(jid, { text: '📥 جاري تجهيز ' + (kind === 'audio' ? 'الصوت' : 'الفيديو') + ' من ' + getMediaSourceName(parsed.platform) + ' بالجودة ' + quality + '...' }, { quoted: m });
     if (job.cancelled) throw new Error('MEDIA_CANCELLED');
+    console.log('[MEDIA DOWNLOAD] started', { platform: parsed.platform, kind, quality, chat: jid.endsWith('@g.us') ? 'group' : 'private' });
     const download = await runPlatformEngines(parsed, kind, quality, directory, job);
     const selectedPath = download.path;
     if (job.cancelled) throw new Error('MEDIA_CANCELLED');
@@ -764,7 +791,9 @@ export async function downloadPlatformMedia(sock, m, value, kind, requestedSende
     if (kind === 'audio') await sock.sendMessage(jid, { text: caption }, { quoted: m });
   } catch (error) {
     markFailed();
-    if (job.cancelled || error?.message === 'MEDIA_CANCELLED') {
+    if (error?.message === 'MEDIA_DISK_SPACE_LOW') {
+      await sock.sendMessage(jid, { text: '⚠️ مساحة الاستضافة المؤقتة غير كافية لبدء التنزيل. تم إيقاف العملية قبل إنشاء الملف.' }, { quoted: m });
+    } else if (job.cancelled || error?.message === 'MEDIA_CANCELLED') {
       await sock.sendMessage(jid, { text: '⏹️ تم إلغاء تنزيل الوسائط.' }, { quoted: m });
     } else if (error?.code === 'ENOENT') {
       await sock.sendMessage(jid, { text: '⚠️ محرك yt-dlp غير مثبت على الاستضافة. ثبّت yt-dlp واجعل الأمر متاحًا، أو اضبط YT_DLP_PATH لمساره.' }, { quoted: m });
