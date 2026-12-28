@@ -25,7 +25,7 @@ export function buildYouTubeSearchQuery(query, limit = MAX_RESULTS) {
   const count = Math.max(1, Math.min(MAX_RESULTS, Math.trunc(Number(limit) || MAX_RESULTS)));
   if (text.length < 2 || text.length > 120) throw new Error('YOUTUBE_SEARCH_QUERY_INVALID');
   if (!isSearchAllowed(text)) throw new Error('YOUTUBE_SEARCH_RESTRICTED');
-  return 'ytsearchdate' + count + ':' + text;
+  return 'ytsearch' + count + ':' + text;
 }
 
 export function normalizeYouTubeSearchItems(entries, limit = MAX_RESULTS) {
