@@ -187,7 +187,7 @@ test('all searched video files are normalized to WhatsApp-compatible MP4',()=>{
 test('numeric download choices accept Arabic and Western digits without button IDs',()=>{
   assert.match(source,/rawChoice/);
   assert.match(source,/٠-٩/);
-  assert.ok(source.includes("if (!/^[012]$/.test(text)) return false;"));
+  assert.ok(source.includes("if (!/^[0123]$/.test(text)) return false;"));
   assert.doesNotMatch(source,/choiceIds/);
   assert.doesNotMatch(source,/son_download:|son_song:/);
 });
@@ -199,23 +199,19 @@ test('download pending-choice sender identity matches command-router sender reso
   assert.ok(router.indexOf('handlePendingDownloadSelection(sock, m, text, sender)') < router.indexOf('const handlers = ['));
 });
 
-test('YouTube page URLs show a thumbnail and offer numeric audio/video download choices',()=>{
+test('YouTube page URLs download directly as WhatsApp video; audio uses the audio command',()=>{
   assert.equal(isYouTubePageUrl('https://youtu.be/jH_1-d55Rcg?si=example'),true);
   assert.equal(isYouTubePageUrl('https://www.youtube.com/watch?v=jH_1-d55Rcg'),true);
   assert.equal(isYouTubePageUrl('https://youtube.com.evil.example/watch?v=jH_1-d55Rcg'),false);
-  assert.match(source,/if\(command==='\.يوتيوب' && isYouTubePageUrl\(args\)\)/);
+  assert.match(source,/if\\(command==='\\.يوتيوب' && isYouTubePageUrl\\(args\\)\\)/);
   assert.ok(source.indexOf("if(command==='.يوتيوب' && isYouTubePageUrl(args))") < source.indexOf('if(directUrlCommands.has(command)'));
-  assert.match(source,/mode: 'youtube', url: args, platform: 'youtube'/);
-  assert.match(source,/اختار الإجراء المطلوب/);
-  assert.match(source,/فتح الفيديو على YouTube/);
-  assert.match(source,/تنزيل الفيديو MP4/);
-  assert.match(source,/تنزيل الصوت MP3/);
-  assert.match(source,/pending.mode === 'youtube'/);
-  assert.match(source,/if \(!\/\^\[0123\]\$\//);
-  assert.match(source,/downloadPlatformMedia\(sock, m, pending.url/);
+  assert.match(source,/downloadPlatformMedia\\(sock, m, args, 'video', sender\\)/);
+  assert.match(source,/downloadPlatformMedia\\(sock, m, args, expected, sender\\)/);
+  assert.doesNotMatch(source,/فتح الفيديو على YouTube/);
+  assert.doesNotMatch(source,/pending\\.mode === 'youtube'/);
+  assert.match(media,/sock\\.sendMessage\\(jid, \\{ video: finalBuffer, mimetype: mime, caption \\}/);
   assert.doesNotMatch(source,/لا أقدّم تنزيلًا يتجاوز قيود المنصة/);
 });
-
 test('YouTube engine errors are classified precisely without trying legacy downloader fallbacks', () => {
   assert.equal(classifyYouTubeDownloadError('Sign in to confirm you are not a bot'), 'YOUTUBE_ACCESS_RESTRICTED');
   assert.equal(classifyYouTubeDownloadError('Requested format is not available'), 'YOUTUBE_FORMAT_UNAVAILABLE');
