@@ -48,7 +48,7 @@ export async function getMediaEngineStatus() {
   ];
 }
 const API = 'https://commons.wikimedia.org/w/api.php';
-const MAX_BYTES = { image: 8 * 1024 * 1024, audio: 12 * 1024 * 1024, video: 18 * 1024 * 1024 };
+const MAX_BYTES = { image: 8 * 1024 * 1024, audio: 12 * 1024 * 1024, video: 15 * 1024 * 1024 };
 const MEDIA_LICENSES = new Set(['by', 'by-sa', 'by-nc', 'by-nc-sa', 'by-nd', 'by-nc-nd', 'cc0', 'pdm']);
 const cooldowns = new Map();
 const COOLDOWN_MS = 10_000;
