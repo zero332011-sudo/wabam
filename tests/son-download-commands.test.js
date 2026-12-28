@@ -277,5 +277,5 @@ test('YouTube page choices require HTTPS and pending platform choices are pruned
 });
 
 test('platform downloader checks cancellation after status reply and before spawning yt-dlp',()=>{
-  assert.match(media,/await sock\.sendMessage\(jid, \{ text: '📥 جاري تجهيز '[\s\S]*?if \(job\.cancelled\) throw new Error\('MEDIA_CANCELLED'\);\s*const printedPath = await runYtDlp/);
+  assert.match(media,/await sock\.sendMessage\(jid, \{ text: '📥 جاري تجهيز '[\s\S]*?if \(job\.cancelled\) throw new Error\('MEDIA_CANCELLED'\);\s*const printedPath = await runDownloadEngineFallback\(\{\s*primary: \(\) => runYtDlp/);
 });
