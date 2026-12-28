@@ -477,7 +477,7 @@ export async function sonDownloadCommand(sock,m,rawText){
   await replyText(statusMessage);
   return true;
  }
- if (['.تحميل', '.يوتيوب', '.صوت'].includes(command) && !args) {
+ if (['.تحميل', '.يوتيوب', '.فيديو', '.فديو', '.صوت'].includes(command) && !args) {
   pendingDownloadUrls.set(downloadChoiceKey(sock, sender, jid), { command, kind: command === '.صوت' ? 'audio' : 'video', expiresAt: Date.now() + DOWNLOAD_URL_TTL });
   pruneDownloadChoices();
   await replyText('📎 أرسل رابط الفيديو أو الصوت في الرسالة التالية خلال 90 ثانية، أو أرسل الأمر والرابط معًا في رسالة واحدة.\nمثال: .تحميل https://youtu.be/...');
