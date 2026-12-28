@@ -418,7 +418,7 @@ export async function handlePendingDownloadSelection(sock, m, rawText, sender) {
  const jid = m.key.remoteJid;
  const rawChoice = String(rawText || '').trim();
  const text = rawChoice.replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
- if (!/^[012]$/.test(text)) return false;
+ if (!/^[0123]$/.test(text)) return false;
  pruneDownloadChoices();
  const key = downloadChoiceKey(sock, sender, jid);
  const pending = pendingDownloadChoices.get(key);
@@ -429,6 +429,15 @@ export async function handlePendingDownloadSelection(sock, m, rawText, sender) {
   return true;
  }
  if (pending.mode === 'song') return mediaSearchCommand(sock, m, (text === '1' ? '.صوت ' : '.فيديو ') + pending.query);
+ if (pending.mode === 'youtube') {
+  if (text === '1') {
+   const thumbnail = youtubeRequestThumbnail(pending.url);
+   const caption = '▶️ *فتح الفيديو على YouTube*\\n' + pending.url + '\\n\\nاضغط على الرابط لفتح صفحة الفيديو الأصلية.';
+   await sock.sendMessage(jid, thumbnail ? { image: { url: thumbnail }, caption } : { text: caption }, { quoted: m });
+   return true;
+  }
+  return downloadPlatformMedia(sock, m, pending.url, text === '2' ? 'video' : 'audio', sender);
+ }
  if (pending.mode === 'platform') return downloadPlatformMedia(sock, m, pending.url, text === '1' ? 'video' : 'audio', sender);
  if (text === '1') return downloadDirectMediaUrl(sock, m, pending.url, pending.expectedKind);
  return sendDirectMediaLink(sock, m, pending.url, pending.expectedKind);
