@@ -21,7 +21,7 @@ function resolveYtDlp() {
 }
 
 export function buildYouTubeSearchQuery(query, limit = MAX_RESULTS) {
-  const text = String(query || '').trim().replace(/\\s+/g, ' ');
+  const text = String(query || '').trim().replace(/\s+/g, ' ');
   const count = Math.max(1, Math.min(MAX_RESULTS, Math.trunc(Number(limit) || MAX_RESULTS)));
   if (text.length < 2 || text.length > 120) throw new Error('YOUTUBE_SEARCH_QUERY_INVALID');
   if (!isSearchAllowed(text)) throw new Error('YOUTUBE_SEARCH_RESTRICTED');
@@ -36,9 +36,9 @@ export function normalizeYouTubeSearchItems(entries, limit = MAX_RESULTS) {
     const id = String(entry?.id || '').trim();
     if (!VIDEO_ID.test(id) || seen.has(id)) continue;
     seen.add(id);
-    const clean = value => String(value || '').replace(/[\\u0000-\\u001f\\u007f]/g, ' ').replace(/\\s+/g, ' ').trim().slice(0, 180);
+    const clean = value => String(value || '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 180);
     const date = String(entry.upload_date || entry.release_date || '').trim();
-    const uploadDate = /^\\d{8}$/.test(date) ? date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8) : '';
+    const uploadDate = /^\d{8}$/.test(date) ? date.slice(0,4)+'-'+date.slice(4,6)+'-'+date.slice(6,8) : '';
     output.push({
       id,
       title: clean(entry.title) || 'فيديو YouTube',
@@ -87,13 +87,18 @@ export async function createYouTubeResultsSheet(items) {
   const rows = (Array.isArray(items)?items:[]).slice(0,MAX_RESULTS);
   if (!rows.length) return null;
   const height = Math.ceil(rows.length/COLUMNS)*TILE_HEIGHT;
-  const composites = await Promise.all(rows.map(async (item,index)=>{
-    const image = await thumbnailBuffer(item.id).catch(()=>null);
-    const tile = image || await sharp({create:{width:TILE_WIDTH,height:TILE_HEIGHT,channels:3,background:'#252525'}}).jpeg().toBuffer();
-    const label = Buffer.from('<svg width="'+TILE_WIDTH+'" height="24"><rect width="34" height="24" rx="3" fill="#000" fill-opacity=".72"/><text x="17" y="17" text-anchor="middle" font-size="15" font-family="Arial" font-weight="bold" fill="#fff">'+(index+1)+'</text></svg>');
-    const numbered = await sharp(tile).composite([{input:label,left:4,top:4}]).jpeg({quality:58,mozjpeg:true}).toBuffer();
-    return {input:numbered,left:(index%COLUMNS)*TILE_WIDTH,top:Math.floor(index/COLUMNS)*TILE_HEIGHT};
-  }));
+  const composites = [];
+  for(let offset=0;offset<rows.length;offset+=8){
+    const batch=await Promise.all(rows.slice(offset,offset+8).map(async(item,localIndex)=>{
+      const index=offset+localIndex;
+      const image = await thumbnailBuffer(item.id).catch(()=>null);
+      const tile = image || await sharp({create:{width:TILE_WIDTH,height:TILE_HEIGHT,channels:3,background:'#252525'}}).jpeg().toBuffer();
+      const label = Buffer.from('<svg width="'+TILE_WIDTH+'" height="24"><rect width="34" height="24" rx="3" fill="#000" fill-opacity=".72"/><text x="17" y="17" text-anchor="middle" font-size="15" font-family="Arial" font-weight="bold" fill="#fff">'+(index+1)+'</text></svg>');
+      const numbered = await sharp(tile).composite([{input:label,left:4,top:4}]).jpeg({quality:58,mozjpeg:true}).toBuffer();
+      return {input:numbered,left:(index%COLUMNS)*TILE_WIDTH,top:Math.floor(index/COLUMNS)*TILE_HEIGHT};
+    }));
+    composites.push(...batch);
+  }
   return sharp({create:{width:COLUMNS*TILE_WIDTH,height,channels:3,background:'#111'}})
     .composite(composites).jpeg({quality:62,mozjpeg:true}).toBuffer();
 }
