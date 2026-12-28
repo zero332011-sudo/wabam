@@ -664,6 +664,8 @@ async function runPlatformEngines(parsed, kind, quality, directory, job) {
       classified.engine = engineName;
       classified.exitCode = error?.exitCode ?? null;
       classified.stderr = redactDownloaderLog(error?.stderr || error?.message);
+      // Keep the exact downloader failure visible in hosting logs without exposing full media URLs.
+      console.warn('[WABAM_YOUTUBE_DOWNLOAD]', category, 'exit=' + (classified.exitCode ?? 'unknown'), classified.stderr || 'no stderr');
       throw classified;
     }
     const failure = new Error('ALL_MEDIA_ENGINES_FAILED');
