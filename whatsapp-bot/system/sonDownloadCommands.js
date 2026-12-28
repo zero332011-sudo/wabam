@@ -474,14 +474,14 @@ export async function sonDownloadCommand(sock,m,rawText){
   let heading;
   if(args){
    if(args.length>120){await replyText('⚠️ اجعل عبارة البحث أقل من 120 حرفًا.');return true;}
-   await replyText('🔎 جاري البحث في YouTube عن: '+args+' — أحدث 40 نتيجة متاحة.');
+   await replyText('🔎 جاري البحث في YouTube عن: '+args+' — أول 40 نتيجة متاحة.');
    try{
     items=await searchYouTubeVideos(args,40);
     if(!items.length){await replyText('لم تظهر نتائج فيديو عامة لهذا البحث. جرّب عبارة أخرى.');return true;}
     db.youtubeSearches||={};
     db.youtubeSearches[jid]={updatedAt:Date.now(),query:args,items:items.slice(0,40)};
     saveDB(db);
-    heading='🔎 نتائج YouTube الأحدث لعبارة: '+args;
+    heading='🔎 نتائج YouTube لعبارة: '+args;
    }catch(error){
     console.warn('[SON YOUTUBE SEARCH]',error?.message||error);
     const message=String(error?.message||'');
