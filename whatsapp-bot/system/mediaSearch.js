@@ -578,9 +578,9 @@ async function toWhatsAppMp3(buffer) {
 const PLATFORM_HOSTS = {
   youtube: ['youtube.com', 'youtu.be'],
   tiktok: ['tiktok.com'],
-  instagram: ['instagram.com'],
+  instagram: ['instagram.com', 'instagr.am'],
   facebook: ['facebook.com', 'fb.watch'],
-  x: ['x.com', 'twitter.com'],
+  x: ['x.com', 'twitter.com', 't.co'],
   soundcloud: ['soundcloud.com', 'on.soundcloud.com'],
   spotify: ['spotify.com']
 };
