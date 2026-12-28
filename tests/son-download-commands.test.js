@@ -203,13 +203,13 @@ test('YouTube page URLs download directly as WhatsApp video; audio uses the audi
   assert.equal(isYouTubePageUrl('https://youtu.be/jH_1-d55Rcg?si=example'),true);
   assert.equal(isYouTubePageUrl('https://www.youtube.com/watch?v=jH_1-d55Rcg'),true);
   assert.equal(isYouTubePageUrl('https://youtube.com.evil.example/watch?v=jH_1-d55Rcg'),false);
-  assert.match(source,/if\\(command==='\\.يوتيوب' && isYouTubePageUrl\\(args\\)\\)/);
+  assert.match(source,/if\(command==='\.يوتيوب' && isYouTubePageUrl\(args\)\)/);
   assert.ok(source.indexOf("if(command==='.يوتيوب' && isYouTubePageUrl(args))") < source.indexOf('if(directUrlCommands.has(command)'));
-  assert.match(source,/downloadPlatformMedia\\(sock, m, args, 'video', sender\\)/);
-  assert.match(source,/downloadPlatformMedia\\(sock, m, args, expected, sender\\)/);
+  assert.match(source,/downloadPlatformMedia\(sock, m, args, 'video', sender\)/);
+  assert.match(source,/downloadPlatformMedia\(sock, m, args, expected, sender\)/);
   assert.doesNotMatch(source,/فتح الفيديو على YouTube/);
-  assert.doesNotMatch(source,/pending\\.mode === 'youtube'/);
-  assert.match(media,/sock\\.sendMessage\\(jid, \\{ video: finalBuffer, mimetype: mime, caption \\}/);
+  assert.doesNotMatch(source,/pending\.mode === 'youtube'/);
+  assert.match(media,/sock\.sendMessage\(jid, \{ video: finalBuffer, mimetype: mime, caption \}/);
   assert.doesNotMatch(source,/لا أقدّم تنزيلًا يتجاوز قيود المنصة/);
 });
 test('YouTube engine errors are classified precisely without trying legacy downloader fallbacks', () => {
