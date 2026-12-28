@@ -25,3 +25,14 @@ test('group management commands are routed and welcome settings are applied',()=
   assert.match(welcome,/groupSettings\.nicknames/);
   assert.match(groupFeatures,/welcomeEnabled = value === 'تشغيل'/);
 });
+
+
+test('primary and reception onboarding extras stay disabled until both distinct groups are configured',()=>{
+  const index=fs.readFileSync(new URL('../whatsapp-bot/index.js',import.meta.url),'utf8');
+  const links=fs.readFileSync(new URL('../whatsapp-bot/system/sonGroupManagementCommands.js',import.meta.url),'utf8');
+  assert.match(index,/const communitySetupComplete = communityGroupsAreDistinct\(db\)/);
+  assert.match(index,/communitySetupComplete && primaryId === groupJid/);
+  assert.match(index,/communitySetupComplete && receptionId === groupJid/);
+  assert.match(links,/if\(!communityGroupsAreDistinct\(db\)\)/);
+  assert.match(moduleSource,/const setupReady = communityGroupsAreDistinct\(db\)/);
+});
