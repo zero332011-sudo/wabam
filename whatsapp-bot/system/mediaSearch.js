@@ -722,7 +722,7 @@ export async function downloadPlatformMedia(sock, m, value, kind, requestedSende
     markFailed();
     await sock.sendMessage(jid, { text: parsed?.platform === 'spotify'
       ? 'ℹ️ روابط Spotify متاحة للبحث عن معلومات المقطع فقط؛ لا أوفر استخراج ملفات من خدمة بث محمية.'
-      : '❌ الرابط غير مدعوم. أرسل رابطًا عامًا من YouTube أو TikTok أو Instagram أو Facebook أو X أو SoundCloud.' }, { quoted: m });
+      : '❌ الرابط غير مدعوم. أرسل رابطًا عامًا من YouTube أو TikTok أو Instagram أو Facebook أو X أو SoundCloud أو Vimeo أو Dailymotion أو OK.ru أو Youku أو iQIYI أو Sapo.' }, { quoted: m });
     return true;
   }
   if (activeSearches.has(jid)) {
