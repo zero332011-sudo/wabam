@@ -429,15 +429,6 @@ export async function handlePendingDownloadSelection(sock, m, rawText, sender) {
   return true;
  }
  if (pending.mode === 'song') return mediaSearchCommand(sock, m, (text === '1' ? '.صوت ' : '.فيديو ') + pending.query);
- if (pending.mode === 'youtube') {
-  if (text === '1') {
-   const thumbnail = youtubeRequestThumbnail(pending.url);
-   const caption = '▶️ *فتح الفيديو على YouTube*\n' + pending.url + '\n\nاضغط على الرابط لفتح صفحة الفيديو الأصلية.';
-   await sock.sendMessage(jid, thumbnail ? { image: { url: thumbnail }, caption } : { text: caption }, { quoted: m });
-   return true;
-  }
-  return downloadPlatformMedia(sock, m, pending.url, text === '2' ? 'video' : 'audio', sender);
- }
  if (pending.mode === 'platform') return downloadPlatformMedia(sock, m, pending.url, text === '1' ? 'video' : 'audio', sender);
  if (text === '1') return downloadDirectMediaUrl(sock, m, pending.url, pending.expectedKind);
  return sendDirectMediaLink(sock, m, pending.url, pending.expectedKind);
@@ -477,11 +468,8 @@ export async function sonDownloadCommand(sock,m,rawText){
   '.اغنيه':'audio','.أغنية':'audio','.اغنية':'audio','.اغاني':'audio','.أغاني':'audio','.بحث اغنية':'audio','.بحث أغنية':'audio'
  };
  if(command==='.يوتيوب' && isYouTubePageUrl(args)){
-  pruneDownloadChoices();
-  pendingDownloadChoices.set(downloadChoiceKey(sock, sender, jid), { mode: 'youtube', url: args, platform: 'youtube', expiresAt: Date.now() + DOWNLOAD_CHOICE_TTL });
-  await sendNumberedChoice(sock, m, args, '▶️ *اختار الإجراء المطلوب*', ['1️⃣ فتح الفيديو على YouTube', '2️⃣ تنزيل الفيديو MP4', '3️⃣ تنزيل الصوت MP3', '0️⃣ إلغاء العملية']);
   remember(db,sender,command,args);
-  return true;
+  return downloadPlatformMedia(sock, m, args, 'video', sender);
  }
  if(directUrlCommands.has(command)&&/^https?:\/\//i.test(args)){
   remember(db,sender,command,args);
@@ -521,7 +509,7 @@ export async function sonDownloadCommand(sock,m,rawText){
  }
 
  if(command==='.تحميل'){
-  await replyText('📥 تحميل وبحث الوسائط في SON BOT\n• بحث وسائط مرخّصة: .فيديو أو .صوت أو .صورة مع وصف البحث.\n• رابط ملف مباشر: .تحميل https://example.com/video.mp4 أو .صوت https://example.com/audio.mp3 أو .صورة https://example.com/image.jpg.\n• YouTube: أرسل .يوتيوب ثم رابط الفيديو لاختيار فتح الصفحة أو تنزيل الفيديو MP4 أو الصوت MP3؛ التنزيل عبر yt-dlp وقد لا يتاح لكل فيديو.\n• مصادر أخرى: .تيك توك، .انستجرام، .فيسبوك، .اكس، .ساوند كلاود عبر محركات التحميل المتاحة؛ Spotify للمعلومات فقط.\n• فحص الروابط والملفات: .معلومات الرابط، .فحص الرابط، .ملف، .حجم الملف.\nيتم رفض صفحات الويب غير المباشرة، ولا يتم استخدام تسجيل دخول أو تجاوز DRM أو تنزيل محتوى لا تملك حق استخدامه.');
+  await replyText('📥 تحميل وبحث الوسائط في SON BOT\n• بحث وسائط مرخّصة: .فيديو أو .صوت أو .صورة مع وصف البحث.\n• رابط ملف مباشر: .تحميل https://example.com/video.mp4 أو .صوت https://example.com/audio.mp3 أو .صورة https://example.com/image.jpg.\n• YouTube: أرسل .يوتيوب ثم رابط الفيديو لتنزيله وإرساله كفيديو MP4 داخل واتساب؛ وللصوت استخدم .صوت ثم الرابط. يعتمد التنزيل على إتاحة الفيديو للعامة وقد لا يتاح لكل فيديو.\n• مصادر أخرى: .تيك توك، .انستجرام، .فيسبوك، .اكس، .ساوند كلاود عبر محركات التحميل المتاحة؛ Spotify للمعلومات فقط.\n• فحص الروابط والملفات: .معلومات الرابط، .فحص الرابط، .ملف، .حجم الملف.\nيتم رفض صفحات الويب غير المباشرة، ولا يتم استخدام تسجيل دخول أو تجاوز DRM أو تنزيل محتوى لا تملك حق استخدامه.');
   return true;
  }
  if(command==='.مصادر التحميل'){
