@@ -218,6 +218,8 @@ test('YouTube engine errors are classified precisely without trying legacy downl
   assert.equal(classifyYouTubeDownloadError('Unsupported URL'), 'YOUTUBE_URL_INVALID');
   assert.equal(classifyYouTubeDownloadError('yt-dlp is out of date, please update yt-dlp'), 'YOUTUBE_ENGINE_OUTDATED');
   assert.equal(classifyYouTubeDownloadError('Unable to download webpage: connection reset'), 'YOUTUBE_NETWORK_ERROR');
+  assert.equal(classifyYouTubeDownloadError('HTTP Error 429: Too Many Requests'), 'YOUTUBE_NETWORK_ERROR');
+  assert.equal(classifyYouTubeDownloadError('ffmpeg not found'), 'FFMPEG_NOT_AVAILABLE');
   assert.equal(classifyYouTubeDownloadError('unexpected extractor error'), 'YOUTUBE_DOWNLOAD_FAILED');
   assert.match(media, /const engineName = isYoutube \? 'yt-dlp\/YouTube' : 'yt-dlp'/);
   assert.doesNotMatch(media, /downloadWithNodeYtdl|resolveYoutubeDlExecutable|@distube\/ytdl-core|ytdl-core/);
