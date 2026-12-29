@@ -7,6 +7,7 @@ import { canUseDeveloperTools } from '../../utils/groupAdmin.js';
 import { isDeveloper } from '../../utils/permissions.js';
 import { addSharedAnime, addSharedAnimeEpisode, addSharedAnimeSection, normalizeSharedAnimeLibrary, projectSharedAnimeLibrary } from './sharedAnimeLibrary.js';
 import { aiCommand } from '../ai/ai.js';
+import { publicSiteUrl } from '../../../src/public-url.js';
 
 const sharedDataRoot = process.env.WABAM_DATA_DIR || process.env.DATA_DIR || path.resolve(process.cwd(), 'data');
 const libraryFile = path.resolve(process.env.ANIME_LIBRARY_FILE || path.join(sharedDataRoot, 'shared', 'anime-library.json'));
@@ -99,8 +100,7 @@ async function sendLibraryCover(sock, jid, media, caption) {
     return true;
   }
   if (media?.url || media?.imageUrl) {
-    const base = String(process.env.GAMES_APP_URL || process.env.PUBLIC_APP_URL || '').trim();
-    const url = new URL(media.url || media.imageUrl, base || 'https://son.fadehost.app');
+    const url = new URL(media.url || media.imageUrl, publicSiteUrl() + '/');
     await sock.sendMessage(jid, { image: { url: url.href }, caption });
     return true;
   }
@@ -112,7 +112,7 @@ async function sendEpisode(sock, jid, anime, section, episode) {
   const caption = '🖥️ الأنمي: ' + anime + '\n📁 القسم: ' + section + '\n🎬 الحلقة: ' + episode.number + (episode.title ? ' — ' + episode.title : '');
   const languages = episode.languages || { original: { url: episode.url, qualities: episode.qualities || {} } };
   const lines = [caption];
-  const base = process.env.GAMES_APP_URL || 'https://son.fadehost.app';
+  const base = publicSiteUrl();
   for (const [key, label] of [['original', '🌍 النسخة الأصلية'], ['dubbed', '🎙️ الدبلجة'], ['english', '🇬🇧 النسخة الإنجليزية'], ['arabic', '🇪🇬 النسخة العربية القديمة']]) {
     const version = languages[key];
     if (!version) continue;
@@ -410,7 +410,7 @@ export async function animeCommand(sock, m, text) {
         fs.writeFileSync(destination + '.tmp', buffer, { mode: 0o600, flag: 'wx' });
         fs.renameSync(destination + '.tmp', destination);
         uploadedFile = destination;
-        const publicBase = new URL(process.env.PUBLIC_BASE_URL || process.env.GAMES_APP_URL || process.env.PUBLIC_APP_URL || 'https://son.fadehost.app');
+        const publicBase = new URL(publicSiteUrl() + '/');
         if (!['https:', 'http:'].includes(publicBase.protocol)) throw new Error('رابط الموقع العام غير صالح.');
         url = new URL('/uploads/anime/' + filename, publicBase).href;
       }

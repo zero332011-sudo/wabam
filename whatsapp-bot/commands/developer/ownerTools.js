@@ -3,6 +3,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { isOwner, isBotManager, isDeveloper } from '../../utils/permissions.js';
 import { canUseDeveloperTools } from '../../utils/groupAdmin.js';
+import { publicSiteUrl } from '../../../src/public-url.js';
 
 export async function ownerTools(sock, m, text) {
   const jid = m.key.remoteJid, sender = jid.endsWith('@g.us') ? (m.key.participantPn || m.key.participantAlt || m.key.participant || jid) : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
@@ -55,7 +56,7 @@ export async function ownerTools(sock, m, text) {
     return true;
   }
   if (trimmed === '.رابط الموقع') {
-    await sock.sendMessage(jid, { text: '🌐 موقع SON MALEK\nhttps://son.fadehost.app' }, { quoted: m });
+    await sock.sendMessage(jid, { text: '🌐 موقع SON MALEK\n' + publicSiteUrl() }, { quoted: m });
     return true;
   }
   if (trimmed === '.تغير الرقم' || trimmed.startsWith('.تغير الرقم ')) {

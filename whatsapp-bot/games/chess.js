@@ -2,6 +2,7 @@ import { randomUUID } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
+import { publicSiteUrl } from '../../src/public-url.js';
 
 const GAME_APP_PATH = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -20,7 +21,6 @@ const YUGIOH_HTML_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url
 const LUDO_HTML_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), './html/ludo.html');
 const SPY_HTML_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), './html/spy.html');
 const GUESS_HTML_PATH = path.resolve(path.dirname(fileURLToPath(import.meta.url)), './html/guess.html');
-const DEFAULT_GAMES_URL = 'https://son.fadehost.app/';
 const INLINE_GAMES = new Set(['chess', 'ludo', 'xo', 'guess', 'spy', 'yugioh', 'site']);
 const MAX_INLINE_HTML_BYTES = 960 * 1024;
 
@@ -39,7 +39,7 @@ export function buildGamesInlineHtml(html, game = '') {
   if (selected && !INLINE_GAMES.has(selected)) throw new Error('اللعبة المطلوبة غير مدعومة داخل الغرف.');
   let base = '';
   if (selected !== 'chess' && selected !== 'yugioh' && selected !== 'guess' && selected !== 'spy' && selected !== 'xo' && selected !== 'ludo') {
-    const rawBase = String(process.env.GAMES_APP_URL || process.env.PUBLIC_BASE_URL || DEFAULT_GAMES_URL).trim();
+    const rawBase = publicSiteUrl();
     try {
       const parsed = new URL(rawBase);
       if (parsed.protocol !== 'https:' || parsed.username || parsed.password) throw new Error();
@@ -119,7 +119,7 @@ export async function sendGamesHtmlApp(sock, jid, quoted, game = '') {
         ? await readFile(YUGIOH_HTML_PATH, 'utf8')
         : await readFile(GAME_APP_PATH, 'utf8');
   const html = buildGamesInlineHtml(raw, selected);
-  const siteBase = String(process.env.GAMES_APP_URL || process.env.PUBLIC_BASE_URL || DEFAULT_GAMES_URL).trim().replace(/\/+$/, '');
+  const siteBase = publicSiteUrl();
   const siteUrl = selected === 'site' ? siteBase + '/?auth=1' : '';
   const data = buildChessInlinePayload(html, siteUrl);
   const payload = {

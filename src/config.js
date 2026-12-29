@@ -1,5 +1,6 @@
 import 'dotenv/config';
 import path from 'node:path';
+import { publicSiteUrl } from './public-url.js';
 
 const token = process.env.BOT_TOKEN?.trim();
 const ownerId = Number(process.env.OWNER_TELEGRAM_ID);
@@ -11,5 +12,5 @@ export const config = {
   ownerId,
   dataDir: path.resolve(process.env.WABAM_DATA_DIR || './data'),
   whatsappOwnerNumber: String(process.env.WA_OWNER_NUMBER || '').replace(/\D/g, ''),
-  gamesAppUrl: String(process.env.GAMES_APP_URL || '').trim().replace(/\/+$/, '')
+  gamesAppUrl: publicSiteUrl()
 };

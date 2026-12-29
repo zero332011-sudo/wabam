@@ -1,6 +1,7 @@
 import { getDB, getUser, saveDB } from '../../database/db.js';
 import { isDeveloper, isOwner } from '../../utils/permissions.js';
 import { findSonCommand } from './commandCatalog.js';
+import { publicSiteUrl } from '../../../src/public-url.js';
 
 const DAY=86400000;
 const money=value=>Math.max(0,Math.floor(Number(value)||0)).toLocaleString('en-US')+' ج';
@@ -31,9 +32,9 @@ export async function catalogCommand(sock,message,rawText){
 
  if(['.مساعدة','.عن البوت','.الخدمات','.القائمة','.رجوع','.الغاء','.تحديث القائمة','.الدعم','.ملاحظات','.سياسة البوت','.نسخة الأوامر','.معلومات الحساب','.وقت','.تاريخ','.اصدار','.معلومات البوت','.الموقع','.بلاغ','.اقتراح','.اللغة','.عربي','.انجليزي'].includes(cmd)){
   if(cmd==='.الموقع'){
-   const websiteUrl=String(process.env.SON_WEBSITE_URL||'https://wabam.go.altare.global/').trim();
+   const websiteUrl=publicSiteUrl();
    try{const parsed=new URL(websiteUrl);if(!['http:','https:'].includes(parsed.protocol))throw new Error('invalid protocol');await send('🌐 موقع SON الرسمي:\n'+parsed.toString());}
-   catch{await send('⚠️ رابط الموقع غير مضبوط. عيّن SON_WEBSITE_URL في متغيرات الاستضافة.');}
+   catch{await send('⚠️ تعذر تحديد رابط الموقع.');}
    return true;
   }
   if(cmd==='.وقت'){await send('🕒 الوقت الحالي: '+new Date().toLocaleTimeString('ar-EG'));return true;}

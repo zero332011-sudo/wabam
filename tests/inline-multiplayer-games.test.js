@@ -10,7 +10,7 @@ import { buildGamesInlineHtml } from '../whatsapp-bot/games/chess.js';
 test('standalone inline game HTML runs without the hosted site base and site mode keeps the base', () => {
   const html = buildGamesInlineHtml('<!doctype html><html><head><title>Games</title></head><body></body></html>', 'ludo');
   assert.doesNotMatch(html, /<base href=/);
-  assert.match(buildGamesInlineHtml('<html><head></head><body></body></html>', 'site'), /<base href="https:\/\/son\.fadehost\.app\/">/);
+  assert.match(buildGamesInlineHtml('<html><head></head><body></body></html>', 'site'), /<base href="https:\/\/wabam\.go\.altare\.global\/">/);
   assert.match(html, /window\.SON_INLINE_GAME="ludo"/);
   assert.match(html, /SON_INLINE_MODE=true/);
   assert.match(html, /son-whatsapp-inline/);

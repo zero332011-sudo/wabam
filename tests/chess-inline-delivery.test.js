@@ -70,7 +70,7 @@ test('WhatsApp game command never sends a website or HTML document if inline rel
 test('site command embeds the complete original site page without redirecting out of the WhatsApp view', () => {
   const html = buildGamesInlineHtml('<!doctype html><html><head></head><body><main id="siteContent">original site</main></body></html>', 'site');
   assert.match(html, /SON_INLINE_SITE=true/);
-  assert.match(html, /<base href="https:\/\/son\.fadehost\.app\/">/);
+  assert.match(html, /<base href="https:\/\/wabam\.go\.altare\.global\/">/);
   assert.match(html, /id="siteContent"/);
   assert.ok(!html.includes('location.replace'));
 });
@@ -88,15 +88,15 @@ test('site command is relayed as the inline HTML primitive with the original sit
   const encoded = sent[0].payload.botForwardedMessage.message.richResponseMessage.unifiedResponse.data;
   const decoded = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
   const primitive = decoded.sections[0].view_model.primitive;
-  assert.equal(primitive.url, 'https://son.fadehost.app/?auth=1');
+  assert.equal(primitive.url, 'https://wabam.go.altare.global/?auth=1');
   assert.match(primitive.payload, /SON_INLINE_SITE=true/);
   assert.match(primitive.payload, /<title>/);
   assert.ok(!primitive.payload.includes('location.replace'));
 });
 
 test('inline site payload includes the original site URL for the WhatsApp HTML renderer', () => {
-  const payload = buildChessInlinePayload('<html>site</html>', 'https://son.fadehost.app/?auth=1');
-  assert.equal(payload.sections[0].view_model.primitive.url, 'https://son.fadehost.app/?auth=1');
+  const payload = buildChessInlinePayload('<html>site</html>', 'https://wabam.go.altare.global/?auth=1');
+  assert.equal(payload.sections[0].view_model.primitive.url, 'https://wabam.go.altare.global/?auth=1');
 });
 
 
@@ -160,7 +160,7 @@ test('each WhatsApp game command relays its own selected inline board', async ()
     if (game === 'chess') {
       assert.match(html, /♟️ لوحة تحكم الشطرنج/);
       assert.doesNotMatch(html, /<base href=/);
-      assert.doesNotMatch(html, /fadehost/);
+      assert.doesNotMatch(html, /fadehost|altare\.global/);
       assert.match(html, /id="board"/);
       assert.doesNotMatch(html, /id="authPanel"/);
     } else {
@@ -212,7 +212,7 @@ test('WhatsApp games menu is a command list and never opens the website game pag
   assert.equal(await gamesCommand(sock, message, '.الألعاب'), true);
   assert.equal(sent.length, 1);
   assert.match(sent[0].content.text, /لوحة مستقلة داخل محادثة واتساب/);
-  assert.doesNotMatch(sent[0].content.text, /son\.fadehost\.app|play\.html/);
+  assert.doesNotMatch(sent[0].content.text, /wabam\.go\.altare\.global|play\.html/);
   for (const command of ['.شطرنج', '.لودو', '.يوغي']) {
     assert.ok(sent[0].content.text.includes(command));
   }
