@@ -32,6 +32,10 @@ const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const authAttempts = new Map();
 const webInstallAttempts = new Map();
 const rooms = new Map();
+const roomCreateAttempts = new Map();
+const MAX_PERSISTED_ROOMS = 500;
+const ROOM_CREATE_WINDOW_MS = 10 * 60_000;
+const MAX_ROOM_CREATES_PER_WINDOW = 8;
 const ROOM_TTL_MS = 30 * 24 * 60 * 60 * 1000;
 const MAX_ROOM_MEMBERS = 8;
 const MAX_ROOM_MESSAGES = 200;
@@ -347,6 +351,14 @@ function authRateLimited(key) {
   recent.push(now); authAttempts.set(key, recent); return false;
 }
 function clientAddress(req) { return req.socket?.remoteAddress || 'unknown'; }
+function roomCreateRateLimited(req) {
+  const key = clientAddress(req), now = Date.now();
+  const recent = (roomCreateAttempts.get(key) || []).filter(time => now - time < ROOM_CREATE_WINDOW_MS);
+  if (recent.length >= MAX_ROOM_CREATES_PER_WINDOW) { roomCreateAttempts.set(key, recent); return true; }
+  recent.push(now);
+  roomCreateAttempts.set(key, recent);
+  return false;
+}
 function sameOriginRequest(req) {
   const origin = String(req.headers.origin || '');
   if (!origin) return true;
@@ -1366,10 +1378,12 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       if (!validPeerId(body.peerId)) return sendJson(res, 400, { ok: false, error: 'معرّف اللاعب غير صالح.' });
       cleanupRooms();
+      if (rooms.size >= MAX_PERSISTED_ROOMS) return sendJson(res, 503, { ok: false, error: 'وصلت الغرف إلى الحد الأقصى حاليًا. حاول لاحقًا.' });
+      if (roomCreateRateLimited(req)) return sendJson(res, 429, { ok: false, error: 'طلبات إنشاء الغرف كثيرة. انتظر قليلًا ثم حاول مجددًا.' });
       const code = makeRoomCode(), now = new Date().toISOString();
       const selectedGame = ['ludo','chess','xo','duel','guess','spy','yugioh'].includes(body.game) ? body.game : 'ludo';
       const room = { code, ownerId: body.peerId, createdAt: now, updatedAt: Date.now(), members: new Map(), messages: [], game: selectedGame, gameState: null, clients: new Set() };
-      room.members.set(body.peerId, { peerId: body.peerId, name: safeName(body.name), role: 'player', online: true, joinedAt: now });
+      room.members.set(body.peerId, { peerId: body.peerId, name: safeName(body.name), role: 'player', online: false, joinedAt: now });
       const memberToken = issueRoomToken(room, body.peerId);
       rooms.set(code, room); persistRooms();
       return sendJson(res, 201, { ok: true, room: roomSnapshot(room, body.peerId), memberToken });
