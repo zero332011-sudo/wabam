@@ -60,8 +60,8 @@ export async function ownerTools(sock, m, text) {
     return true;
   }
   if (trimmed === '.تغير الرقم' || trimmed.startsWith('.تغير الرقم ')) {
-    if (!(await canUseDeveloperTools(sock, m, sender))) {
-      await sock.sendMessage(jid, { text: '⛔ الأمر متاح للمطور أو لمشرفي الجروب.' }, { quoted: m });
+    if (!isDeveloper(sender) || !jid.endsWith('@s.whatsapp.net')) {
+      await sock.sendMessage(jid, { text: '⛔ تغيير رقم التواصل متاح للمالك والمطورين المعتمدين في الخاص فقط.' }, { quoted: m });
       return true;
     }
     const value = trimmed.slice('.تغير الرقم'.length).trim();
@@ -131,8 +131,8 @@ export async function ownerTools(sock, m, text) {
     return true;
   }
   if (trimmed === '.جروبات') {
-    if (!(await canUseDeveloperTools(sock, m, sender))) {
-      await sock.sendMessage(jid, { text: '⛔ عرض الجروبات متاح للمطور أو لمشرفي الجروب.' }, { quoted: m });
+    if (!isDeveloper(sender) || !jid.endsWith('@s.whatsapp.net')) {
+      await sock.sendMessage(jid, { text: '⛔ عرض روابط الجروبات متاح للمالك والمطورين المعتمدين في الخاص فقط.' }, { quoted: m });
       return true;
     }
     try {
