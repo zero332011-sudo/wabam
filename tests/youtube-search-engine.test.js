@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { searchYouTubeVideos } from '../whatsapp-bot/system/youtubeSearch.js';
+import { searchYouTubeVideos } from '../whatsapp-bot/commands/downloads/youtubeSearch.js';
 
 const video = {
   id: 'abcdefghijk',

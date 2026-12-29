@@ -1,12 +1,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/commands/general.js';
+import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/commands/main/general.js';
 
-const moduleSource=fs.readFileSync(new URL('../whatsapp-bot/system/sonGroupManagementCommands.js',import.meta.url),'utf8');
+const moduleSource=fs.readFileSync(new URL('../whatsapp-bot/commands/group/sonGroupManagementCommands.js',import.meta.url),'utf8');
 const router=fs.readFileSync(new URL('../whatsapp-bot/handlers/commandHandler.js',import.meta.url),'utf8');
 const welcome=fs.readFileSync(new URL('../whatsapp-bot/index.js',import.meta.url),'utf8');
-const groupFeatures=fs.readFileSync(new URL('../whatsapp-bot/commands/groupFeatures.js',import.meta.url),'utf8');
+const groupFeatures=fs.readFileSync(new URL('../whatsapp-bot/commands/group/groupFeatures.js',import.meta.url),'utf8');
 
 test('SON BOT section 10 exposes 25 unique implemented group-management commands',()=>{
   const section=SON_COMMAND_SECTIONS.find(item=>item.id==='section-10');

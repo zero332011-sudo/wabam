@@ -10,7 +10,7 @@ test('SON friend challenge can be invited, accepted and completed by its two pla
  try{
   const dbFile=path.join(directory,'data.json');
   const script=`
-   import {competitionCommand} from './whatsapp-bot/system/competition.js';
+   import {competitionCommand} from './whatsapp-bot/commands/competitions/competition.js';
    import {getDB,getUser,saveDB} from './whatsapp-bot/database/db.js';
    const group='120000000000000000@g.us',a='201000000020@s.whatsapp.net',b='201000000021@s.whatsapp.net';
    const sent=[],sock={sendMessage:async(...args)=>{sent.push(args);return {};}};

@@ -9,7 +9,7 @@ test('free Islamic package can be activated from a WhatsApp group', () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'wabam-islamic-group-'));
   try {
     const script = `
-      import { islamicMessage } from './whatsapp-bot/system/islamic.js';
+      import { islamicMessage } from './whatsapp-bot/commands/islamic/islamic.js';
       import { getDB } from './whatsapp-bot/database/db.js';
       const sent = [];
       const sock = { sendMessage: async (...args) => { sent.push(args); return {}; } };
@@ -34,7 +34,7 @@ test('Islamic package features are available to every WhatsApp group member with
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'wabam-islamic-group-open-'));
   try {
     const script = `
-      import { islamicMessage } from './whatsapp-bot/system/islamic.js';
+      import { islamicMessage } from './whatsapp-bot/commands/islamic/islamic.js';
       import { getDB } from './whatsapp-bot/database/db.js';
       const sent = [];
       const sock = { sendMessage: async (...args) => { sent.push(args); return {}; } };

@@ -6,7 +6,7 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import ffmpegPath from 'ffmpeg-static';
 import sharp from 'sharp';
-import { createAudioStickerAssets } from '../whatsapp-bot/system/media.js';
+import { createAudioStickerAssets } from '../whatsapp-bot/commands/media/media.js';
 
 test('audio sticker conversion produces a visible square WebP sticker and a separate OGG/Opus voice message', async t => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'wabam-audio-test-'));

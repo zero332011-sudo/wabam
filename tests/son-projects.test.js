@@ -10,7 +10,7 @@ test('virtual projects can be purchased, renamed, upgraded, and collect capped p
   try {
     const dbFile = path.join(directory, 'data.json');
     const script = `
-      import { projectsCommand } from './whatsapp-bot/system/projects.js';
+      import { projectsCommand } from './whatsapp-bot/commands/economy/projects.js';
       import { getDB, getUser, saveDB } from './whatsapp-bot/database/db.js';
       const jid = '201000000001@s.whatsapp.net';
       const message = { key: { remoteJid: jid, id: 'test-message' } };

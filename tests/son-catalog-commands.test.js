@@ -10,7 +10,7 @@ test('SON profile and virtual wallet commands persist safely without resetting b
   try {
     const dbFile=path.join(directory,'data.json');
     const script=`
-      import { catalogCommand } from './whatsapp-bot/system/catalogCommands.js';
+      import { catalogCommand } from './whatsapp-bot/commands/main/catalogCommands.js';
       import { getDB,getUser,saveDB } from './whatsapp-bot/database/db.js';
       const jid='201000000002@s.whatsapp.net';
       const message={key:{remoteJid:jid,id:'catalog-test'}};

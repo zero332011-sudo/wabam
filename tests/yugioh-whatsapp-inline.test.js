@@ -22,7 +22,7 @@ test('WhatsApp Yu-Gi-Oh board is self-contained and has no SON website/API depen
 });
 
 test('WhatsApp .يوغي command sends the standalone inline board', () => {
-  const commands = read('whatsapp-bot/commands/games.js');
+  const commands = read('whatsapp-bot/commands/games/games.js');
   const sender = read('whatsapp-bot/games/chess.js');
   assert.match(commands, /sendGamesHtmlApp\(sock, jid, m, 'yugioh'\)/);
   assert.match(sender, /YUGIOH_HTML_PATH/);

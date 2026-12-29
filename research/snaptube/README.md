@@ -9,6 +9,6 @@ This folder keeps a normalized reference index extracted from the user-provided 
 
 The directory contains legacy links, redirects, streaming catalogs, and sites that may no longer exist. It is reference metadata only, not a promise of current support.
 
-Active adapters live separately in `whatsapp-bot/system/mediaSourceRegistry.js`. Only sources with known yt-dlp extractors are enabled there. The bot keeps its own HTTPS, DNS/public-address, size, timeout, and media-conversion checks.
+Active adapters live separately in `whatsapp-bot/commands/downloads/mediaSourceRegistry.js`. Only sources with known yt-dlp extractors are enabled there. The bot keeps its own HTTPS, DNS/public-address, size, timeout, and media-conversion checks.
 
 No SnapTube code, native libraries, credentials, cookies, private sessions, DRM logic, or verification bypasses are copied or used.

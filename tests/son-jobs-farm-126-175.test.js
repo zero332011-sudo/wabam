@@ -10,8 +10,8 @@ test('SON jobs and farm commands persist interviews, tools and daily task reward
   try {
     const dbFile=path.join(directory,'data.json');
     const script=[
-      "import {jobsCommand} from './whatsapp-bot/system/jobs.js';",
-      "import {farmCommand} from './whatsapp-bot/system/farm.js';",
+      "import {jobsCommand} from './whatsapp-bot/commands/economy/jobs.js';",
+      "import {farmCommand} from './whatsapp-bot/commands/economy/farm.js';",
       "import {getUser,getDB,saveDB} from './whatsapp-bot/database/db.js';",
       "const jid='201000000050@s.whatsapp.net',message={key:{remoteJid:jid,id:'jobs-farm-test'}},sock={sendMessage:async()=>({})};",
       "const job=text=>jobsCommand(sock,message,text); const farm=text=>farmCommand(sock,message,text); getUser(jid).wallet=1000; saveDB(getDB());",

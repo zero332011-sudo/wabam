@@ -5,7 +5,7 @@ import {
   GROUP_MESSAGES_PER_XP,
   MAX_AUTOMATIC_RANK,
   recordGroupMessageProgress
-} from '../whatsapp-bot/system/rankProgression.js';
+} from '../whatsapp-bot/commands/ranks/rankProgression.js';
 
 function sendMessages(user, count, options) {
   let result;

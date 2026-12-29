@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SON_FIRST_100 } from '../whatsapp-bot/commands/first100.js';
-import { SON_SECOND_100, resolveSonSecond100Command } from '../whatsapp-bot/commands/second100.js';
+import { SON_FIRST_100 } from '../whatsapp-bot/commands/main/first100.js';
+import { SON_SECOND_100, resolveSonSecond100Command } from '../whatsapp-bot/commands/main/second100.js';
 
 test('SON BOT first 200 requested commands are exactly 200 unique entries in order', () => {
   assert.equal(SON_FIRST_100.length, 100);

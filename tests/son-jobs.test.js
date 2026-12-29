@@ -10,7 +10,7 @@ test('SON job interview, numeric answer and offer acceptance create a persisted 
  try{
   const dbFile=path.join(directory,'data.json');
   const script=`
-   import {jobsCommand} from './whatsapp-bot/system/jobs.js';
+   import {jobsCommand} from './whatsapp-bot/commands/economy/jobs.js';
    import {getDB,getUser} from './whatsapp-bot/database/db.js';
    const jid='201000000030@s.whatsapp.net',message={key:{remoteJid:jid,id:'jobs-test'}};
    const sent=[],sock={sendMessage:async(...args)=>{sent.push(args);return {};}};

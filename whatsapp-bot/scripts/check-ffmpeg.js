@@ -1,4 +1,4 @@
-import { getFFmpegRuntimeStatus } from '../system/mediaRuntime.js';
+import { getFFmpegRuntimeStatus } from '../commands/media/mediaRuntime.js';
 
 async function main() {
   try {

@@ -10,7 +10,7 @@ test('SON mini-games accept answers and persist rewards and history',()=>{
  try{
   const dbFile=path.join(directory,'data.json');
   const script=`
-   import {catalogGamesCommand} from './whatsapp-bot/system/catalogGames.js';
+   import {catalogGamesCommand} from './whatsapp-bot/commands/games/catalogGames.js';
    import {getUser} from './whatsapp-bot/database/db.js';
    const jid='201000000040@s.whatsapp.net',message={key:{remoteJid:jid,id:'mini-game-test'}};
    const sent=[],sock={sendMessage:async(...args)=>{sent.push(args);return {};}};

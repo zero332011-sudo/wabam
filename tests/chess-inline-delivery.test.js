@@ -1,6 +1,6 @@
 import test from 'node:test';
-import { gamesCommand, getGameMenuButtons } from '../whatsapp-bot/commands/games.js';
-import { generalCommand } from '../whatsapp-bot/commands/general.js';
+import { gamesCommand, getGameMenuButtons } from '../whatsapp-bot/commands/games/games.js';
+import { generalCommand } from '../whatsapp-bot/commands/main/general.js';
 import assert from 'node:assert/strict';
 import {
   buildChessInlinePayload,
@@ -116,7 +116,7 @@ test('site command does not fall back to an external HTML document when inline r
 
 
 test('the .الموقع command replies with the configured SON website link', async () => {
-  const { catalogCommand } = await import('../whatsapp-bot/system/catalogCommands.js');
+  const { catalogCommand } = await import('../whatsapp-bot/commands/main/catalogCommands.js');
   const sent = [];
   const sock = {
     relayMessage: async () => { throw new Error('site command sends a plain link'); },

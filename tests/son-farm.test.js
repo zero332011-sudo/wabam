@@ -10,7 +10,7 @@ test('virtual farm supports seeds, planting, watering, harvesting, and animal pr
   try {
     const dbFile = path.join(directory, 'data.json');
     const script = `
-      import { farmCommand } from './whatsapp-bot/system/farm.js';
+      import { farmCommand } from './whatsapp-bot/commands/economy/farm.js';
       import { getDB, getUser, saveDB } from './whatsapp-bot/database/db.js';
       const jid = '201000000001@s.whatsapp.net';
       const message = { key: { remoteJid: jid, id: 'farm-test' } };

@@ -9,7 +9,7 @@ const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const server = read('games-app/server.js');
 const install = read('games-app/public/install.html');
 const telegram = read('src/bot.js');
-const sourceCode = read('whatsapp-bot/system/sourceCode.js');
+const sourceCode = read('whatsapp-bot/commands/developer/sourceCode.js');
 
 test('WhatsApp pairing requires an authenticated SON player or developer account', () => {
   const route = server.slice(server.indexOf("if (url.pathname === '/api/whatsapp/install/request'"), server.indexOf("if (url.pathname === '/api/whatsapp/install/status'"));

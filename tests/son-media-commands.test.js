@@ -1,10 +1,10 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/commands/general.js';
-import { SON_STICKER_EFFECTS } from '../whatsapp-bot/system/sonMediaCommands.js';
+import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/commands/main/general.js';
+import { SON_STICKER_EFFECTS } from '../whatsapp-bot/commands/media/sonMediaCommands.js';
 
-const media=fs.readFileSync(new URL('../whatsapp-bot/system/sonMediaCommands.js',import.meta.url),'utf8');
+const media=fs.readFileSync(new URL('../whatsapp-bot/commands/media/sonMediaCommands.js',import.meta.url),'utf8');
 const router=fs.readFileSync(new URL('../whatsapp-bot/handlers/commandHandler.js',import.meta.url),'utf8');
 
 test('SON BOT media section exposes all 37 unique commands',()=>{

@@ -3,21 +3,21 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { SON_COMMAND_CATALOG, SON_COMMAND_COUNT, SON_COMMANDS } from '../whatsapp-bot/commands/commandCatalog.js';
-import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS, SON_RETIRED_LEGACY_COMMANDS } from '../whatsapp-bot/commands/general.js';
+import { SON_COMMAND_CATALOG, SON_COMMAND_COUNT, SON_COMMANDS } from '../whatsapp-bot/commands/main/commandCatalog.js';
+import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS, SON_RETIRED_LEGACY_COMMANDS } from '../whatsapp-bot/commands/main/general.js';
 import { getText } from '../whatsapp-bot/utils/helpers.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const menuSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/general.js'), 'utf8');
+const menuSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/main/general.js'), 'utf8');
 const handlerSource = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/commandHandler.js'), 'utf8');
-const extraToolsSource = fs.readFileSync(path.join(root, 'whatsapp-bot/system/extraTools.js'), 'utf8');
+const extraToolsSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/main/extraTools.js'), 'utf8');
 
-test('SON BOT command center uses the canonical 599-command catalogue', () => {
+test('SON BOT command center uses the canonical 602-command catalogue', () => {
   assert.equal(SON_COMMAND_CATALOG.length, 20);
-  assert.equal(SON_COMMAND_COUNT, 599);
-  assert.equal(SON_COMMANDS.length, 599);
+  assert.equal(SON_COMMAND_COUNT, 602);
+  assert.equal(SON_COMMANDS.length, 602);
   assert.equal(SON_COMMAND_CATALOG[0].commands.length, 74, 'the new text and numeric utilities are retained in section 1');
-  const expectedSectionLengths = [45,25,25,25,17,25,27,27,25,25,23,45,37,26,25,23,24,31,25];
+  const expectedSectionLengths = [45,25,25,25,17,25,27,27,25,25,23,45,37,26,25,23,24,34,25];
   for (const [index, section] of SON_COMMAND_CATALOG.slice(1).entries()) assert.equal(section.commands.length, expectedSectionLengths[index], section.title);
   assert.match(menuSource, /SON_COMMAND_CATALOG\.map/);
 });
@@ -62,7 +62,7 @@ test('new text and personal productivity commands have real handlers', () => {
 
 test('31 extended text and numeric utilities are catalogued and routed to real handlers', () => {
   const commands = [".استخراج الروابط",".استخراج الأرقام",".استخراج الإيميلات",".استخراج الهاشتاقات",".استخراج المنشنات",".استخراج الإيموجي",".حذف الإيموجي",".عكس ترتيب الكلمات",".ترتيب الكلمات",".حذف الكلمات المكررة",".عد الكلمات المكررة",".أطول كلمة",".أقصر كلمة",".تحويل النص لأحرف كبيرة",".تحويل النص لأحرف صغيرة",".تبديل حالة الأحرف",".حذف علامات الترقيم",".تنسيق قائمة",".حذف التكرار من قائمة",".ترتيب أرقام",".جمع أرقام",".متوسط أرقام",".وسيط أرقام",".منوال أرقام",".أكبر رقم",".أصغر رقم",".مدى الأرقام",".تحويل حرارة",".تحويل طول",".تحويل وزن",".تحويل بيانات"];
-  const source = fs.readFileSync(path.join(root, 'whatsapp-bot/system/extraTools.js'), 'utf8');
+  const source = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/main/extraTools.js'), 'utf8');
   for (const command of commands) {
     assert.ok(SON_COMMANDS.includes(command), command + ' must be in the catalogue');
     assert.ok(SON_IMPLEMENTED_COMMANDS.has(command), command + ' must be registered');
@@ -74,12 +74,12 @@ test('31 extended text and numeric utilities are catalogued and routed to real h
 
 test('implemented SON feature families remain connected to their existing handlers', () => {
   for (const [command, file, route] of [
-    ['.وظائف', 'whatsapp-bot/system/jobs.js', 'jobsCommand'],
-    ['.المزرعة', 'whatsapp-bot/system/farm.js', 'farmCommand'],
-    ['.المتجر', 'whatsapp-bot/system/store.js', 'storeCommand'],
-    ['.مسابقة', 'whatsapp-bot/system/competition.js', 'competitionCommand'],
-    ['.بنك', 'whatsapp-bot/commands/general.js', 'generalCommand'],
-    ['.رتب', 'whatsapp-bot/commands/ranks.js', 'rankCommand']
+    ['.وظائف', 'whatsapp-bot/commands/economy/jobs.js', 'jobsCommand'],
+    ['.المزرعة', 'whatsapp-bot/commands/economy/farm.js', 'farmCommand'],
+    ['.المتجر', 'whatsapp-bot/commands/economy/store.js', 'storeCommand'],
+    ['.مسابقة', 'whatsapp-bot/commands/competitions/competition.js', 'competitionCommand'],
+    ['.بنك', 'whatsapp-bot/commands/main/general.js', 'generalCommand'],
+    ['.رتب', 'whatsapp-bot/commands/ranks/ranks.js', 'rankCommand']
   ]) {
     const source = fs.readFileSync(path.join(root, file), 'utf8');
     assert.ok(source.includes(command), command + ' must be recognized by ' + file);
@@ -102,14 +102,14 @@ test('redundant catalogue entries are replaced by distinct commands with existin
     '.مشتريات','.منتجات','.سوق','.مخزني',
     '.لعب','.لعبة','.تخمين','.تدريب اللعبة'
   ]) assert.equal(SON_COMMANDS.includes(retired), false, retired + ' must no longer take a separate catalogue slot');
-  const projects = fs.readFileSync(path.join(root, 'whatsapp-bot/system/projects.js'), 'utf8');
-  const jobs = fs.readFileSync(path.join(root, 'whatsapp-bot/system/jobs.js'), 'utf8');
-  const islamic = fs.readFileSync(path.join(root, 'whatsapp-bot/system/sonIslamicCommands.js'), 'utf8');
-  const community = fs.readFileSync(path.join(root, 'whatsapp-bot/system/sonCommunityCommands.js'), 'utf8');
-  const games = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/games.js'), 'utf8');
-  const time = fs.readFileSync(path.join(root, 'whatsapp-bot/system/worldTime.js'), 'utf8');
-  const ranks = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/ranks.js'), 'utf8');
-  const catalog = fs.readFileSync(path.join(root, 'whatsapp-bot/system/catalogCommands.js'), 'utf8');
+  const projects = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/economy/projects.js'), 'utf8');
+  const jobs = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/economy/jobs.js'), 'utf8');
+  const islamic = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/islamic/sonIslamicCommands.js'), 'utf8');
+  const community = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/stats/sonCommunityCommands.js'), 'utf8');
+  const games = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/games/games.js'), 'utf8');
+  const time = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/prayer/worldTime.js'), 'utf8');
+  const ranks = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/ranks/ranks.js'), 'utf8');
+  const catalog = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/main/catalogCommands.js'), 'utf8');
   for (const command of ['.المشاريع','.مشاريعي','.شراء مشروع ','.اسم المشروع ']) assert.ok(projects.includes(command));
   for (const command of ['.الجاسوس','.احزر شخصية']) assert.ok(games.includes(command));
   assert.match(games, /cmd === 'مبارزة' \|\| cmd === 'مبارزه'/, 'the .مبارزة command must remain routed');
@@ -156,9 +156,9 @@ test('SON command menu is restored to the legacy plain-text section flow with no
   assert.equal(handlerSource.includes("sonText.startsWith('.soncommand:')"), false);
 });
 
-test('SON text command sections expose all 599 unique command entries', () => {
+test('SON text command sections expose all 602 unique command entries', () => {
   const visible = SON_COMMAND_SECTIONS.flatMap(section => section.commands);
-  assert.equal(new Set(visible).size, 599);
+  assert.equal(new Set(visible).size, 602);
   assert.ok(visible.includes('.تنصيب رقم'));
 });
 
@@ -184,7 +184,7 @@ test('developer information stays text-only without a menu button callback', () 
 });
 
 test('all previously missing developer and linked-number commands have real routing', () => {
-  const missingSource = fs.readFileSync(path.join(root, 'whatsapp-bot/system/sonMissingCommands.js'), 'utf8');
+  const missingSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/developer/sonMissingCommands.js'), 'utf8');
   const processManager = fs.readFileSync(path.join(root, 'src/process-manager.js'), 'utf8');
   const whatsappIndex = fs.readFileSync(path.join(root, 'whatsapp-bot/index.js'), 'utf8');
   assert.match(handlerSource, /sonMissingCommand\(sock, m, text\)/);
@@ -229,7 +229,7 @@ test('neutral SON theme is used by SON menus and old anime themes are gone', () 
 });
 
 test('Dragon Ball daily missions have command routing and persisted progress tracking', () => {
-  const missionSource = fs.readFileSync(path.join(root, 'whatsapp-bot/system/dragonBallMissions.js'), 'utf8');
+  const missionSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/games/dragonBallMissions.js'), 'utf8');
   const messageSource = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/messageHandler.js'), 'utf8');
   assert.match(handlerSource, /dragonBallMissionsCommand\(sock, m, text\)/);
   assert.match(missionSource, /\.المهام/);

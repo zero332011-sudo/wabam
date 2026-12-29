@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { downloadMedia, formatMediaAttribution, getMediaSearchQueries, isSafePublicAddress, searchMediaProviders, classifyPlatformMediaUrl, buildYtDlpArgs, isYouTubeAccessRestricted } from '../whatsapp-bot/system/mediaSearch.js';
+import { downloadMedia, formatMediaAttribution, getMediaSearchQueries, isSafePublicAddress, searchMediaProviders, classifyPlatformMediaUrl, buildYtDlpArgs, isYouTubeAccessRestricted } from '../whatsapp-bot/commands/downloads/mediaSearch.js';
 
 const jsonResponse = data => new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } });
 const noUrls = text => assert.doesNotMatch(text, /https?:\/\/|www\.|[\w.-]+\.(?:com|org|net|edu|gov|io)\b/i);

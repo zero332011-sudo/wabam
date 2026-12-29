@@ -1,9 +1,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/commands/general.js';
+import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/commands/main/general.js';
 
-const source=fs.readFileSync(new URL('../whatsapp-bot/system/sonCommunityCommands.js',import.meta.url),'utf8');
+const source=fs.readFileSync(new URL('../whatsapp-bot/commands/stats/sonCommunityCommands.js',import.meta.url),'utf8');
 const handler=fs.readFileSync(new URL('../whatsapp-bot/handlers/commandHandler.js',import.meta.url),'utf8');
 
 test('SON BOT community statistics section exposes unique implemented commands',()=>{

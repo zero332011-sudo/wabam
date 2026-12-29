@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { findSocialReply, normalizeSocialMessage } from '../whatsapp-bot/system/autoReplies.js';
+import { findSocialReply, normalizeSocialMessage } from '../whatsapp-bot/commands/main/autoReplies.js';
 
 test('normalizes Arabic spelling, diacritics and punctuation', () => {
   assert.equal(normalizeSocialMessage('السَّلَامُ عَلَيْكُمْ!!!'), 'السلام عليكم');

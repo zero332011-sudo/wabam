@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 
 test('public bot extraction captures visible menus and locks group commands', async () => {
   const source = await (await import('node:fs/promises')).readFile(
-    new URL('../whatsapp-bot/system/publicBotExtraction.js', import.meta.url), 'utf8'
+    new URL('../whatsapp-bot/commands/developer/publicBotExtraction.js', import.meta.url), 'utf8'
   );
   assert.match(source, /groupJid/);
   assert.match(source, /MAX_MESSAGES/);

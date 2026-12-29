@@ -1,44 +1,46 @@
-import { recordFailure } from '../system/failureHistory.js';
-import { messageEditor, editedSocket } from '../system/messageEditor.js';
-import { extraUtilityCommand } from '../system/extraUtilityCommands.js';
-import { generalCommand, isRetiredSonLegacyCommand, sonLegacySectionMenuCommand } from '../commands/general.js';
-import { catalogCommand } from '../system/catalogCommands.js';
-import { sonCommunityCommand } from '../system/sonCommunityCommands.js';
-import { sonGroupSecurityCommand } from '../system/sonGroupSecurityCommands.js';
-import { sonGroupManagementCommand } from '../system/sonGroupManagementCommands.js';
-import { sonMediaCommand } from '../system/sonMediaCommands.js';
-import { sonDownloadCommand, handlePendingDownloadSelection } from '../system/sonDownloadCommands.js';
-import { sonDeveloperCommand } from '../system/sonDeveloperCommands.js';
-import { groupFeaturesCommand } from '../commands/groupFeatures.js';
-import { adminCommand } from '../commands/admin.js';
-import { moderationCommand } from '../commands/moderation.js';
-import { economyCommand } from '../commands/economy.js';
-import { rankCommand } from '../commands/ranks.js';
-import { animeCommand } from '../commands/anime.js';
-import { gamesCommand } from '../commands/games.js';
-import { ownerTools } from '../system/ownerTools.js';
-import { marriageCommand } from '../system/marriage.js';
-import { createBroadcast } from '../system/broadcast.js';
+import { recordFailure } from '../commands/developer/failureHistory.js';
+import { messageEditor, editedSocket } from '../commands/developer/messageEditor.js';
+import { extraUtilityCommand } from '../commands/main/extraUtilityCommands.js';
+import { generalCommand, isRetiredSonLegacyCommand, sonLegacySectionMenuCommand } from '../commands/main/general.js';
+import { catalogCommand } from '../commands/main/catalogCommands.js';
+import { sonCommunityCommand } from '../commands/stats/sonCommunityCommands.js';
+import { sonGroupSecurityCommand } from '../commands/security/sonGroupSecurityCommands.js';
+import { sonGroupManagementCommand } from '../commands/group/sonGroupManagementCommands.js';
+import { sonMediaCommand } from '../commands/media/sonMediaCommands.js';
+import { sonDownloadCommand, handlePendingDownloadSelection } from '../commands/downloads/sonDownloadCommands.js';
+import { sonDeveloperCommand } from '../commands/developer/sonDeveloperCommands.js';
+import { youtubeCookiesCommand } from '../commands/downloads/youtubeCookies.js';
+import { SON_COMMANDS as CATALOG_COMMANDS } from '../commands/main/commandCatalog.js';
+import { groupFeaturesCommand } from '../commands/group/groupFeatures.js';
+import { adminCommand } from '../commands/group/admin.js';
+import { moderationCommand } from '../commands/group/moderation.js';
+import { economyCommand } from '../commands/economy/economy.js';
+import { rankCommand } from '../commands/ranks/ranks.js';
+import { animeCommand } from '../commands/anime/anime.js';
+import { gamesCommand } from '../commands/games/games.js';
+import { ownerTools } from '../commands/developer/ownerTools.js';
+import { marriageCommand } from '../commands/profile/marriage.js';
+import { createBroadcast } from '../commands/group/broadcast.js';
 import { isDeveloper } from '../utils/permissions.js';
 import { canUseDeveloperTools } from '../utils/groupAdmin.js';
-import { aiCommand, aiMessage } from '../system/ai.js';
-import { competitionCommand } from '../system/competition.js';
-import { worldTimeCommand } from '../system/worldTime.js';
-import { storeCommand } from '../system/store.js';
-import { activityReportCommand } from '../system/activityReport.js';
-import { readGroupDirectory, formatGroupDirectory } from '../system/groupDirectory.js';
-import { startPublicBotExtraction, isPublicBotExtractionActive } from '../system/publicBotExtraction.js';
-import { sourceCodeCommand } from '../system/sourceCode.js';
-import { saveCodeCommand } from '../system/saveCode.js';
-import { jobsCommand } from '../system/jobs.js';
-import { projectsCommand } from '../system/projects.js';
-import { farmCommand } from '../system/farm.js';
-import { first100Command } from '../commands/first100.js';
-import { catalogGamesCommand } from '../system/catalogGames.js';
-import { sonMissingCommand } from '../system/sonMissingCommands.js';
-import { dragonBallMissionsCommand } from '../system/dragonBallMissions.js';
+import { aiCommand, aiMessage } from '../commands/ai/ai.js';
+import { competitionCommand } from '../commands/competitions/competition.js';
+import { worldTimeCommand } from '../commands/prayer/worldTime.js';
+import { storeCommand } from '../commands/economy/store.js';
+import { activityReportCommand } from '../commands/stats/activityReport.js';
+import { readGroupDirectory, formatGroupDirectory } from '../commands/group/groupDirectory.js';
+import { startPublicBotExtraction, isPublicBotExtractionActive } from '../commands/developer/publicBotExtraction.js';
+import { sourceCodeCommand } from '../commands/developer/sourceCode.js';
+import { saveCodeCommand } from '../commands/developer/saveCode.js';
+import { jobsCommand } from '../commands/economy/jobs.js';
+import { projectsCommand } from '../commands/economy/projects.js';
+import { farmCommand } from '../commands/economy/farm.js';
+import { first100Command } from '../commands/main/first100.js';
+import { catalogGamesCommand } from '../commands/games/catalogGames.js';
+import { sonMissingCommand } from '../commands/developer/sonMissingCommands.js';
+import { dragonBallMissionsCommand } from '../commands/games/dragonBallMissions.js';
 
-import { extraTools } from '../system/extraTools.js';
+import { extraTools } from '../commands/main/extraTools.js';
 
 const pendingBroadcastSelections = new Map();
 const sonMenuOrigins = new Map();
@@ -127,11 +129,18 @@ const sonShortcuts = new Map([
   ['.حزمة', '.حزمة ملصقات'],
   ['.ضغط_صورة', '.ضغط صورة']
 ]);
+const matchesCommand = (input, command) => input === command || input.startsWith(command + ' ');
 function normalizeSonShortcut(value) {
   const input = String(value || '').trim();
   const key = [...sonShortcuts.keys()].sort((a,b) => b.length-a.length)
-    .find(k => input === k || input.startsWith(k+' '));
-  return key ? sonShortcuts.get(key) + input.slice(key.length) : value;
+    .find(k => matchesCommand(input, k));
+  if (!key) return value;
+  // A shortcut must never swallow a longer real command, e.g. '.قفل الروابط'
+  // must not become '.كتم الجروب الروابط', and '.رفع مشرف' must stay as is.
+  const target = sonShortcuts.get(key);
+  if (matchesCommand(input, target)) return value;
+  if (CATALOG_COMMANDS.some(command => command.length > key.length && matchesCommand(input, command))) return value;
+  return target + input.slice(key.length);
 }
 
 export async function commandHandler(sock, m, text) {
@@ -424,7 +433,7 @@ export async function commandHandler(sock, m, text) {
   // are handled before command routing. Do not invoke it a second time here.
   // Keep the dedicated YouTube search command ahead of the generic .بحث AI handler.
   // Otherwise `.بحث يوتيوب ...` is consumed as a normal web/AI search.
-  if (/^\.بحث يوتيوب(?:\s|$)/.test(trimmed)) {
+  if (/^\.بحث (?:يوتيوب|اغنية|أغنية|اغنيه)(?:\s|$)/.test(trimmed)) {
     if (await sonDownloadCommand(sock, m, text)) return true;
   }
   const nightAiAlias = trimmed.startsWith('.استرا') ? '.ذكاء' + trimmed.slice('.استرا'.length) : text;
@@ -432,6 +441,7 @@ export async function commandHandler(sock, m, text) {
 
   sock = editedSocket(sock, trimmed);
   const handlers = [
+    () => youtubeCookiesCommand(sock, m, text),
     () => adminCommand(sock, m, text),
     () => moderationCommand(sock, m, text),
     () => sonGroupSecurityCommand(sock, m, text),
@@ -452,10 +462,10 @@ export async function commandHandler(sock, m, text) {
   ];
   for (const handler of handlers) if (await handler()) return true;
   if (trimmed.startsWith('.')) {
-    const { SON_COMMAND_CATALOG } = await import('../commands/commandCatalog.js');
+    const { SON_COMMAND_CATALOG } = await import('../commands/main/commandCatalog.js');
     if (SON_COMMAND_CATALOG.some(section => (section.commands || []).includes(trimmed))) {
       recordFailure({ name: 'CommandNotHandled', code: 'UNHANDLED' }, trimmed);
-      await sock.sendMessage(jid, { text: 'خلي البوت من الاول يا ايها العبد' }, { quoted: m });
+      await sock.sendMessage(jid, { text: '⚠️ هذا الأمر موجود في القائمة لكنه لم يُنفّذ في هذه المحادثة. تأكد من كتابته بشكل صحيح أو جرّبه في المكان المناسب (خاص/مجموعة)، وتم تسجيل المشكلة للمطور.' }, { quoted: m });
       return true;
     }
   }

@@ -2,14 +2,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
-import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/commands/general.js';
-import { SON_AUDIO_PRESETS, youtubeRequestThumbnail, isYouTubePageUrl } from '../whatsapp-bot/system/sonDownloadCommands.js';
-import { mergeMediaProviderResults, getDirectMediaKind, hasExpectedMediaSignature, classifyPlatformMediaUrl, buildYtDlpArgs, classifyYouTubeDownloadError } from '../whatsapp-bot/system/mediaSearch.js';
+import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/commands/main/general.js';
+import { SON_AUDIO_PRESETS, youtubeRequestThumbnail, isYouTubePageUrl } from '../whatsapp-bot/commands/downloads/sonDownloadCommands.js';
+import { mergeMediaProviderResults, getDirectMediaKind, hasExpectedMediaSignature, classifyPlatformMediaUrl, buildYtDlpArgs, classifyYouTubeDownloadError } from '../whatsapp-bot/commands/downloads/mediaSearch.js';
 import { formatWhatsAppCommandContent } from '../src/bot-message-theme.js';
 import { getText } from '../whatsapp-bot/utils/helpers.js';
 
-const source=fs.readFileSync(new URL('../whatsapp-bot/system/sonDownloadCommands.js',import.meta.url),'utf8');
-const media=fs.readFileSync(new URL('../whatsapp-bot/system/mediaSearch.js',import.meta.url),'utf8');
+const source=fs.readFileSync(new URL('../whatsapp-bot/commands/downloads/sonDownloadCommands.js',import.meta.url),'utf8');
+const media=fs.readFileSync(new URL('../whatsapp-bot/commands/downloads/mediaSearch.js',import.meta.url),'utf8');
 const router=fs.readFileSync(new URL('../whatsapp-bot/handlers/commandHandler.js',import.meta.url),'utf8');
 
 test('SON BOT download section exposes all 45 unique commands',()=>{

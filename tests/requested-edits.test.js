@@ -5,16 +5,16 @@ import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import ffmpegPath from 'ffmpeg-static';
-import { extractBotAiPrompt } from '../whatsapp-bot/system/ai.js';
-import { getGameMenuButtons } from '../whatsapp-bot/commands/games.js';
+import { extractBotAiPrompt } from '../whatsapp-bot/commands/ai/ai.js';
+import { getGameMenuButtons } from '../whatsapp-bot/commands/games/games.js';
 import {
   addSharedAnime,
   addSharedAnimeEpisode,
   addSharedAnimeSection,
   normalizeSharedAnimeLibrary,
   projectSharedAnimeLibrary
-} from '../whatsapp-bot/system/sharedAnimeLibrary.js';
-import { createAudioFromVideoAsset, parseStickerTimeRange } from '../whatsapp-bot/system/media.js';
+} from '../whatsapp-bot/commands/anime/sharedAnimeLibrary.js';
+import { createAudioFromVideoAsset, parseStickerTimeRange } from '../whatsapp-bot/commands/media/media.js';
 
 test('AI replies only to an explicit bot prefix and extracts the prompt', () => {
   assert.equal(extractBotAiPrompt('بوت من الأب الروحي للأنمي؟'), 'من الأب الروحي للأنمي؟');

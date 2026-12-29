@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { parseSurahAudioRequest, reciters, sendSurahAudio } from '../whatsapp-bot/system/islamic.js';
+import { parseSurahAudioRequest, reciters, sendSurahAudio } from '../whatsapp-bot/commands/islamic/islamic.js';
 
 test('surah request defaults to Mishary and accepts an optional named reciter', () => {
   const defaultRequest = parseSurahAudioRequest('الفاتحة');

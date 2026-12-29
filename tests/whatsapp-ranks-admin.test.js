@@ -15,8 +15,8 @@ process.env.OWNER_NUMBER = '155500000002';
 process.env.OWNER_JID = '';
 
 const { getDB, saveDB } = await import('../whatsapp-bot/database/db.js');
-const { rankCommand } = await import('../whatsapp-bot/commands/ranks.js');
-const { adminCommand } = await import('../whatsapp-bot/commands/admin.js');
+const { rankCommand } = await import('../whatsapp-bot/commands/ranks/ranks.js');
+const { adminCommand } = await import('../whatsapp-bot/commands/group/admin.js');
 const { ranks } = await import('../whatsapp-bot/config/settings.js');
 
 function resetDatabase() {
