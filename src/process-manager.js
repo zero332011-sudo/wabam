@@ -938,6 +938,17 @@ export async function restartWhatsApp(config = activeConfig) {
   const store = readStore(config);
   const numbers = Object.keys(store.instances);
   if (!numbers.length) throw new Error('لا توجد أرقام واتساب مرتبطة لإعادة التشغيل.');
+
+  // A deliberate restart must also resume instances previously disabled by stop-all.
+  for (const number of numbers) {
+    const instance = store.instances[number];
+    if (!instance) continue;
+    instance.enabled = true;
+    instance.updatedAt = new Date().toISOString();
+    recordInstanceHistory(store, 'restarted', number, { reason: 'restart-all' });
+  }
+  writeStore(store, config);
+
   await Promise.all(numbers.map(stopOne));
   for (const number of numbers) await spawnOne(number, config);
   return numbers.length;
