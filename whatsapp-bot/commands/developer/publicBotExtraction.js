@@ -70,18 +70,9 @@ async function runNextAction(sock,key){
   s.results.push({action:labelOf(s.currentAction),response:s.currentResponse||'لم يصل رد خلال المهلة.'});
   s.currentAction=null;s.currentResponse='';
  }
- // Classify and queue safe buttons revealed by a previous selection.
- if(s.pendingOptions?.length){
-  const pending=s.pendingOptions.splice(0,MAX_TESTS);
-  let approved=[];try{approved=await classifyPublicExtractionActions(pending.map(a=>({type:a.type,label:labelOf(a)})));}catch(e){console.warn('AI extraction follow-up classification failed:',e?.message||e);}
-  const indices=new Set(Array.isArray(approved)?approved:[]);
-  for(let i=0;i<pending.length;i++){
-   const option=pending[i],optionKey=option.type+':'+option.id;
-   if(indices.has(i)&&!DENIED_ACTION.test(labelOf(option))&&!s.testedOptionIds.has(optionKey)){
-    s.testedOptionIds.add(optionKey);s.actions.push(option);
-   }
-  }
- }
+ // External interactive identifiers are untrusted action payloads.
+ // Collect and report their labels, but never send them back to the target bot.
+ s.pendingOptions.length = 0;
  const a=s.actions.shift();if(!a){await finishScan(sock,key,'اكتمل اختبار كل الإجراءات العامة الآمنة التي وافق عليها الذكاء الاصطناعي');return;}
  s.currentAction=a;s.currentResponse='';
  if(a.type==='button'||a.type==='list'||a.type==='nativeFlow')s.testedOptionIds.add(a.type+':'+(a.id||a.paramsJson||''));
@@ -90,7 +81,7 @@ async function runNextAction(sock,key){
 }
 async function planTests(sock,key){
  const s=activeScans.get(key);if(!s||s.finished||s.planning||s.actions.length)return;s.planning=true;
- const candidates=[...s.discovered.map(command=>({type:'command',command,label:command})),...s.options].slice(0,MAX_TESTS);
+ const candidates=s.discovered.map(command=>({type:'command',command,label:command})).slice(0,MAX_TESTS);
  if(!candidates.length){s.planning=false;return;}
  let approved=[];try{approved=await classifyPublicExtractionActions(candidates.map(a=>({type:a.type,label:labelOf(a)})));}catch(e){console.warn('AI extraction classification failed:',e?.message||e);}
  const indices=new Set(Array.isArray(approved)?approved:[]);
