@@ -142,10 +142,10 @@ export function getUser(jid) {
     // (for example @s.whatsapp.net and legacy @c.us). Reuse the existing
     // wallet/rank/profile instead of creating a second empty account.
     const identity = String(jid || '');
-    if (/@(?:s\\.whatsapp\\.net|c\\.us)$/i.test(identity)) {
+    if (/@(?:s\.whatsapp\.net|c\.us)$/i.test(identity)) {
       const digits = numberOf(identity);
       const existing = digits && Object.entries(db.users).find(([key]) =>
-        /@(?:s\\.whatsapp\\.net|c\\.us)$/i.test(String(key)) && numberOf(key) === digits
+        /@(?:s\.whatsapp\.net|c\.us)$/i.test(String(key)) && numberOf(key) === digits
       );
       if (existing) return existing[1];
     }
