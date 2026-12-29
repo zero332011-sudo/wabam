@@ -280,7 +280,7 @@ export async function sonMissingCommand(sock,m,rawText) {
         saveDB(db);await reply(sock,jid,m,'✅ تم حذف ربط الأمر '+target+'.');return true;
       }
       const [rawCommand,label,rawUrl]=parts;
-      if(!rawCommand||!label||!rawUrl||!/^\\.[\p{L}\p{N}_-]{2,32}$/u.test(rawCommand)) throw new Error('الصيغة: .امر .اسم الأمر | اسم الرابط | https://example.com');
+      if(!rawCommand||!label||!rawUrl||!/^[.][\p{L}\p{N}_-]{2,32}$/u.test(rawCommand)) throw new Error('الصيغة: .امر .اسم الأمر | اسم الرابط | https://example.com');
       const url=validHttps(rawUrl);
       if(COMMANDS.includes(rawCommand)||SON_COMMANDS.includes(rawCommand)||['.ترقيه','.تغير الصلاحيات','.محفظه'].includes(rawCommand)||rawCommand.startsWith('.son')) throw new Error('هذا الاسم محجوز لأمر داخلي.');
       db.customCommandLinks=db.customCommandLinks.filter(x=>x.command!==rawCommand);
