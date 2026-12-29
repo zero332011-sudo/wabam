@@ -8,9 +8,11 @@ export function recordGroupMessageProgress(user, { allowAutomaticRank = true } =
   if (!user || typeof user !== 'object') throw new TypeError('user must be an object');
   const previousRank = Math.max(1, Math.min(50, Math.floor(Number(user.rank) || 1)));
   const oldCount = Math.max(0, Math.floor(Number(user.xpMessageCount) || 0));
+  const currentXp = Math.max(0, Math.floor(Number(user.xp) || 0));
   const xpMessageCount = oldCount + 1;
   user.xpMessageCount = xpMessageCount;
-  user.xp = Math.floor(xpMessageCount / GROUP_MESSAGES_PER_XP);
+  // Preserve XP earned by other systems; group activity adds one point per interval.
+  user.xp = currentXp + (Math.floor(xpMessageCount / GROUP_MESSAGES_PER_XP) > Math.floor(oldCount / GROUP_MESSAGES_PER_XP) ? 1 : 0);
 
   let rank = previousRank;
   if (allowAutomaticRank && previousRank < 45) {
