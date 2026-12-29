@@ -71,6 +71,14 @@ test('video audio extraction creates a playable OGG/Opus file from the video aud
   const audio = await createAudioFromVideoAsset(input, directory);
   assert.equal(audio.toString('ascii', 0, 4), 'OggS');
   assert.ok(audio.length > 1000);
-  const probe = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=codec_name', '-of', 'default=nw=1:nk=1', path.join(directory, 'extracted-audio.ogg')], { encoding: 'utf8' }).trim();
+  // The Ogg stream must carry Opus audio. Use ffprobe when available (CI runners
+  // may only ship the bundled ffmpeg), otherwise check the Opus header packet.
+  let probe = '';
+  try {
+    probe = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=codec_name', '-of', 'default=nw=1:nk=1', path.join(directory, 'extracted-audio.ogg')], { encoding: 'utf8' }).trim();
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error;
+    probe = audio.includes(Buffer.from('OpusHead')) ? 'opus' : 'unknown';
+  }
   assert.equal(probe, 'opus');
 });
