@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { getCodeEntries, isRootCodeDeveloper, normalizeDeveloperNumber, normalizeCodeKey, resolveCodeEntry } from '../whatsapp-bot/system/sourceCode.js';
+import { getCodeEntries, isRootCodeDeveloper, normalizeDeveloperNumber, normalizeCodeKey, resolveCodeEntry } from '../whatsapp-bot/commands/developer/sourceCode.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 

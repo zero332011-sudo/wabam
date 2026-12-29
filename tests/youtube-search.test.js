@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildYouTubeSearchQuery, normalizeYouTubeSearchItems, parseYouTubeSearchOutput } from '../whatsapp-bot/system/youtubeSearch.js';
+import { buildYouTubeSearchQuery, normalizeYouTubeSearchItems, parseYouTubeSearchOutput } from '../whatsapp-bot/commands/downloads/youtubeSearch.js';
 
 test('YouTube search asks yt-dlp for up to 40 public search results',()=>{
   assert.equal(buildYouTubeSearchQuery('dragon ball'),'ytsearch40:dragon ball');

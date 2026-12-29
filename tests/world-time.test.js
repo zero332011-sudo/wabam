@@ -14,7 +14,7 @@ const {
   getWorldTimeIndexSummary,
   searchWorldTimeLocations,
   worldTimeCommand
-} = await import('../whatsapp-bot/system/worldTime.js');
+} = await import('../whatsapp-bot/commands/prayer/worldTime.js');
 
 function makeSocket() {
   const lists = [];

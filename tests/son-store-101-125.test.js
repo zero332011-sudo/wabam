@@ -10,7 +10,7 @@ test('SON store supports invoices, property resale and player marketplace transf
  try{
   const dbFile=path.join(directory,'data.json');
   const script=`
-   import {storeCommand} from './whatsapp-bot/system/store.js';
+   import {storeCommand} from './whatsapp-bot/commands/economy/store.js';
    import {getDB,getUser,saveDB} from './whatsapp-bot/database/db.js';
    const seller='201000000010@s.whatsapp.net',buyer='201000000011@s.whatsapp.net';
    const sent=[];

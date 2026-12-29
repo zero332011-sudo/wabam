@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SON_COMMANDS_201_500, SON_COMMANDS_201_500_TOTAL, SON_COMMANDS_201_500_UNIQUE } from '../whatsapp-bot/commands/commands201to500.js';
+import { SON_COMMANDS_201_500, SON_COMMANDS_201_500_TOTAL, SON_COMMANDS_201_500_UNIQUE } from '../whatsapp-bot/commands/main/commands201to500.js';
 
 test('SON BOT catalogue 201-500 contains twelve complete sections', () => {
  assert.equal(SON_COMMANDS_201_500.length, 12);

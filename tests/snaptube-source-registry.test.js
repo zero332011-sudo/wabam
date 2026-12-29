@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { classifyPlatformMediaUrl } from '../whatsapp-bot/system/mediaSearch.js';
-import { SNAP_TUBE_REFERENCE_SITES, getMediaSourceName, isSnapTubeReferenceSite } from '../whatsapp-bot/system/mediaSourceRegistry.js';
+import { classifyPlatformMediaUrl } from '../whatsapp-bot/commands/downloads/mediaSearch.js';
+import { SNAP_TUBE_REFERENCE_SITES, getMediaSourceName, isSnapTubeReferenceSite } from '../whatsapp-bot/commands/downloads/mediaSourceRegistry.js';
 
 test('SnapTube site directory is retained as reference metadata, not treated as a universal downloader allowlist',()=>{
   assert.equal(SNAP_TUBE_REFERENCE_SITES.length,48);

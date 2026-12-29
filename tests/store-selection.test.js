@@ -11,7 +11,7 @@ for (const input of ['11', '.11']) {
     try {
       const dbFile = path.join(directory, 'data.json');
       const script = `
-        import { storeCommand } from './whatsapp-bot/system/store.js';
+        import { storeCommand } from './whatsapp-bot/commands/economy/store.js';
         import { getDB } from './whatsapp-bot/database/db.js';
         const sent = [];
         const sock = { sendMessage: async (...args) => { sent.push(args); return {}; } };

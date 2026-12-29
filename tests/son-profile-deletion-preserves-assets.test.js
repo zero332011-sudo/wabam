@@ -10,7 +10,7 @@ test('SON profile deletion preserves balances, game progress, property, work and
   try {
     const dbFile=path.join(directory,'data.json');
     const script=`
-      import { first100Command } from './whatsapp-bot/commands/first100.js';
+      import { first100Command } from './whatsapp-bot/commands/main/first100.js';
       import { getDB, getUser, saveDB } from './whatsapp-bot/database/db.js';
       const jid='201000000099@s.whatsapp.net';
       const user=getUser(jid);

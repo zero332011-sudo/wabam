@@ -163,7 +163,7 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
     assert.equal(workerTheme.messageHeader, legacyTheme.messageHeader, 'bot workers keep the migrated header');
     assert.equal(workerTheme.messageFooter, legacyTheme.messageFooter, 'bot workers keep the migrated footer');
     assert.deepEqual(workerTheme.responses, legacyTheme.responses, 'bot workers keep the migrated command responses');
-    assert.equal(workerTheme.appearanceName, 'DRAGON BALL', 'the configured default appearance is merged with legacy formatting');
+    assert.equal(workerTheme.appearanceName, 'SON BOT', 'the neutral SON appearance is merged with legacy formatting');
     const unauthorizedThemeWrite = await jsonRequest('/api/bot/theme', { botName: 'غير مصرح' });
     assert.equal(unauthorizedThemeWrite.status, 403, 'anonymous users cannot save live bot formatting');
     const oldLibraryResponse = await fetch(baseUrl + '/api/anime/library');
@@ -197,12 +197,12 @@ test('HTTP room APIs enforce roles and keep private game state out of other play
     assert.match(telegramMessage, /أهلًا بكم/);
     assert.match(telegramMessage, /نتيجة أمر تليجرام/);
     assert.match(telegramMessage, /— SON Live —/);
-    assert.match(formatTelegramMessage('نص', {}), /🐉 DRAGON BALL/, 'Telegram keeps its original default framing');
+    assert.match(formatTelegramMessage('نص', {}), /SON BOT/, 'Telegram keeps its original default framing');
     const disabledTheme = { ...savedThemeResult, applyLiveFormatting: false };
     const unformattedWhatsApp = await runWithCommandReplyFormatting(() => formatWhatsAppCommandContent(rawWhatsAppMessage, disabledTheme));
     assert.deepEqual(unformattedWhatsApp, rawWhatsAppMessage, 'the developer can disable custom live formatting');
     const defaultTelegram = formatTelegramMessage('نص', disabledTheme);
-    assert.match(defaultTelegram, /🐉 DRAGON BALL/);
+    assert.match(defaultTelegram, /SON BOT/);
     assert.doesNotMatch(defaultTelegram, /أهلًا بكم|SON Live/);
     for (let i = 0; i < 9; i++) {
       const failed = await fetch(baseUrl + '/api/auth/developer', {

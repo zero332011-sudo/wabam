@@ -663,7 +663,7 @@ async function handleAdminInput(ctx, value) {
     return ctx.reply('✅ تم حفظ اسم WABAM الجديد: ' + name + (telegramRenamed ? '\n✅ وتم تحديث اسم بوت تليجرام أيضًا.' : '\nℹ️ تم تحديث اسم WABAM في واتساب، وتعذر تحديث اسم تليجرام من الواجهة الحالية.'));
   }
   if (state.step === 'anime-password') {
-    const password = value.replace(/\\s+/g, '');
+    const password = value.replace(/\s+/g, '');
     if (!/^[A-Za-z0-9]{4,32}$/.test(password)) return ctx.reply('⚠️ كلمة السر يجب أن تكون من 4 إلى 32 حرفًا أو رقمًا إنجليزيًا.');
     const settings = readTelegramSettings();
     settings.animePassword = password;

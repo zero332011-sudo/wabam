@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { aiCommand, formatReply } from '../whatsapp-bot/system/ai.js';
-import { formatFallbackSearchReply, searchWebFallback } from '../whatsapp-bot/system/webSearchFallback.js';
+import { aiCommand, formatReply } from '../whatsapp-bot/commands/ai/ai.js';
+import { formatFallbackSearchReply, searchWebFallback } from '../whatsapp-bot/commands/ai/webSearchFallback.js';
 
 const noUrls = text => assert.doesNotMatch(text, /https?:\/\/|www\.|[\w.-]+\.(?:com|org|net|edu|gov|io)(?:\/|\?)[^\s]*/i);
 const jsonResponse = data => new Response(JSON.stringify(data), { status: 200, headers: { 'content-type': 'application/json' } });

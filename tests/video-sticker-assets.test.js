@@ -6,7 +6,7 @@ import path from 'node:path';
 import fs from 'node:fs/promises';
 import ffmpegPath from 'ffmpeg-static';
 import sharp from 'sharp';
-import { createVideoStickerAsset } from '../whatsapp-bot/system/media.js';
+import { createVideoStickerAsset } from '../whatsapp-bot/commands/media/media.js';
 
 for (const format of ['mp4', 'webm']) {
   test(`video sticker encoder compresses ${format.toUpperCase()} to a valid WhatsApp-size WebP`, async t => {

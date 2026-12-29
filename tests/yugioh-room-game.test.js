@@ -11,7 +11,7 @@ test('Yu-Gi-Oh is registered as a two-player synchronized room game', () => {
   const server = read('games-app/server.js');
   const app = read('games-app/public/play.html');
   const bot = read('whatsapp-bot/games/chess.js');
-  const commands = read('whatsapp-bot/commands/games.js');
+  const commands = read('whatsapp-bot/commands/games/games.js');
   assert.match(server, /ROOM_GAMES = new Set\(\[[^\]]*'yugioh'/);
   assert.match(server, /\['chess', 'xo', 'duel', 'yugioh'\]\.includes\(game\)/);
   assert.match(server, /body\.action === 'yugioh-deck'/);

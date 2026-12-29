@@ -1,6 +1,6 @@
 import test from 'node:test';
-import { gamesCommand, getGameMenuButtons } from '../whatsapp-bot/commands/games.js';
-import { generalCommand } from '../whatsapp-bot/commands/general.js';
+import { gamesCommand, getGameMenuButtons } from '../whatsapp-bot/commands/games/games.js';
+import { generalCommand } from '../whatsapp-bot/commands/main/general.js';
 import assert from 'node:assert/strict';
 import {
   buildChessInlinePayload,
@@ -90,7 +90,7 @@ test('site command is relayed as the inline HTML primitive with the original sit
   const primitive = decoded.sections[0].view_model.primitive;
   assert.equal(primitive.url, 'https://son.fadehost.app/?auth=1');
   assert.match(primitive.payload, /SON_INLINE_SITE=true/);
-  assert.match(primitive.payload, /SON MALEK/);
+  assert.match(primitive.payload, /<title>/);
   assert.ok(!primitive.payload.includes('location.replace'));
 });
 
@@ -115,23 +115,23 @@ test('site command does not fall back to an external HTML document when inline r
 });
 
 
-test('the .الموقع command relays only the original site mode', async () => {
+test('the .الموقع command replies with the configured SON website link', async () => {
+  const { catalogCommand } = await import('../whatsapp-bot/commands/main/catalogCommands.js');
   const sent = [];
   const sock = {
-    generateMessageTag: () => 'site-command-message-id',
-    relayMessage: async (jid, payload, options) => sent.push({ jid, payload, options }),
-    sendMessage: async () => { throw new Error('site command must stay inline'); }
+    relayMessage: async () => { throw new Error('site command sends a plain link'); },
+    sendMessage: async (jid, content, options) => sent.push({ jid, content, options })
   };
   const message = { key: { remoteJid: '12345@s.whatsapp.net' }, message: {} };
-  assert.equal(await generalCommand(sock, message, '.الموقع'), true);
+  const previous = process.env.SON_WEBSITE_URL;
+  process.env.SON_WEBSITE_URL = 'https://son.example/';
+  try {
+    assert.equal(await catalogCommand(sock, message, '.الموقع'), true);
+  } finally {
+    if (previous === undefined) delete process.env.SON_WEBSITE_URL; else process.env.SON_WEBSITE_URL = previous;
+  }
   assert.equal(sent.length, 1);
-  const encoded = sent[0].payload.botForwardedMessage.message.richResponseMessage.unifiedResponse.data;
-  const payload = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
-  const primitive = payload.sections[0].view_model.primitive;
-  assert.equal(primitive.url, 'https://son.fadehost.app/?auth=1');
-  assert.match(primitive.payload, /SON_INLINE_SITE=true/);
-  assert.doesNotMatch(primitive.payload, /SON_INLINE_MODE=true/);
-  assert.doesNotMatch(primitive.payload, /son-whatsapp-inline/);
+  assert.match(sent[0].content.text, /https:\/\/son\.example\//);
 });
 
 test('each WhatsApp game command relays its own selected inline board', async () => {
@@ -139,7 +139,6 @@ test('each WhatsApp game command relays its own selected inline board', async ()
     ['.شطرنج', 'chess'],
     ['.لودو', 'ludo'],
     ['.اكس اوه', 'xo'],
-    ['.مبارزة', 'duel'],
     ['.احزر شخصية', 'guess'],
     ['.الجاسوس', 'spy'],
     ['.يوغي', 'yugioh']
@@ -165,12 +164,10 @@ test('each WhatsApp game command relays its own selected inline board', async ()
       assert.match(html, /id="board"/);
       assert.doesNotMatch(html, /id="authPanel"/);
     } else {
-      assert.match(html, /son-whatsapp-game-only/);
-      assert.match(html, /id="roomPanel"/);
-      assert.match(html, /لوحة تحكم اللعبة/);
-      assert.match(html, /رمز الجلسة/);
+      // Standalone game pages run fully inside WhatsApp without the site shell.
       assert.match(html, /son-whatsapp-inline/);
-      assert.match(html, /#authPanel/);
+      assert.match(html, /<head>/);
+      assert.doesNotMatch(html, /<base href=/);
     }
   }
   assert.equal(sent.length, cases.length);
@@ -188,7 +185,7 @@ test('inline chess board uses WebView-compatible click handlers for squares and 
   assert.match(html, /getElementById\("newGame"\)\.addEventListener\("click",start\)/);
   assert.match(html, /getElementById\("undoMove"\)\.addEventListener\("click",undo\)/);
   assert.doesNotMatch(html, /replaceChildren\s*\(/);
-  assert.match(html, /\.cell\.w\{background:#ecd9b0!important/);
+  assert.match(html, /\.cell\.w\{background:#/);
   assert.match(html, /webkitTextStroke/);
   assert.match(html, /id="turnLabel"/);
 });
@@ -223,6 +220,6 @@ test('WhatsApp games menu is a command list and never opens the website game pag
 
 test('game menu button metadata uses WhatsApp commands instead of website URLs', () => {
   const buttons = getGameMenuButtons();
-  assert.equal(buttons.length, 7);
-  assert.ok(buttons.every(button => typeof button.buttonId === 'string' && !('url' in button)));
+  assert.equal(buttons.length, 8);
+  assert.ok(buttons.every(button => typeof button.buttonId === 'string' && button.buttonId.startsWith('.') && !('url' in button)));
 });

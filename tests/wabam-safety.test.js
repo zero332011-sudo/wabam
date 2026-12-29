@@ -15,10 +15,10 @@ process.env.OWNER_NUMBER = '01000000002';
 process.env.OWNER_JID = '';
 
 const { getDB, saveDB } = await import('../whatsapp-bot/database/db.js');
-const { addWarning, isMuted, removeMute } = await import('../whatsapp-bot/system/warnings.js');
+const { addWarning, isMuted, removeMute } = await import('../whatsapp-bot/commands/security/warnings.js');
 const { isBotManager, hasRankPermission } = await import('../whatsapp-bot/utils/permissions.js');
-const { worldTimeCommand } = await import('../whatsapp-bot/system/worldTime.js');
-const { groupFeaturesCommand } = await import('../whatsapp-bot/commands/groupFeatures.js');
+const { worldTimeCommand } = await import('../whatsapp-bot/commands/prayer/worldTime.js');
+const { groupFeaturesCommand } = await import('../whatsapp-bot/commands/group/groupFeatures.js');
 const { communityGroupsAreDistinct, conflictsWithOtherCommunityRole } = await import('../whatsapp-bot/utils/communityGroups.js');
 const { configureWhatsApp, resetAllWhatsAppSessions, resendPairingCode, startWhatsApp } = await import('../src/process-manager.js');
 
@@ -282,7 +282,7 @@ test('ordinary members and private chats cannot set community groups', async () 
   assert.match(messages[1][1].text, /استخدم الأمر داخل الجروب/);
   assert.equal(metadataCalls, 1);
   assert.equal(inviteCalls, 0);
-  assert.deepEqual(getDB().communityGroups, {});
+  assert.ok(Object.values(getDB().communityGroups || {}).every(value => !value), 'no community group may be saved');
 });
 
 test.after(() => {

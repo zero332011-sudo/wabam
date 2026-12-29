@@ -1,4 +1,4 @@
-import { recentFailures, recordFailure } from '../system/failureHistory.js';
+import { recentFailures, recordFailure } from '../commands/developer/failureHistory.js';
 import { eyeGame } from '../games/eye.js';
 import { sendGamesHtmlApp } from '../games/chess.js';
 import { getText } from '../utils/helpers.js';
@@ -6,7 +6,7 @@ import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash, randomInt } from 'node:crypto';
 import { commandHandler } from './commandHandler.js';
-import { filterMessage } from '../system/filter.js';
+import { filterMessage } from '../commands/security/filter.js';
 import { guessMessage } from '../games/guess.js';
 import { xoMessage } from '../games/xo.js';
 import { spyMessage } from '../games/spy.js';
@@ -14,22 +14,22 @@ import { ludoMessage } from '../games/ludo.js';
 import { duelMessage } from '../games/duel.js';
 import { getDB, getUser, saveDB } from '../database/db.js';
 import { rememberOwnerIdentity } from '../utils/permissions.js';
-import { animeMessage } from '../commands/anime.js';
-import { cacheIncomingMedia } from '../system/media.js';
-import { isMuted } from '../system/warnings.js';
+import { animeMessage } from '../commands/anime/anime.js';
+import { cacheIncomingMedia } from '../commands/media/media.js';
+import { isMuted } from '../commands/security/warnings.js';
 import { isBotManager, isDeveloper } from '../utils/permissions.js';
-import { redeemInfoCode } from '../system/infoAccess.js';
-import { islamicMessage } from '../system/islamic.js';
-import { sonIslamicCommand } from '../system/sonIslamicCommands.js';
-import { recordGroupMessageProgress } from '../system/rankProgression.js';
+import { redeemInfoCode } from '../commands/install/infoAccess.js';
+import { islamicMessage } from '../commands/islamic/islamic.js';
+import { sonIslamicCommand } from '../commands/islamic/sonIslamicCommands.js';
+import { recordGroupMessageProgress } from '../commands/ranks/rankProgression.js';
 import { ranks } from '../config/settings.js';
 import { runWithCommandReplyFormatting } from '../../src/bot-message-theme.js';
 import { runWithCommandReactions } from '../../src/command-reactions.js';
 import { buildSonWelcomeMessage } from '../../src/son-welcome.js';
-import { SON_COMMAND_SECTIONS } from '../commands/general.js';
-import { captureSonDeveloperMedia } from '../system/sonMissingCommands.js';
-import { recordDragonBallMissionProgress } from '../system/dragonBallMissions.js';
-import { replyToGreeting } from '../system/autoReplies.js';
+import { SON_COMMAND_SECTIONS } from '../commands/main/general.js';
+import { captureSonDeveloperMedia } from '../commands/developer/sonMissingCommands.js';
+import { recordDragonBallMissionProgress } from '../commands/games/dragonBallMissions.js';
+import { replyToGreeting } from '../commands/main/autoReplies.js';
 
 async function diagnosticText(command) {
   if (command === '.أخطاء' || command === '.استكشاف الاخطاء') {
@@ -309,7 +309,17 @@ export async function messageHandler(sock, update) {
       }
     }
     if (isPrivateChat || isGroupChat) {
-      const state = installSessions.get(installSessionKey);
+      let state = installSessions.get(installSessionKey);
+      // Any other dot-command cancels a pending install prompt instead of being
+      // misread as the phone number / authority answer.
+      if (state && text.trim().startsWith('.') && !['.تنصيب', '.تنصيب رقم'].includes(text.trim())) {
+        installSessions.delete(installSessionKey);
+        state = undefined;
+        if (['.إلغاء', '.الغاء', '.إلغاء التنصيب', '.الغاء التنصيب'].includes(text.trim())) {
+          await sock.sendMessage(jid, { text: '✅ تم إلغاء طلب التنصيب.' }, { quoted: m });
+          continue;
+        }
+      }
       if (['.تنصيب', '.تنصيب رقم'].includes(text.trim())) {
         installSessions.set(installSessionKey, { step: 'number' });
         await sock.sendMessage(jid, { text: '🛠️ تنصيب رقم واتساب ثانوي متاح للجميع\n\n📱 أرسل رقم واتساب الذي تريد ربطه مع مفتاح الدولة، أرقام فقط.\nمثال: 201234567890\n\n🔐 أكمل الخطوات في هذه المحادثة. سيتم التحقق من ملكية رقم الصلاحيات قبل اعتماده.' }, { quoted: m });
@@ -397,7 +407,7 @@ export async function messageHandler(sock, update) {
     let extractionTargetMessage = false;
     if (isGroupChat && !m.key.fromMe) {
       try {
-        const { capturePublicBotExtractionMessage, isPublicBotExtractionActive } = await import('../system/publicBotExtraction.js');
+        const { capturePublicBotExtractionMessage, isPublicBotExtractionActive } = await import('../commands/developer/publicBotExtraction.js');
         extractionTargetMessage = await capturePublicBotExtractionMessage(sock, m, text, resolvedSender || rawSender);
         if (isPublicBotExtractionActive(jid) && !extractionTargetMessage && (/^\s*\./.test(text) || /^\s*\d+\s*$/.test(text))) {
           await sock.sendMessage(jid, { text: '🔒 الفحص جارٍ في هذه المجموعة؛ تم إيقاف تنفيذ الأوامر والاختيارات حتى ينتهي.' }, { quoted: m });
@@ -454,7 +464,7 @@ export async function messageHandler(sock, update) {
         const developerContactMessage = sharedDeveloperContact.message || privateDb.developerContactMessage || 'نتمنى لك تجربة ممتعة مع SON BOT 🌌';
         if (!privateDb.welcomedPrivateV3.includes(privateSender)) {
           try {
-            const displayName = String(m.pushName || 'صديقنا').replace(/[\\r\\n@]/g, ' ').trim().slice(0, 40) || 'صديقنا';
+            const displayName = String(m.pushName || 'صديقنا').replace(/[\r\n@]/g, ' ').trim().slice(0, 40) || 'صديقنا';
             const commandCount = new Set(SON_COMMAND_SECTIONS.flatMap(section => section.commands)).size;
             const welcomeText = buildSonWelcomeMessage({
               displayName,

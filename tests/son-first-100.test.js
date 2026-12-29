@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { SON_FIRST_100, resolveSonFirst100Command } from '../whatsapp-bot/commands/first100.js';
+import { SON_FIRST_100, resolveSonFirst100Command } from '../whatsapp-bot/commands/main/first100.js';
 
 test('SON BOT first command batch contains exactly the requested first 100 unique commands', () => {
   assert.equal(SON_FIRST_100.length, 100);

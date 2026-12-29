@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildGroupMentionData } from '../whatsapp-bot/system/prayer.js';
+import { buildGroupMentionData } from '../whatsapp-bot/commands/prayer/prayer.js';
 
 test('group prayer mention payload includes each member once and excludes the bot', () => {
   const payload = buildGroupMentionData([

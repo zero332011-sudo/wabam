@@ -11,3 +11,8 @@ whatsapp-bot/database/data.json
 whatsapp-bot/anime/media/
 
 whatsapp-bot/bin/
+
+# YouTube cookies (secrets)
+secrets/
+cookies.txt
+*cookies*.txt

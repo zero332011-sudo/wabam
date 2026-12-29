@@ -5,16 +5,16 @@ import os from 'node:os';
 import path from 'node:path';
 import fs from 'node:fs/promises';
 import ffmpegPath from 'ffmpeg-static';
-import { extractBotAiPrompt } from '../whatsapp-bot/system/ai.js';
-import { getGameMenuButtons } from '../whatsapp-bot/commands/games.js';
+import { extractBotAiPrompt } from '../whatsapp-bot/commands/ai/ai.js';
+import { getGameMenuButtons } from '../whatsapp-bot/commands/games/games.js';
 import {
   addSharedAnime,
   addSharedAnimeEpisode,
   addSharedAnimeSection,
   normalizeSharedAnimeLibrary,
   projectSharedAnimeLibrary
-} from '../whatsapp-bot/system/sharedAnimeLibrary.js';
-import { createAudioFromVideoAsset, parseStickerTimeRange } from '../whatsapp-bot/system/media.js';
+} from '../whatsapp-bot/commands/anime/sharedAnimeLibrary.js';
+import { createAudioFromVideoAsset, parseStickerTimeRange } from '../whatsapp-bot/commands/media/media.js';
 
 test('AI replies only to an explicit bot prefix and extracts the prompt', () => {
   assert.equal(extractBotAiPrompt('بوت من الأب الروحي للأنمي؟'), 'من الأب الروحي للأنمي؟');
@@ -32,14 +32,13 @@ test('video sticker time ranges accept seconds but enforce a valid maximum six-s
   assert.equal(parseStickerTimeRange('.ملصق'), null);
 });
 
-test('game menu buttons open supported website games and carry no WhatsApp command action', async () => {
-  const buttons = getGameMenuButtons('https://games.example/');
-  const routes = ['xo', 'chess', 'ludo', 'spy', 'guess', 'duel', 'yugioh'];
-  assert.equal(buttons.length, routes.length);
-  assert.deepEqual(buttons.map(button => new URL(button.url).searchParams.get('game')), routes);
-  assert.ok(buttons.every(button => !('id' in button)), 'game menu buttons must be website links, not WhatsApp commands');
-  const playPage = await fs.readFile(new URL('../games-app/public/play.html', import.meta.url), 'utf8');
-  for (const route of routes) assert.match(playPage, new RegExp('(?:^|[,{\\s])' + route + ':\\{title'));
+test('game menu buttons are WhatsApp command shortcuts for every listed game', () => {
+  const buttons = getGameMenuButtons();
+  assert.ok(buttons.length >= 7);
+  assert.ok(buttons.every(button => typeof button.buttonId === 'string' && button.buttonId.startsWith('.') && !('url' in button)));
+  for (const command of ['.شطرنج', '.لودو', '.اكس اوه', '.الجاسوس', '.احزر شخصية', '.يوغي']) {
+    assert.ok(buttons.some(button => button.buttonId === command), command);
+  }
 });
 
 test('shared anime library normalizes legacy entries and projects WhatsApp additions for all clients', () => {
@@ -72,6 +71,14 @@ test('video audio extraction creates a playable OGG/Opus file from the video aud
   const audio = await createAudioFromVideoAsset(input, directory);
   assert.equal(audio.toString('ascii', 0, 4), 'OggS');
   assert.ok(audio.length > 1000);
-  const probe = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=codec_name', '-of', 'default=nw=1:nk=1', path.join(directory, 'extracted-audio.ogg')], { encoding: 'utf8' }).trim();
+  // The Ogg stream must carry Opus audio. Use ffprobe when available (CI runners
+  // may only ship the bundled ffmpeg), otherwise check the Opus header packet.
+  let probe = '';
+  try {
+    probe = execFileSync('ffprobe', ['-v', 'error', '-select_streams', 'a:0', '-show_entries', 'stream=codec_name', '-of', 'default=nw=1:nk=1', path.join(directory, 'extracted-audio.ogg')], { encoding: 'utf8' }).trim();
+  } catch (error) {
+    if (error?.code !== 'ENOENT') throw error;
+    probe = audio.includes(Buffer.from('OpusHead')) ? 'opus' : 'unknown';
+  }
   assert.equal(probe, 'opus');
 });

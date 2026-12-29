@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { readGroupDirectory, formatGroupDirectory } from '../whatsapp-bot/system/groupDirectory.js';
+import { readGroupDirectory, formatGroupDirectory } from '../whatsapp-bot/commands/group/groupDirectory.js';
 
 test('merges groups from linked numbers and keeps a group only once', () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'son-groups-'));
