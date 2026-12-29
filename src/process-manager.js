@@ -892,9 +892,21 @@ export function getLogs(number) {
   return [...logs.entries()].flatMap(([n, lines]) => lines.slice(-5).map(line => '[' + n + '] ' + line)).slice(-30);
 }
 export function clearLogs() { logs.clear(); }
-export async function stopWhatsApp() {
-  const numbers = [...children.keys()];
-  await Promise.all(numbers.map(stopOne));
+export async function stopWhatsApp(config = activeConfig) {
+  const store = readStore(config);
+  const numbers = Object.keys(store.instances);
+  if (!numbers.length && !children.size) return false;
+
+  for (const number of numbers) {
+    const instance = store.instances[number];
+    if (!instance || instance.enabled === false) continue;
+    instance.enabled = false;
+    instance.updatedAt = new Date().toISOString();
+    recordInstanceHistory(store, 'stopped', number, { reason: 'stop-all' });
+  }
+  if (numbers.length) writeStore(store, config);
+
+  await Promise.all([...new Set([...numbers, ...children.keys()])].map(stopOne));
   return numbers.length > 0;
 }
 
