@@ -1454,7 +1454,7 @@ bot.callbackQuery('wa:start', async ctx => {
   await ctx.reply('▶️ نتائج تشغيل الأرقام:\n' + results.join('\n'), { reply_markup: whatsappKeyboard() });
 });
 
-bot.callbackQuery(/^wa:instance:(start|stop|restart):(\\d{7,15})$/, async ctx => {
+bot.callbackQuery(/^wa:instance:(start|stop|restart):(\d{7,15})$/, async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
   const action = ctx.match[1], number = ctx.match[2];
