@@ -59,3 +59,14 @@ test('message activity never grants a rank above the non-privileged automatic ce
   assert.equal(afterCeiling.promoted, false);
   assert.ok(user.rank < 45, 'message activity cannot reach ranks that have promotion privileges');
 });
+
+test('group-message XP increments without overwriting XP earned by other systems', () => {
+  const user = { rank: 1, xpMessageCount: 9, xp: 37 };
+  const result = recordGroupMessageProgress(user);
+  assert.equal(result.xp, 38);
+  assert.equal(user.xp, 38);
+  assert.equal(user.xpMessageCount, 10);
+
+  recordGroupMessageProgress(user);
+  assert.equal(user.xp, 38, 'messages between XP milestones do not add extra XP');
+});
