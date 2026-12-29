@@ -64,8 +64,8 @@ test('Telegram developer panel has start, stop, restart, and per-number controls
 });
 
 test('code index presents Arabic category names and direct game shortcuts', () => {
-  assert.match(sourceCode, /اختر اسم القسم/);
-  assert.match(sourceCode, /\.كود \' \+ entry\.key/);
+  assert.match(sourceCode, /فهرس الأكواد/);
+  assert.match(sourceCode, /' — \.كود ' \+ entry\.key/);
   assert.match(sourceCode, /key: 'يوغي'/);
   assert.match(sourceCode, /key: 'شطرنج'/);
 });

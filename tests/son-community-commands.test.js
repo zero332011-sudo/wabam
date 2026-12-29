@@ -6,11 +6,11 @@ import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/
 const source=fs.readFileSync(new URL('../whatsapp-bot/system/sonCommunityCommands.js',import.meta.url),'utf8');
 const handler=fs.readFileSync(new URL('../whatsapp-bot/handlers/commandHandler.js',import.meta.url),'utf8');
 
-test('SON BOT community statistics section exposes 25 unique implemented commands',()=>{
+test('SON BOT community statistics section exposes unique implemented commands',()=>{
   const section=SON_COMMAND_SECTIONS.find(item=>item.id==='section-12');
   assert.ok(section,'section 12 must exist');
-  assert.equal(section.commands.length,25);
-  assert.equal(new Set(section.commands).size,25);
+  assert.equal(section.commands.length,23);
+  assert.equal(new Set(section.commands).size,23);
   assert.ok(section.commands.every(command=>SON_IMPLEMENTED_COMMANDS.has(command)));
 });
 

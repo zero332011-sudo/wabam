@@ -31,7 +31,7 @@ export async function catalogCommand(sock,message,rawText){
 
  if(['.مساعدة','.عن البوت','.الخدمات','.القائمة','.رجوع','.الغاء','.تحديث القائمة','.الدعم','.ملاحظات','.سياسة البوت','.نسخة الأوامر','.معلومات الحساب','.وقت','.تاريخ','.اصدار','.معلومات البوت','.الموقع','.بلاغ','.اقتراح','.اللغة','.عربي','.انجليزي'].includes(cmd)){
   if(cmd==='.الموقع'){
-   const websiteUrl=String('https://wabam.go.altare.global/').trim();
+   const websiteUrl=String(process.env.SON_WEBSITE_URL||'https://wabam.go.altare.global/').trim();
    try{const parsed=new URL(websiteUrl);if(!['http:','https:'].includes(parsed.protocol))throw new Error('invalid protocol');await send('🌐 موقع SON الرسمي:\n'+parsed.toString());}
    catch{await send('⚠️ رابط الموقع غير مضبوط. عيّن SON_WEBSITE_URL في متغيرات الاستضافة.');}
    return true;

@@ -80,8 +80,19 @@ function stripSearchLinks(value) {
     .trim();
 }
 
-export function formatReply(result) {
-  return ('🌀 SON Malek AI\n\n' + stripSearchLinks(result?.text)).slice(0, 6500);
+function citationName(item) {
+  const title = String(item?.title || '').trim();
+  if (title && !/^https?:\/\//i.test(title) && !/^www\./i.test(title)) return stripSearchLinks(title);
+  try { return new URL(item?.url || title).hostname.replace(/^www\./, ''); } catch { return ''; }
+}
+
+export function formatReply(result, useSearch = false) {
+  const body = '🌀 SON Malek AI\n\n' + stripSearchLinks(result?.text);
+  const names = useSearch && Array.isArray(result?.citations)
+    ? [...new Set(result.citations.map(citationName).filter(Boolean))].slice(0, 5)
+    : [];
+  // Source names are listed without URLs so WhatsApp does not create link previews.
+  return (body + (names.length ? '\n\n🔎 المصادر: ' + names.join('، ') : '')).slice(0, 6500);
 }
 
 async function sendAI(sock, jid, prompt, useSearch, quoted) {
@@ -105,7 +116,8 @@ async function sendAI(sock, jid, prompt, useSearch, quoted) {
           ? '⚠️ محركات البحث غير متاحة حاليًا، ولم أتمكن من الوصول إلى نتائج موثوقة. جرّب صياغة أبسط أو أعد المحاولة لاحقًا.'
           : '⚠️ لم أجد نتائج مناسبة لهذا البحث. جرّب كلمات أوضح أو موضوعًا أكثر تحديدًا.';
         await sock.sendMessage(jid, { text: userMessage }, quoted ? { quoted } : {});
-        throw fallbackError;
+        // The user already received a clear message; do not rethrow and trigger a second generic error reply.
+        return;
       }
     }
     const message = error?.message === 'GEMINI_API_KEY_MISSING'

@@ -12,12 +12,12 @@ const menuSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/genera
 const handlerSource = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/commandHandler.js'), 'utf8');
 const extraToolsSource = fs.readFileSync(path.join(root, 'whatsapp-bot/system/extraTools.js'), 'utf8');
 
-test('SON BOT command center uses the canonical 593-command catalogue', () => {
+test('SON BOT command center uses the canonical 599-command catalogue', () => {
   assert.equal(SON_COMMAND_CATALOG.length, 20);
-  assert.equal(SON_COMMAND_COUNT, 593);
-  assert.equal(SON_COMMANDS.length, 593);
+  assert.equal(SON_COMMAND_COUNT, 599);
+  assert.equal(SON_COMMANDS.length, 599);
   assert.equal(SON_COMMAND_CATALOG[0].commands.length, 74, 'the new text and numeric utilities are retained in section 1');
-  const expectedSectionLengths = [45,25,25,25,17,25,27,27,25,25,23,40,37,26,25,23,24,30,25];
+  const expectedSectionLengths = [45,25,25,25,17,25,27,27,25,25,23,45,37,26,25,23,24,31,25];
   for (const [index, section] of SON_COMMAND_CATALOG.slice(1).entries()) assert.equal(section.commands.length, expectedSectionLengths[index], section.title);
   assert.match(menuSource, /SON_COMMAND_CATALOG\.map/);
 });
@@ -149,16 +149,16 @@ test('SON command menu is restored to the legacy plain-text section flow with no
   assert.ok(menuSource.includes("alias: '.رئيسيه', id: 'section-1'"));
   assert.ok(menuSource.includes("alias: '.اداره', id: 'section-10'"));
   assert.ok(menuSource.includes("alias: '.العاب', id: 'section-8'"));
-  assert.ok(menuSource.includes('اكتب أمر القسم لعرض أوامره'));
+  assert.ok(menuSource.includes('قائمة الأقسام'));
   assert.ok(menuSource.includes('الأوامر المتاحة'));
   assert.ok(handlerSource.includes('sonLegacySectionMenuCommand(sock, m, sonText)'));
   assert.ok(handlerSource.includes('await generalCommand(sock, m, sonText)'));
   assert.equal(handlerSource.includes("sonText.startsWith('.soncommand:')"), false);
 });
 
-test('SON text command sections expose all 593 unique command entries', () => {
+test('SON text command sections expose all 599 unique command entries', () => {
   const visible = SON_COMMAND_SECTIONS.flatMap(section => section.commands);
-  assert.equal(new Set(visible).size, 593);
+  assert.equal(new Set(visible).size, 599);
   assert.ok(visible.includes('.تنصيب رقم'));
 });
 
@@ -217,11 +217,10 @@ test('retired legacy command names are no longer exposed as a compatibility sect
 });
 
 
-test('Dragon Ball theme is used by SON menus and removes the Z suffix', () => {
+test('neutral SON theme is used by SON menus and old anime themes are gone', () => {
   assert.ok(menuSource.includes('currentBotAppearance'));
   const themeSource = fs.readFileSync(path.join(root, 'src/bot-message-theme.js'), 'utf8');
-  assert.match(themeSource, /DRAGON_BALL_HEADER/);
-  assert.match(themeSource, /DRAGON BALL/);
+  assert.match(themeSource, /son: \{ id: 'son', name: 'SON BOT'/);
   assert.ok(menuSource.includes("trimmed === '.مظهر'"));
   assert.ok(menuSource.includes('SON_LEGACY_SECTION_ALIASES'));
   assert.match(menuSource, /section-8/);
@@ -243,20 +242,16 @@ test('Dragon Ball daily missions have command routing and persisted progress tra
 });
 
 
-test('Dragon Ball theme is the fallback for all formatted bot replies', () => {
+test('SON theme is the fallback for all formatted bot replies', () => {
   const themeSource = fs.readFileSync(path.join(root, 'src/bot-message-theme.js'), 'utf8');
-  assert.match(themeSource, /DRAGON_BALL_HEADER/);
-  assert.match(themeSource, /DRAGON_BALL_HEADER/);
-  assert.match(themeSource, /DRAGON BALL/);
+  assert.match(themeSource, /return \{ \.\.\.BOT_APPEARANCES\.son/);
   assert.match(themeSource, /formatWhatsAppCommandContent/);
   assert.match(themeSource, /formatTelegramMessage/);
 });
 
-
-test('SON BOT appearance selector offers all eight anime themes and restricts changes to trusted authorities', () => {
+test('SON BOT appearance selector restricts changes to trusted authorities', () => {
   const themeSource = fs.readFileSync(path.join(root, 'src/bot-message-theme.js'), 'utf8');
   const indexSource = fs.readFileSync(path.join(root, 'whatsapp-bot/index.js'), 'utf8');
-  for (const id of ['dragon-ball','jujutsu-kaisen','demon-slayer','death-note','naruto','one-piece','solo-leveling','hunter-x-hunter']) assert.ok(themeSource.includes(id));
   assert.ok(themeSource.includes('saveBotMessageAppearance'));
   assert.ok(menuSource.includes("trimmed === '.مظهر'"));
   assert.ok(menuSource.includes('appearanceAuthorized = sender => isDeveloper(sender) || isOwner(sender)'));

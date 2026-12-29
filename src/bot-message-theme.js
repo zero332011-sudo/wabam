@@ -76,8 +76,8 @@ function plainText(value, limit = 180) {
   return String(value ?? '').replace(/[\u0000-\u0008\u000b\u000c\u000e-\u001f]/g, '').slice(0, limit).trim();
 }
 
-function stripSignatures(value) {
-  const signatures = new Set(TELEGRAM_FOOTERS.map(s => s.normalize('NFKC')));
+function stripSignatures(value, extraFooters = []) {
+  const signatures = new Set([...TELEGRAM_FOOTERS, ...extraFooters].filter(Boolean).map(s => s.normalize('NFKC').trim()));
   return value.split('\n').filter(line => {
     const normalized = line.normalize('NFKC').trim().replace(/^>\s*/, '');
     const isSonFooter = /⌬.*ULTRA.*SON.*🐉/i.test(normalized);
@@ -85,22 +85,35 @@ function stripSignatures(value) {
   }).join('\n').trim();
 }
 
+// Saved developer formatting (header/footer) applies only while live formatting is enabled.
+function themeFraming(theme = {}) {
+  const enabled = theme && typeof theme === 'object' && theme.applyLiveFormatting !== false;
+  return {
+    header: enabled ? plainText(theme.messageHeader) : '',
+    footer: (enabled ? plainText(theme.messageFooter) : '') || TELEGRAM_FOOTER
+  };
+}
+
 export function formatTelegramMessage(value, theme = {}) {
   const raw = String(value ?? '').replace(/^\s*>\s?/gm, '').trim();
   if (!raw) return raw;
-  const body = stripSignatures(raw);
-  return [TELEGRAM_BORDER, 'SON BOT', '╰━━━━━━━━━━━━━━━━━━━━━━╯', '', body, '', TELEGRAM_FOOTER].join('\n');
+  const { header, footer } = themeFraming(theme);
+  const body = stripSignatures(raw, [footer]);
+  return [TELEGRAM_BORDER, header || 'SON BOT', '╰━━━━━━━━━━━━━━━━━━━━━━╯', '', body, '', footer].join('\n');
 }
 
 export function formatWhatsAppCommandContent(content, theme = {}, active = isCommandReplyFormattingActive()) {
   if (!content || typeof content !== 'object') return content;
   const next = { ...content };
+  const live = active && theme?.applyLiveFormatting !== false;
+  const { header, footer } = live ? themeFraming(theme) : { header: '', footer: TELEGRAM_FOOTER };
   for (const key of ['text', 'caption']) {
     if (typeof next[key] !== 'string' || !next[key].trim()) continue;
     const original = next[key];
-    const body = stripSignatures(original);
-    if (!(active && theme.applyLiveFormatting !== false) && body === original.trim()) continue;
-    next[key] = [body, '', TELEGRAM_FOOTER].join('\n');
+    let body = stripSignatures(original, [footer]);
+    if (!live && body === original.trim()) continue;
+    if (header && body.startsWith(header)) body = body.slice(header.length).trim();
+    next[key] = [...(header ? [header, ''] : []), body, '', footer].join('\n');
   }
   return next;
 }

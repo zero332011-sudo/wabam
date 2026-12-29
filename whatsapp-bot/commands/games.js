@@ -80,7 +80,7 @@ export async function gamesCommand(sock, m, text) {
   }
 
   if (trimmed === '.اكس اوه' || trimmed.startsWith('.اكس اوه ') ||
-      cmd === 'اكس' || cmd === 'كس' || cmd === 'كس اوه') {
+      cmd === 'اكس' || cmd === 'كس') {
     await sendGamesHtmlApp(sock, jid, m, 'xo');
     return true;
   }
@@ -105,7 +105,7 @@ export async function gamesCommand(sock, m, text) {
     return true;
   }
   if (cmd === 'تصويت' || cmd === 'كلمه') return false;
-  if (trimmed === '.احزر شخصية' || trimmed.startsWith('.احزر شخصية ') || cmd === 'لهب' || cmd === 'خمن' || cmd === 'خمن' || cmd === 'جمن') {
+  if (trimmed === '.احزر شخصية' || trimmed.startsWith('.احزر شخصية ') || cmd === 'لهب' || cmd === 'خمن' || cmd === 'جمن') {
     await sendGamesHtmlApp(sock, jid, m, 'guess');
     return true;
   }

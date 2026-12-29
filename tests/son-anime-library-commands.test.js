@@ -8,11 +8,11 @@ const library=fs.readFileSync(new URL('../whatsapp-bot/system/sharedAnimeLibrary
 const router=fs.readFileSync(new URL('../whatsapp-bot/handlers/commandHandler.js',import.meta.url),'utf8');
 const ai=fs.readFileSync(new URL('../whatsapp-bot/system/ai.js',import.meta.url),'utf8');
 
-test('SON BOT anime section exposes all 25 unique commands',()=>{
+test('SON BOT anime section exposes all unique commands',()=>{
   const section=SON_COMMAND_SECTIONS.find(item=>item.id==='section-15');
   assert.ok(section);
-  assert.equal(section.commands.length,25);
-  assert.equal(new Set(section.commands).size,25);
+  assert.equal(section.commands.length,26);
+  assert.equal(new Set(section.commands).size,26);
   assert.ok(section.commands.every(command=>SON_IMPLEMENTED_COMMANDS.has(command)));
 });
 

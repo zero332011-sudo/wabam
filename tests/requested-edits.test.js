@@ -32,14 +32,13 @@ test('video sticker time ranges accept seconds but enforce a valid maximum six-s
   assert.equal(parseStickerTimeRange('.ملصق'), null);
 });
 
-test('game menu buttons open supported website games and carry no WhatsApp command action', async () => {
-  const buttons = getGameMenuButtons('https://games.example/');
-  const routes = ['xo', 'chess', 'ludo', 'spy', 'guess', 'duel', 'yugioh'];
-  assert.equal(buttons.length, routes.length);
-  assert.deepEqual(buttons.map(button => new URL(button.url).searchParams.get('game')), routes);
-  assert.ok(buttons.every(button => !('id' in button)), 'game menu buttons must be website links, not WhatsApp commands');
-  const playPage = await fs.readFile(new URL('../games-app/public/play.html', import.meta.url), 'utf8');
-  for (const route of routes) assert.match(playPage, new RegExp('(?:^|[,{\\s])' + route + ':\\{title'));
+test('game menu buttons are WhatsApp command shortcuts for every listed game', () => {
+  const buttons = getGameMenuButtons();
+  assert.ok(buttons.length >= 7);
+  assert.ok(buttons.every(button => typeof button.buttonId === 'string' && button.buttonId.startsWith('.') && !('url' in button)));
+  for (const command of ['.شطرنج', '.لودو', '.اكس اوه', '.الجاسوس', '.احزر شخصية', '.يوغي']) {
+    assert.ok(buttons.some(button => button.buttonId === command), command);
+  }
 });
 
 test('shared anime library normalizes legacy entries and projects WhatsApp additions for all clients', () => {

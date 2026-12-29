@@ -21,7 +21,7 @@ test('media commands are routed and use image/audio processing plus persistent s
   assert.match(media,/sharp\(/);
   assert.match(media,/createVideoSticker/);
   assert.match(media,/stickers/);
-  assert.match(media,/ffmpegPath/);
+  assert.match(media,/resolveFFmpegExecutable/);
 });
 
 test('more than ten distinct sticker effects are registered and routed to image processing',()=>{

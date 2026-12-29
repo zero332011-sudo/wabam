@@ -332,10 +332,11 @@ test('cancel download clears a pending numeric choice as well as active work',()
 test('YouTube page choices require HTTPS and pending platform choices are pruned before insertion',()=>{
   assert.equal(isYouTubePageUrl('http://youtu.be/jH_1-d55Rcg'),false);
   assert.equal(isYouTubePageUrl('https://youtu.be/jH_1-d55Rcg'),true);
-  assert.match(source,/if\(command==='[.]يوتيوب' && isYouTubePageUrl\(args\)\)\{\s*pruneDownloadChoices\(\);/);
+  assert.match(source,/if\(command==='[.]يوتيوب' && isYouTubePageUrl\(args\)\)\{\s*remember\(db,sender,command,args\);\s*return downloadPlatformMedia\(sock, m, args, 'video', sender\);/);
   assert.match(source,/if \(expected === 'any'\) \{\s*pruneDownloadChoices\(\);/);
 });
 
 test('platform downloader checks cancellation after status reply and before spawning yt-dlp',()=>{
-  assert.match(media,/await sock\.sendMessage\(jid, \{ text: '📥 جاري تجهيز '[\s\S]*?if \(job\.cancelled\) throw new Error\('MEDIA_CANCELLED'\);\s*const printedPath = await runYtDlp/);
+  assert.match(media,/await sock\.sendMessage\(jid, \{ text: '📥 جاري تجهيز '[\s\S]*?if \(job\.cancelled\) throw new Error\('MEDIA_CANCELLED'\);\s*const download = await runPlatformEngines/);
+  assert.match(media,/async function runPlatformEngines[\s\S]*?if \(job\.cancelled\) throw new Error\('MEDIA_CANCELLED'\);[\s\S]*?runYtDlp\(/);
 });

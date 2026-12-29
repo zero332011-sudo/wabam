@@ -20,7 +20,7 @@ test('Telegram chess file bridge exports and sends the HTML board', async () => 
   const sock = mockSocket();
   const result = await sendChessAppFileFromTelegram(sock, 'group@g.us', 'owner@s.whatsapp.net');
   assert.equal(sock.sent.length, 2);
-  assert.equal(sock.sent[0].content.fileName, 'الشطرنج');
+  assert.equal(sock.sent[0].content.fileName, 'الشطرنج.html');
   assert.equal(sock.sent[0].content.document instanceof Uint8Array, true);
   assert.deepEqual(sock.sent[1].content.mentions, ['owner@s.whatsapp.net']);
   assert.equal(result.mimetype, 'application/octet-stream');

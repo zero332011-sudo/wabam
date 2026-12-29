@@ -73,7 +73,9 @@ export async function extendPairingCooldown(
   await fs.mkdir(path.dirname(filePath), { recursive: true });
   await clearLegacyPairingCooldowns(path.dirname(filePath));
 
-  const nextAllowedAt = now + cooldownMs;
+  // Never shorten an active cooldown: a shorter retry keeps the later deadline.
+  const remaining = await getPairingCooldownRemaining(filePath, now);
+  const nextAllowedAt = Math.max(now + cooldownMs, now + remaining);
   const tempPath = `${filePath}.${process.pid}.${Math.random().toString(36).slice(2)}.tmp`;
   const state = {
     version: PAIRING_COOLDOWN_STATE_VERSION,

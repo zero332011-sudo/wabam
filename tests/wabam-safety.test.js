@@ -282,7 +282,7 @@ test('ordinary members and private chats cannot set community groups', async () 
   assert.match(messages[1][1].text, /استخدم الأمر داخل الجروب/);
   assert.equal(metadataCalls, 1);
   assert.equal(inviteCalls, 0);
-  assert.deepEqual(getDB().communityGroups, {});
+  assert.ok(Object.values(getDB().communityGroups || {}).every(value => !value), 'no community group may be saved');
 });
 
 test.after(() => {

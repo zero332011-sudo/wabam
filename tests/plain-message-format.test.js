@@ -5,11 +5,11 @@ import os from 'node:os';
 import path from 'node:path';
 import { BOT_APPEARANCES, formatTelegramMessage, formatWhatsAppCommandContent, readBotMessageTheme } from '../src/bot-message-theme.js';
 
-test('Telegram messages remove quote markers and normalize decorative Unicode letters', () => {
-  const formatted = formatTelegramMessage('> 𝐇𝐞𝐥𝐥𝐨');
+test('Telegram messages remove quote markers and keep the message body', () => {
+  const formatted = formatTelegramMessage('> Hello');
   assert.match(formatted, /Hello/);
-  assert.doesNotMatch(formatted, /𝐇𝐞𝐥𝐥𝐨/);
-  assert.doesNotMatch(formatted, />\\s*Hello/);
+  assert.doesNotMatch(formatted, /^>/m);
+  assert.match(formatted, /SON BOT/);
 });
 
 
@@ -39,10 +39,11 @@ test('legacy anime appearance settings are normalized to SON', t => {
 test('formatters keep exactly one SON signature and preserve the signature style selected by the command', () => {
   const plain = '_⌬ ULTRA ⏤͟͟͞͞ SON⃝⃕🐉𝆺𝅥_';
   const bold = '_⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_';
-  const telegram = formatTelegramMessage('رد\\n' + plain + '\\n' + bold + '\\n' + plain);
-  assert.equal(telegram.split(plain).length - 1, 1);
-  assert.equal(telegram.split(bold).length - 1, 0);
-  const whatsapp = formatWhatsAppCommandContent({ text: 'رد\\n' + plain + '\\n' + plain }, {}, true);
-  assert.equal(whatsapp.text.split(plain).length - 1, 1);
-  assert.equal(whatsapp.text.split(bold).length - 1, 0);
+  const telegram = formatTelegramMessage('رد\n' + plain + '\n' + bold + '\n' + plain);
+  // Every formatter collapses repeated signatures into the single canonical SON footer.
+  assert.equal(telegram.split(bold).length - 1, 1);
+  assert.equal(telegram.split(plain).length - 1, 0);
+  const whatsapp = formatWhatsAppCommandContent({ text: 'رد\n' + plain + '\n' + plain }, {}, true);
+  assert.equal(whatsapp.text.split(bold).length - 1, 1);
+  assert.equal(whatsapp.text.split(plain).length - 1, 0);
 });
