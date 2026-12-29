@@ -1415,7 +1415,7 @@ const server = http.createServer(async (req, res) => {
         if (!existing && role === 'player' && playerSeats >= roomSeatCapacity(room.game)) return sendJson(res, 409, { ok: false, error: 'وصلت الغرفة إلى عدد مقاعد اللاعبين المسموح لهذه اللعبة.' });
         const member = existing || { peerId: body.peerId, joinedAt: new Date().toISOString() };
         if (room.match?.status === 'playing' && existing && (member.role || 'player') !== role) return sendJson(res, 409, { ok: false, error: 'لا يمكن تغيير دورك أثناء المباراة.' });
-        member.name = safeName(body.name || member.name); member.role = role; member.online = true;
+        member.name = safeName(body.name || member.name); member.role = role; member.online = [...room.clients].some(client => client.peerId === body.peerId);
         room.members.set(body.peerId, member);
         const memberToken = existing ? body.token : issueRoomToken(room, body.peerId);
         touch(room); persistRooms(); emitPresence(room);
