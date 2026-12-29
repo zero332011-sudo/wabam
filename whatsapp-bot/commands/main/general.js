@@ -17,6 +17,7 @@ import { getUserTimeZone } from '../prayer/worldTime.js';
 import { canUseDeveloperTools } from '../../utils/groupAdmin.js';
 import { withSonMessageLinks, sonMessageLinkButtons, sendSonConfiguredImage } from '../developer/sonMissingCommands.js';
 import { BOT_APPEARANCES, readBotMessageTheme, saveBotMessageAppearance } from '../../../src/bot-message-theme.js';
+import { publicSiteUrl } from '../../../src/public-url.js';
 const currentBotAppearance = () => readBotMessageTheme(process.env.SHARED_DATA_DIR || process.env.DATA_DIR || '.', process.env.INSTANCE_NUMBER);
 const appearanceAuthorized = sender => isDeveloper(sender) || isOwner(sender);
 async function sendAppearanceMenu(sock, jid, sender, quoted) {
@@ -79,7 +80,7 @@ const mainMenu = botName => menuFrame('القائمة الرئيسية', 'أوا
   { icon: '🖥️', title: 'SON ANIME', lines: [
     '🖥️ .انمي', '📚 .حلقات اسم الأنمي|اسم القسم', '▶️ .حلقه اسم الأنمي|اسم القسم|رقم الحلقة',
     '❓ .سؤال', '✍️ .اجابة اسم الشخصية',
-    '🌐 https://son.fadehost.app/anime.html'
+    '🌐 ' + publicSiteUrl('anime.html')
   ] },
   { icon: '👤', title: 'ملفك الشخصي', lines: [
     '🏷️ .لقب', '✏️ .لقبي اللقب', '👤 .بروفايل', '🖼️ .تعديل بروفايل',
@@ -284,7 +285,7 @@ const countHubCommands = (sections, access) => new Set(sections.flatMap(section 
 function sonHubHeader(botName,count) {
  const uptime=Math.floor(process.uptime()), h=String(Math.floor(uptime/3600)).padStart(2,'0'), m=String(Math.floor(uptime%3600/60)).padStart(2,'0'), s=String(uptime%60).padStart(2,'0');
  const appearance=currentBotAppearance();
- return [appearance.header,appearance.emblem+' '+appearance.name,'','📋 اختر الصفحة من الأزرار بالأسفل','🟢 الحالة: يعمل','📜 الأوامر المتاحة: '+count,'⏱️ التشغيل: '+h+':'+m+':'+s,'🌐 son.fadehost.app',appearance.footer].join('\n');
+ return [appearance.header,appearance.emblem+' '+appearance.name,'','📋 اختر الصفحة من الأزرار بالأسفل','🟢 الحالة: يعمل','📜 الأوامر المتاحة: '+count,'⏱️ التشغيل: '+h+':'+m+':'+s,'🌐 '+publicSiteUrl().replace(/^https?:\/\//,''),appearance.footer].join('\n');
 }
 const SON_LEGACY_SECTION_ALIASES = [
   { alias: '.رئيسيه', id: 'section-1', label: '🌍 الرئيسية والخدمات' },

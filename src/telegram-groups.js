@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import { publicSiteUrl } from './public-url.js';
 
 async function getPrayerSchedule(city, country) {
   const url = new URL('https://api.aladhan.com/v1/timingsByCity');
@@ -119,8 +120,8 @@ export async function handleTelegramGroupMessage(ctx, config, showLibrary) {
 
   if (['.اوامر','.الاوامر','.رئيسيه','.رئيسية','.help'].includes(command)) { await send(menu); return true; }
   if (command==='.اداره' || command==='.إدارة') { await send('🛡️ إدارة المجموعة\n.معلومات | .رابط | .تغير الاسم الاسم الجديد | .تعديل الوصف النص\n.قوانين | .تعديل القوانين النص\nالإشراف: .طرد / .كتم / .فك كتم / .رفع مشرف / .تنزيل مشرف — بالرد على العضو.'); return true; }
-  if (command==='.الالعاب' || command==='.الألعاب') { await send('🎮 ألعاب SON\n'+(config.gamesAppUrl || 'https://son.fadehost.app')); return true; }
-  if (['.انمي','.الانمي','.الأنمي'].includes(command)) { if(showLibrary) await showLibrary(ctx); else await send('🖥️ مكتبة الأنمي: https://son.fadehost.app/anime.html'); return true; }
+  if (command==='.الالعاب' || command==='.الألعاب') { await send('🎮 ألعاب SON\n'+(config.gamesAppUrl || publicSiteUrl())); return true; }
+  if (['.انمي','.الانمي','.الأنمي'].includes(command)) { if(showLibrary) await showLibrary(ctx); else await send('🖥️ مكتبة الأنمي: '+publicSiteUrl('anime.html')); return true; }
   if (command==='.حاله' || command==='.حالة') { await send('🟢 WABAM Telegram يعمل\n⏱️ مدة التشغيل: '+Math.floor(process.uptime())+' ثانية'); return true; }
   if (command==='.معلومات') {
     const count=await ctx.api.getChatMemberCount(ctx.chat.id).catch(()=>null);
