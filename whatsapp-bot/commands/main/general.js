@@ -349,10 +349,12 @@ async function sendAllSonCommands(sock,jid,quoted) {
     '📜 عدد الأوامر: ' + SON_COMMAND_CATALOG.reduce((total, section) => total + (section.commands || []).length, 0),
     ''
   ];
+  let commandNumber = 0;
   for (const [sectionIndex, section] of SON_COMMAND_CATALOG.entries()) {
     lines.push('『' + (sectionIndex + 1) + '』 ' + section.title);
-    for (const [commandIndex, command] of (section.commands || []).entries()) {
-      lines.push(String(commandIndex + 1).padStart(2, '0') + '. ' + command);
+    for (const command of (section.commands || [])) {
+      commandNumber += 1;
+      lines.push(String(commandNumber) + '. ' + command);
     }
     lines.push('');
   }
