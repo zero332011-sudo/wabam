@@ -189,6 +189,49 @@ body{padding-right:0!important}
 .control-panel #info{position:static!important;width:auto!important;max-height:170px;overflow-y:auto;margin:0 0 8px;padding:8px!important;font-size:11px!important;background:#101a2b;border:1px solid #f1d58b;border-radius:10px}
 .control-panel #info img{float:right;width:58px!important;max-height:86px!important;margin:0 0 4px 8px!important}
 </style>
+<style id="son-whatsapp-arena-v2">
+/* Compact duel mat: opponent at the top, five monster/spell zones, phase strip,
+   player at the bottom. This final block intentionally replaces the older
+   overlapping mobile rules above without changing the game logic. */
+:root{--arena-bg:#17191c;--arena-cell:#292c2f;--arena-line:#85888d;--arena-gold:#b38a4d;--arena-text:#f4f0e8}
+html,body{background:#111315!important;color:var(--arena-text);overflow-x:hidden}
+body{padding:0!important}
+main{width:100%;max-width:760px;margin:0 auto;padding:4px!important}
+#duel{margin:0!important;padding:5px!important;border:1px solid #6f5737!important;border-radius:8px!important;background:linear-gradient(180deg,#202225,#121416 52%,#1d1d1c)!important;box-shadow:0 3px 16px #0008!important}
+#duel .game-tools{margin:0 0 3px}
+#duel .game-tools button{min-height:28px;padding:3px 8px;font-size:11px}
+#duel .duel-field{display:flex!important;flex-direction:column!important;gap:3px!important;width:100%;padding:4px!important;border:1px solid var(--arena-gold)!important;border-radius:5px!important;background:radial-gradient(circle at 50% 50%,#3a3b3d,#191a1c 78%)!important;box-shadow:inset 0 0 14px #000b!important}
+#duel .field-row{display:grid!important;grid-template-columns:minmax(22px,0.55fr) minmax(22px,0.62fr) minmax(0,5fr) minmax(22px,0.55fr)!important;gap:3px!important;align-items:stretch!important}
+#duel .field-row .zones-col{grid-column:auto!important;display:flex!important;flex-direction:column!important;gap:3px!important;min-width:0!important}
+#duel .field-row .zones{display:grid!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;gap:2px!important;min-width:0!important}
+#duel .field-row .zone{width:auto!important;min-width:0!important;min-height:0!important;height:auto!important;aspect-ratio:59/86!important;padding:0!important;border:1px solid var(--arena-line)!important;border-radius:2px!important;background:linear-gradient(145deg,#3a3d40,#242628)!important;box-shadow:inset 0 0 0 1px #1118!important;font-size:clamp(6px,1.7vw,10px)!important}
+#duel .field-row #enemySpell .zone,#duel .field-row #mySpell .zone{background:linear-gradient(145deg,#343638,#252729)!important;border-color:#9a9da0!important}
+#duel .field-row .zone img{width:100%!important;height:100%!important;object-fit:contain!important}
+#duel .field-row .zone span{max-height:2.2em;overflow:hidden;font-size:inherit!important;line-height:1.05;background:#090a0bcc!important;color:#eee!important}
+#duel .field-row .side-zone{width:auto!important;min-width:0!important;min-height:0!important;padding:2px!important;border:1px solid #777!important;border-radius:3px!important;background:linear-gradient(145deg,#27292b,#161719)!important;color:#ddd!important;font-size:clamp(7px,1.8vw,10px)!important;line-height:1.1!important;overflow:hidden!important}
+#duel .field-row .side-zone span{display:block!important;max-height:2.2em;overflow:hidden}
+#duel .field-row .side-zone small{font-size:clamp(7px,1.7vw,10px)!important}
+#duel .field-row .deck-zone{background:radial-gradient(ellipse,#0a0b0c 15%,#59381e 48%,#19120e 82%)!important;border-color:var(--arena-gold)!important}
+#duel .field-row .extra-zone{color:#d6c4f1!important;border-color:#75669a!important}
+#duel .duel-middle{display:grid!important;grid-template-columns:1fr auto 1fr!important;gap:3px!important;align-items:center!important;margin:0!important;padding:2px 0!important}
+#duel .duel-middle .lp-box{min-width:0;padding:3px!important;border:1px solid var(--arena-gold)!important;border-radius:3px!important;background:#101112!important;font-size:clamp(8px,2vw,12px)!important;overflow:hidden}
+#duel .duel-middle .lp{font-size:clamp(12px,4vw,22px)!important;color:#f0d690!important;white-space:nowrap}
+#duel .duel-middle .turn-badge{padding:3px 5px!important;border-color:#c8b16d!important;border-radius:3px!important;background:#242629!important;font-size:clamp(7px,1.8vw,10px)!important;white-space:nowrap}
+#duel .duel-middle::after{content:'DP → SP → M1 → BP → M2 → EP'!important;grid-column:1/-1!important;font-size:clamp(7px,1.8vw,10px)!important;letter-spacing:.4px!important;color:#ddd!important}
+#duel .opponent-hand{display:flex!important;justify-content:center!important;gap:2px!important;min-height:0!important;padding:2px!important}
+#duel .opponent-hand .card-back{width:clamp(22px,7vw,42px)!important;border:1px solid var(--arena-gold)!important;border-radius:2px!important}
+#duel .side{margin-top:3px!important;padding:4px!important;border:1px solid #5c6064!important;border-radius:4px!important;background:#17191b!important}
+#duel .hand{display:flex!important;flex-wrap:nowrap!important;overflow-x:auto!important;gap:4px!important;min-height:0!important;padding:5px 2px!important;direction:ltr!important;scrollbar-width:thin}
+#duel .hand .card{flex:0 0 clamp(58px,18vw,92px)!important;width:auto!important;min-width:0!important;aspect-ratio:59/86!important;border:1px solid #8d7047!important;border-radius:3px!important}
+#duel .hand .card img{width:100%!important;height:100%!important;object-fit:contain!important}
+#duel .control-panel{position:sticky!important;bottom:0!important;margin-top:3px!important;padding:5px!important;border:1px solid #76603e!important;border-radius:4px!important;background:#1b1d20f5!important;z-index:5!important}
+#duel .control-panel .row{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr))!important;gap:3px!important}
+#duel .control-panel button{min-width:0!important;min-height:32px!important;padding:4px 2px!important;border-radius:3px!important;font-size:clamp(9px,2.4vw,12px)!important}
+#duel #log{max-height:82px!important;margin-top:3px!important;font-size:10px!important;background:#101112!important}
+#duel #info{position:static!important;width:auto!important;max-height:120px!important;margin:0 0 4px!important;padding:5px!important;border:1px solid #76603e!important;border-radius:3px!important;font-size:10px!important;background:#111315!important}
+#duel #info img{float:right!important;width:42px!important;height:61px!important;margin:0 0 3px 5px!important}
+@media(min-width:600px){#duel .field-row .zone{font-size:10px!important}#duel .hand .card{flex-basis:92px!important}}
+</style>
 </head><body><main>
 <header><h1>🃏 SON — لوحة يوغي أوه</h1><p class="muted">مبارزة مستقلة داخل واتساب ضد باكورا. لا تحتاج إلى تسجيل الدخول. صور البطاقات تحتاج اتصالاً بالإنترنت؛ قواعد بطولة مدينة المعارك (كايبا) بشكل مبسط.</p></header>
 <section id="builder" class="panel"><h2>🃏 مجموعات جاهزة</h2><p class="muted">اختر مجموعة من شخصيات الجيل الأول وابدأ مبارزة محلية مبسطة ضد الكمبيوتر. بيانات البطاقات مدمجة داخل اللوحة، والصور تُحمّل عند الحاجة.</p><div class="presets"><button data-preset="yugi">يوغي — الآلهة وهرم الضوء</button><button data-preset="kaiba">كايبا</button><button data-preset="joey">جوي</button><button data-preset="bakura">باكورا</button><button data-preset="darkbakura">باكورا المظلمة</button></div><p id="builderStatus" role="status"></p><h3>مجموعتك <span id="deckCount">0</span></h3><div id="deck" class="deck-view"></div><button id="cpuBtn" class="primary">ابدأ ضد الكمبيوتر</button><button id="localBtn" hidden disabled>محلي</button></section>
