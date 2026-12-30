@@ -31,3 +31,17 @@ test('legacy flat anime libraries remain mapped without dropping entries', () =>
   const legacy = { 'أنمي قديم': { sections: { 'موسم قديم': [{ number: '1', url: 'https://media.example/1.mp4' }] } } };
   assert.deepEqual(getTelegramAnimeEntries(legacy), Object.entries(legacy));
 });
+
+test('original anime groups are deduplicated across repeated imports', () => {
+  const library = {
+    sections: [
+      { name: 'المصدر الأول', animes: [{ name: ' ناروتو ', sections: [{ name: 'الموسم الأول', episodes: [{ number: '1' }] }] }] },
+      { name: 'المصدر الثاني', animes: [{ name: 'ناروتو', sections: [{ name: 'الموسم الأول', episodes: [{ number: '1' }, { number: '2' }] }] }] }
+    ]
+  };
+  const entries = getTelegramAnimeEntries(library);
+  assert.equal(entries.length, 1);
+  const sections = Object.values(entries[0][1].sections);
+  assert.equal(sections.length, 2);
+  assert.deepEqual(sections[1].episodes.map(item => item.number), ['1', '2']);
+});

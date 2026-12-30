@@ -1,4 +1,5 @@
 const displayName = node => String(node?.name || node?.title || '').trim();
+const libraryKey = value => String(value || '').normalize('NFKC').replace(/[\u064B-\u065F\u0670]/gu, '').replace(/ـ/gu, '').replace(/\s+/gu, ' ').trim().toLocaleLowerCase('ar');
 
 export function normalizeSharedAnimeLibrary(value) {
   const library = value && typeof value === 'object' && !Array.isArray(value) ? structuredClone(value) : {};
@@ -55,15 +56,30 @@ export function projectSharedAnimeLibrary(value) {
       for (const anime of category.animes || []) {
         const name = displayName(anime);
         if (!name) continue;
-        const item = projected[name] ||= { sections: {}, imageUrl: String(anime.imageUrl || anime.image?.url || ''), createdAt: Number(anime.createdAt || 0) };
+        const existingName = Object.keys(projected).find(candidate => libraryKey(candidate) === libraryKey(name)) || name;
+        const item = projected[existingName] ||= { sections: {}, imageUrl: String(anime.imageUrl || anime.image?.url || ''), createdAt: Number(anime.createdAt || 0) };
         const directKey = categoryPath.join(' / ');
-        if (anime.episodes?.length) item.sections[directKey] = { episodes: anime.episodes, imageUrl: item.imageUrl };
+        if (anime.episodes?.length) {
+          const existingSection = Object.keys(item.sections).find(candidate => libraryKey(candidate) === libraryKey(directKey)) || directKey;
+          item.sections[existingSection] ||= { episodes: [], imageUrl: item.imageUrl };
+          const seen = new Set(item.sections[existingSection].episodes.map(episode => libraryKey(episode?.number ?? episode?.id ?? JSON.stringify(episode))));
+          for (const episode of anime.episodes) {
+            const episodeKey = libraryKey(episode?.number ?? episode?.id ?? JSON.stringify(episode));
+            if (!seen.has(episodeKey)) { item.sections[existingSection].episodes.push(episode); seen.add(episodeKey); }
+          }
+        }
         const visitAnimeSections = (nodes, names = []) => {
           for (const section of nodes || []) {
             const sectionName = displayName(section) || 'قسم';
             const nextNames = [...names, sectionName];
             const key = [...categoryPath, name, ...nextNames].join(' / ');
-            item.sections[key] = { episodes: section.episodes || [], imageUrl: item.imageUrl };
+            const existingSection = Object.keys(item.sections).find(candidate => libraryKey(candidate) === libraryKey(key)) || key;
+            item.sections[existingSection] ||= { episodes: [], imageUrl: item.imageUrl };
+            const seen = new Set(item.sections[existingSection].episodes.map(episode => libraryKey(episode?.number ?? episode?.id ?? JSON.stringify(episode))));
+            for (const episode of section.episodes || []) {
+              const episodeKey = libraryKey(episode?.number ?? episode?.id ?? JSON.stringify(episode));
+              if (!seen.has(episodeKey)) { item.sections[existingSection].episodes.push(episode); seen.add(episodeKey); }
+            }
             visitAnimeSections(section.children || [], nextNames);
           }
         };

@@ -157,18 +157,14 @@ test('each WhatsApp game command relays its own selected inline board', async ()
     const html = payload.sections[0].view_model.primitive.payload;
     assert.match(html, new RegExp('window\\.SON_INLINE_GAME="' + game + '"'));
     assert.match(html, /window\.SON_INLINE_MODE=true/);
-    if (game === 'chess') {
-      assert.match(html, /♟️ لوحة تحكم الشطرنج/);
-      assert.doesNotMatch(html, /<base href=/);
-      assert.doesNotMatch(html, /fadehost|altare\.global/);
-      assert.match(html, /id="board"/);
-      assert.doesNotMatch(html, /id="authPanel"/);
-    } else {
-      // Standalone game pages run fully inside WhatsApp without the site shell.
-      assert.match(html, /son-whatsapp-inline/);
-      assert.match(html, /<head>/);
-      assert.doesNotMatch(html, /<base href=/);
-    }
+    // Every WhatsApp command opens the synchronized room shell. The local
+    // computer boards remain available only as an explicit local option.
+    assert.match(html, /id="roomPanel"/);
+    assert.match(html, /id="onlineGame"/);
+    assert.match(html, /createRoom/);
+    assert.match(html, /joinRoom/);
+    assert.match(html, /كل حركة ستظهر عند الجميع/);
+    assert.doesNotMatch(html, /<base href=/);
   }
   assert.equal(sent.length, cases.length);
 });

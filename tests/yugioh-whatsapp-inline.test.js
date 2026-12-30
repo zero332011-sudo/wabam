@@ -21,16 +21,16 @@ test('WhatsApp Yu-Gi-Oh board is self-contained and has no SON website/API depen
   assert.doesNotThrow(() => new vm.Script(script), 'inline game script parses');
 });
 
-test('WhatsApp .يوغي command sends the standalone inline board', () => {
+test('WhatsApp .يوغي command sends the synchronized room shell', () => {
   const commands = read('whatsapp-bot/commands/games/games.js');
   const commandModule = read('whatsapp-bot/commands/games/yugioh.js');
   const sender = read('whatsapp-bot/games/chess.js');
   assert.match(commands, /sendGamesHtmlApp\(sock, jid, m, 'yugioh'\)/);
   assert.match(commands, /isYugiohCommand\(cmd, trimmed\)/);
   assert.match(commandModule, /export function isYugiohCommand/);
-  assert.match(sender, /YUGIOH_HTML_PATH/);
-  assert.match(sender, /readFile\(YUGIOH_HTML_PATH, 'utf8'\)/);
-  assert.match(sender, /selected === 'yugioh'/);
+  assert.match(sender, /GAME_APP_PATH/);
+  assert.match(sender, /selected === 'site'/);
+  assert.match(sender, /shared room shell/);
 });
 
 test('WhatsApp Yu-Gi-Oh board contains the compact five-zone duel mat layout', () => {
