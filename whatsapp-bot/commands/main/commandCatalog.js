@@ -2506,3 +2506,5 @@ export function findSonCommand(input) {
     args: String(input || '').trim().slice(command.length).trim()
   };
 }
+
+export const SON_COMMAND_COUNT = SON_COMMANDS.length;
