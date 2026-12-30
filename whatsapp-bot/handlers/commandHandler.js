@@ -217,7 +217,8 @@ export async function commandHandler(sock, m, text) {
   ['.مواقيت', 'section-17'],
   ['.ديني', 'section-18'],
   ['.مطور', 'section-19'],
-  ['.قسم_التنصيب', 'section-20']
+  ['.قسم_التنصيب', 'section-20'],
+  ['.التنصيب', 'section-20']
   ]);
   if (['.قفل الجروب', '.فتح الجروب'].includes(String(text).trim())) {
     if (!jid.endsWith('@g.us') || !await canUseDeveloperTools(sock, m, m.key.participantPn || m.key.participantAlt || m.key.participant || jid)) {
