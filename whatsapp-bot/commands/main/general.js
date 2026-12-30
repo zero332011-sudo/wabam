@@ -455,15 +455,13 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     { id: '.المطور', title: '👑 المطور', description: 'معلومات وحسابات المطور' },
     { id: '.البوت', title: '🤖 البوت', description: 'معلومات وحالة البوت' }
   ];
-  const buttons = [
-    {
-      name: 'single_select',
-      buttonParamsJson: JSON.stringify({
-        title: 'القائمة الرئيسية',
-        sections: [{ title: 'SON BOT', rows }]
-      })
-    }
-  ];
+  const buttons = rows.map(row => ({
+    name: 'quick_reply',
+    buttonParamsJson: JSON.stringify({
+      display_text: row.title,
+      id: row.id
+    })
+  }));
   await sendSonMenuFlow(sock, jid, body, buttons, quoted, [sender]);
 }
 
