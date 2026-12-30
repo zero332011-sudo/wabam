@@ -1,11 +1,12 @@
+import { fileURLToPath } from 'node:url';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import sharp from 'sharp';
 import { normalizeAnswer } from '../utils/helpers.js';
 
 const rounds = new Map();
-const dir = path.resolve('./anime/images');
-const aliasesFile = path.resolve('./anime/guessAliases.json');
+const dir = fileURLToPath(new URL('../anime/images', import.meta.url));
+const aliasesFile = fileURLToPath(new URL('../anime/guessAliases.json', import.meta.url));
 
 export async function eyeGame(sock, m, text) {
   const jid = m.key.remoteJid;
@@ -18,13 +19,14 @@ export async function eyeGame(sock, m, text) {
     }
     const aliases = JSON.parse(await fs.readFile(aliasesFile, 'utf8'));
     const files = await fs.readdir(dir);
-    const pool = Object.entries(aliases).filter(([name, list]) => Array.isArray(list) && files.includes(name + '.jpg'));
+    const imageFor = name => ['.jpg', '.jpeg', '.png', '.webp'].map(ext => name + ext).find(file => files.includes(file));
+    const pool = Object.entries(aliases).filter(([name, list]) => Array.isArray(list) && imageFor(name));
     if (!pool.length) {
       await sock.sendMessage(jid, { text: '❌ مفيش صور شخصيات متاحة.' });
       return true;
     }
     const [name, list] = pool[Math.floor(Math.random() * pool.length)];
-    const image = await fs.readFile(path.join(dir, name + '.jpg'));
+    const image = await fs.readFile(path.join(dir, imageFor(name)));
     const source = await sharp(image).rotate().toBuffer();
     const meta = await sharp(source).metadata();
     const width = meta.width, height = meta.height;

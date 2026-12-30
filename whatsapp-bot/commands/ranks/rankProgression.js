@@ -10,7 +10,9 @@ export function recordGroupMessageProgress(user, { allowAutomaticRank = true } =
   const oldCount = Math.max(0, Math.floor(Number(user.xpMessageCount) || 0));
   const xpMessageCount = oldCount + 1;
   user.xpMessageCount = xpMessageCount;
-  user.xp = Math.floor(xpMessageCount / GROUP_MESSAGES_PER_XP);
+  // أضف خبرة الرسائل دون مسح الخبرة المكتسبة من مصادر أخرى.
+  user.xp = Math.max(0, Number(user.xp) || 0)
+    + Math.floor(xpMessageCount / GROUP_MESSAGES_PER_XP) - Math.floor(oldCount / GROUP_MESSAGES_PER_XP);
 
   let rank = previousRank;
   if (allowAutomaticRank && previousRank < 45) {
