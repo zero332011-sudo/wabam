@@ -134,7 +134,7 @@ test('the .الموقع command replies with the configured SON website link', a
   assert.match(sent[0].content.text, /https:\/\/son\.example\//);
 });
 
-test('each WhatsApp game command relays its own selected inline board', async () => {
+test('each WhatsApp game command opens its solo board with a challenge button', async () => {
   const cases = [
     ['.شطرنج', 'chess'],
     ['.لودو', 'ludo'],
@@ -157,18 +157,44 @@ test('each WhatsApp game command relays its own selected inline board', async ()
     const html = payload.sections[0].view_model.primitive.payload;
     assert.match(html, new RegExp('window\\.SON_INLINE_GAME="' + game + '"'));
     assert.match(html, /window\.SON_INLINE_MODE=true/);
-    // Every WhatsApp command opens the synchronized room shell. The local
-    // computer boards remain available only as an explicit local option.
-    assert.match(html, /id="roomPanel"/);
-    assert.match(html, /id="onlineGame"/);
-    assert.match(html, /createRoom/);
-    assert.match(html, /joinRoom/);
-    assert.match(html, /كل حركة ستظهر عند الجميع/);
+    assert.match(html, /SON_INLINE_MULTIPLAYER=false/);
+    assert.match(html, /son-challenge/);
+    assert.match(html, /@ تحدي لاعب/);
+    assert.doesNotMatch(html, /id="roomPanel"/);
     assert.doesNotMatch(html, /<base href=/);
   }
   assert.equal(sent.length, cases.length);
 });
 
+test('a mentioned opponent switches every supported game to the live room board', async () => {
+  const cases = [
+    ['.شطرنج @لاعب', 'chess'], ['.لودو @لاعب', 'ludo'], ['.اكس اوه @لاعب', 'xo'],
+    ['.احزر شخصية @لاعب', 'guess'], ['.الجاسوس @لاعب', 'spy'], ['.يوغي @لاعب', 'yugioh']
+  ];
+  const sent = [];
+  const sock = {
+    generateMessageTag: () => 'direct-' + sent.length,
+    relayMessage: async (jid, payload, options) => sent.push({ type: 'relay', jid, payload, options }),
+    sendMessage: async (jid, content, options) => sent.push({ type: 'message', jid, content, options })
+  };
+  for (const [command, game] of cases) {
+    const message = {
+      key: { remoteJid: '12345-678@g.us', participant: '11111@s.whatsapp.net' },
+      message: { extendedTextMessage: { contextInfo: { mentionedJid: ['22222@s.whatsapp.net'] } } }
+    };
+    assert.equal(await gamesCommand(sock, message, command), true, command + ' should be handled');
+    const relay = sent.findLast(item => item.type === 'relay');
+    const encoded = relay.payload.botForwardedMessage.message.richResponseMessage.unifiedResponse.data;
+    const payload = JSON.parse(Buffer.from(encoded, 'base64').toString('utf8'));
+    const html = payload.sections[0].view_model.primitive.payload;
+    assert.match(html, new RegExp('window\\.SON_INLINE_GAME="' + game + '"'));
+    assert.match(html, /SON_INLINE_MULTIPLAYER=true/);
+    assert.match(html, /id="roomPanel"/);
+    assert.match(html, /id="onlineGame"/);
+    const invite = sent.findLast(item => item.type === 'message');
+    assert.deepEqual(invite.content.mentions, ['22222@s.whatsapp.net']);
+  }
+});
 
 test('inline chess board uses WebView-compatible click handlers for squares and controls', async () => {
   const { readFile } = await import('node:fs/promises');

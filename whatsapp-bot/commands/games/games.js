@@ -45,6 +45,10 @@ function getMentionedPlayers(m) {
   return [...new Set([...mentioned, ...(replied ? [replied] : [])].filter(Boolean))];
 }
 
+function gameOptions(opponent, command) {
+  return opponent ? { opponentJid: opponent, challengeCommand: command } : { challengeCommand: command };
+}
+
 async function showGamesMenu(sock, m) {
   const lines = GAME_ROWS.map(({ title, game }) => {
     const commands = {
@@ -82,19 +86,19 @@ export async function gamesCommand(sock, m, text) {
 
   if (trimmed === '.اكس اوه' || trimmed.startsWith('.اكس اوه ') ||
       cmd === 'اكس' || cmd === 'كس') {
-    await sendGamesHtmlApp(sock, jid, m, 'xo');
+    await sendGamesHtmlApp(sock, jid, m, 'xo', gameOptions(opponent, '.اكس اوه'));
     return true;
   }
   if (cmd === 'بكاسا' || cmd === 'الجاسوس') {
-    await sendGamesHtmlApp(sock, jid, m, 'spy');
+    await sendGamesHtmlApp(sock, jid, m, 'spy', gameOptions(opponent, '.الجاسوس'));
     return true;
   }
   if (cmd === 'شطرنج' || trimmed === 'شطرنج') {
-    await sendGamesHtmlApp(sock, jid, m, 'chess');
+    await sendGamesHtmlApp(sock, jid, m, 'chess', gameOptions(opponent, '.شطرنج'));
     return true;
   }
   if (cmd === 'لودو') {
-    await sendGamesHtmlApp(sock, jid, m, 'ludo');
+    await sendGamesHtmlApp(sock, jid, m, 'ludo', gameOptions(opponent, '.لودو'));
     return true;
   }
   if (cmd === 'مبارزة' || cmd === 'مبارزه') {
@@ -102,12 +106,12 @@ export async function gamesCommand(sock, m, text) {
     return true;
   }
   if (['يوغي', 'يوجي', 'يوغيأوه', 'yugioh', 'yu-gi-oh'].includes(cmd) || isYugiohCommand(cmd, trimmed)) {
-    await sendGamesHtmlApp(sock, jid, m, 'yugioh');
+    await sendGamesHtmlApp(sock, jid, m, 'yugioh', gameOptions(opponent, '.يوغي'));
     return true;
   }
   if (cmd === 'تصويت' || cmd === 'كلمه') return false;
   if (trimmed === '.احزر شخصية' || trimmed.startsWith('.احزر شخصية ') || cmd === 'لهب' || cmd === 'خمن' || cmd === 'جمن') {
-    await sendGamesHtmlApp(sock, jid, m, 'guess');
+    await sendGamesHtmlApp(sock, jid, m, 'guess', gameOptions(opponent, '.احزر شخصية'));
     return true;
   }
 

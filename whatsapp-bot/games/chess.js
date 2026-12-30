@@ -34,7 +34,7 @@ async function readChessHtml() {
   return html;
 }
 
-export function buildGamesInlineHtml(html, game = '') {
+export function buildGamesInlineHtml(html, game = '', options = {}) {
   if (typeof html !== 'string' || !html.trim()) throw new Error('ملف الألعاب فارغ.');
   const selected = String(game || '').trim();
   if (selected && !INLINE_GAMES.has(selected)) throw new Error('اللعبة المطلوبة غير مدعومة داخل الغرف.');
@@ -51,12 +51,17 @@ export function buildGamesInlineHtml(html, game = '') {
   }
   const escapedBase = base ? base.replace(/&/g, '&amp;').replace(/"/g, '&quot;') : '';
   const siteUrl = base ? new URL('/?auth=1', base).href : '';
+  const multiplayer = Boolean(options.multiplayer);
+  const challengeCommand = String(options.challengeCommand || '').trim();
   const bootstrap = (selected === 'chess' || selected === 'yugioh' || selected === 'guess' || selected === 'spy' || selected === 'xo' || selected === 'ludo' ? '' : '<base href="' + escapedBase + '">') +
     (selected === 'site'
       ? '<script>window.SON_INLINE_SITE=true;</script>'
-      : '<script>window.SON_INLINE_GAME=' + JSON.stringify(selected) + ';window.SON_INLINE_MODE=true;document.documentElement.classList.add(\'son-whatsapp-inline\');</script>');
+      : '<script>window.SON_INLINE_GAME=' + JSON.stringify(selected) + ';window.SON_INLINE_MODE=true;window.SON_INLINE_MULTIPLAYER=' + JSON.stringify(multiplayer) + ';document.documentElement.classList.add(\'son-whatsapp-inline\');</script>');
   // Keep the inline-game mode in HTML attributes as a fallback for WhatsApp
   // clients that sanitize or fail to preserve the bootstrap script.
+  const challengeBar = !multiplayer && selected && selected !== 'site'
+    ? '<style id="son-challenge-style">.son-challenge{display:flex;gap:8px;align-items:center;justify-content:space-between;flex-wrap:wrap;background:#211b35;border:1px solid #8067aa;border-radius:12px;padding:8px;margin:0 0 10px;font:14px Arial;color:#f5cf83}.son-challenge button{background:#7953a8;color:#fff;border:1px solid #a78bd0;border-radius:9px;padding:8px 12px;font:inherit;cursor:pointer}.son-challenge small{color:#d9cbed}</style><script>window.addEventListener("DOMContentLoaded",function(){var m=document.querySelector("main")||document.body,b=document.createElement("div");b.className="son-challenge";b.innerHTML="<small>لعب فردي — تحدّى لاعبًا من أعلى اللوحة</small>";var x=document.createElement("button");x.type="button";x.textContent="@ تحدي لاعب";x.onclick=function(){alert("للتحدي الجماعي: اكتب ' + challengeCommand.replace(/'/g, "\\'") + ' @ ثم اختر اللاعب بالمنشن في نفس المحادثة.");};b.appendChild(x);m.insertBefore(b,m.firstChild);});</script>'
+    : '';
   const sourceHtml = selected && selected !== 'site'
     ? html
       // Set the inline state in ordinary markup as well as the bootstrap script.
@@ -72,7 +77,7 @@ export function buildGamesInlineHtml(html, game = '') {
         return tag.replace(/>$/, ' class="authenticated" data-son-inline-mode="true" data-son-inline-game="' + selected + '">');
       })
     : html;
-  const whatsappGameHtml = selected && selected !== 'site' && selected !== 'chess'
+  const whatsappGameHtml = selected && selected !== 'site' && selected !== 'chess' && multiplayer
     ? sourceHtml
       .replace('<h2>🎙️ غرفة اللعب والمحادثة</h2>', '<h2>🎮 لوحة تحكم اللعبة</h2>')
       .replace('الغرفة تظل مفتوحة بعد انتهاء المباراة؛ الشات والمايك لا يتوقفان إلا عند مغادرة الغرفة.', 'تحكم في جلسة اللعب واللاعبين والمشاهدين والحركات من هذه اللوحة داخل واتساب.')
@@ -94,18 +99,21 @@ export function buildGamesInlineHtml(html, game = '') {
   const whatsappGameShell = selected && selected !== 'site' && selected !== 'chess'
     ? '<style id="son-whatsapp-game-only">html.son-whatsapp-inline:not([data-son-inline-game="yugioh"]) body>main>header,html.son-whatsapp-inline #authPanel,html.son-whatsapp-inline #home,html.son-whatsapp-inline #homeTop,html.son-whatsapp-inline #homeButton{display:none!important}html.son-whatsapp-inline body>main{padding:6px 6px 12px!important;max-width:none!important}html.son-whatsapp-inline #roomPanel{display:block!important;margin:0!important;border:1px solid #303a46!important;border-radius:14px!important;background:#151a21!important;box-shadow:none!important}html.son-whatsapp-inline #roomPanel>h2{font-size:18px!important;margin:2px 0 6px!important}html.son-whatsapp-inline #roomPanel>p{font-size:12px!important;line-height:1.5!important}html.son-whatsapp-inline #roomPanel .room-controls{display:flex!important;flex-wrap:wrap!important;gap:6px!important}html.son-whatsapp-inline #roomPanel button{min-height:36px!important}html.son-whatsapp-inline #onlineGame{margin-top:10px!important}html.son-whatsapp-inline #game{margin:0!important}html.son-whatsapp-inline #game.hidden{display:none!important}</style>'
     : '';
-  const output = documentHtml.slice(0, head.index + head[0].length) + bootstrap + whatsappGameShell + documentHtml.slice(head.index + head[0].length);
+  const output = documentHtml.slice(0, head.index + head[0].length) + bootstrap + whatsappGameShell + challengeBar + documentHtml.slice(head.index + head[0].length);
   if (Buffer.byteLength(output, 'utf8') > MAX_INLINE_HTML_BYTES) throw new Error('ملف الألعاب أكبر من الحد الآمن للعرض داخل المحادثة.');
   return output;
 }
 
-export async function sendGamesHtmlApp(sock, jid, quoted, game = '') {
+export async function sendGamesHtmlApp(sock, jid, quoted, game = '', options = {}) {
   if (!jid) throw new Error('المحادثة المستهدفة غير محددة.');
   const selected = String(game || '').trim();
   // WhatsApp games use the game client only. The website page is loaded
   // exclusively by the explicit .الموقع command.
+  const multiplayer = Boolean(options?.opponentJid);
   const raw = selected === 'site'
     ? await readFile(SITE_APP_PATH, 'utf8')
+    : multiplayer
+      ? await readFile(GAME_APP_PATH, 'utf8')
     : selected === 'chess'
       ? await readChessHtml()
       : selected === 'xo'
@@ -119,7 +127,10 @@ export async function sendGamesHtmlApp(sock, jid, quoted, game = '') {
         : selected === 'yugioh'
         ? await embedYugiohImages(await readFile(YUGIOH_HTML_PATH, 'utf8'))
         : await readFile(GAME_APP_PATH, 'utf8');
-  const html = buildGamesInlineHtml(raw, selected);
+  const html = buildGamesInlineHtml(raw, selected, {
+    multiplayer,
+    challengeCommand: options?.challengeCommand || ''
+  });
   const siteBase = publicSiteUrl();
   const siteUrl = selected === 'site' ? siteBase + '/?auth=1' : '';
   const data = buildChessInlinePayload(html, siteUrl);
@@ -146,7 +157,13 @@ export async function sendGamesHtmlApp(sock, jid, quoted, game = '') {
   };
   try {
     await sock.relayMessage(jid, payload, { messageId: sock.generateMessageTag() });
-    return { mode: 'inline', game: game || 'menu', size: Buffer.byteLength(html, 'utf8') };
+    if (multiplayer && options?.opponentJid) {
+      await sock.sendMessage(jid, {
+        text: '🎮 تم فتح لوحة اللعب الجماعي للعبة ' + selected + '.\n' + '📣 دعوة إلى اللاعب المحدد للانضمام وبدء المباراة.',
+        mentions: [options.opponentJid]
+      }, { ...(quoted ? { quoted } : {}) });
+    }
+    return { mode: multiplayer ? 'multiplayer' : 'inline', game: game || 'menu', opponentJid: options?.opponentJid || null, size: Buffer.byteLength(html, 'utf8') };
   } catch (error) {
     console.error('[SON Games HTML App] inline relay failed:', error?.message || error);
     if (selected === 'site') {
