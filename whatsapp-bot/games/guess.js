@@ -9,8 +9,7 @@ const REGISTRATION_MS = 60_000;
 const ROUND_MS = 30_000;
 const HEARTS = 3;
 const WIN_REWARD = 20;
-const aliasesPath = path.resolve('./whatsapp-bot/anime/guessAliases.json');
-const imagesPath = path.resolve('./whatsapp-bot/anime/images');
+const aliasesPath = path.resolve('./anime/guessAliases.json');
 
 const clues = {
   'غوجو': 'ساحر من Jujutsu Kaisen، معروف بعينيه وتقنية اللانهاية.',
@@ -41,22 +40,9 @@ function loadAliases() {
     return value && typeof value === 'object' && !Array.isArray(value) ? value : {};
   } catch { return {}; }
 }
-function normalizeAlias(value) {
-  return normalizeAnswer(String(value || '')).replace(/\s+/g, ' ').trim();
-}
 function getPool() {
   const aliases = loadAliases();
-  const seen = new Set();
-  return Object.entries(aliases).map(([key, values]) => {
-    const image = path.join(imagesPath, key + '.jpg');
-    const uniqueValues = [...new Map((Array.isArray(values) ? values : []).map(value => [normalizeAlias(value), String(value).trim()]).filter(([normalized, value]) => normalized && value)).values()];
-    return [key, uniqueValues, image];
-  }).filter(([key, values, image]) => {
-    const normalizedKey = normalizeAlias(key);
-    if (!clues[key] || !values.length || seen.has(normalizedKey) || !fs.existsSync(image)) return false;
-    seen.add(normalizedKey);
-    return true;
-  });
+  return Object.entries(aliases).filter(([key, values]) => clues[key] && Array.isArray(values) && values.length);
 }
 function heartsLine(game) {
   return [...game.participants].map(id => {
