@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { publicSiteUrl } from '../../src/public-url.js';
+import { embedYugiohImages } from './yugiohImages.js';
 
 const GAME_APP_PATH = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
@@ -116,7 +117,7 @@ export async function sendGamesHtmlApp(sock, jid, quoted, game = '') {
         : selected === 'guess'
         ? await readFile(GUESS_HTML_PATH, 'utf8')
         : selected === 'yugioh'
-        ? await readFile(YUGIOH_HTML_PATH, 'utf8')
+        ? await embedYugiohImages(await readFile(YUGIOH_HTML_PATH, 'utf8'))
         : await readFile(GAME_APP_PATH, 'utf8');
   const html = buildGamesInlineHtml(raw, selected);
   const siteBase = publicSiteUrl();
