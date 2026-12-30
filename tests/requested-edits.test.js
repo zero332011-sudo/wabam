@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
+import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import ffmpegPath from 'ffmpeg-static';
 import { extractBotAiPrompt } from '../whatsapp-bot/commands/ai/ai.js';
@@ -61,7 +62,7 @@ test('shared anime library normalizes legacy entries and projects WhatsApp addit
 test('video audio extraction creates a playable OGG/Opus file from the video audio stream', async t => {
   const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'wabam-video-audio-test-'));
   t.after(() => fs.rm(directory, { recursive: true, force: true }));
-  const ffmpeg = ffmpegPath || 'ffmpeg';
+  const ffmpeg = ffmpegPath && existsSync(ffmpegPath) ? ffmpegPath : 'ffmpeg';
   const videoPath = path.join(directory, 'fixture.mp4');
   execFileSync(ffmpeg, [
     '-hide_banner', '-loglevel', 'error', '-f', 'lavfi', '-i', 'color=c=black:s=64x64:d=1',

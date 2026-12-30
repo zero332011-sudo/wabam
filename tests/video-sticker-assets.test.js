@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 import path from 'node:path';
+import { existsSync } from 'node:fs';
 import fs from 'node:fs/promises';
 import ffmpegPath from 'ffmpeg-static';
 import sharp from 'sharp';
@@ -12,7 +13,7 @@ for (const format of ['mp4', 'webm']) {
   test(`video sticker encoder compresses ${format.toUpperCase()} to a valid WhatsApp-size WebP`, async t => {
     const directory = await fs.mkdtemp(path.join(os.tmpdir(), 'wabam-video-test-'));
     t.after(() => fs.rm(directory, { recursive: true, force: true }));
-    const ffmpeg = ffmpegPath || 'ffmpeg';
+    const ffmpeg = ffmpegPath && existsSync(ffmpegPath) ? ffmpegPath : 'ffmpeg';
     const sourcePath = path.join(directory, 'sample.' + format);
     const encoder = format === 'mp4' ? 'libx264' : 'libvpx';
     execFileSync(ffmpeg, [

@@ -1,13 +1,9 @@
 import { isDeveloper } from '../../utils/permissions.js';
 import { getDB, saveDB } from '../../database/db.js';
-import ffmpegPath from 'ffmpeg-static';
+import { runFFmpeg } from '../media/mediaRuntime.js';
 import fs from 'node:fs/promises';
 import os from 'node:os';
 import path from 'node:path';
-import { execFile } from 'node:child_process';
-import { promisify } from 'node:util';
-
-const execFileAsync = promisify(execFile);
 
 const QURAN_API = 'https://api.alquran.cloud/v1';
 const TAFSIR_API = 'https://quranenc.com/api/v1/translation/sura/arabic_muyassar/';
@@ -204,7 +200,7 @@ export async function sendSurahAudio(sock, jid, name, quoted, reciter = reciters
     const input = path.join(directory, 'surah.mp3');
     const output = path.join(directory, 'part-%02d.mp3');
     await fs.writeFile(input, audio);
-    await execFileAsync(ffmpegPath || process.env.FFMPEG_PATH || 'ffmpeg', [
+    await runFFmpeg([
       '-y', '-i', input, '-vn', '-ac', '1', '-b:a', '64k',
       '-f', 'segment', '-segment_time', '480', '-reset_timestamps', '1', output
     ], { timeout: 120_000, maxBuffer: 2 * 1024 * 1024 });
