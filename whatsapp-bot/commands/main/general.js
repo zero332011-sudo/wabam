@@ -434,37 +434,30 @@ export async function sonLegacySectionMenuCommand(sock,m,text) {
 async function sendSonHub(sock,jid,botName,quoted,access) {
   const available = SON_COMMAND_SECTIONS.filter(s => (!s.adminOnly || access.canAdmin) && (!s.developerOnly || access.isDeveloper || access.isOwner));
   const count = countHubCommands(available, access);
-  const sender = quoted.key.participantPn || quoted.key.participant || quoted.key.remoteJid;
+  const sender = quoted?.key?.participantPn || quoted?.key?.participant || quoted?.key?.remoteJid || jid;
   const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: config.timezone || 'Africa/Cairo', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
   const up = Math.floor(process.uptime());
   const duration = [Math.floor(up / 3600), Math.floor(up % 3600 / 60), up % 60].map(n => String(n).padStart(2, '0')).join(':');
   const body = [
-    '.─ִ╾ׄ─ִ─ִ╾ ࣪🌀.─ִ╾ׄ─ִ─ִ╾ ࣪', '',
+    '.─ִ╾ׄ─ִ─ִ╾ ࣪🌒.─ִ╾ׄ─ִ─ִ╾ ࣪',
+    '',
     '*『🔮』 أهلاً بك يا @' + String(sender).split('@')[0].split(':')[0] + '*',
-    '*『✨』 ' + (hour < 12 ? 'صباح الخير ☀️' : 'مساء الخير 🌙') + '*', '',
+    '*『✨』 ' + (hour < 12 ? 'صباح الخير ☀️' : 'مساء الخير 🌙') + '*',
+    '',
     '*⦗ 🏮 ⦘ ⦂ البريفكس ↜ ⟦ . ⟧*',
     '*⦗ 📜 ⦘ ⦂ عدد الأوامر ↜ ⟦ ' + count + ' ⟧*',
     '*⦗ 👑 ⦘ ⦂ المطور ↜ ⟦ SON ⟧*',
-    '*⦗ ⏱️ ⦘ ⦂ مدة التشغيل ↜ ⟦ ' + duration + ' ⟧*', '',
-    '.─ִ╾ׄ─ִ─ִ╾ ࣪🌀.─ִ╾ׄ─ִ─ִ╾ ࣪', '',
-    'اختر من الأزرار بالأسفل:', '',
-    '> _⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_'
-  ].join('\n');
-  const rows = [
-    { id: '.اقسام', title: '📚 الأقسام', description: 'عرض قائمة أقسام البوت' },
-    { id: '.المطور', title: '👑 المطور', description: 'معلومات وحسابات المطور' },
-    { id: '.البوت', title: '🤖 البوت', description: 'معلومات وحالة البوت' }
-  ];
-  const buttons = [
-    {
-      name: 'single_select',
-      buttonParamsJson: JSON.stringify({
-        title: 'القائمة الرئيسية',
-        sections: [{ title: 'SON BOT', rows }]
-      })
-    }
-  ];
-  await sendSonMenuFlow(sock, jid, body, buttons, quoted, [sender]);
+    '*⦗ ⏱️ ⦘ ⦂ مدة التشغيل ↜ ⟦ ' + duration + ' ⟧*',
+    '',
+    '.─ִ╾ׄ─ִ─ִ╾ ࣪🌒.─ִ╾ׄ─ִ─ִ╾ ࣪',
+    '📚 .اقسام',
+    '🧰 .ادوات',
+    '👑 .المطور',
+    'ℹ️ .البوت',
+    '',
+    currentBotAppearance().footer
+  ].join('\\n');
+  await sock.sendMessage(jid, { text: body, mentions: [sender] }, { quoted });
 }
 
 async function sendDeveloperAccounts(sock,jid,quoted) {
