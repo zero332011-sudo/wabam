@@ -340,6 +340,26 @@ async function sendSonSections(sock,jid,access,quoted) {
   ];
   await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted });
 }
+async function sendAllSonCommands(sock,jid,quoted) {
+  const lines = [
+    '*📚 جميع أوامر SON BOT*',
+    '━━━━━━━━━━━━━━━━━━',
+    '📂 عدد الأقسام: ' + SON_COMMAND_CATALOG.length,
+    '📜 عدد الأوامر: ' + SON_COMMAND_CATALOG.reduce((total, section) => total + (section.commands || []).length, 0),
+    ''
+  ];
+  for (const [sectionIndex, section] of SON_COMMAND_CATALOG.entries()) {
+    lines.push('『' + (sectionIndex + 1) + '』 ' + section.title);
+    for (const [commandIndex, command] of (section.commands || []).entries()) {
+      lines.push(String(commandIndex + 1).padStart(2, '0') + '. ' + command);
+    }
+    lines.push('');
+  }
+  lines.push('━━━━━━━━━━━━━━━━━━', '📚 الأقسام: .اقسام', currentBotAppearance().footer);
+  const body = lines.join('\n');
+  // Send the complete catalog in exactly one WhatsApp text message.
+  await sock.sendMessage(jid, { text: body }, { quoted });
+}
 async function sendSonSection(sock,jid,id,access,quoted,page=0) {
   const section = SON_COMMAND_SECTIONS.find(item => item.id === id);
   if (!section ||
@@ -569,6 +589,10 @@ export async function generalCommand(sock, m, text) {
   }
   if (['.اوامر', '.الأوامر', '.الاوامر', '.القائمة', '.رجوع', '.تحديث القائمة', '.ازرار', '.أزرار'].includes(trimmed)) {
     await sendSonHub(sock,jid,botName,m,await hubAccess());
+    return true;
+  }
+  if (trimmed === '.كل الاوامر' || trimmed === '.كل الأوامر') {
+    await sendAllSonCommands(sock,jid,m);
     return true;
   }
   if (trimmed === '.اقسام' || trimmed === '.أقسام' || trimmed === '.قائمة أقسام' || trimmed.startsWith('.قائمة أقسام ')) {
