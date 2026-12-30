@@ -284,7 +284,7 @@ async function startBot() {
         : content;
       const outgoingContent = prepareOutgoingContent(formattedContent);
       // Preserve the developer signature's decorative Unicode after normalization.
-      const developerSignature = '_⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_';
+      const developerSignature = '> _⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_';
       if (outgoingContent && typeof outgoingContent === 'object') {
         for (const field of ['text', 'caption']) {
           if (typeof outgoingContent[field] === 'string' && outgoingContent[field].trim()) {

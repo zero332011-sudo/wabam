@@ -288,6 +288,14 @@ export async function sonMissingCommand(sock,m,rawText) {
       saveDB(db);await reply(sock,jid,m,'✅ تم ربط '+rawCommand+' بالرابط «'+label+'».\nيمكن استخدام الأمر الآن في الخاص أو المجموعة.');return true;
     }
     if(command==='.رابط رساله') {
+      const context = m.message?.extendedTextMessage?.contextInfo || m.message?.imageMessage?.contextInfo || m.message?.videoMessage?.contextInfo || {};
+      // عند الرد على رسالة، حوّل الرسالة المحددة مباشرةً إلى زر رابط بدل حفظ رابط إعدادات.
+      if (context.quotedMessage && context.stanzaId && jid.endsWith('@g.us')) {
+        const groupNumber = jid.split('@')[0].replace(/\D/g, '');
+        const messageUrl = 'https://wa.me/c/' + groupNumber + '/' + encodeURIComponent(String(context.stanzaId));
+        await sendLinkButtons(sock, jid, m, '🔗 رابط الرسالة المحددة', [sonUrlButton('فتح الرسالة', messageUrl)]);
+        return true;
+      }
       const [rawType,kind,...rest]=args.split(/\s+/);
       if(!rawType) { await chooseType(sock,jid,m,command); return true; }
       const type=typeFrom(rawType);

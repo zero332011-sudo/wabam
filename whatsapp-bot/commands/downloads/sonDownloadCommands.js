@@ -392,7 +392,7 @@ export function isYouTubePageUrl(value) {
   return ['youtube.com','www.youtube.com','m.youtube.com','music.youtube.com','youtu.be'].includes(url.hostname.toLowerCase()) && url.protocol === 'https:' && !url.username && !url.password && !url.port;
  } catch { return false; }
 }
-const choiceSignature = '_⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_';
+const choiceSignature = '> _⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_';
 async function sendNumberedChoice(sock, m, url, heading, options) {
  const caption = [heading, '', ...options, '', '✍️ أرسل رقم الاختيار في رسالة.', '', '⏳ الاختيار صالح لمدة 3 دقائق.', '', choiceSignature].join('\n');
  const thumbnail = youtubeRequestThumbnail(url);

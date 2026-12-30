@@ -360,6 +360,7 @@ async function sendSonSection(sock,jid,id,access,quoted,page=0) {
   const sectionCommands = [
     ...section.commands,
     ...(id === 'section-8' && !section.commands.includes('.المهام') ? ['.المهام'] : []),
+    ...(id === 'section-1' ? ['.ادوات'] : []),
 
   ];
   const visibleCommands = sectionCommands.filter(command =>
@@ -420,28 +421,20 @@ export async function sonLegacySectionMenuCommand(sock,m,text) {
 
 async function sendSonHub(sock,jid,botName,quoted,access) {
   const available = SON_COMMAND_SECTIONS.filter(s => (!s.adminOnly || access.canAdmin) && (!s.developerOnly || access.isDeveloper || access.isOwner));
-  const hour = Number(new Intl.DateTimeFormat('en-GB',{timeZone:config.timezone || 'Africa/Cairo',hour:'2-digit',hourCycle:'h23'}).format(new Date()));
-  const up = Math.floor(process.uptime());
-  const duration = [Math.floor(up/3600),Math.floor(up%3600/60),up%60].map(n=>String(n).padStart(2,'0')).join(':');
+  const count = countHubCommands(available, access);
   const sender = quoted.key.participantPn || quoted.key.participant || quoted.key.remoteJid;
-  const mention = '@'+String(sender).split('@')[0].split(':')[0];
-  const textBody = [
-    '.─ִ╾ׄ─ִ─ִ╾ ࣪🌒.─ִ╾ׄ─ִ─ִ╾ ࣪','',
-    '*『🔮』 أهلاً بك يا '+mention+'*',
-    '*『✨』 '+(hour<12?'صباح الخير ☀️':'مساء الخير 🌙')+'*','',
-    '*⦗ 🏮 ⦘ ⦂ البريفكس ↜ ⟦ . ⟧*',
-    '*⦗ 📜 ⦘ ⦂ عدد الأوامر ↜ ⟦ '+countHubCommands(available,access)+' ⟧*',
-    '*⦗ 👑 ⦘ ⦂ المطور ↜ ⟦ SON ⟧*',
-    '*⦗ ⏱️ ⦘ ⦂ مدة التشغيل ↜ ⟦ '+duration+' ⟧*','',
-    '.─ִ╾ׄ─ִ─ִ╾ ࣪🌒.─ִ╾ׄ─ִ─ִ╾ ࣪',
-    '📚 .اقسام',
-    '🧰 .ادوات',
-    '👑 .المطور',
-    'ℹ️ .البوت'
-  ].join('\n');
-  console.log('[SON MENU] sending text', jid);
-  const sent = await sock.sendMessage(jid, { text: textBody, mentions: [sender] }, { quoted });
-  console.log('[SON MENU] text sent', jid, sent?.key?.id || 'no-id');
+  const body = ['*『🔮』 SON BOT*', '', 'أهلاً بك يا @'+String(sender).split('@')[0].split(':')[0]+' 👋', '📜 الأوامر المتاحة: '+count, '', 'اختر من الأزرار التالية:'].join('\n');
+  const rows = SON_COMMAND_SECTIONS.map((section, index) => ({
+    id: '.قسم '+section.id,
+    title: String(index + 1).padStart(2, '0')+' — '+section.title,
+    description: section.adminOnly ? 'للمشرفين فقط' : section.developerOnly ? 'للمطور والمالك فقط' : 'عرض أوامر القسم'
+  }));
+  const buttons = [
+    { name: 'single_select', buttonParamsJson: JSON.stringify({ title: 'الأقسام العشرون', sections: [{ title: 'أقسام SON BOT', rows }] }) },
+    { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: 'المطور', id: '.المطور' }) },
+    { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '.البوت', id: '.البوت' }) }
+  ];
+  await sendSonMenuFlow(sock, jid, body, buttons, quoted, [sender]);
 }
 
 async function sendDeveloperAccounts(sock,jid,quoted) {
@@ -601,7 +594,10 @@ export async function generalCommand(sock, m, text) {
     await sendSonSection(sock,jid,id,await hubAccess(),m,page);
     return true;
   }
-  if (trimmed === '.المطور' || trimmed === '.قائمة المطورين' || trimmed === '.المطورر') { await sendDeveloperAccounts(sock,jid,m); return true; }
+  if (trimmed === '.المطور' || trimmed === '.قائمة المطورين' || trimmed === '.المطورر') {
+    if (!isDeveloper(sender) && !isOwner(sender)) { await sock.sendMessage(jid,{text:'⛔ زر المطور متاح للمطور والمالك فقط.'},{quoted:m}); return true; }
+    await sendDeveloperAccounts(sock,jid,m); return true;
+  }
   if (trimmed === '.مجموعات') {
     if (!isDeveloper(sender) && !isOwner(sender)) {
       await sock.sendMessage(jid,{text:'⛔ الأمر متاح للمالك والمطور فقط.'},{quoted:m});

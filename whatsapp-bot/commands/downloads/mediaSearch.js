@@ -1064,7 +1064,7 @@ export async function mediaSearchCommand(sock, m, text) {
       }
     }
     activeSearches.delete(jid);
-    if ((kind === 'pack' || kind === 'animatedPack') && sent) await sock.sendMessage(jid, {text:'_⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_\n🌀 الحزمة: '+query+'\nاتبعث '+packCount+' من '+requested+' ملصق.\n\n'+packCredits.join('\n\n')}, {quoted:m});
+    if ((kind === 'pack' || kind === 'animatedPack') && sent) await sock.sendMessage(jid, {text:'> _⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_\n🌀 الحزمة: '+query+'\nاتبعث '+packCount+' من '+requested+' ملصق.\n\n'+packCredits.join('\n\n')}, {quoted:m});
     if (!sent) {
       markFailed();
       console.error('WABAM media search could not send a result:', lastError?.name || 'send failed');

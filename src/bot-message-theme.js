@@ -4,8 +4,9 @@ import path from 'node:path';
 
 const commandReplyContext = new AsyncLocalStorage();
 const TELEGRAM_BORDER = '╭━━━━━━━━━━━━━━━━━━━━━━╮';
-const TELEGRAM_FOOTER = '_⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_';
-const TELEGRAM_FOOTER_PLAIN = '_⌬ ULTRA ⏤͟͟͞͞ SON⃝⃕🐉𝆺𝅥_';
+export const SON_SIGNATURE = '> _⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_';
+const TELEGRAM_FOOTER = SON_SIGNATURE;
+const TELEGRAM_FOOTER_PLAIN = SON_SIGNATURE;
 const TELEGRAM_FOOTERS = [TELEGRAM_FOOTER, TELEGRAM_FOOTER_PLAIN];
 const SON_HEADER = '🌀 SON BOT • SMART WHATSAPP';
 
@@ -162,7 +163,7 @@ export function formatTelegramMessage(value, theme = {}) {
   if (!raw) return raw;
   const { header, footer } = themeFraming(theme);
   const body = stripSignatures(raw, [footer]);
-  return [TELEGRAM_BORDER, header || 'SON BOT', '╰━━━━━━━━━━━━━━━━━━━━━━╯', '', body, '', footer].join('\n');
+  return [TELEGRAM_BORDER, header || 'SON BOT', '╰━━━━━━━━━━━━━━━━━━━━━━╯', '', body, '', footer.replace(/^>\s?/, '')].join('\n');
 }
 
 export function formatWhatsAppCommandContent(content, theme = {}, active = isCommandReplyFormattingActive()) {
