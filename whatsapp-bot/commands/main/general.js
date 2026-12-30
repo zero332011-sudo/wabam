@@ -272,13 +272,13 @@ export function isRetiredSonLegacyCommand(value) {
 }
 export const SON_COMMAND_SECTIONS = SON_COMMAND_CATALOG.map((section,index) => ({
   ...section,
-  title: SON_COMMAND_ICONS[index] + ' ' + section.title,
+  title: (SON_COMMAND_ICONS[index] || sectionEmoji(section.title)) + ' ' + section.title,
   commands: [...new Set([...section.commands.filter(command => SON_IMPLEMENTED_COMMANDS.has(command)), ...(index === 0 ? SON_GENERAL_UTILITY_COMMANDS : []), ...(index === 1 ? SON_PROFILE_EXTRA_COMMANDS : []), ...(index === 2 ? SON_RANK_EXTRA_COMMANDS : []), ...(index === 4 ? SON_PROJECT_COMMANDS : []), ...(section.id === 'section-8' ? SON_GAME_EXTRA_COMMANDS : []), ...(index === 8 ? SON_COMPETITION_COMMANDS.filter(command => section.commands.includes(command)) : []), ...(index === 9 ? SON_GROUP_COMMANDS : []), ...(index === 10 ? SON_SECURITY_COMMANDS : []), ...(index === 12 ? SON_DOWNLOAD_COMMANDS : []), ...(index === 13 ? SON_MEDIA_COMMANDS : []), ...(index === 14 ? SON_ANIME_COMMANDS : []), ...(index === 15 ? SON_AI_COMMANDS : []), ...(index === 16 ? SON_PRAYER_COMMANDS : []), ...(index === 17 ? SON_QURAN_COMMANDS : []), ...(index === 11 ? SON_STATS_COMMANDS : []), ...(index === 18 ? SON_DEVELOPER_COMMANDS : []), ...(index === 19 ? SON_PAIRING_COMMANDS : [])])].filter(command => command !== '.بكاسا'),
   adminOnly: index === 9 || index === 10,
   developerOnly: index === 18,
   ownerCommands: index === 18 ? ['.تحديث البوت','.تغير الصلاحيات','.صوره رساله'] : index === 19 ? ['.تحديد الرقم الأساسي','.تحديد لقب الرقم','.تعديل صلاحيات الرقم','.إيقاف الرقم','.تشغيل الرقم','.فصل الرقم','.تأكيد التنصيب','.إعادة ربط الرقم'] : [],
   developerCommands: index === 19 ? ['.ارقام البوت','.تفاصيل رقم','.تحديد الرقم الأساسي','.تحديد لقب الرقم','.حالة الرقم','.مجموعات الرقم','.صلاحيات الرقم','.تعديل صلاحيات الرقم','.إيقاف الرقم','.تشغيل الرقم','.فصل الرقم','.إعادة ربط الرقم','.سجل التنصيب','.معلومات التنصيب','.إلغاء التنصيب','.تأكيد التنصيب','.اختبار الرقم','.تحديث بيانات الرقم','.تعيين مجموعة الرقم','.تعيين استقبال الرقم','.مزامنة الأرقام','.تقرير الأرقام','.مساعدة التنصيب'] : []
-})).filter(section => section.commands.length > 0);
+}));
 const visibleSectionCommands = (section, access) => section.commands.filter(command => (!(section.developerCommands || []).includes(command) || access.isDeveloper) && (!(section.ownerCommands || []).includes(command) || access.isOwner));
 const countHubCommands = (sections, access) => new Set(sections.flatMap(section => visibleSectionCommands(section, access))).size;
 
@@ -325,16 +325,17 @@ function sonMenuClock(count) {
 
 function commandEmoji(value) {
   const t=String(value);
-  const pairs=[[/يوغي|مبارزه/, '🃏'],[/شطرنج/,'♟️'],[/لعب|العاب|ألعاب/,'🎮'],[/انمي|أنمي/,'🎞️'],[/بحث|تخمين/,'🔎'],[/اداره|مشرف|حظر|ايقاف/,'🛡️'],[/صلاه|صلاة|قرآن|قران/,'📖'],[/بنك|مال|رصيد/,'💰'],[/صوره|ستيكر|وسائط/,'🖼️'],[/صوت|اغنيه/,'🎵'],[/مطور|اعداد|مظهر/,'⚙️'],[/معلومات|معلومات|لقبي/,'ℹ️'],[/جاسوس/,'🕵️'],[/رئيسيه/,'🏠'],[/رابط/,'🔗']];
+  const pairs=[[/يوغي|مبارزه/,'🃏'],[/شطرنج/,'♟️'],[/لعب|العاب|ألعاب/,'🎮'],[/انمي|أنمي/,'🎞️'],[/بحث|تخمين|معرفه|معرفة/,'🔎'],[/اداره|مشرف|حظر|ايقاف|صلاحيات|وصول/,'🛡️'],[/صلاه|صلاة|قرآن|قران/,'📖'],[/بنك|مال|رصيد|تجاره|متجر/,'💰'],[/صوره|ستيكر|وسائط|محتوى مرئي/,'🖼️'],[/صوت|اغنيه/,'🎵'],[/مطور|اعداد|مظهر|تقني|صيانة/,'⚙️'],[/معلومات|لقبي|دعم|مساعدة/,'ℹ️'],[/جاسوس/,'🕵️'],[/رئيسيه/,'🏠'],[/رابط|تواصل|رسائل/,'🔗'],[/نص|لغة|ترجمة/,'📝'],[/مسابق|فعاليات|ترفيه/,'🏆'],[/تعليم|مذاكرة|تعلم|دورات/,'🎓'],[/ملاحظات|مستندات|ملفات|نسخ احتياطي/,'📁'],[/تنظيم|جدولة|وقت|إنتاجية/,'🗓️'],[/تصويت|استطلاع|استبيان|نماذج/,'🗳️'],[/تقارير|إحصائيات|تحليلات/,'📊'],[/فرق|تعاون|اجتماعات/,'🤝'],[/حجوزات|اشتراكات/,'📅'],[/موارد|أصول|مخزون|منتجات/,'📦'],[/مخاطر|تدقيق|امتثال|سياسات|عقود/,'📋'],[/تنبيهات|تكاملات|إصدارات|بيانات/,'🔧']];
   return pairs.find(([re])=>re.test(t))?.[1] || '🔹';
 }
 function sectionEmoji(title){return commandEmoji(title);}
 async function sendSonSections(sock,jid,access,quoted) {
-  const available = SON_COMMAND_SECTIONS.filter(s => (!s.adminOnly || access.canAdmin) && (!s.developerOnly || access.isDeveloper || access.isOwner));
-  const entries = available.map(s => ({ section: s, alias: SON_LEGACY_SECTION_ALIASES.find(a => a.id === s.id)?.alias }));
+  const available = SON_COMMAND_SECTIONS;
+  const displayAliases = ['.الرئيسية','.ملفي','.رتبتي','.البنك','.المتجر','.الوظائف','.المزرعة','.الالعاب','.المسابقات','.الادارة','.الحماية','.الاحصائيات','.تحميلات','.وسائط','.أنميات','.ذكاء','.مواقيت','.ديني','.مطور','.التنصيب'];
+  const entries = available.map((section,index) => ({ section, alias: displayAliases[index] || ('.قسم '+section.id) }));
   const lines = [
     '📚 *قائمة الأقسام*', '━━━━━━━━━━━━',
-    ...entries.map(({section}, i) => (i+1)+'. '+section.title+' — '+(["الرئيسية","ملفي","رتبتي","البنك","المتجر","الوظائف","المزرعة","قسم_الالعاب","المسابقات","قسم_الادارة","قسم_الحماية","الاحصائيات","تحميلات","وسائط","أنميات","ذكاء","مواقيت","ديني","مطور","قسم_التنصيب"][Number(section.id.split('-')[1])-1] ? '.'+["الرئيسية","ملفي","رتبتي","البنك","المتجر","الوظائف","المزرعة","قسم_الالعاب","المسابقات","قسم_الادارة","قسم_الحماية","الاحصائيات","تحميلات","وسائط","أنميات","ذكاء","مواقيت","ديني","مطور","قسم_التنصيب"][Number(section.id.split('-')[1])-1] : '.قسم '+section.id)),
+    ...entries.map(({section,alias}, i) => (i+1)+'. '+section.title+' — '+alias),
     '', '↩️ الرئيسية: .اوامر'
   ];
   await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted });
