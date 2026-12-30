@@ -463,11 +463,21 @@ export async function commandHandler(sock, m, text) {
   for (const handler of handlers) if (await handler()) return true;
   if (trimmed.startsWith('.')) {
     const { SON_COMMAND_CATALOG } = await import('../commands/main/commandCatalog.js');
-    if (SON_COMMAND_CATALOG.some(section => (section.commands || []).includes(trimmed))) {
+    const catalogCommands = SON_COMMAND_CATALOG.flatMap(section => section.commands || [])
+      .sort((a, b) => b.length - a.length);
+    const catalogCommand = catalogCommands.find(command =>
+      trimmed === command || trimmed.startsWith(command + ' ')
+    );
+    if (catalogCommand) {
       recordFailure({ name: 'CommandNotHandled', code: 'UNHANDLED' }, trimmed);
-      await sock.sendMessage(jid, { text: '⚠️ هذا الأمر موجود في القائمة لكنه لم يُنفّذ في هذه المحادثة. تأكد من كتابته بشكل صحيح أو جرّبه في المكان المناسب (خاص/مجموعة)، وتم تسجيل المشكلة للمطور.' }, { quoted: m });
+      const hasArguments = trimmed.length > catalogCommand.length;
+      await sock.sendMessage(jid, { text: hasArguments
+        ? '⚠️ الأمر «' + catalogCommand + '» معروف، لكن صيغة الاستخدام غير صحيحة أو غير متاحة هنا. افتح القسم من .اقسام لمعرفة طريقة الاستخدام، أو جرّبه في الخاص/المجموعة المناسبة.'
+        : '⚠️ الأمر «' + catalogCommand + '» موجود في القائمة، لكن لا يمكن تنفيذه في هذه المحادثة حاليًا. جرّبه في المكان المناسب أو استخدم .اقسام لعرض البدائل.' }, { quoted: m });
       return true;
     }
+    await sock.sendMessage(jid, { text: '❓ الأمر «' + trimmed.split(/\s+/)[0] + '» غير موجود. اكتب .اوامر أو .اقسام لعرض الأوامر الصحيحة.' }, { quoted: m });
+    return true;
   }
   return false;
 }

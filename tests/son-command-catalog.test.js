@@ -216,6 +216,13 @@ test('retired legacy command names are no longer exposed as a compatibility sect
   assert.match(handlerSource, /تم إيقافه/);
 });
 
+test('unhandled command input receives a contextual response instead of silence', () => {
+  assert.match(handlerSource, /catalogCommands = SON_COMMAND_CATALOG\.flatMap/);
+  assert.match(handlerSource, /صيغة الاستخدام غير صحيحة أو غير متاحة هنا/);
+  assert.match(handlerSource, /الأمر .* غير موجود/);
+  assert.match(handlerSource, /اكتب \.اوامر أو \.اقسام/);
+});
+
 
 test('neutral SON theme is used by SON menus and old anime themes are gone', () => {
   assert.ok(menuSource.includes('currentBotAppearance'));
