@@ -102,12 +102,23 @@ export function buildGamesInlineHtml(html, game = '') {
 export async function sendGamesHtmlApp(sock, jid, quoted, game = '') {
   if (!jid) throw new Error('المحادثة المستهدفة غير محددة.');
   const selected = String(game || '').trim();
-  // WhatsApp games open the shared room shell so two users can create/join
-  // the same synchronized match. The standalone computer boards remain
-  // available only from the local-game controls inside that shell.
+  // WhatsApp games use the game client only. The website page is loaded
+  // exclusively by the explicit .الموقع command.
   const raw = selected === 'site'
     ? await readFile(SITE_APP_PATH, 'utf8')
-    : await readFile(GAME_APP_PATH, 'utf8');
+    : selected === 'chess'
+      ? await readChessHtml()
+      : selected === 'xo'
+        ? await readFile(XO_HTML_PATH, 'utf8')
+        : selected === 'ludo'
+          ? await readFile(LUDO_HTML_PATH, 'utf8')
+        : selected === 'spy'
+        ? await readFile(SPY_HTML_PATH, 'utf8')
+        : selected === 'guess'
+        ? await readFile(GUESS_HTML_PATH, 'utf8')
+        : selected === 'yugioh'
+        ? await embedYugiohImages(await readFile(YUGIOH_HTML_PATH, 'utf8'))
+        : await readFile(GAME_APP_PATH, 'utf8');
   const html = buildGamesInlineHtml(raw, selected);
   const siteBase = publicSiteUrl();
   const siteUrl = selected === 'site' ? siteBase + '/?auth=1' : '';

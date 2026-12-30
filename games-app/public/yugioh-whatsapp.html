@@ -257,6 +257,7 @@ loadPreset('yugi');
 <script>
 (()=>{
 'use strict';
+return;
 const $=id=>document.getElementById(id),deck=window.SON_YUGIOH_DECK;
 let room=null,state=null,selectedHand=-1,selectedMonster=-1,busy=false;
 const isSpell=c=>/Spell/i.test(c?.type||''),isTrap=c=>/Trap/i.test(c?.type||'');

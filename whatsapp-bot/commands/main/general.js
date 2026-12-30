@@ -435,7 +435,21 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
   const available = SON_COMMAND_SECTIONS.filter(s => (!s.adminOnly || access.canAdmin) && (!s.developerOnly || access.isDeveloper || access.isOwner));
   const count = countHubCommands(available, access);
   const sender = quoted.key.participantPn || quoted.key.participant || quoted.key.remoteJid;
-  const body = ['*『🔮』 SON BOT*', '', 'أهلاً بك يا @'+String(sender).split('@')[0].split(':')[0]+' 👋', '📜 الأوامر المتاحة: '+count, '', 'اختر من الأزرار التالية:'].join('\n');
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: config.timezone || 'Africa/Cairo', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+  const up = Math.floor(process.uptime());
+  const duration = [Math.floor(up / 3600), Math.floor(up % 3600 / 60), up % 60].map(n => String(n).padStart(2, '0')).join(':');
+  const body = [
+    '.─ִ╾ׄ─ִ─ִ╾ ࣪🌀.─ִ╾ׄ─ִ─ִ╾ ࣪', '',
+    '*『🔮』 أهلاً بك يا @' + String(sender).split('@')[0].split(':')[0] + '*',
+    '*『✨』 ' + (hour < 12 ? 'صباح الخير ☀️' : 'مساء الخير 🌙') + '*', '',
+    '*⦗ 🏮 ⦘ ⦂ البريفكس ↜ ⟦ . ⟧*',
+    '*⦗ 📜 ⦘ ⦂ عدد الأوامر ↜ ⟦ ' + count + ' ⟧*',
+    '*⦗ 👑 ⦘ ⦂ المطور ↜ ⟦ SON ⟧*',
+    '*⦗ ⏱️ ⦘ ⦂ مدة التشغيل ↜ ⟦ ' + duration + ' ⟧*', '',
+    '.─ִ╾ׄ─ִ─ִ╾ ࣪🌀.─ִ╾ׄ─ִ─ִ╾ ࣪', '',
+    'اختر من الأزرار بالأسفل:', '',
+    '> _⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_'
+  ].join('\n');
   const rows = SON_COMMAND_SECTIONS.map((section, index) => ({
     id: '.قسم '+section.id,
     title: String(index + 1).padStart(2, '0')+' — '+section.title,
