@@ -145,7 +145,7 @@ function normalizeSonShortcut(value) {
 
 function normalizeArabicCommandLetters(value) {
   return String(value || '').normalize('NFKC')
-    .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, '')
+    .replace(/[\u064B-\u065F\u0670\u0640]/g, '')
     .replace(/[أإآٱ]/g, 'ا')
     .replace(/ة/g, 'ه')
     .replace(/ى/g, 'ي')
@@ -154,12 +154,12 @@ function normalizeArabicCommandLetters(value) {
     .replace(/ک/g, 'ك')
     .replace(/ی/g, 'ي')
     .replace(/ـ/g, '')
-    .replace(/\\s+/g, ' ')
+    .replace(/\s+/g, ' ')
     .trim();
 }
 function normalizeSonArabicCommand(value) {
   const raw = String(value || '');
-  const leading = raw.match(/^\\s*/)?.[0] || '';
+  const leading = raw.match(/^\s*/)?.[0] || '';
   const body = raw.slice(leading.length);
   if (!body.startsWith('.')) return value;
   const normalizedBody = normalizeArabicCommandLetters(body);
@@ -181,7 +181,7 @@ function normalizeSonArabicCommand(value) {
       return leading + candidate + body.slice(rawIndex);
     }
   }
-  const firstSpace = body.search(/\\s/);
+  const firstSpace = body.search(/\s/);
   const firstToken = firstSpace < 0 ? body : body.slice(0, firstSpace);
   return leading + normalizeArabicCommandLetters(firstToken) + (firstSpace < 0 ? '' : body.slice(firstSpace));
 }
