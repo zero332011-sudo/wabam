@@ -140,11 +140,13 @@ test('SON command menu keeps admin and developer-only controls hidden from regul
   assert.ok(SON_RETIRED_LEGACY_COMMANDS.has('.محفظه'));
 });
 
-test('SON command menu is restored to the legacy plain-text section flow with no buttons', () => {
-  assert.equal(menuSource.includes('sendList('), false);
-  assert.equal(menuSource.includes('sendButtons('), false);
-  assert.equal(menuSource.includes('buttonText:'), false);
-  assert.equal(menuSource.includes('rowId:'), false);
+test('SON main menu exposes the three primary actions in one WhatsApp interactive list', () => {
+  assert.match(menuSource, /title: 'القائمة الرئيسية'/);
+  assert.match(menuSource, /id: '\.اقسام', title: '📚 الأقسام'/);
+  assert.match(menuSource, /id: '\.المطور', title: '👑 المطور'/);
+  assert.match(menuSource, /id: '\.البوت', title: '🤖 البوت'/);
+  assert.match(menuSource, /name: 'single_select'/);
+  assert.match(menuSource, /const available = SON_COMMAND_SECTIONS\.filter/);
   assert.ok(menuSource.includes('SON_LEGACY_SECTION_ALIASES'));
   assert.ok(menuSource.includes("alias: '.رئيسيه', id: 'section-1'"));
   assert.ok(menuSource.includes("alias: '.اداره', id: 'section-10'"));
