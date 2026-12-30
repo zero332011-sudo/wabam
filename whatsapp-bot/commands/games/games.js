@@ -4,6 +4,7 @@ import { endXO, startXO } from '../../games/xo.js';
 import { endSpy, startSpy } from '../../games/spy.js';
 import { endLudo, startLudo } from '../../games/ludo.js';
 import { sendGamesHtmlApp } from '../../games/chess.js';
+import { isYugiohCommand } from './yugioh.js';
 
 const GAME_ROWS = [
   { title: '⭕ إكس أو', game: 'xo' },
@@ -100,7 +101,7 @@ export async function gamesCommand(sock, m, text) {
     await sock.sendMessage(jid, { text: 'ℹ️ تم إلغاء لعبة المبارزة. اكتب .الألعاب لعرض الألعاب المتاحة.' }, { quoted: m });
     return true;
   }
-  if (['يوغي', 'يوجي', 'يوغيأوه', 'yugioh', 'yu-gi-oh'].includes(cmd) || /^يوغي\s+أوه$/u.test(trimmed.replace(/^[.。]+/, '').trim())) {
+  if (['يوغي', 'يوجي', 'يوغيأوه', 'yugioh', 'yu-gi-oh'].includes(cmd) || isYugiohCommand(cmd, trimmed)) {
     await sendGamesHtmlApp(sock, jid, m, 'yugioh');
     return true;
   }
