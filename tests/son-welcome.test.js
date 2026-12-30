@@ -13,7 +13,7 @@ test('SON welcome uses the real dynamic command count, developer name and uptime
     developerContactMessage: 'Welcome to SON'
   });
   assert.match(message, /SON BOT/);
-  assert.match(message, /أهلاً بك يا Player One/);
+  assert.match(message, /أهلاً بيك يا Player One/);
   assert.match(message, /عدد الأوامر.*501/);
   assert.match(message, /المطور.*SON DEV/);
   assert.match(message, /مدة التشغيل.*01:01:01/);

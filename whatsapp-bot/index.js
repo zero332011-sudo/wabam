@@ -1,5 +1,5 @@
 import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion, fetchLatestWaWebVersion, makeCacheableSignalKeyStore, useMultiFileAuthState } from 'baileys';
-import { formatWhatsAppCommandContent, isCommandReplyFormattingActive, readBotMessageTheme } from '../src/bot-message-theme.js';
+import { formatWhatsAppCommandContent, isCommandReplyFormattingActive, normalizeEgyptianReply, readBotMessageTheme } from '../src/bot-message-theme.js';
 import pino from 'pino';
 import path from 'node:path';
 import fs from 'node:fs/promises';
@@ -272,8 +272,8 @@ async function startBot() {
       // Keep every outgoing WhatsApp message in ordinary Unicode text.
       // NFKC converts decorative mathematical alphabets to normal letters;
       // do not prepend Markdown quote markers to every line.
-      if (typeof next.text === 'string') next.text = next.text.normalize('NFKC').replace(/^\\s*>\\s?/gm, '');
-      if (typeof next.caption === 'string') next.caption = next.caption.normalize('NFKC').replace(/^\\s*>\\s?/gm, '');
+      if (typeof next.text === 'string') next.text = normalizeEgyptianReply(next.text.normalize('NFKC').replace(/^\\s*>\\s?/gm, ''));
+      if (typeof next.caption === 'string') next.caption = normalizeEgyptianReply(next.caption.normalize('NFKC').replace(/^\\s*>\\s?/gm, ''));
       return next;
     };
 

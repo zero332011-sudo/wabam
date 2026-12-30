@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
-import { BOT_APPEARANCES, formatTelegramMessage, formatWhatsAppCommandContent, readBotMessageTheme } from '../src/bot-message-theme.js';
+import { BOT_APPEARANCES, formatTelegramMessage, formatWhatsAppCommandContent, normalizeEgyptianReply, readBotMessageTheme } from '../src/bot-message-theme.js';
 
 test('Telegram messages remove quote markers and keep the message body', () => {
   const formatted = formatTelegramMessage('> Hello');
@@ -46,4 +46,15 @@ test('formatters keep exactly one SON signature and preserve the signature style
   const whatsapp = formatWhatsAppCommandContent({ text: 'رد\n' + plain + '\n' + plain }, {}, true);
   assert.equal(whatsapp.text.split(bold).length - 1, 1);
   assert.equal(whatsapp.text.split(plain).length - 1, 0);
+});
+
+test('Egyptian reply normalization handles common bot phrases without changing commands or dynamic values', () => {
+  const reply = normalizeEgyptianReply('لا توجد نتيجة. يرجى أرسلها إلى user@example.com. .مساعدة 42');
+  assert.equal(reply, 'مفيش نتيجة. من فضلك ابعتها إلى user@example.com. .مساعدة 42');
+});
+
+test('WhatsApp formatting applies the Egyptian wording policy to text and captions', () => {
+  const formatted = formatWhatsAppCommandContent({ text: 'لا يمكن تنفيذ الأمر حاليًا', caption: 'أرسل صورة' }, {}, true);
+  assert.match(formatted.text, /مينفعش تنفيذ الأمر دلوقتي/);
+  assert.match(formatted.caption, /ابعت صورة/);
 });

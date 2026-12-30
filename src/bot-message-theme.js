@@ -9,6 +9,26 @@ const TELEGRAM_FOOTER_PLAIN = '_⌬ ULTRA ⏤͟͟͞͞ SON⃝⃕🐉𝆺𝅥_';
 const TELEGRAM_FOOTERS = [TELEGRAM_FOOTER, TELEGRAM_FOOTER_PLAIN];
 const SON_HEADER = '🌀 SON BOT • SMART WHATSAPP';
 
+// توحيد محافظ لعبارات الرد فقط؛ أسماء الأوامر والروابط والقيم الديناميكية لا تتغير.
+const EGYPTIAN_REPLY_REPLACEMENTS = Object.freeze([
+  ['لا توجد', 'مفيش'],
+  ['لا يوجد', 'مفيش'],
+  ['لا يمكن', 'مينفعش'],
+  ['يرجى', 'من فضلك'],
+  ['تعذر', 'مش قادر'],
+  ['يمكنك', 'تقدر'],
+  ['سيتم', 'هيتم'],
+  ['أدخل', 'اكتب'],
+  ['أرسل', 'ابعت'],
+  ['حاليًا', 'دلوقتي'],
+  ['غير متاح', 'مش متاح']
+]);
+
+export function normalizeEgyptianReply(value) {
+  if (typeof value !== 'string' || !value) return value;
+  return EGYPTIAN_REPLY_REPLACEMENTS.reduce((text, [from, to]) => text.split(from).join(to), value);
+}
+
 function resolveThemePaths(rootOrShared) {
   const base = path.resolve(rootOrShared || process.env.WABAM_DATA_DIR || './data');
   const isSharedDirectory = path.basename(base) === 'shared';
@@ -95,7 +115,7 @@ function themeFraming(theme = {}) {
 }
 
 export function formatTelegramMessage(value, theme = {}) {
-  const raw = String(value ?? '').replace(/^\s*>\s?/gm, '').trim();
+  const raw = normalizeEgyptianReply(String(value ?? '').replace(/^\s*>\s?/gm, '').trim());
   if (!raw) return raw;
   const { header, footer } = themeFraming(theme);
   const body = stripSignatures(raw, [footer]);
@@ -110,7 +130,7 @@ export function formatWhatsAppCommandContent(content, theme = {}, active = isCom
   for (const key of ['text', 'caption']) {
     if (typeof next[key] !== 'string' || !next[key].trim()) continue;
     const original = next[key];
-    let body = stripSignatures(original, [footer]);
+    let body = normalizeEgyptianReply(stripSignatures(original, [footer]));
     if (!live && body === original.trim()) continue;
     if (header && body.startsWith(header)) body = body.slice(header.length).trim();
     next[key] = [...(header ? [header, ''] : []), body, '', footer].join('\n');
