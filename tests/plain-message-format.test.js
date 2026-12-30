@@ -55,6 +55,11 @@ test('Egyptian reply normalization handles common bot phrases without changing c
 
 test('WhatsApp formatting applies the Egyptian wording policy to text and captions', () => {
   const formatted = formatWhatsAppCommandContent({ text: 'لا يمكن تنفيذ الأمر حاليًا', caption: 'أرسل صورة' }, {}, true);
-  assert.match(formatted.text, /مينفعش تنفيذ الأمر دلوقتي/);
+  assert.match(formatted.text, /مينفعش تشغيل الأمر دلوقتي/);
   assert.match(formatted.caption, /ابعت صورة/);
+});
+
+test('Egyptian policy covers common formal wording across menus and status messages', () => {
+  const reply = normalizeEgyptianReply('اختر هذا الخيار فقط. هذه البيانات غير متاحة حاليًا، حاول مرة أخرى لاحقًا.');
+  assert.equal(reply, 'اختار الخيار ده بس. البيانات دي مش موجودة دلوقتي، حاول تاني بعد كده.');
 });
