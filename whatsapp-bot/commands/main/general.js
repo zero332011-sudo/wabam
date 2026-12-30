@@ -329,28 +329,6 @@ function commandEmoji(value) {
   return pairs.find(([re])=>re.test(t))?.[1] || '🔹';
 }
 function sectionEmoji(title){return commandEmoji(title);}
-async function sendSonMenuFlow(sock, jid, body, buttons, quoted, mentions = []) {
-  const interactive = proto.Message.InteractiveMessage.create({
-    body: proto.Message.InteractiveMessage.Body.create({ text: body }),
-    header: proto.Message.InteractiveMessage.Header.create({ title: 'SON BOT', hasMediaAttachment: false }),
-    footer: proto.Message.InteractiveMessage.Footer.create({ text: 'اختر من الأزرار' }),
-    ...(mentions.length ? { contextInfo: { mentionedJid: mentions } } : {}),
-    nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
-      buttons,
-      messageParamsJson: JSON.stringify({ from: 'son-menu', version: 1 })
-    })
-  });
-  const message = generateWAMessageFromContent(jid, {
-    viewOnceMessage: { message: { interactiveMessage: interactive } }
-  }, { userJid: sock.user?.id, quoted });
-  try {
-    await sock.relayMessage(jid, message.message, { messageId: message.key.id });
-  } catch (error) {
-    console.warn('[SON MENU] native flow failed:', error?.message || error);
-    // Keep the command usable on clients/transports that reject nativeFlow.
-    await sock.sendMessage(jid, { text: body + '\n\n📚 اكتب .اقسام لعرض الأقسام.' }, { quoted });
-  }
-}
 async function sendSonSections(sock,jid,access,quoted) {
   const available = SON_COMMAND_SECTIONS.filter(s => (!s.adminOnly || access.canAdmin) && (!s.developerOnly || access.isDeveloper || access.isOwner));
   const entries = available.map(s => ({ section: s, alias: SON_LEGACY_SECTION_ALIASES.find(a => a.id === s.id)?.alias }));
@@ -456,7 +434,7 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     'ℹ️ .البوت',
     '',
     currentBotAppearance().footer
-  ].join('\\n');
+  ].join('\n');
   await sock.sendMessage(jid, { text: body, mentions: [sender] }, { quoted });
 }
 
@@ -466,20 +444,17 @@ async function sendDeveloperAccounts(sock,jid,quoted) {
     ['فيسبوك','SON_FACEBOOK_URL'],
     ['إنستجرام','SON_INSTAGRAM_URL']
   ];
-  const buttons = [];
   const lines = ['*『👑』 حسابات المطور — SON*','━━━━━━━━━━━━',''];
   for (const [label,key] of accounts) {
-    let url = String(process.env[key] || '').trim();
+    const url = String(process.env[key] || '').trim();
     try {
       const parsed = new URL(url);
-      if (parsed.protocol !== 'https:') throw new Error('HTTPS required');
-      buttons.push({name:'cta_url',buttonParamsJson:JSON.stringify({display_text:label,url,merchant_url:url})});
-      lines.push('• '+label);
+      if (!['https:','http:'].includes(parsed.protocol)) throw new Error('Invalid URL');
+      lines.push('• '+label+': '+url);
     } catch { lines.push('• '+label+' — غير مضاف'); }
   }
-  lines.push('',currentBotAppearance().footer);
-  buttons.push({name:'quick_reply',buttonParamsJson:JSON.stringify({display_text:'Menu',id:'.اوامر'})});
-  await sendSonMenuFlow(sock,jid,lines.join('\n'),buttons,quoted);
+  lines.push('', 'اكتب .اوامر للعودة للقائمة.', '', currentBotAppearance().footer);
+  await sock.sendMessage(jid,{text:lines.join('\n')},{quoted});
 }
 
 async function sendSonInfo(sock,jid,quoted) {
