@@ -355,7 +355,7 @@ async function sendSonSections(sock,jid,access,quoted) {
   const available = SON_COMMAND_SECTIONS.filter(s => (!s.adminOnly || access.canAdmin) && (!s.developerOnly || access.isDeveloper || access.isOwner));
   const rows = available.map(section => ({
     id: '.قسم ' + section.id,
-    title: String(section.title).replace(/^[^\\p{L}\\p{N}]+/u, '').slice(0, 24),
+    title: String(section.title).slice(0, 24),
     description: 'عرض أوامر القسم'
   }));
   const buttons = [{
