@@ -143,8 +143,51 @@ function normalizeSonShortcut(value) {
   return target + input.slice(key.length);
 }
 
+function normalizeArabicCommandLetters(value) {
+  return String(value || '').normalize('NFKC')
+    .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي')
+    .replace(/ک/g, 'ك')
+    .replace(/ی/g, 'ي')
+    .replace(/ـ/g, '')
+    .replace(/\\s+/g, ' ')
+    .trim();
+}
+function normalizeSonArabicCommand(value) {
+  const raw = String(value || '');
+  const leading = raw.match(/^\\s*/)?.[0] || '';
+  const body = raw.slice(leading.length);
+  if (!body.startsWith('.')) return value;
+  const normalizedBody = normalizeArabicCommandLetters(body);
+  const candidates = [...new Set([...CATALOG_COMMANDS, ...sonShortcuts.keys(), ...sonShortcuts.values(),
+    '.الرئيسية','.ملفي','.رتبتي','.البنك','.المتجر','.الوظائف','.المزرعة','.الالعاب',
+    '.المسابقات','.الادارة','.الحماية','.الاحصائيات','.تحميلات','.وسائط','.أنميات',
+    '.ذكاء','.مواقيت','.ديني','.مطور','.التنصيب','.اقسام','.اوامر','.المطور','.البوت'
+  ])].sort((a,b) => normalizeArabicCommandLetters(b).length - normalizeArabicCommandLetters(a).length);
+  for (const candidate of candidates) {
+    const normalizedCandidate = normalizeArabicCommandLetters(candidate);
+    if (normalizedBody === normalizedCandidate || normalizedBody.startsWith(normalizedCandidate + ' ')) {
+      let rawIndex = 0;
+      let normalizedLength = 0;
+      for (const char of body) {
+        rawIndex += char.length;
+        normalizedLength = normalizeArabicCommandLetters(body.slice(0, rawIndex)).length;
+        if (normalizedLength >= normalizedCandidate.length) break;
+      }
+      return leading + candidate + body.slice(rawIndex);
+    }
+  }
+  const firstSpace = body.search(/\\s/);
+  const firstToken = firstSpace < 0 ? body : body.slice(0, firstSpace);
+  return leading + normalizeArabicCommandLetters(firstToken) + (firstSpace < 0 ? '' : body.slice(firstSpace));
+}
+
 export async function commandHandler(sock, m, text) {
-  text = normalizeSonShortcut(text);
+  text = normalizeSonShortcut(normalizeSonArabicCommand(text));
   const jid = m.key.remoteJid;
   if (jid.endsWith('@g.us') && isPublicBotExtractionActive(jid) && (String(text).trim().startsWith('.') || /^\s*\d+\s*$/.test(String(text)))) {
     await sock.sendMessage(jid, { text: '🔒 الفحص جارٍ في هذه المجموعة؛ الأوامر والاختيارات متوقفة مؤقتًا.' }, { quoted: m });
@@ -160,9 +203,12 @@ export async function commandHandler(sock, m, text) {
   ['.الوظائف', 'section-6'],
   ['.المزرعة', 'section-7'],
   ['.قسم_الالعاب', 'section-8'],
+  ['.الالعاب', 'section-8'],
   ['.المسابقات', 'section-9'],
   ['.قسم_الادارة', 'section-10'],
+  ['.الادارة', 'section-10'],
   ['.قسم_الحماية', 'section-11'],
+  ['.الحماية', 'section-11'],
   ['.الاحصائيات', 'section-12'],
   ['.تحميلات', 'section-13'],
   ['.وسائط', 'section-14'],
@@ -192,7 +238,8 @@ export async function commandHandler(sock, m, text) {
     ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid)
     : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
   if (await messageEditor(sock, m, text, editorSender)) return true;
-  const sectionId = sectionAliases.get(String(text).trim());
+  const normalizedSectionAlias = [...sectionAliases.entries()].find(([alias]) => normalizeArabicCommandLetters(alias) === normalizeArabicCommandLetters(String(text).trim()));
+  const sectionId = normalizedSectionAlias?.[1];
   if (sectionId && await generalCommand(sock, m, '.قسم ' + sectionId)) return true;
   if (await extraUtilityCommand(sock, m, text)) return true;
   const sender = jid.endsWith('@g.us')
