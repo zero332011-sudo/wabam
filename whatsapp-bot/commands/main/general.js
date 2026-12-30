@@ -330,14 +330,26 @@ function commandEmoji(value) {
 }
 function sectionEmoji(title){return commandEmoji(title);}
 async function sendSonMenuFlow(sock, jid, body, buttons, quoted, mentions = []) {
+  const interactive = proto.Message.InteractiveMessage.create({
+    body: proto.Message.InteractiveMessage.Body.create({ text: body }),
+    header: proto.Message.InteractiveMessage.Header.create({ title: 'SON BOT', hasMediaAttachment: false }),
+    footer: proto.Message.InteractiveMessage.Footer.create({ text: 'اختر من الأزرار' }),
+    ...(mentions.length ? { contextInfo: { mentionedJid: mentions } } : {}),
+    nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
+      buttons,
+      messageParamsJson: JSON.stringify({ from: 'son-menu', version: 1 })
+    })
+  });
   const message = generateWAMessageFromContent(jid, {
-    viewOnceMessage: { message: { interactiveMessage: proto.Message.InteractiveMessage.create({
-      body: { text: body },
-      ...(mentions.length ? { contextInfo: { mentionedJid: mentions } } : {}),
-      nativeFlowMessage: { buttons }
-    }) } }
+    viewOnceMessage: { message: { interactiveMessage: interactive } }
   }, { userJid: sock.user?.id, quoted });
-  await sock.relayMessage(jid, message.message, { messageId: message.key.id });
+  try {
+    await sock.relayMessage(jid, message.message, { messageId: message.key.id });
+  } catch (error) {
+    console.warn('[SON MENU] native flow failed:', error?.message || error);
+    // Keep the command usable on clients/transports that reject nativeFlow.
+    await sock.sendMessage(jid, { text: body + '\n\n📚 اكتب .اقسام لعرض الأقسام.' }, { quoted });
+  }
 }
 async function sendSonSections(sock,jid,access,quoted) {
   const available = SON_COMMAND_SECTIONS.filter(s => (!s.adminOnly || access.canAdmin) && (!s.developerOnly || access.isDeveloper || access.isOwner));
