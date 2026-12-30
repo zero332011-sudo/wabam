@@ -432,7 +432,7 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '',
     '⏱️ مدة التشغيل: ' + duration,
     currentBotAppearance().footer
-  ].join('\\n');
+  ].join('\n');
   await sock.sendMessage(jid, { text: body, mentions: [sender] }, { quoted });
 }
 async function sendDeveloperAccounts(sock,jid,quoted) {
