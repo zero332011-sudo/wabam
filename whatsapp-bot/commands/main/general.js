@@ -353,27 +353,13 @@ async function sendSonMenuFlow(sock, jid, body, buttons, quoted, mentions = []) 
 }
 async function sendSonSections(sock,jid,access,quoted) {
   const available = SON_COMMAND_SECTIONS.filter(s => (!s.adminOnly || access.canAdmin) && (!s.developerOnly || access.isDeveloper || access.isOwner));
-  const rows = available.map(section => ({
-    id: '.قسم ' + section.id,
-    title: String(section.title).slice(0, 24),
-    description: 'عرض أوامر القسم'
-  }));
-  const buttons = [{
-    name: 'single_select',
-    buttonParamsJson: JSON.stringify({
-      title: 'اختيار القسم',
-      sections: [{ title: 'أقسام SON BOT', rows }]
-    })
-  }];
-  const body = [
-    '📚 *قائمة أقسام SON BOT*',
-    '━━━━━━━━━━━━',
-    'اختر القسم لعرض أوامره.',
-    '',
-    '↩️ للعودة للقائمة الرئيسية اكتب .اوامر',
-    currentBotAppearance().footer
-  ].join('\\n');
-  await sendSonMenuFlow(sock,jid,body,buttons,quoted);
+  const entries = available.map(s => ({ section: s, alias: SON_LEGACY_SECTION_ALIASES.find(a => a.id === s.id)?.alias }));
+  const lines = [
+    '📚 *قائمة الأقسام*', '━━━━━━━━━━━━',
+    ...entries.map(({section}, i) => (i+1)+'. '+section.title+' — '+(["الرئيسية","ملفي","رتبتي","البنك","المتجر","الوظائف","المزرعة","قسم_الالعاب","المسابقات","قسم_الادارة","قسم_الحماية","الاحصائيات","تحميلات","وسائط","أنميات","ذكاء","مواقيت","ديني","مطور","قسم_التنصيب"][Number(section.id.split('-')[1])-1] ? '.'+["الرئيسية","ملفي","رتبتي","البنك","المتجر","الوظائف","المزرعة","قسم_الالعاب","المسابقات","قسم_الادارة","قسم_الحماية","الاحصائيات","تحميلات","وسائط","أنميات","ذكاء","مواقيت","ديني","مطور","قسم_التنصيب"][Number(section.id.split('-')[1])-1] : '.قسم '+section.id)),
+    '', '↩️ الرئيسية: .اوامر'
+  ];
+  await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted });
 }
 async function sendSonSection(sock,jid,id,access,quoted,page=0) {
   const section = SON_COMMAND_SECTIONS.find(item => item.id === id);
@@ -469,13 +455,15 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     { id: '.المطور', title: '👑 المطور', description: 'معلومات وحسابات المطور' },
     { id: '.البوت', title: '🤖 البوت', description: 'معلومات وحالة البوت' }
   ];
-  const buttons = rows.map(row => ({
-    name: 'quick_reply',
-    buttonParamsJson: JSON.stringify({
-      display_text: row.title,
-      id: row.id
-    })
-  }));
+  const buttons = [
+    {
+      name: 'single_select',
+      buttonParamsJson: JSON.stringify({
+        title: 'القائمة الرئيسية',
+        sections: [{ title: 'SON BOT', rows }]
+      })
+    }
+  ];
   await sendSonMenuFlow(sock, jid, body, buttons, quoted, [sender]);
 }
 
