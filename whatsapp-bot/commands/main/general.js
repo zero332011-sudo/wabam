@@ -1,6 +1,6 @@
 import os from 'node:os';
 import { generateWAMessageFromContent, proto } from 'baileys';
-import { SON_COMMAND_CATALOG } from './commandCatalog.js';
+import { SON_COMMAND_CATALOG, SON_COMMANDS } from './commandCatalog.js';
 import { SON_FIRST_100 } from './first100.js';
 import { SON_SECOND_100 } from './second100.js';
 import { getDB, getUser, saveDB } from '../../database/db.js';
@@ -410,34 +410,31 @@ export async function sonLegacySectionMenuCommand(sock,m,text) {
 }
 
 async function sendSonHub(sock,jid,botName,quoted,access) {
-  const available = SON_COMMAND_SECTIONS.filter(s => (!s.adminOnly || access.canAdmin) && (!s.developerOnly || access.isDeveloper || access.isOwner));
-  const count = countHubCommands(available, access);
+  const count = SON_COMMANDS.length;
   const sender = quoted?.key?.participantPn || quoted?.key?.participant || quoted?.key?.remoteJid || jid;
-  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: config.timezone || 'Africa/Cairo', hour: '2-digit', hourCycle: 'h23' }).format(new Date()));
+  const now = new Date();
+  const zone = config.timezone || 'Africa/Cairo';
+  const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hourCycle: 'h23' }).format(now));
+  const time = new Intl.DateTimeFormat('ar-EG', { timeZone: zone, hour: '2-digit', minute: '2-digit', hour12: true }).format(now);
+  const date = new Intl.DateTimeFormat('ar-EG', { timeZone: zone, weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now);
   const up = Math.floor(process.uptime());
   const duration = [Math.floor(up / 3600), Math.floor(up % 3600 / 60), up % 60].map(n => String(n).padStart(2, '0')).join(':');
   const body = [
-    '.─ִ╾ׄ─ִ─ִ╾ ࣪🌒.─ִ╾ׄ─ִ─ִ╾ ࣪',
+    '╭━━━  SON  ━━━╮',
+    '✨ ' + (hour < 12 ? 'صباح الخير ☀️' : 'مساء الخير 🌙'),
+    '🕒 الوقت: ' + time,
+    '📅 التاريخ: ' + date,
+    '📜 عدد الأوامر: ' + count,
     '',
-    '*『🔮』 أهلاً بك يا @' + String(sender).split('@')[0].split(':')[0] + '*',
-    '*『✨』 ' + (hour < 12 ? 'صباح الخير ☀️' : 'مساء الخير 🌙') + '*',
-    '',
-    '*⦗ 🏮 ⦘ ⦂ البريفكس ↜ ⟦ . ⟧*',
-    '*⦗ 📜 ⦘ ⦂ عدد الأوامر ↜ ⟦ ' + count + ' ⟧*',
-    '*⦗ 👑 ⦘ ⦂ المطور ↜ ⟦ SON ⟧*',
-    '*⦗ ⏱️ ⦘ ⦂ مدة التشغيل ↜ ⟦ ' + duration + ' ⟧*',
-    '',
-    '.─ִ╾ׄ─ִ─ִ╾ ࣪🌒.─ִ╾ׄ─ִ─ִ╾ ࣪',
     '📚 .اقسام',
-    '🧰 .ادوات',
     '👑 .المطور',
-    'ℹ️ .البوت',
+    '🤖 .البوت',
     '',
+    '⏱️ مدة التشغيل: ' + duration,
     currentBotAppearance().footer
-  ].join('\n');
+  ].join('\\n');
   await sock.sendMessage(jid, { text: body, mentions: [sender] }, { quoted });
 }
-
 async function sendDeveloperAccounts(sock,jid,quoted) {
   const accounts = [
     ['واتساب','SON_WHATSAPP_URL'],
