@@ -39,4 +39,10 @@ test('WhatsApp Yu-Gi-Oh board contains the compact five-zone duel mat layout', (
   assert.match(html, /grid-template-columns:minmax\(22px,0\.55fr\).*minmax\(0,5fr\)/);
   assert.match(html, /content:'DP → SP → M1 → BP → M2 → EP'/);
   assert.match(html, /overflow-x:auto!important/);
+  assert.match(html, /clamp\(48px,15vw,68px\)/);
+  for (const zone of ['enemyMonster', 'enemySpell', 'myMonster', 'mySpell']) assert.match(html, new RegExp('id="' + zone + '"'));
+  assert.match(html, /وحوش الخصم/);
+  assert.match(html, /سحر \/ فخ الخصم/);
+  assert.match(html, /خانات وحوشك/);
+  assert.match(html, /سحر \/ فخك/);
 });
