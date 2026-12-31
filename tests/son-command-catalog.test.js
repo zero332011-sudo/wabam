@@ -116,6 +116,10 @@ test('legacy aliases are not counted as separate catalogue commands', () => {
   assert.ok(SON_COMMAND_SECTIONS.some(section => section.commands.includes('.محفظة')));
 });
 
+test('first-100 home alias opens the main section', () => {
+  assert.match(handlerSource, /\['\.رئيسيه', 'section-1'\]/);
+});
+
 test('admin and developer-only controls stay restricted in the section model', () => {
   assert.match(menuSource, /adminOnly: index === 9 \|\| index === 10/);
   assert.match(menuSource, /developerOnly: index === 18/);
