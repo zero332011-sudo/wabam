@@ -509,7 +509,7 @@ export async function sonLegacySectionMenuCommand(sock,m,text) {
 }
 
 async function sendSonHub(sock,jid,botName,quoted,access) {
-  const count = SON_COMMANDS.length;
+  const count = countHubCommands(SON_COMMAND_SECTIONS, access);
   const now = new Date();
   const zone = config.timezone || 'Africa/Cairo';
   const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hourCycle: 'h23' }).format(now));
@@ -522,7 +522,8 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '✨ ' + (hour < 12 ? 'صباح الخير ☀️' : 'مساء الخير 🌙'),
     '🕒 الوقت: ' + time,
     '📅 التاريخ: ' + date,
-    '📜 عدد الأوامر: ' + count,
+    '📜 الأوامر المتاحة حاليًا: ' + count,
+    '📚 إجمالي الأوامر المسجلة: ' + SON_COMMAND_COUNT,
     '⏱️ مدة التشغيل: ' + duration,
     '',
     'اختار من الأزرار التفاعلية بالأسفل 👇'
