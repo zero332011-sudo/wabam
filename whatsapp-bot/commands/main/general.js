@@ -607,42 +607,41 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     })
   });
 
-  for (const control of controls) {
-    const message = generateWAMessageFromContent(jid, {
-      viewOnceMessage: {
-        message: {
-          interactiveMessage: proto.Message.InteractiveMessage.create({
-            body: proto.Message.InteractiveMessage.Body.create({ text: '' }),
-            footer: proto.Message.InteractiveMessage.Footer.create({ text: '' }),
-            header: proto.Message.InteractiveMessage.Header.create({
-              title: '',
-              hasMediaAttachment: false
-            }),
-            nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
-              buttons: [control]
-            })
+  const message = generateWAMessageFromContent(jid, {
+    viewOnceMessage: {
+      message: {
+        interactiveMessage: proto.Message.InteractiveMessage.create({
+          body: proto.Message.InteractiveMessage.Body.create({ text: '' }),
+          footer: proto.Message.InteractiveMessage.Footer.create({ text: '' }),
+          header: proto.Message.InteractiveMessage.Header.create({
+            title: '',
+            hasMediaAttachment: false
+          }),
+          nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
+            buttons: controls
           })
-        }
+        })
       }
-    // Do not attach the original command as a quoted context to interactive buttons.
-    }, { userJid: sock.user?.id });
+    }
+  // Keep all quick-reply capsules together in one standalone interactive message.
+  // Do not attach the original .اوامر command as quoted context.
+  }, { userJid: sock.user?.id });
 
-    await sock.relayMessage(jid, message.message, {
-      messageId: message.key.id,
-      additionalNodes: [{
-        tag: 'biz',
-        attrs: {},
+  await sock.relayMessage(jid, message.message, {
+    messageId: message.key.id,
+    additionalNodes: [{
+      tag: 'biz',
+      attrs: {},
+      content: [{
+        tag: 'interactive',
+        attrs: { type: 'native_flow', v: '1' },
         content: [{
-          tag: 'interactive',
-          attrs: { type: 'native_flow', v: '1' },
-          content: [{
-            tag: 'native_flow',
-            attrs: { v: '9', name: 'mixed' }
-          }]
+          tag: 'native_flow',
+          attrs: { v: '9', name: 'mixed' }
         }]
       }]
-    });
-  }
+    }]
+  });
 }
 
 async function sendDeveloperAccounts(sock,jid,quoted) {
