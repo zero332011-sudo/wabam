@@ -40,7 +40,7 @@ test('empire membership, invitations, and leadership operations enforce their re
   assert.match(implementation, /if \(!canLead\).*التجنيد متاح للمؤسس أو القادة فقط/s);
   assert.match(implementation, /member\.role !== 'owner'.*طرد الأعضاء من صلاحية مؤسس الإمبراطورية فقط/s);
   assert.match(implementation, /member\.role !== 'owner'.*إدارة التحالفات متاحة للمؤسس فقط/s);
-  assert.ok(implementation.indexOf("command === '.قبول انضمام'") < implementation.indexOf('if (!current)'),
+  assert.ok(implementation.indexOf("command === '.قبول انضمام'") < implementation.indexOf("if (!current) {\n    await send('⚠️ هذا الأمر يتطلب الانضمام إلى إمبراطورية."),
     'invited non-members must be able to accept before the member-only command guard');
   assert.match(implementation, /sameUser\(invite\.jid, sender\)/);
 });
