@@ -403,48 +403,84 @@ async function sendSonSection(sock,jid,id,access,quoted,page=0) {
     await sock.sendMessage(jid, { text: '⛔ هذا القسم غير متاح لحسابك أو أن القسم غير موجود.' }, { quoted });
     return;
   }
+
   const sectionCommands = [
     ...section.commands,
     ...(id === 'section-8' && !section.commands.includes('.المهام') ? ['.المهام'] : []),
-    ...(id === 'section-1' ? ['.ادوات'] : []),
-
+    ...(id === 'section-1' ? ['.ادوات'] : [])
   ];
-  const visibleCommands = sectionCommands.filter(command =>
+  const commands = sectionCommands.filter(command =>
     command !== '.مظهر' && !command.startsWith('.مظهر ') &&
     (!(section.developerCommands || []).includes(command) || access.isDeveloper) &&
     (!(section.ownerCommands || []).includes(command) || access.isOwner)
   );
-  const commands = visibleCommands;
-  const alias = SON_LEGACY_SECTION_ALIASES.find(item => item.id === id)?.alias;
-  if (id === 'section-1') {
-    const lines = [
-      '*⪩ الـرئـيـسـيـة والـخـدمـات ⪨*',
-      '── ⋅ ⋅ ── 🌒 ── ⋅ ⋅ ──',
-      '',
-      '• عدد الأوامر المدرجة: '+commands.length,
-      '',
-      ...commands.map((command, index) => commandEmoji(command)+' '+String(index+1).padStart(2,'0')+' │ '+command),
-      '',
-      '↩️ الأقسام: .اقسام',
-      '🏠 القائمة: .اوامر'
-    ];
-    await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted });
+
+  const pageSize = 7;
+  const pageCount = Math.max(1, Math.ceil(commands.length / pageSize));
+  if (!Number.isInteger(page) || page < 0 || page >= pageCount) {
+    await sock.sendMessage(jid, { text: '⚠️ صفحة الأوامر المطلوبة غير موجودة. افتح القسم من .اقسام مرة أخرى.' }, { quoted });
     return;
   }
-  const lines = [
-    ...sonMenuClock(countHubCommands(SON_COMMAND_SECTIONS.filter(s => (!s.adminOnly || access.canAdmin) && (!s.developerOnly || access.isDeveloper || access.isOwner)), access)),
-    sectionEmoji(section.title)+' *'+section.title+'*',
-    '------------------------------',
-    'الأوامر المتاحة — ' + commands.length,
+
+  const start = page * pageSize;
+  const rows = commands.slice(start, start + pageSize).map((command, index) => {
+    const number = start + index + 1;
+    const label = '〔' + String(number).padStart(2, '0') + '〕 ' + command;
+    return {
+      id: command,
+      title: Array.from(label).slice(0, 24).join(''),
+      description: ('اضغط لإرسال الأمر: ' + command).slice(0, 72)
+    };
+  });
+
+  if (page > 0) {
+    rows.push({
+      id: '.قائمة أوامر ' + id + ' ' + (page - 1),
+      title: '❨ الصفحة السابقة ❩',
+      description: 'العودة إلى الأوامر السابقة'
+    });
+  }
+  rows.push({
+    id: '.اقسام',
+    title: '❨ رجوع للأقسام ❩',
+    description: 'العودة إلى قائمة الأقسام الرئيسية'
+  });
+  if (page + 1 < pageCount) {
+    rows.push({
+      id: '.قائمة أوامر ' + id + ' ' + (page + 1),
+      title: '❨ الصفحة التالية ❩',
+      description: 'عرض المزيد من أوامر القسم'
+    });
+  }
+
+  const sections = [{
+    title: String(section.title || 'أوامر القسم').slice(0, 24),
+    rows
+  }];
+  const body = [
+    '📂 ' + section.title,
+    '━━━━━━━━━━━━',
+    'عدد الأوامر: ' + commands.length,
+    'الصفحة: ' + (page + 1) + ' من ' + pageCount,
     '',
-    ...commands.map((command, index) => commandEmoji(command) + ' ' + String(index + 1) + '. ' + command)
-  ];
-  lines.push('', '↩️ قائمة الأقسام: .اقسام');
-  if (alias) lines.push('📌 أمر القسم: ' + alias);
-  
-  lines.push('', currentBotAppearance().footer);
-  const text = lines.join('\n');
-  await sock.sendMessage(jid, { text }, { quoted });
+    'اختار الأمر من القائمة 👇'
+  ].join('\\n');
+
+  await sock.sendMessage(jid, {
+    interactive: {
+      body,
+      footer: currentBotAppearance().footer,
+      nativeFlow: {
+        buttons: [{
+          name: 'single_select',
+          buttonParamsJson: JSON.stringify({
+            title: '❨ 📋 أوامر القسم ❩',
+            sections
+          })
+        }]
+      }
+    }
+  }, { quoted });
 }
 
 export async function sonLegacySectionMenuCommand(sock,m,text) {
@@ -482,12 +518,27 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '📜 عدد الأوامر: ' + count,
     '⏱️ مدة التشغيل: ' + duration,
     '',
-    '🌐 افتح واجهة SON BOT المخصصة من الرابط التالي:',
-    publicSiteUrl('son-menu.html'),
+    'اختار من الأزرار التفاعلية بالأسفل 👇',
     '',
     currentBotAppearance().footer
-  ].join('\n');
-  await sock.sendMessage(jid, { text: body }, { quoted });
+  ].join('\\n');
+  const quickReply = (label, id) => ({
+    name: 'quick_reply',
+    buttonParamsJson: JSON.stringify({ display_text: label, id })
+  });
+  await sock.sendMessage(jid, {
+    interactive: {
+      body,
+      footer: currentBotAppearance().footer,
+      nativeFlow: {
+        buttons: [
+          quickReply('❨ 📚 الأقسام ❩', '.اقسام'),
+          quickReply('❨ 🤖 البوت ❩', '.البوت'),
+          quickReply('❨ 👑 المطور ❩', '.المطور')
+        ]
+      }
+    }
+  }, { quoted });
 }
 
 async function sendDeveloperAccounts(sock,jid,quoted) {
