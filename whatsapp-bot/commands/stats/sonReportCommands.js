@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { getDB, saveDB } from '../../database/db.js';
 import { isDeveloper } from '../../utils/permissions.js';
 import { jidNumber } from '../../utils/helpers.js';
+import { isSonMentionAllowed } from '../users/sonUserPreferenceCommands.js';
 
 export const SON_REPORT_COMMANDS = [
   '.تقرير يومي', '.تقرير أسبوعي', '.تقرير شهري', '.تقرير مخصص', '.إنشاء تقرير',
@@ -58,7 +59,8 @@ const reportTitle = days => days === 1 ? 'يومي' : days === 7 ? 'أسبوعي
 export function buildGroupReportText(db, jid, days = 7, now = Date.now(), subject = 'تقرير نشاط المجموعة') {
   const stats = getStats(db, jid, days, now);
   const top = stats.members.slice(0, 5).map(([user, count], index) =>
-    (index + 1) + '. ' + mention(user) + ' — ' + count.toLocaleString('en-US') + ' رسالة');
+    (index + 1) + '. ' + (isSonMentionAllowed(db, user) ? mention(user) : 'عضو لا يرغب بالمنشن') +
+    ' — ' + count.toLocaleString('en-US') + ' رسالة');
   return [
     '📊 『 ' + subject + ' 』',
     'الفترة: ' + reportTitle(days),
