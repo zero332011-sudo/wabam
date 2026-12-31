@@ -432,8 +432,7 @@ async function sendAllSonCommands(sock,jid,quoted) {
   lines.push('━━━━━━━━━━━━━━━━━━', '📚 الأقسام: .اقسام', currentBotAppearance().footer);
   const body = lines.join('\n');
   // Send the complete catalog in exactly one WhatsApp text message.
-  // Keep the status card standalone; it must not quote the .اوامر trigger.
-  await sock.sendMessage(jid, { text: body });
+  await sock.sendMessage(jid, { text: body }, { quoted });
 }
 async function sendSonSection(sock,jid,id,access,quoted) {
   const section = SON_COMMAND_SECTIONS.find(item => item.id === id);
@@ -581,7 +580,8 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
   ].join('\n');
 
   // One status message only; each interactive control is relayed as its own message.
-  await sock.sendMessage(jid, { text: body }, { quoted });
+  // Keep the SON BOT status message standalone; it must not quote the .اوامر trigger.
+  await sock.sendMessage(jid, { text: body });
 
   const controls = [{
     name: 'single_select',
