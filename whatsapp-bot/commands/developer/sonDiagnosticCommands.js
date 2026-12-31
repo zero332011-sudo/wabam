@@ -147,7 +147,7 @@ export async function sonDiagnosticCommand(sock, message, rawText) {
         await send('🔍 فحص قاعدة البيانات\n' + detail + '\n' +
           checks.map(([name, ok]) => (ok ? '✅ ' : '❌ ') + name).join('\n'));
       } else {
-        const arrays = ['sonTeams','sonServices','sonServiceOrders','sonServicePackages','sonServiceSubscriptions','sonServiceInvoices','sonServiceRefunds','sonServiceCoupons','sonEvents','sonKnowledgeArticles','sonKnowledgeCategories','sonKnowledgeSuggestions','sonKnowledgeFaq','sonQualityReviews','sonQualityStandards','sonQualitySchedules','sonContacts','sonContactGroups','sonSavedMessages','sonMessageTemplates','sonOutgoingMessageLogs'];
+        const arrays = ['sonTeams','sonServices','sonServiceOrders','sonServicePackages','sonServiceSubscriptions','sonServiceInvoices','sonServiceRefunds','sonServiceCoupons','sonEvents','sonKnowledgeArticles','sonKnowledgeCategories','sonKnowledgeSuggestions','sonKnowledgeFaq','sonQualityReviews','sonQualityStandards','sonQualitySchedules','sonContacts','sonContactGroups','sonSavedMessages','sonMessageTemplates','sonOutgoingMessageLogs','sonTranslations','sonTranslationGlossary'];
         const malformed = arrays.filter(key => raw[key] !== undefined && !Array.isArray(raw[key]));
         let serializable = true;
         try { JSON.stringify(raw); } catch { serializable = false; }
