@@ -115,6 +115,13 @@ test('admin and developer-only controls stay restricted in the section model', (
   assert.doesNotMatch(menuSource, /أوامر متوافقة مع الإصدارات القديمة/);
 });
 
+test('main menu distinguishes active commands from the full catalog total', () => {
+  assert.match(menuSource, /const count = countHubCommands\\(SON_COMMAND_SECTIONS, access\\)/);
+  assert.match(menuSource, /الأوامر المتاحة حاليًا:/);
+  assert.match(menuSource, /إجمالي الأوامر المسجلة:/);
+  assert.match(menuSource, /SON_COMMAND_COUNT/);
+});
+
 test('SON section menus keep WhatsApp list rows within ten items per list section', () => {
   assert.match(menuSource, /for \(let i = 0; i < rows\.length; i \+= 10\)/);
   assert.match(menuSource, /rows: rows\.slice\(i, i \+ 10\)/);
