@@ -584,26 +584,26 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
   await sock.sendMessage(jid, { text: body });
 
   const controls = [{
-    name: 'cta_copy',
+    name: 'single_select',
     buttonParamsJson: JSON.stringify({
-      display_text: '☯️『📜』-⧿-MENU-⧿-『📜』☯️',
-      copy_code: '.اقسام'
+      title: '☯️『📜』-⧿-MENU-⧿-『📜』☯️',
+      sections: buildSonSectionRows(access)
     })
   }];
   if (access.isDeveloper || access.isOwner) {
     controls.push({
-      name: 'cta_copy',
+      name: 'quick_reply',
       buttonParamsJson: JSON.stringify({
         display_text: '☯️『🔮』-⧿-DEV-⧿-『🔮』☯️',
-        copy_code: '.المطور'
+        id: '.المطور'
       })
     });
   }
   controls.push({
-    name: 'cta_copy',
+    name: 'quick_reply',
     buttonParamsJson: JSON.stringify({
       display_text: '☯️『INFO』-⧿-『INFO』☯️',
-      copy_code: '.البوت'
+      id: '.البوت'
     })
   });
 
