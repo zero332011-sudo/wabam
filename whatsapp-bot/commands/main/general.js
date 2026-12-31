@@ -488,7 +488,7 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
       footer: currentBotAppearance().footer,
       nativeFlow: {
         buttons: [
-          { name: 'single_select', buttonParamsJson: JSON.stringify({ title: '📚 جميع الأقسام', sections: buildSonSectionRows() }) },
+          { name: 'cta_url', buttonParamsJson: JSON.stringify({ display_text: '📚 الأقسام', url: publicSiteUrl('son-menu.html'), merchant_url: publicSiteUrl('son-menu.html') }) },
           { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '🤖 البوت', id: '.البوت' }) },
           { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '👑 المطور', id: '.المطور' }) }
         ]
