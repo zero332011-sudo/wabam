@@ -431,7 +431,7 @@ async function sendSonSection(sock,jid,id,access,quoted) {
       ...pendingCommands.map((command, index) => (index + 1) + '. ' + command),
       '',
       'سيظهر اختيار الأوامر التفاعلي بعد توصيلها بالتنفيذ.'
-    ].join('\\n');
+    ].join('\n');
     await sock.sendMessage(jid, { text: body }, { quoted });
     return;
   }
