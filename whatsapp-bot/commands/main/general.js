@@ -434,6 +434,50 @@ async function sendAllSonCommands(sock,jid,quoted) {
   // Send the complete catalog in exactly one WhatsApp text message.
   await sock.sendMessage(jid, { text: body }, { quoted });
 }
+async function sendSonSectionNavigation(sock,jid,body,quoted,access,extraButtons=[]) {
+  const buttons = [];
+  if (access.isDeveloper || access.isOwner) {
+    buttons.push({
+      name: 'quick_reply',
+      buttonParamsJson: JSON.stringify({ display_text: '👑 OWNER', id: '.المطور' })
+    });
+  }
+  buttons.push({
+    name: 'single_select',
+    buttonParamsJson: JSON.stringify({
+      title: '📂 MENU',
+      sections: buildSonSectionRows(access)
+    })
+  });
+  buttons.push(...extraButtons);
+
+  const message = generateWAMessageFromContent(jid, {
+    viewOnceMessage: {
+      message: {
+        interactiveMessage: proto.Message.InteractiveMessage.create({
+          body: proto.Message.InteractiveMessage.Body.create({ text: body }),
+          footer: proto.Message.InteractiveMessage.Footer.create({ text: currentBotAppearance().footer }),
+          header: proto.Message.InteractiveMessage.Header.create({ title: 'SON BOT', hasMediaAttachment: false }),
+          nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({ buttons })
+        })
+      }
+    }
+  }, { quoted, userJid: sock.user?.id });
+
+  await sock.relayMessage(jid, message.message, {
+    messageId: message.key.id,
+    additionalNodes: [{
+      tag: 'biz',
+      attrs: {},
+      content: [{
+        tag: 'interactive',
+        attrs: { type: 'native_flow', v: '1' },
+        content: [{ tag: 'native_flow', attrs: { v: '9', name: 'mixed' } }]
+      }]
+    }]
+  });
+}
+
 async function sendSonSection(sock,jid,id,access,quoted) {
   const section = SON_COMMAND_SECTIONS.find(item => item.id === id);
   if (!section ||
@@ -461,8 +505,14 @@ const catalogCommands = SON_COMMAND_CATALOG.find(item => item.id === id)?.comman
     if (availableElsewhere.length) {
       lines.push('', 'ℹ️ أوامر مفعلة وموجودة في أقسام أخرى:', ...availableElsewhere.map((command,index) => (index + 1) + '. ' + command));
     }
-    lines.push('', 'لن أعرض أوامر غير مفعّلة كأنها تعمل.', currentBotAppearance().footer);
-    await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted });
+    lines.push('', 'لن أعرض أوامر غير مفعّلة كأنها تعمل.');
+    const menuMode = readSonMenuMode(process.env.SHARED_DATA_DIR || process.env.DATA_DIR || '.', process.env.INSTANCE_NUMBER);
+    if (menuMode === 'text') {
+      lines.push('', currentBotAppearance().footer);
+      await sock.sendMessage(jid, { text: lines.join('\\n') }, { quoted });
+    } else {
+      await sendSonSectionNavigation(sock, jid, lines.join('\\n'), quoted, access);
+    }
     return;
   }
   const sectionCommands = [
@@ -475,17 +525,27 @@ const catalogCommands = SON_COMMAND_CATALOG.find(item => item.id === id)?.comman
     (!(section.developerCommands || []).includes(command) || access.isDeveloper) &&
     (!(section.ownerCommands || []).includes(command) || access.isOwner)
   );
+  const menuMode = readSonMenuMode(process.env.SHARED_DATA_DIR || process.env.DATA_DIR || '.', process.env.INSTANCE_NUMBER);
   if (!commands.length) {
-    await sock.sendMessage(jid, { text: '⛔ لا توجد أوامر متاحة لحسابك داخل هذا القسم بسبب صلاحيات الوصول.' }, { quoted });
+    const message = '⛔ لا توجد أوامر متاحة لحسابك داخل هذا القسم بسبب صلاحيات الوصول.';
+    if (menuMode === 'text') {
+      await sock.sendMessage(jid, { text: message }, { quoted });
+    } else {
+      await sendSonSectionNavigation(sock, jid, message, quoted, access);
+    }
     return;
   }
 
-  const menuMode = readSonMenuMode(process.env.SHARED_DATA_DIR || process.env.DATA_DIR || '.', process.env.INSTANCE_NUMBER);
   if (menuMode === 'text' || menuMode === 'buttons_text') {
     const lines = ['📂 ' + sectionEmoji(section.title) + ' ' + section.title, '━━━━━━━━━━━━', 'عدد الأوامر: ' + commands.length, ''];
     commands.forEach((command, index) => lines.push(String(index + 1).padStart(2, '0') + ' | ' + command));
-    lines.push('', '⌨️ اكتب الأمر مباشرة لتنفيذه.', currentBotAppearance().footer);
-    await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted });
+    lines.push('', '⌨️ اكتب الأمر مباشرة لتنفيذه.');
+    if (menuMode === 'text') {
+      lines.push('', currentBotAppearance().footer);
+      await sock.sendMessage(jid, { text: lines.join('\\n') }, { quoted });
+    } else {
+      await sendSonSectionNavigation(sock, jid, lines.join('\\n'), quoted, access);
+    }
     return;
   }
 
@@ -515,21 +575,13 @@ const catalogCommands = SON_COMMAND_CATALOG.find(item => item.id === id)?.comman
     'اختار الأمر من القائمة 👇'
   ].join('\n');
 
-  await sock.sendMessage(jid, {
-    interactive: {
-      body,
-      footer: currentBotAppearance().footer,
-      nativeFlow: {
-        buttons: [{
-          name: 'single_select',
-          buttonParamsJson: JSON.stringify({
-            title: '❨ 📋 أوامر القسم ❩',
-            sections: listSections
-          })
-        }]
-      }
-    }
-  }, { quoted });
+  await sendSonSectionNavigation(sock, jid, body, quoted, access, [{
+    name: 'single_select',
+    buttonParamsJson: JSON.stringify({
+      title: '❨ 📋 أوامر القسم ❩',
+      sections: listSections
+    })
+  }]);
 }
 
 export async function sonLegacySectionMenuCommand(sock,m,text) {
