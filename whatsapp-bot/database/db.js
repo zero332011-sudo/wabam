@@ -9,7 +9,7 @@ const defaults = () => ({
   users: {}, groups: {}, developers: [], ownerJids: [], botName: '', messageStats: {}, welcomedPrivate: [], packageInvites: {}, welcomeProfiles: {}, onboardingScans: {}, communityGroups: { primary: null, welcome: null },
   communityAwards: { lastDailyRun: '', lastWeeklyRun: '', dailySent: {}, weeklySent: {} },
   muted: {}, blockedWords: [], blockedEmojis: [], anime: {},
-  games: {}, marriages: {}, transfers: [], mediaCache: {}, youtubeSearches: {}, islamicSessions: {}, storeItems: [], timezoneSessions: {}, sonTeams: [], sonServices: [], sonServiceOrders: [], sonServicePackages: [], sonServiceSubscriptions: [], sonServiceInvoices: [], sonServiceRefunds: [], sonServiceCoupons: [], sonEvents: []
+  games: {}, marriages: {}, transfers: [], mediaCache: {}, youtubeSearches: {}, islamicSessions: {}, storeItems: [], timezoneSessions: {}, sonTeams: [], sonServices: [], sonServiceOrders: [], sonServicePackages: [], sonServiceSubscriptions: [], sonServiceInvoices: [], sonServiceRefunds: [], sonServiceCoupons: [], sonEvents: [], sonKnowledgeArticles: [], sonKnowledgeCategories: [], sonKnowledgeSuggestions: [], sonKnowledgeFaq: []
 });
 
 fs.mkdirSync(dir, { recursive: true });
@@ -51,6 +51,10 @@ function normalize(data = {}) {
     sonServiceRefunds: Array.isArray(data.sonServiceRefunds) ? data.sonServiceRefunds : [],
     sonServiceCoupons: Array.isArray(data.sonServiceCoupons) ? data.sonServiceCoupons : [],
     sonEvents: Array.isArray(data.sonEvents) ? data.sonEvents : [],
+    sonKnowledgeArticles: Array.isArray(data.sonKnowledgeArticles) ? data.sonKnowledgeArticles : [],
+    sonKnowledgeCategories: Array.isArray(data.sonKnowledgeCategories) ? data.sonKnowledgeCategories : [],
+    sonKnowledgeSuggestions: Array.isArray(data.sonKnowledgeSuggestions) ? data.sonKnowledgeSuggestions : [],
+    sonKnowledgeFaq: Array.isArray(data.sonKnowledgeFaq) ? data.sonKnowledgeFaq : [],
     developers: data.developers || [], ownerJids: data.ownerJids || [],
     botName: data.botName || '', messageStats: Number(data.schemaVersion || 1) < 5 ? {} : (data.messageStats || {}), welcomedPrivate: data.welcomedPrivate || [],
     packageInvites: data.packageInvites || {},
