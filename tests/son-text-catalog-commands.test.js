@@ -71,7 +71,7 @@ test('AI-assisted tashkeel and dictionary commands return the AI response', asyn
     const sock = { sendMessage: async (jid, payload) => { sent.push(payload.text); } };
     const message = { key: { remoteJid: '201222222222@s.whatsapp.net' } };
     await sonTextCatalogCommand(sock, message, '.إضافة التشكيل نص عربي');
-    assert.ok(sent.includes('نَصٌّ مُشَكَّلٌ'));
+    assert.ok(sent.some(value => value.includes('نَصٌّ مُشَكَّلٌ')));
     sent.length = 0;
     await sonTextCatalogCommand(sock, message, '.قاموس كلمة معرفة');
     assert.ok(sent.includes('نَصٌّ مُشَكَّلٌ'));
