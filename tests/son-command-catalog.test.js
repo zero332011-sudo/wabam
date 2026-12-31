@@ -162,6 +162,16 @@ test('SON section menus keep WhatsApp list rows within ten items per list sectio
   assert.match(menuSource, /name: 'single_select'/);
 });
 
+test('section command messages include OWNER and MENU navigation without breaking text mode', () => {
+  assert.match(menuSource, /async function sendSonSectionNavigation\(sock,jid,body,quoted,access,extraButtons=\[\]\)/);
+  assert.match(menuSource, /title: '📂 MENU'[\s\S]*sections: buildSonSectionRows\(access\)/);
+  assert.match(menuSource, /display_text: '👑 OWNER'[\s\S]*id: '\.المطور'/);
+  assert.match(menuSource, /menuMode === 'text' \|\| menuMode === 'buttons_text'/);
+  assert.match(menuSource, /sendSonSectionNavigation\(sock, jid, lines\.join\('\\n'\), quoted, access\)/);
+  assert.match(menuSource, /sendSonSectionNavigation\(sock, jid, body, quoted, access, \[/);
+  assert.match(menuSource, /buttons\.push\(\.\.\.extraButtons\)/);
+});
+
 test('developer command audit counts only implemented commands inside the canonical catalogue', () => {
   assert.match(developerSource, /catalogCommands=\[\.\.\.new Set\(SON_COMMAND_CATALOG\.flatMap/);
   assert.match(developerSource, /const implemented=catalogCommands\.filter/);
