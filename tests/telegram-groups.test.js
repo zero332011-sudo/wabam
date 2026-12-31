@@ -76,7 +76,7 @@ test('Telegram group promotion enforces WhatsApp rank limits',async()=>{
     x.ctx.message={message_id:8,text:'.ترقيه 48',entities:[],reply_to_message:{from:{id:203,first_name:'Target'}}};
     await handleTelegramGroupMessage(x.ctx,x.config);
     data=JSON.parse(fs.readFileSync(path.join(x.root,'shared','telegram-groups.json'),'utf8'));
-    assert.equal(data.users['tg:203'].rank,1);
+    assert.equal(data.users['tg:203']?.rank,undefined,'a denied promotion must not assign a protected rank');
   }finally{x.cleanup();}
 });
 
