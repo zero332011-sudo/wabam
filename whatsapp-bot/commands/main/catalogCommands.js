@@ -1,6 +1,6 @@
 import { getDB, getUser, saveDB } from '../../database/db.js';
 import { isDeveloper, isOwner } from '../../utils/permissions.js';
-import { findSonCommand } from './commandCatalog.js';
+import { findSonCommand, SON_COMMAND_COUNT } from './commandCatalog.js';
 import { publicSiteUrl } from '../../../src/public-url.js';
 
 const DAY=86400000;
@@ -40,7 +40,7 @@ export async function catalogCommand(sock,message,rawText){
   if(cmd==='.وقت'){await send('🕒 الوقت الحالي: '+new Date().toLocaleTimeString('ar-EG'));return true;}
   if(cmd==='.تاريخ'){await send('📅 التاريخ الحالي: '+new Date().toLocaleDateString('ar-EG'));return true;}
   if(cmd==='.اصدار'){await send('🌀 SON BOT\nالإصدار: '+String(process.env.BOT_VERSION||'2.x')+'\nالمنصة: WhatsApp');return true;}
-  if(cmd==='.معلومات البوت'||cmd==='.عن البوت'){await send('🌀 SON BOT\nبوت واتساب للألعاب والأنمي والاقتصاد وإدارة المجموعات.\nعدد أوامر الكتالوج: 2027.');return true;}
+  if(cmd==='.معلومات البوت'||cmd==='.عن البوت'){await send('🌀 SON BOT\nبوت واتساب للألعاب والأنمي والاقتصاد وإدارة المجموعات.\nعدد أوامر الكتالوج: '+SON_COMMAND_COUNT+'.');return true;}
   if(cmd==='.مساعدة'||cmd==='.الخدمات'||cmd==='.القائمة'||cmd==='.رجوع'||cmd==='.تحديث القائمة'||cmd==='.نسخة الأوامر'){await send('📚 لفتح القائمة التفاعلية اكتب .اوامر\nتصفح الأقسام واختر الأمر المطلوب.\nكل ميزة تخضع لصلاحياتها وإعداداتها.');return true;}
   if(cmd==='.الدعم'){await send('🛠️ دعم SON BOT: أرسل .بلاغ متبوعًا بوصف المشكلة، وسيتم حفظها للمطور.');return true;}
   if(cmd==='.سياسة البوت'){await send('📜 سياسة SON BOT\n• استخدم الأوامر دون إزعاج أو إساءة.\n• لا تحاول تجاوز الصلاحيات.\n• الاقتصاد والوظائف والمشتريات افتراضية داخل اللعبة فقط.\n• لا تشارك رموز الربط أو بياناتك الخاصة.');return true;}
