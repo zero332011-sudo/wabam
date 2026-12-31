@@ -12,10 +12,10 @@ const handlerSource = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/com
 const extraToolsSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/main/extraTools.js'), 'utf8');
 const developerSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/developer/sonDeveloperCommands.js'), 'utf8');
 
-test('SON canonical catalogue contains 74 sections and 2018 unique commands', () => {
+test('SON canonical catalogue contains 74 sections and 2017 unique commands', () => {
   assert.equal(SON_COMMAND_CATALOG.length, 74);
-  assert.equal(SON_COMMAND_COUNT, 2018);
-  assert.equal(SON_COMMANDS.length, 2018);
+  assert.equal(SON_COMMAND_COUNT, 2017);
+  assert.equal(SON_COMMANDS.length, 2017);
   assert.equal(SON_COMMANDS.includes('.حالة الخدمات'), false, 'unrouted placeholder must not be counted');
   assert.equal(new Set(SON_COMMANDS).size, SON_COMMANDS.length);
   assert.equal(new Set(SON_COMMAND_CATALOG.map(section => section.id)).size, 74);
@@ -30,6 +30,16 @@ test('bank section exposes one balance command and one transaction history comma
   for (const duplicate of ['.محفظة', '.رصيدي', '.نقاطي المالية', '.كشف حساب', '.ثروتي', '.آخر تحويل', '.ميزانيتي', '.مصروفاتي', '.دخلي']) {
     assert.equal(SON_COMMANDS.includes(duplicate), false, duplicate + ' must not be listed as a duplicate');
   }
+});
+
+
+test('developer error log has one canonical command', () => {
+  const section = SON_COMMAND_CATALOG.find(item => item.id === 'section-19');
+  assert.ok(section?.commands.includes('.سجل الأخطاء'));
+  assert.equal(SON_COMMANDS.includes('.أخطاء'), false);
+  const developer = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/developer/sonMissingCommands.js'), 'utf8');
+  assert.ok(developer.includes("if(command==='.سجل الأخطاء')"));
+  assert.equal(developer.includes("command==='.أخطاء'"), false);
 });
 
 test('SON interactive sections expose only commands registered to implementation handlers', () => {
