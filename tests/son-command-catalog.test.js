@@ -32,9 +32,9 @@ test('SON interactive sections expose only commands registered to implementation
   assert.ok(visible.includes('.تنصيب'));
   assert.ok(visible.includes('.ملاحظاتي'));
   assert.ok(SON_COMMAND_SECTIONS.some(section => section.id === 'section-74'));
-  assert.match(menuSource, /if \\(!section\\.commands\\.length\\)/, 'empty sections must not send an empty interactive list');
+  assert.match(menuSource, /if \(!section\.commands\.length\)/, 'empty sections must not send an empty interactive list');
   assert.match(menuSource, /لم تُربط بمعالجات تنفيذ فعلية بعد/);
-  assert.match(menuSource, /pendingCommands\\.map/);
+  assert.match(menuSource, /pendingCommands\.map/);
   assert.match(handlerSource, /catalogCommands = SON_COMMAND_CATALOG\.flatMap/);
   assert.match(handlerSource, /الأمر .* غير موجود/);
 });
