@@ -9,6 +9,7 @@ import { sonEditorialCommand } from '../commands/group/sonEditorialCommands.js';
 import { sonMembershipCommand } from '../commands/community/sonMembershipCommands.js';
 import { sonAccessPolicyCommand } from '../commands/community/sonAccessPolicyCommands.js';
 import { sonReportCommand } from '../commands/stats/sonReportCommands.js';
+import { sonTextCatalogCommand } from '../commands/main/sonTextCatalogCommands.js';
 import { sonAnnouncementCommand } from '../commands/group/sonAnnouncementCommands.js';
 import { sonPollCommand } from '../commands/group/sonPollCommands.js';
 import { sonScheduleCommand } from '../commands/scheduler/sonScheduleCommands.js';
@@ -312,6 +313,7 @@ export async function commandHandler(sock, m, text) {
     if (await animeCommand(sock, m, String(text).trim())) return true;
   }
 
+  if (await sonTextCatalogCommand(sock, m, text)) return true;
   if (await extraTools(sock, m, text, sender)) return true;
   if (await saveCodeCommand(sock, m, text, sender)) return true;
 
