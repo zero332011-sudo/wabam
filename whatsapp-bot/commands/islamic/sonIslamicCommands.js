@@ -80,7 +80,7 @@ export async function sonIslamicCommand(sock,m,rawText){
   return true;
  }
  if(command==='.أذكار بعد الصلاة'){
-  await reply('🤲 الذكر بعد الصلاة: اللهم أعنّي على ذكرك وشكرك وحسن عبادتك.\\n📚 المصدر: سنن أبي داود (1522).');
+  await reply('🤲 الذكر بعد الصلاة: اللهم أعنّي على ذكرك وشكرك وحسن عبادتك.\n📚 المصدر: سنن أبي داود (1522).');
   return true;
  }
  if(command==='.تذكير الأذكار تشغيل'||command==='.تذكير الأذكار إيقاف'){
@@ -202,7 +202,7 @@ export async function sonIslamicCommand(sock,m,rawText){
  }
  if(command==='.حديث اليوم'){
   const item=HADITHS[Math.floor(Math.random()*HADITHS.length)];
-  await reply('📜 حديث اليوم\\n«'+item[0]+'»\\n📚 '+item[1]+'\\n💡 '+item[2]);
+  await reply('📜 حديث اليوم\n«'+item[0]+'»\n📚 '+item[1]+'\n💡 '+item[2]);
   return true;
  }
  if(command==='.بحث حديث'||command==='.شرح حديث'){
