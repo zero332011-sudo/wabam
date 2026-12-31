@@ -9,7 +9,7 @@ const defaults = () => ({
   users: {}, groups: {}, developers: [], ownerJids: [], botName: '', messageStats: {}, welcomedPrivate: [], packageInvites: {}, welcomeProfiles: {}, onboardingScans: {}, communityGroups: { primary: null, welcome: null },
   communityAwards: { lastDailyRun: '', lastWeeklyRun: '', dailySent: {}, weeklySent: {} },
   muted: {}, blockedWords: [], blockedEmojis: [], anime: {},
-  games: {}, marriages: {}, transfers: [], mediaCache: {}, youtubeSearches: {}, islamicSessions: {}, storeItems: [], timezoneSessions: {}
+  games: {}, marriages: {}, transfers: [], mediaCache: {}, youtubeSearches: {}, islamicSessions: {}, storeItems: [], timezoneSessions: {}, sonTeams: []
 });
 
 fs.mkdirSync(dir, { recursive: true });
@@ -42,7 +42,7 @@ function normalize(data = {}) {
   }
   return {
     ...base, ...safeData, schemaVersion: 5,
-    users, groups,
+    users, groups, sonTeams: Array.isArray(data.sonTeams) ? data.sonTeams : [],
     developers: data.developers || [], ownerJids: data.ownerJids || [],
     botName: data.botName || '', messageStats: Number(data.schemaVersion || 1) < 5 ? {} : (data.messageStats || {}), welcomedPrivate: data.welcomedPrivate || [],
     packageInvites: data.packageInvites || {},
