@@ -9,7 +9,7 @@ const defaults = () => ({
   users: {}, groups: {}, developers: [], ownerJids: [], botName: '', messageStats: {}, welcomedPrivate: [], packageInvites: {}, welcomeProfiles: {}, onboardingScans: {}, communityGroups: { primary: null, welcome: null },
   communityAwards: { lastDailyRun: '', lastWeeklyRun: '', dailySent: {}, weeklySent: {} },
   muted: {}, blockedWords: [], blockedEmojis: [], anime: {},
-  games: {}, marriages: {}, transfers: [], mediaCache: {}, youtubeSearches: {}, islamicSessions: {}, storeItems: [], timezoneSessions: {}, sonTeams: []
+  games: {}, marriages: {}, transfers: [], mediaCache: {}, youtubeSearches: {}, islamicSessions: {}, storeItems: [], timezoneSessions: {}, sonTeams: [], sonServices: [], sonServiceOrders: [], sonServicePackages: [], sonServiceSubscriptions: [], sonServiceInvoices: [], sonServiceRefunds: [], sonServiceCoupons: []
 });
 
 fs.mkdirSync(dir, { recursive: true });
@@ -42,7 +42,7 @@ function normalize(data = {}) {
   }
   return {
     ...base, ...safeData, schemaVersion: 5,
-    users, groups, sonTeams: Array.isArray(data.sonTeams) ? data.sonTeams : [],
+    users, groups, sonTeams: Array.isArray(data.sonTeams) ? data.sonTeams : [],\n    sonServices: Array.isArray(data.sonServices) ? data.sonServices : [],\n    sonServiceOrders: Array.isArray(data.sonServiceOrders) ? data.sonServiceOrders : [],\n    sonServicePackages: Array.isArray(data.sonServicePackages) ? data.sonServicePackages : [],\n    sonServiceSubscriptions: Array.isArray(data.sonServiceSubscriptions) ? data.sonServiceSubscriptions : [],\n    sonServiceInvoices: Array.isArray(data.sonServiceInvoices) ? data.sonServiceInvoices : [],\n    sonServiceRefunds: Array.isArray(data.sonServiceRefunds) ? data.sonServiceRefunds : [],\n    sonServiceCoupons: Array.isArray(data.sonServiceCoupons) ? data.sonServiceCoupons : [],
     developers: data.developers || [], ownerJids: data.ownerJids || [],
     botName: data.botName || '', messageStats: Number(data.schemaVersion || 1) < 5 ? {} : (data.messageStats || {}), welcomedPrivate: data.welcomedPrivate || [],
     packageInvites: data.packageInvites || {},
