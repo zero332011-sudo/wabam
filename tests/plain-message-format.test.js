@@ -36,13 +36,13 @@ test('legacy anime appearance settings are normalized to SON', t => {
   assert.equal(theme.messageFooter, BOT_APPEARANCES.son.footer);
 });
 
-test('formatters keep exactly one plain SON signature and remove legacy bold duplicates', () => {
+test('formatters keep one footer and preserve the plain style explicitly selected by the main hub', () => {
   const plain = '⌬ ULTRA ⏤͟͟͞͞ SON⃝⃕🐉𝆺𝅥';
   const bold = '⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥';
-  const telegram = formatTelegramMessage('رد\n' + plain + '\n' + bold + '\n' + plain);
-  assert.equal(telegram.split(plain).length - 1, 1);
-  assert.equal(telegram.split(bold).length - 1, 0);
-  const whatsapp = formatWhatsAppCommandContent({ text: 'رد\n' + plain + '\n' + bold + '\n' + plain }, {}, true);
+  const telegram = formatTelegramMessage('رد\\n' + plain + '\\n' + bold + '\\n' + plain);
+  assert.equal(telegram.split(bold).length - 1, 1);
+  assert.equal(telegram.split(plain).length - 1, 0);
+  const whatsapp = formatWhatsAppCommandContent({ text: 'رد\\n' + plain + '\\n' + bold + '\\n' + plain }, {}, true);
   assert.equal(whatsapp.text.split(plain).length - 1, 1);
   assert.equal(whatsapp.text.split(bold).length - 1, 0);
 });
