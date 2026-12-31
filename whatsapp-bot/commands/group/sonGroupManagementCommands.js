@@ -3,7 +3,8 @@ import { isDeveloper } from '../../utils/permissions.js';
 import { isBotGroupAdmin } from '../../utils/groupAdmin.js';
 import { getTargetJid, jidNumber } from '../../utils/helpers.js';
 
-const COMMANDS=['.طلبات','.رابط الأساسي','.تغير الاسم','.قبول الكل','.قبول','.إبقاء','.لقبي في المجموعة','.رسالة المجموعة','.إعدادات المجموعة','.لعبي','.وداع تشغيل','.وداع إيقاف','.تعيين صورة المجموعة','.تغيير صورة المجموعة','.تثبيت رسالة','.إلغاء تثبيت رسالة','.قفل المجموعة','.فتح المجموعة','.وضع المجموعة'];
+export const SON_GROUP_MANAGEMENT_COMMANDS=['.طلبات','.رابط الأساسي','.تغير الاسم','.قبول الكل','.قبول','.إبقاء','.لقبي في المجموعة','.رسالة المجموعة','.إعدادات المجموعة','.لعبي','.وداع تشغيل','.وداع إيقاف','.تعيين صورة المجموعة','.تغيير صورة المجموعة','.تثبيت رسالة','.إلغاء تثبيت رسالة','.قفل المجموعة','.فتح المجموعة','.وضع المجموعة'];
+const COMMANDS = SON_GROUP_MANAGEMENT_COMMANDS;
 const mention=id=>'@'+String(id||'').split('@')[0].split(':')[0];
 async function isAdmin(sock,jid,sender) {
   if(isDeveloper(sender)) return true;
