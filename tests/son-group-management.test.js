@@ -8,11 +8,11 @@ const router=fs.readFileSync(new URL('../whatsapp-bot/handlers/commandHandler.js
 const welcome=fs.readFileSync(new URL('../whatsapp-bot/index.js',import.meta.url),'utf8');
 const groupFeatures=fs.readFileSync(new URL('../whatsapp-bot/commands/group/groupFeatures.js',import.meta.url),'utf8');
 
-test('SON BOT section 10 exposes 25 unique implemented group-management commands',()=>{
+test('SON BOT section 10 exposes 34 unique implemented group-management commands',()=>{
   const section=SON_COMMAND_SECTIONS.find(item=>item.id==='section-10');
   assert.ok(section);
-  assert.equal(section.commands.length,26);
-  assert.equal(new Set(section.commands).size,26);
+  assert.equal(section.commands.length,34);
+  assert.equal(new Set(section.commands).size,34);
   assert.ok(section.commands.every(command=>SON_IMPLEMENTED_COMMANDS.has(command)));
 });
 
