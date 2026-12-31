@@ -312,6 +312,10 @@ export async function dispatchDueScheduleItems(sock, now = Date.now()) {
     try {
       await sock.sendMessage(entry.target, { text: entry.body });
       entry.item.sentAt = now;
+      if (entry.item.announcementId && entry.item.groupJid) {
+        const announcement = db.groups?.[entry.item.groupJid]?.sonAnnouncements?.find(item => item.id === entry.item.announcementId);
+        if (announcement) { announcement.status = 'published'; announcement.publishedAt = now; }
+      }
       if (entry.item.repeat === 'daily' && entry.item.active) {
         entry.item.lastSentAt = now;
         entry.item.sentAt = null;
