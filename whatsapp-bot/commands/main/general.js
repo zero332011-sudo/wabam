@@ -578,45 +578,42 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '> _' + currentBotAppearance().footer + '_'
   ].join('\n');
 
-  // Keep the descriptive/status message separate from the three list-only controls.
+  // Status text remains separate; all available controls are sent in one interactive message.
   await sock.sendMessage(jid, { text: body }, { quoted });
 
-  const sendListButton = async (title, sections) => {
-    await sock.sendMessage(jid, {
-      interactive: {
-        body: '',
-        footer: '',
-        nativeFlow: {
-          buttons: [{
-            name: 'single_select',
-            buttonParamsJson: JSON.stringify({ title, sections })
-          }]
-        }
-      }
-    });
-  };
-
-  await sendListButton('☯ 『📜』 ━─𝙼𝙴𝙽𝚄─━ 『📜』 ☯', buildSonSectionRows(access));
+  const buttons = [{
+    name: 'single_select',
+    buttonParamsJson: JSON.stringify({
+      title: '☯ 『📜』 ━─𝙼𝙴𝙽𝚄─━ 『📜』 ☯',
+      sections: buildSonSectionRows(access)
+    })
+  }];
 
   if (access.isDeveloper || access.isOwner) {
-    await sendListButton('☯ 『🔮』 ━─𝙳𝙴𝚅─━ 『🔮』 ☯', [{
-      title: 'المطور',
-      rows: [{
-        id: '.المطور',
-        title: '🔮 حسابات المطور',
-        description: 'فتح معلومات وحسابات المطور'
-      }]
-    }]);
+    buttons.push({
+      name: 'quick_reply',
+      buttonParamsJson: JSON.stringify({
+        display_text: '☯ 『🔮』 ━─𝙳𝙴𝚅─━ 『🔮』 ☯',
+        id: '.المطور'
+      })
+    });
   }
 
-  await sendListButton('☯ 『🌖』 ━─𝙸𝚗𝚏𝚘─━ 『🌖』 ☯', [{
-    title: 'معلومات البوت',
-    rows: [{
-      id: '.البوت',
-      title: '🌖 معلومات SON BOT',
-      description: 'عرض حالة ومعلومات البوت'
-    }]
-  }]);
+  buttons.push({
+    name: 'quick_reply',
+    buttonParamsJson: JSON.stringify({
+      display_text: '☯ 『🌖』 ━─𝙸𝚗𝚏𝚘─━ 『🌖』 ☯',
+      id: '.البوت'
+    })
+  });
+
+  await sock.sendMessage(jid, {
+    interactive: {
+      body: '',
+      footer: '',
+      nativeFlow: { buttons }
+    }
+  });
 }
 
 async function sendDeveloperAccounts(sock,jid,quoted) {
