@@ -125,7 +125,23 @@ export async function catalogCommand(sock,message,rawText){
   return true;
  }
 
- if(['.إيداع','.سحب','.بنك','.يومي','.أسبوعي','.شهري','.مكافآتي','.سجل المعاملات','.أعلى رصيد','.قرض','.طلب قرض','.سداد قرض','.قروضي','.فوائد البنك','.استلام الفوائد'].includes(cmd)){
+ if(['.إيداع','.سحب','.بنك','.تحويل','.يومي','.أسبوعي','.شهري','.مكافآتي','.سجل المعاملات','.أعلى رصيد','.قرض','.طلب قرض','.سداد قرض','.قروضي','.فوائد البنك','.استلام الفوائد'].includes(cmd)){
+  if(cmd==='.تحويل'){
+   const target=targetOf(message);
+   const amount=parseAmount(text,cmd);
+   if(!target){await send('لتحويل المال: اعمل منشن للعضو أو رد على رسالته، ثم اكتب .تحويل المبلغ.');return true;}
+   if(target===sender){await send('لا يمكنك تحويل المال إلى نفسك.');return true;}
+   if(!amount){await send('الاستخدام: منشن العضو ثم .تحويل 500');return true;}
+   if(Number(user.wallet||0)<amount){await send('رصيد محفظتك غير كافٍ. المتاح: '+money(user.wallet));return true;}
+   const recipient=ensure(getUser(target));
+   user.wallet=Number(user.wallet||0)-amount;
+   recipient.wallet=Number(recipient.wallet||0)+amount;
+   record(user,'تحويل صادر',amount,'إلى '+target);
+   record(recipient,'تحويل وارد',amount,'من '+sender);
+   saveDB(db);
+   await send('✅ تم تحويل '+money(amount)+' إلى العضو بنجاح.\n💰 رصيد محفظتك الحالي: '+money(user.wallet));
+   return true;
+  }
   if(cmd==='.بنك'){await send('🏦 الحساب المالي\nالمحفظة: '+money(user.wallet)+'\nالبنك: '+money(user.bank)+'\nالإجمالي: '+money(Number(user.wallet||0)+Number(user.bank||0)));return true;}
   if(cmd==='.إيداع'||cmd==='.سحب'){
    const amount=parseAmount(text,cmd);
