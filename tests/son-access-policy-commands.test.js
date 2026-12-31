@@ -66,12 +66,22 @@ test('approval and activation control the real SON permission resolver', async (
   assert.equal(hasSonMembershipPermission(db, group, member, permission), true);
 
   await sonAccessPolicyCommand(sock, message(admin), '.تعطيل الوصول والصلاحيات ' + policy.id);
+  await sonAccessPolicyCommand(sock, message(admin), '.تعطيل الوصول والصلاحيات ' + policy.id);
   db = getDB();
   assert.equal(hasSonMembershipPermission(db, group, member, permission), false);
+  assert.equal(db.groups[group].sonMembership.policies[0].disabledFromStatus, 'active');
 
   await sonAccessPolicyCommand(sock, message(admin), '.تفعيل الوصول والصلاحيات ' + policy.id);
   db = getDB();
   assert.equal(hasSonMembershipPermission(db, group, member, permission), true);
+
+  await sonAccessPolicyCommand(sock, message(admin),
+    '.نسخ الوصول والصلاحيات ' + policy.id + ' | سياسة نسخة | صلاحية النسخة | وصف النسخة');
+  db = getDB();
+  const copy = db.groups[group].sonMembership.policies.find(value => value.permission === 'صلاحية النسخة');
+  assert.ok(copy);
+  assert.equal(copy.status, 'draft');
+  assert.equal(hasSonMembershipPermission(db, group, member, 'صلاحية النسخة'), false);
 
   await sonAccessPolicyCommand(sock, message(admin), '.أرشفة الوصول والصلاحيات ' + policy.id);
   db = getDB();
