@@ -526,20 +526,43 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     }])
   ];
 
-  // Send the main hub as a raw native-flow interactive message (not legacy buttons).
+  // Build the native-flow menu using Baileys protobuf helpers.
   const message = generateWAMessageFromContent(jid, {
     viewOnceMessage: {
       message: {
-        interactiveMessage: {
-          body: { text: body },
-          footer: { text: currentBotAppearance().footer },
-          header: { title: 'SON BOT', hasMediaAttachment: false },
-          nativeFlowMessage: { buttons }
-        }
+        interactiveMessage: proto.Message.InteractiveMessage.create({
+          body: proto.Message.InteractiveMessage.Body.create({ text: body }),
+          footer: proto.Message.InteractiveMessage.Footer.create({
+            text: currentBotAppearance().footer
+          }),
+          header: proto.Message.InteractiveMessage.Header.create({
+            title: 'SON BOT',
+            hasMediaAttachment: false
+          }),
+          nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
+            buttons
+          })
+        })
       }
     }
   }, { quoted, userJid: sock.user?.id });
-  await sock.relayMessage(jid, message.message, { messageId: message.key.id });
+
+  // Include the native-flow business node used by some WhatsApp group clients.
+  await sock.relayMessage(jid, message.message, {
+    messageId: message.key.id,
+    additionalNodes: [{
+      tag: 'biz',
+      attrs: {},
+      content: [{
+        tag: 'interactive',
+        attrs: { type: 'native_flow', v: '1' },
+        content: [{
+          tag: 'native_flow',
+          attrs: { v: '9', name: 'mixed' }
+        }]
+      }]
+    }]
+  });
 }
 
 async function sendDeveloperAccounts(sock,jid,quoted) {
