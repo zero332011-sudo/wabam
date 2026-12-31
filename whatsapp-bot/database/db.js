@@ -9,7 +9,7 @@ const defaults = () => ({
   users: {}, groups: {}, developers: [], ownerJids: [], botName: '', messageStats: {}, welcomedPrivate: [], packageInvites: {}, welcomeProfiles: {}, onboardingScans: {}, communityGroups: { primary: null, welcome: null },
   communityAwards: { lastDailyRun: '', lastWeeklyRun: '', dailySent: {}, weeklySent: {} },
   muted: {}, blockedWords: [], blockedEmojis: [], anime: {},
-  games: {}, marriages: {}, transfers: [], mediaCache: {}, youtubeSearches: {}, islamicSessions: {}, storeItems: [], timezoneSessions: {}, sonTeams: [], sonServices: [], sonServiceOrders: [], sonServicePackages: [], sonServiceSubscriptions: [], sonServiceInvoices: [], sonServiceRefunds: [], sonServiceCoupons: [], sonEvents: [], sonKnowledgeArticles: [], sonKnowledgeCategories: [], sonKnowledgeSuggestions: [], sonKnowledgeFaq: []
+  games: {}, marriages: {}, transfers: [], mediaCache: {}, youtubeSearches: {}, islamicSessions: {}, storeItems: [], timezoneSessions: {}, sonTeams: [], sonServices: [], sonServiceOrders: [], sonServicePackages: [], sonServiceSubscriptions: [], sonServiceInvoices: [], sonServiceRefunds: [], sonServiceCoupons: [], sonEvents: [], sonKnowledgeArticles: [], sonKnowledgeCategories: [], sonKnowledgeSuggestions: [], sonKnowledgeFaq: [], sonQualityReviews: [], sonQualityStandards: [], sonQualitySchedules: []
 });
 
 fs.mkdirSync(dir, { recursive: true });
@@ -55,6 +55,9 @@ function normalize(data = {}) {
     sonKnowledgeCategories: Array.isArray(data.sonKnowledgeCategories) ? data.sonKnowledgeCategories : [],
     sonKnowledgeSuggestions: Array.isArray(data.sonKnowledgeSuggestions) ? data.sonKnowledgeSuggestions : [],
     sonKnowledgeFaq: Array.isArray(data.sonKnowledgeFaq) ? data.sonKnowledgeFaq : [],
+    sonQualityReviews: Array.isArray(data.sonQualityReviews) ? data.sonQualityReviews : [],
+    sonQualityStandards: Array.isArray(data.sonQualityStandards) ? data.sonQualityStandards : [],
+    sonQualitySchedules: Array.isArray(data.sonQualitySchedules) ? data.sonQualitySchedules : [],
     developers: data.developers || [], ownerJids: data.ownerJids || [],
     botName: data.botName || '', messageStats: Number(data.schemaVersion || 1) < 5 ? {} : (data.messageStats || {}), welcomedPrivate: data.welcomedPrivate || [],
     packageInvites: data.packageInvites || {},
