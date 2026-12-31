@@ -144,6 +144,9 @@ test('developer command audit counts only implemented commands inside the canoni
   assert.match(developerSource, /const implemented=catalogCommands\.filter/);
   assert.match(developerSource, /const missing=catalogCommands\.filter/);
   assert.match(developerSource, /emptySections/);
+  assert.match(developerSource, /completeSections/);
+  assert.match(developerSource, /partialSections/);
+  assert.match(developerSource, /الأقسام المنفذة جزئيًا/);
   assert.match(developerSource, /الأوامر الموصولة داخل الكتالوج/);
 });
 
