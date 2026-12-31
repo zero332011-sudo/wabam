@@ -207,16 +207,23 @@ export async function catalogWorkspaceCommand(sock, message, rawText) {
     await send('⭐ تم تسجيل التقييم: ' + value + '/5'); return true;
   }
 
-  const statusMap = { activate: 'active', deactivate: 'inactive', approve: 'approved', reject: 'rejected', archive: 'archived', restore: 'active', share: 'shared', unshare: 'active' };
+  const statusMap = { activate: 'active', deactivate: 'inactive', approve: 'approved', reject: 'rejected', archive: 'archived', restore: 'active' };
   if (statusMap[action]) {
     if (!record) { await send('حدد معرف السجل أو اسمه أولًا.'); return true; }
     record.status = statusMap[action];
     if (action === 'archive') record.archivedAt = Date.now();
-    if (action === 'restore') delete record.archivedAt;
-    if (action === 'share') record.shared = true;
-    if (action === 'unshare') record.shared = false;
+    if (action === 'restore' || action === 'activate') delete record.archivedAt;
     appendHistory(record, operation[0].slice(1), actor);
     saveDB(db); await send('✅ تم تحديث حالة السجل: ' + record.title + ' — ' + record.status); return true;
+  }
+
+  if (action === 'share' || action === 'unshare') {
+    if (!record) { await send('حدد معرف السجل أو اسمه أولًا.'); return true; }
+    record.shared = action === 'share';
+    appendHistory(record, action === 'share' ? 'مشاركة' : 'إلغاء مشاركة', actor);
+    saveDB(db);
+    await send(action === 'share' ? '🔗 تم تمييز السجل للمشاركة داخل مساحة العمل.' : '🔒 تم إلغاء تمييز مشاركة السجل.');
+    return true;
   }
 
   await send(help(operation[0], domain));
