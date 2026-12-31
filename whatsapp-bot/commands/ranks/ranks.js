@@ -427,15 +427,15 @@ export async function rankCommand(sock, m, text) {
       try { target = await sock.signalRepository?.lidMapping?.getPNForLID?.(target) || target; } catch {}
     }
     const normalizeDigits = value => String(value || '').replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
-    const commandPrefix = trimmed.startsWith('.منح لقب') ? '.منح لقب' : cmd === '.لقبه' ? '.لقبه' : '.ترقيه';
+    const commandPrefix = trimmed.startsWith('.منح لقب') ? '.منح لقب' : '.ترقيه';
     const rankToken = trimmed.slice(commandPrefix.length).trim().replace(/^[-–]\s*/, '').split(/\s+/).find(token => /^\d{1,2}$/.test(normalizeDigits(token)));
     const number = rankToken ? Number(normalizeDigits(rankToken)) : NaN;
     if (!target) {
       const range = titleCommand || developer ? '45 إلى 49' : '2 إلى 42 داخل مجموعتك';
-      await sock.sendMessage(jid, { text: '🏅 اعمل ردًا على العضو أو منشن له، ثم اكتب رقم الرتبة من ' + range + '.\nمثال: .لقبه 48 أو .ترقيه 10' });
+      await sock.sendMessage(jid, { text: '🏅 اعمل ردًا على العضو أو منشن له، ثم اكتب رقم الرتبة من ' + range + '.\nمثال: .منح لقب 48 أو .ترقيه 10' });
       return true;
     }
-    if (cmd !== '.لقبه' && target === sender) {
+    if (target === sender) {
       await sock.sendMessage(jid, { text: '⛔ لا يمكنك ترقية نفسك بهذا الأمر.' });
       return true;
     }
