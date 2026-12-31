@@ -98,7 +98,7 @@ export async function storeCommand(sock, message, text) {
   const storeSelectionUntil = Number(user.storeSelectionUntil || 0);
   const recognized = command === '.المتجر' ||
     command === '.ممتلكاتي' ||
-    ['.منتجات','.فاتورتي','.فواتيري','.سعر','.بيع','.سوق','.سيارات','.سيارتي','.عقارات','.عقاراتي','.إلكترونيات','.ملابس','.مخزني','.صيانة','.تطوير المنتج','.تقييم المنتج','.عرض للبيع','.سحب العرض','.شراء من لاعب'].some(prefix => command === prefix || command.startsWith(prefix + ' ')) ||
+    ['.منتجات','.فاتورتي','.فواتيري','.سعر','.بيع','.سوق','.سيارات','.سيارتي','.عقارات','.عقاراتي','.إلكترونيات','.ملابس','.صيانة','.تطوير المنتج','.تقييم المنتج','.عرض للبيع','.سحب العرض','.شراء من لاعب'].some(prefix => command === prefix || command.startsWith(prefix + ' ')) ||
     command.startsWith('.شراء') || command.startsWith('.متجر اضافة') ||
     command.startsWith('store:yes:') || command === 'store:no' ||
     command === '.تأكيد شراء' || command === '.الغاء شراء' || Boolean(numberChoice && storeSelectionUntil);
@@ -118,7 +118,7 @@ export async function storeCommand(sock, message, text) {
     const rows=listItems(filter);
     await sock.sendMessage(jid,{text:'🛒 '+command.slice(1)+'\n'+(rows.length?rows.map(x=>x.emoji+' '+x.name+' — '+currency(x.price)+'\nللشراء: .شراء '+x.id).join('\n'):'لا توجد منتجات مسجلة في هذه الفئة بعد.')},{quoted:message});return true;
   }
-  if(command==='.سيارتي'||command==='.عقاراتي'||command==='.مخزني'){
+  if(command==='.سيارتي'||command==='.عقاراتي'){
     const filter=command==='.سيارتي'?'vehicles':command==='.عقاراتي'?'real-estate':'all';
     const rows=showInventory(filter);
     await sock.sendMessage(jid,{text:'📦 '+command.slice(1)+'\n'+(rows.length?rows.map(x=>x.item.emoji+' '+x.item.name+' × '+x.count).join('\n'):'لا توجد ممتلكات في هذا القسم.')},{quoted:message});return true;
