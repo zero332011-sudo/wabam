@@ -39,6 +39,19 @@ test('Telegram group commands menu responds in a group',async()=>{
   }finally{x.cleanup();}
 });
 
+test('Telegram .البوت reports live runtime and current group information',async()=>{
+  const x=setup('.البوت');
+  try{
+    await handleTelegramGroupMessage(x.ctx,x.config);
+    const message=x.calls.replies[0].message;
+    assert.match(message,/SON BOT — معلومات التشغيل/);
+    assert.match(message,/النظام:/);
+    assert.match(message,/ذاكرة العملية RSS:/);
+    assert.match(message,/المجموعة الحالية: Test Group/);
+    assert.match(message,/عدد الأعضاء: 3/);
+  }finally{x.cleanup();}
+});
+
 test('nickname and group laws persist in the Telegram group store',async()=>{
   const x=setup('.لقبي فارس');
   try{
