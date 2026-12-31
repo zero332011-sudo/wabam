@@ -194,12 +194,40 @@ export async function jobsCommand(sock, message, rawText) {
     return true;
   }
 
-  if (text === '.وظيفتي' || text === '.تقدم العمل' || text === '.خبرة العمل' || text === '.تقييم العمل') {
+  if (text === '.أفضل الموظفين') {
+    const leaders = Object.entries(db.users || {}).map(([id, member]) => ({
+      id,
+      name: member.nickname || ('عضو ' + String(id).split('@')[0].slice(-4)),
+      tasks: Number(member.jobProfile?.completedTasks || 0),
+      xp: Number(member.jobProfile?.xp || 0)
+    })).filter(member => member.tasks > 0 || member.xp > 0)
+      .sort((a, b) => b.tasks - a.tasks || b.xp - a.xp)
+      .slice(0, 10);
+    const lines = ['🏆 أفضل الموظفين في SON BOT', 'الترتيب حسب المهام المكتملة ثم الخبرة المهنية.', ''];
+    if (leaders.length) lines.push(...leaders.map((member, index) =>
+      (index + 1) + '. ' + member.name + ' — ' + member.tasks + ' مهمة — ' + member.xp + ' خبرة'));
+    else lines.push('لا توجد نتائج توظيف مسجلة بعد. أكمل مهام العمل لتظهر في الترتيب.');
+    await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted: message });
+    return true;
+  }
+
+  if (text === '.سجل مهام الموظف') {
+    const history = Array.isArray(user.jobTaskHistory) ? user.jobTaskHistory.slice(-10).reverse() : [];
+    const lines = ['📚 سجل مهام العمل', ''];
+    if (history.length) lines.push(...history.map((item, index) =>
+      (index + 1) + '. ' + (item.jobName || 'وظيفة') + ' — ' + (item.title || 'مهمة') +
+      ' — ' + money(item.reward) + ' — +' + Number(item.xp || 0) + ' خبرة'));
+    else lines.push('لا توجد مهام مكتملة مسجلة بعد.');
+    await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted: message });
+    return true;
+  }
+
+  if (text === '.وظيفتي' || text === '.تقدم العمل' || text === '.خبرة العمل') {
     await sock.sendMessage(jid, { text: '📊 『 ملف العمل 』\n' + statusLine(profile) + (profile ? '\n✅ مهام مكتملة: ' + Number(profile.completedTasks || 0) : '') }, { quoted: message });
     return true;
   }
 
-  if (text === '.مهام العمل' || text.startsWith('.مهمة العمل')) {
+  if (text === '.مهام العمل') {
     if (!profile) {
       await sock.sendMessage(jid, { text: 'لا توجد وظيفة حالية. استخدم .وظائف.' }, { quoted: message });
       return true;
@@ -223,6 +251,9 @@ export async function jobsCommand(sock, message, rawText) {
     if (profile.taskProgress >= task.steps) {
       profile.taskProgress = 0;
       profile.completedTasks = Number(profile.completedTasks || 0) + 1;
+      user.jobTaskHistory ||= [];
+      user.jobTaskHistory.push({ jobId: job.id, jobName: job.name, title: task.title, reward: task.reward, xp: task.xp, at: Date.now() });
+      if (user.jobTaskHistory.length > 50) user.jobTaskHistory = user.jobTaskHistory.slice(-50);
       profile.xp = Number(profile.xp || 0) + task.xp;
       user.wallet = Number(user.wallet || 0) + task.reward;
       profile.taskIndex = Number(profile.taskIndex || 0) + 1;
@@ -307,7 +338,23 @@ export async function jobsCommand(sock, message, rawText) {
     return true;
   }
 
-  if (text === '.ترك الوظيفة' || text === '.رفض وظيفة') {
+  if (text === '.رفض وظيفة') {
+    if (profile) {
+      await sock.sendMessage(jid, { text: 'لديك وظيفة حالية بالفعل. استخدم .ترك الوظيفة لإنهائها.' }, { quoted: message });
+      return true;
+    }
+    if (!user.jobInterview && !user.jobApplication) {
+      await sock.sendMessage(jid, { text: 'لا يوجد عرض أو طلب توظيف معلق لرفضه.' }, { quoted: message });
+      return true;
+    }
+    delete user.jobInterview;
+    delete user.jobApplication;
+    saveDB(db);
+    await sock.sendMessage(jid, { text: 'تم رفض عرض الوظيفة وإلغاء طلب التوظيف المعلق.' }, { quoted: message });
+    return true;
+  }
+
+  if (text === '.ترك الوظيفة') {
     if (!profile) {
       await sock.sendMessage(jid, { text: 'لا توجد وظيفة حالية لتركها.' }, { quoted: message });
       return true;

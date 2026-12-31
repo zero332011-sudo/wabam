@@ -383,7 +383,7 @@ const SON_GENERAL_UTILITY_COMMANDS = ['.اقسام','.البوت','.توقيت',
 const SON_PROFILE_EXTRA_COMMANDS = ['.تعديل بروفايل','.لقبه','.تأكيد حذف بياناتي','.ملاحظاتي','.ملاحظة','.حذف ملاحظة','.تعديل ملاحظة','.بحث ملاحظة','.تثبيت ملاحظة','.إلغاء تثبيت ملاحظة','.نسخ ملاحظة','.إحصائيات ملاحظاتي','.مسح ملاحظاتي','.تأكيد مسح ملاحظاتي','.مهامي','.مهمة','.إنجاز مهمة','.حذف مهمة','.تعديل مهمة','.أولوية مهمة','.مهام مكتملة','.بحث مهمة','.مسح المهام المكتملة','.إحصائيات مهامي'];
 const SON_RANK_EXTRA_COMMANDS = ['.سجل ترقياتي','.منح لقب','.سحب لقب'];
 const SON_PROJECT_COMMANDS = ['.المشاريع','.مشاريعي','.شراء مشروع','.اسم المشروع'];
-const SON_JOB_COMMANDS = ['.إلغاء التقديم','.ساعات العمل','.إجازة','.طلب إجازة','.سجل الرواتب'];
+const SON_JOB_COMMANDS = ['.إلغاء التقديم','.ساعات العمل','.إجازة','.طلب إجازة','.سجل الرواتب','.أفضل الموظفين','.سجل مهام الموظف'];
 const SON_FARM_COMMANDS = ['.علاج حيوان','.بيع حيوان','.مخزون الأعلاف','.شراء أعلاف'];
 const SON_GAME_EXTRA_COMMANDS = ['.الجاسوس','.احزر شخصية','.مبارزة','.يوغي','.خمن','.انهاء'];
 
@@ -479,10 +479,15 @@ export const SON_IMPLEMENTED_COMMANDS = new Set([
 const SON_COMMAND_NAMES = new Set([...SON_COMMAND_CATALOG.flatMap(section => section.commands), ...SON_COMPETITION_COMMANDS, ...SON_GROUP_COMMANDS, ...SON_SECURITY_COMMANDS, ...SON_MEDIA_COMMANDS, ...SON_DOWNLOAD_COMMANDS, ...SON_ANIME_COMMANDS, ...SON_AI_COMMANDS, ...SON_PRAYER_COMMANDS, ...SON_QURAN_COMMANDS, ...SON_DEVELOPER_COMMANDS, ...SON_PAIRING_COMMANDS]);
 const canonicalCommandNames = new Set(SON_COMMAND_CATALOG.flatMap(section => section.commands));
 const canonicalCommandRoots = new Set([...canonicalCommandNames].map(command => command.split(/\s+/)[0]));
-export const SON_RETIRED_LEGACY_COMMANDS = new Set(
-  [...new Set(LEGACY_COMMAND_SECTIONS.filter(section => !section.adminOnly && !section.developerOnly).flatMap(section => section.commands))]
-    .filter(command => !canonicalCommandNames.has(command) && !canonicalCommandRoots.has(command.split(/\s+/)[0]))
-);
+const SON_EXPLICITLY_RETIRED_FINANCIAL_ALIASES = new Set([
+  '.محفظة', '.محفظه', '.رصيدي', '.كشف حساب',
+  '.ميزانيتي', '.مصروفاتي', '.دخلي', '.نقاطي المالية'
+]);
+export const SON_RETIRED_LEGACY_COMMANDS = new Set([
+  ...[...new Set(LEGACY_COMMAND_SECTIONS.filter(section => !section.adminOnly && !section.developerOnly).flatMap(section => section.commands))]
+    .filter(command => !canonicalCommandNames.has(command) && !canonicalCommandRoots.has(command.split(/\s+/)[0])),
+  ...SON_EXPLICITLY_RETIRED_FINANCIAL_ALIASES
+]);
 export function isRetiredSonLegacyCommand(value) {
   const command = String(value || '').trim().split(/\s+/).slice(0, 4).join(' ');
   return SON_RETIRED_LEGACY_COMMANDS.has(command);
