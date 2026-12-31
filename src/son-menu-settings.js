@@ -13,7 +13,7 @@ export function readSonMenuMode(sharedDir, instanceNumber) {
     const saved = JSON.parse(fs.readFileSync(settingsPath(sharedDir, instanceNumber), 'utf8'));
     return saved?.mode === 'text' ? 'text' : 'buttons';
   } catch {
-    return 'commands';
+    return 'buttons';
   }
 }
 
