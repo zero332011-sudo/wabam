@@ -11,7 +11,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
 const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'son-productivity-test-'));
 process.env.DB_FILE = path.join(tempDir, 'data.json');
-const { getUser } = await import('../whatsapp-bot/database/db.js');
+const { getDB, getUser, saveDB } = await import('../whatsapp-bot/database/db.js');
 const { SON_PRODUCTIVITY_COMMANDS, sonProductivityCommand } =
   await import('../whatsapp-bot/commands/users/sonProductivityCommands.js');
 
@@ -40,6 +40,9 @@ test('goals support creation, editing, priority, completion, recurring due dates
   const sent = [];
   const sock = { sendMessage: async (jid, payload) => { sent.push(payload.text); } };
   const message = { key: { remoteJid: user } };
+  const db = getDB();
+  getUser(user).sonProductivity = { goals: [], log: [], breaks: [], totalFocusMinutes: 0, focusPlan: { minutes: 25, label: 'تركيز عام' } };
+  saveDB(db);
   const run = text => sonProductivityCommand(sock, message, text);
 
   await run('.هدف جديد تعلم البرمجة | 2027-01-10 | مرتفعة');
@@ -81,6 +84,9 @@ test('daily plans, weekly reviews, focus sessions, breaks, and progress are reco
   const sent = [];
   const sock = { sendMessage: async (jid, payload) => { sent.push(payload.text); } };
   const message = { key: { remoteJid: user } };
+  const db = getDB();
+  getUser(user).sonProductivity = { goals: [], log: [], breaks: [], totalFocusMinutes: 0, focusPlan: { minutes: 25, label: 'تركيز عام' } };
+  saveDB(db);
   const run = text => sonProductivityCommand(sock, message, text);
 
   await run('.مهمة عاجلة مراجعة الفصل');
