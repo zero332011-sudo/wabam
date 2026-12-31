@@ -20,15 +20,15 @@ export function getText(message) {
     nativeId = String(parsed.id || parsed.row_id || parsed.selectedId || '');
   } catch {}
   return String(
+    nativeId ||
+    content.listResponseMessage?.singleSelectReply?.selectedRowId ||
+    content.buttonsResponseMessage?.selectedButtonId ||
+    content.templateButtonReplyMessage?.selectedId ||
     content.conversation ||
     content.extendedTextMessage?.text ||
     content.imageMessage?.caption ||
     content.videoMessage?.caption ||
     content.documentMessage?.caption ||
-    content.buttonsResponseMessage?.selectedButtonId ||
-    content.templateButtonReplyMessage?.selectedId ||
-    content.listResponseMessage?.singleSelectReply?.selectedRowId ||
-    nativeId ||
     content.interactiveResponseMessage?.nativeFlowResponseMessage?.paramsJson ||
     ''
   ).trim();
