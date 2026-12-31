@@ -128,6 +128,16 @@ test('command audit batch 1 routes every missing catalog command in sections 1-7
   assert.match(handlerSource, /rankCommand\(sock, m, text/);
 });
 
+test('batch one aliases and farm feed accounting stay executable', () => {
+  const rankSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/ranks/ranks.js'), 'utf8');
+  const jobsSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/economy/jobs.js'), 'utf8');
+  const farmSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/economy/farm.js'), 'utf8');
+  assert.match(rankSource, /replace\(\/\\D\/g, ''\)/);
+  assert.match(jobsSource, /text === '\.قائمة الوظائف'/);
+  assert.match(farmSource, /animal\.healthCheckedAt = now/);
+  assert.match(farmSource, /feedUsed: paidCost \? 0 : farm\.animals\.length/);
+});
+
 test('first-100 home alias opens the main section', () => {
   assert.match(handlerSource, /\['\.رئيسيه', 'section-1'\]/);
 });
