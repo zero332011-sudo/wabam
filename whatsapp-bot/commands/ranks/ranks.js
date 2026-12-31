@@ -194,7 +194,7 @@ export async function rankCommand(sock, m, text) {
   const trimmed = text.trim();
   const cmd = trimmed.split(/\s+/)[0];
 
-  if (cmd === '.رتب' || cmd === '.الرتب') {
+  if (cmd === '.رتب') {
     const db = getDB();
     let members = [];
     if (jid.endsWith('@g.us')) {
@@ -414,8 +414,8 @@ export async function rankCommand(sock, m, text) {
     return true;
   }
 
-  if (cmd === '.لقبه' || cmd === '.ترقيه' || trimmed.startsWith('.ترقيه-') || trimmed.startsWith('.منح لقب')) {
-    const titleCommand = cmd === '.لقبه' || trimmed.startsWith('.منح لقب');
+  if (cmd === '.ترقيه' || trimmed.startsWith('.ترقيه-') || trimmed.startsWith('.منح لقب')) {
+    const titleCommand = trimmed.startsWith('.منح لقب');
     const developer = isDeveloper(sender);
     const actualGroupAdmin = await isActualGroupAdmin(sock, jid, sender, m);
     if (!(developer || actualGroupAdmin || hasRankPermission(sender))) {
