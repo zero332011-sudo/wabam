@@ -24,9 +24,9 @@ const run = command => sonWorkspaceCommand(sock, message, command);
 test.after(() => fs.rmSync(temp, { recursive: true, force: true }));
 
 test('phase one exposes 200 distinct commands across eight workspace sections', async () => {
-  assert.equal(SON_WORKSPACE_SECTIONS.length, 24);
-  assert.equal(SON_WORKSPACE_COMMANDS.length, 600);
-  assert.equal(new Set(SON_WORKSPACE_COMMANDS).size, 600);
+  assert.equal(SON_WORKSPACE_SECTIONS.length, 31);
+  assert.equal(SON_WORKSPACE_COMMANDS.length, 775);
+  assert.equal(new Set(SON_WORKSPACE_COMMANDS).size, 775);
   for (const command of SON_WORKSPACE_COMMANDS) {
     assert.equal(await run(command), true, command + ' must be routed');
     assert.ok(sent.at(-1)?.payload?.text, command + ' must respond');
@@ -63,6 +63,22 @@ test('phase three supports analytics and project workspaces using the catalog ا
   assert.ok(projectId);
   assert.equal(await run('.تفاصيل المشاريع ' + projectId), true);
   assert.match(sent.at(-1).payload.text, /مشروع تجريبي/);
+});
+
+test('phase four completes quality, risk, asset and subscription workspace sections', async () => {
+  assert.equal(await run('.إنشاء المخاطر خطر تجريبي|مراجعة صلاحيات الوصول'), true);
+  const riskId = sent.at(-1).payload.text.match(/WS-[A-Z0-9-]+/)?.[0];
+  assert.ok(riskId);
+  assert.equal(await run('.استعراض المخاطر'), true);
+  assert.match(sent.at(-1).payload.text, /خطر تجريبي/);
+  assert.equal(await run('.اعتماد المخاطر ' + riskId), true);
+  assert.match(sent.at(-1).payload.text, /approved/);
+
+  assert.equal(await run('.إنشاء اشتراكات الخدمات اشتراك تجريبي|خطة شهرية'), true);
+  const subscriptionId = sent.at(-1).payload.text.match(/WS-[A-Z0-9-]+/)?.[0];
+  assert.ok(subscriptionId);
+  assert.equal(await run('.تفاصيل اشتراكات الخدمات ' + subscriptionId), true);
+  assert.match(sent.at(-1).payload.text, /اشتراك تجريبي/);
 });
 
 test('workspace records support create, edit, status, rating, history, archive and restore', async () => {
