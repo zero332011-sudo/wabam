@@ -446,6 +446,10 @@ async function sendSonSection(sock,jid,id,access,quoted) {
     (!(section.developerCommands || []).includes(command) || access.isDeveloper) &&
     (!(section.ownerCommands || []).includes(command) || access.isOwner)
   );
+  if (!commands.length) {
+    await sock.sendMessage(jid, { text: '⛔ لا توجد أوامر متاحة لحسابك داخل هذا القسم بسبب صلاحيات الوصول.' }, { quoted });
+    return;
+  }
 
   // Send every command for this section in one interactive list message.
   // WhatsApp supports up to 10 rows per list section, so group rows without pagination.
