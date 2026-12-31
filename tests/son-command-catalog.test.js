@@ -151,7 +151,7 @@ test('legacy aliases are not counted as separate catalogue commands', () => {
   }
   assert.ok(SON_COMMANDS.includes('.تقييم العمل'));
   assert.ok(SON_COMMANDS.includes('.رفض وظيفة'));
-  assert.ok(SON_COMMANDS.includes('.دعاء اليوم'));
+  assert.ok(SON_COMMANDS.includes('.دعاء'));
   assert.ok(SON_RETIRED_LEGACY_COMMANDS instanceof Set);
   assert.ok(SON_RETIRED_LEGACY_COMMANDS.has('.محفظه'));
   assert.ok(SON_COMMAND_SECTIONS.some(section => section.commands.includes('.بنك')));
@@ -201,7 +201,7 @@ test('command audit batch 3 routes AI text tools and Islamic reminders', () => {
   const reminders = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/prayer/prayer.js'), 'utf8');
   const quran = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/islamic/islamic.js'), 'utf8');
   for (const command of ['.اختصار نص','.تدقيق لغوي','.توليد عنوان','.نقاط رئيسية','.جدول من نص','.تنسيق نص']) assert.ok(ai.includes(command), command + ' must be routed');
-  for (const command of ['.صلاه','.أذكار بعد الصلاة','.تذكير الأذكار تشغيل','.تذكير الأذكار إيقاف','.حديث اليوم']) assert.ok(islamic.includes(command), command + ' must be routed');
+  for (const command of ['.مواقيت الصلاة','.أذكار بعد الصلاة','.تذكير الأذكار تشغيل','.تذكير الأذكار إيقاف','.حديث اليوم']) assert.ok(islamic.includes(command), command + ' must be routed');
   assert.match(reminders, /settings\.adhkarEnabled/);
   assert.match(quran, /trimmed === '\.تفسير آية'/);
 });
