@@ -235,10 +235,12 @@ const SON_PAIRING_COMMANDS = [
   '.تعيين مجموعة الرقم','.تعيين استقبال الرقم','.مزامنة الأرقام',
   '.تقرير الأرقام','.مساعدة التنصيب'
 ];
-const SON_GENERAL_UTILITY_COMMANDS = ['.توقيت','.وقتي','.زواج','.طلاق','.الموقع','.عدد الكلمات','.عدد الحروف','.عدد الأسطر','.عكس النص','.تنظيف النص','.إزالة التشكيل','.ترقيم الأسطر','.ترتيب الأسطر','.عكس ترتيب الأسطر','.حذف الأسطر المكررة','.دمج الأسطر','.تقسيم النص','.تكرار النص','.اختصار النص','.ترميز نص','.فك ترميز نص','.تحويل الأرقام','.حساب','.نسبة','.مقارنة نصين', ".استخراج الروابط", ".استخراج الأرقام", ".استخراج الإيميلات", ".استخراج الهاشتاقات", ".استخراج المنشنات", ".استخراج الإيموجي", ".حذف الإيموجي", ".عكس ترتيب الكلمات", ".ترتيب الكلمات", ".حذف الكلمات المكررة", ".عد الكلمات المكررة", ".أطول كلمة", ".أقصر كلمة", ".تحويل النص لأحرف كبيرة", ".تحويل النص لأحرف صغيرة", ".تبديل حالة الأحرف", ".حذف علامات الترقيم", ".تنسيق قائمة", ".حذف التكرار من قائمة", ".ترتيب أرقام", ".جمع أرقام", ".متوسط أرقام", ".وسيط أرقام", ".منوال أرقام", ".أكبر رقم", ".أصغر رقم", ".مدى الأرقام", ".تحويل حرارة", ".تحويل طول", ".تحويل وزن", ".تحويل بيانات"];
+const SON_GENERAL_UTILITY_COMMANDS = ['.اقسام','.البوت','.توقيت','.وقتي','.زواج','.طلاق','.الموقع','.عدد الكلمات','.عدد الحروف','.عدد الأسطر','.عكس النص','.تنظيف النص','.إزالة التشكيل','.ترقيم الأسطر','.ترتيب الأسطر','.عكس ترتيب الأسطر','.حذف الأسطر المكررة','.دمج الأسطر','.تقسيم النص','.تكرار النص','.اختصار النص','.ترميز نص','.فك ترميز نص','.تحويل الأرقام','.حساب','.نسبة','.مقارنة نصين', ".استخراج الروابط", ".استخراج الأرقام", ".استخراج الإيميلات", ".استخراج الهاشتاقات", ".استخراج المنشنات", ".استخراج الإيموجي", ".حذف الإيموجي", ".عكس ترتيب الكلمات", ".ترتيب الكلمات", ".حذف الكلمات المكررة", ".عد الكلمات المكررة", ".أطول كلمة", ".أقصر كلمة", ".تحويل النص لأحرف كبيرة", ".تحويل النص لأحرف صغيرة", ".تبديل حالة الأحرف", ".حذف علامات الترقيم", ".تنسيق قائمة", ".حذف التكرار من قائمة", ".ترتيب أرقام", ".جمع أرقام", ".متوسط أرقام", ".وسيط أرقام", ".منوال أرقام", ".أكبر رقم", ".أصغر رقم", ".مدى الأرقام", ".تحويل حرارة", ".تحويل طول", ".تحويل وزن", ".تحويل بيانات"];
 const SON_PROFILE_EXTRA_COMMANDS = ['.تعديل بروفايل','.لقبه','.تأكيد حذف بياناتي','.ملاحظاتي','.ملاحظة','.حذف ملاحظة','.تعديل ملاحظة','.بحث ملاحظة','.تثبيت ملاحظة','.إلغاء تثبيت ملاحظة','.نسخ ملاحظة','.إحصائيات ملاحظاتي','.مسح ملاحظاتي','.تأكيد مسح ملاحظاتي','.مهامي','.مهمة','.إنجاز مهمة','.حذف مهمة','.تعديل مهمة','.أولوية مهمة','.مهام مكتملة','.بحث مهمة','.مسح المهام المكتملة','.إحصائيات مهامي'];
-const SON_RANK_EXTRA_COMMANDS = ['.سجل ترقياتي'];
+const SON_RANK_EXTRA_COMMANDS = ['.سجل ترقياتي','.منح لقب','.سحب لقب'];
 const SON_PROJECT_COMMANDS = ['.المشاريع','.مشاريعي','.شراء مشروع','.اسم المشروع'];
+const SON_JOB_COMMANDS = ['.إلغاء التقديم','.ساعات العمل','.إجازة','.طلب إجازة','.سجل الرواتب'];
+const SON_FARM_COMMANDS = ['.علاج حيوان','.بيع حيوان','.مخزون الأعلاف','.شراء أعلاف'];
 const SON_GAME_EXTRA_COMMANDS = ['.الجاسوس','.احزر شخصية','.مبارزة','.يوغي','.خمن','.انهاء'];
 
 const SON_STATS_COMMANDS = [
@@ -270,6 +272,8 @@ export const SON_IMPLEMENTED_COMMANDS = new Set([
   ...SON_PROFILE_EXTRA_COMMANDS,
   ...SON_RANK_EXTRA_COMMANDS,
   ...SON_PROJECT_COMMANDS,
+  ...SON_JOB_COMMANDS,
+  ...SON_FARM_COMMANDS,
   ...SON_GAME_EXTRA_COMMANDS
 ]);
 const SON_COMMAND_NAMES = new Set([...SON_COMMAND_CATALOG.flatMap(section => section.commands), ...SON_COMPETITION_COMMANDS, ...SON_GROUP_COMMANDS, ...SON_SECURITY_COMMANDS, ...SON_MEDIA_COMMANDS, ...SON_DOWNLOAD_COMMANDS, ...SON_ANIME_COMMANDS, ...SON_AI_COMMANDS, ...SON_PRAYER_COMMANDS, ...SON_QURAN_COMMANDS, ...SON_DEVELOPER_COMMANDS, ...SON_PAIRING_COMMANDS]);
@@ -286,7 +290,7 @@ export function isRetiredSonLegacyCommand(value) {
 const rawSonCommandSections = SON_COMMAND_CATALOG.map((section,index) => ({
   ...section,
   title: (SON_COMMAND_ICONS[index] || sectionEmoji(section.title)) + ' ' + section.title,
-  commands: [...new Set([...section.commands.filter(command => SON_IMPLEMENTED_COMMANDS.has(command)), ...(index === 0 ? SON_GENERAL_UTILITY_COMMANDS : []), ...(index === 1 ? SON_PROFILE_EXTRA_COMMANDS : []), ...(index === 2 ? SON_RANK_EXTRA_COMMANDS : []), ...(index === 4 ? SON_PROJECT_COMMANDS : []), ...(section.id === 'section-8' ? SON_GAME_EXTRA_COMMANDS : []), ...(index === 8 ? SON_COMPETITION_COMMANDS.filter(command => section.commands.includes(command)) : []), ...(index === 9 ? SON_GROUP_COMMANDS : []), ...(index === 10 ? SON_SECURITY_COMMANDS : []), ...(index === 12 ? SON_DOWNLOAD_COMMANDS : []), ...(index === 13 ? SON_MEDIA_COMMANDS : []), ...(index === 14 ? SON_ANIME_COMMANDS : []), ...(index === 15 ? SON_AI_COMMANDS : []), ...(index === 16 ? SON_PRAYER_COMMANDS : []), ...(index === 17 ? SON_QURAN_COMMANDS : []), ...(index === 11 ? SON_STATS_COMMANDS : []), ...(index === 18 ? SON_DEVELOPER_COMMANDS : []), ...(index === 19 ? SON_PAIRING_COMMANDS : [])])].filter(command => command !== '.بكاسا'),
+  commands: [...new Set([...section.commands.filter(command => SON_IMPLEMENTED_COMMANDS.has(command)), ...(index === 0 ? SON_GENERAL_UTILITY_COMMANDS : []), ...(index === 1 ? SON_PROFILE_EXTRA_COMMANDS : []), ...(index === 2 ? SON_RANK_EXTRA_COMMANDS : []), ...(index === 4 ? SON_PROJECT_COMMANDS : []), ...(index === 5 ? SON_JOB_COMMANDS : []), ...(index === 6 ? SON_FARM_COMMANDS : []), ...(section.id === 'section-8' ? SON_GAME_EXTRA_COMMANDS : []), ...(index === 8 ? SON_COMPETITION_COMMANDS.filter(command => section.commands.includes(command)) : []), ...(index === 9 ? SON_GROUP_COMMANDS : []), ...(index === 10 ? SON_SECURITY_COMMANDS : []), ...(index === 12 ? SON_DOWNLOAD_COMMANDS : []), ...(index === 13 ? SON_MEDIA_COMMANDS : []), ...(index === 14 ? SON_ANIME_COMMANDS : []), ...(index === 15 ? SON_AI_COMMANDS : []), ...(index === 16 ? SON_PRAYER_COMMANDS : []), ...(index === 17 ? SON_QURAN_COMMANDS : []), ...(index === 11 ? SON_STATS_COMMANDS : []), ...(index === 18 ? SON_DEVELOPER_COMMANDS : []), ...(index === 19 ? SON_PAIRING_COMMANDS : [])])].filter(command => command !== '.بكاسا'),
   adminOnly: index === 9 || index === 10,
   developerOnly: index === 18,
   ownerCommands: index === 18 ? ['.تحديث البوت','.تغير الصلاحيات','.صوره رساله'] : index === 19 ? ['.تحديد الرقم الأساسي','.تحديد لقب الرقم','.تعديل صلاحيات الرقم','.إيقاف الرقم','.تشغيل الرقم','.فصل الرقم','.تأكيد التنصيب','.إعادة ربط الرقم'] : [],
