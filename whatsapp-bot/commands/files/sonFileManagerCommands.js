@@ -3,11 +3,15 @@ import path from 'node:path';
 import { createHash, randomBytes } from 'node:crypto';
 import { downloadMediaMessage } from '@whiskeysockets/baileys';
 import { getDB, getUser, saveDB } from '../../database/db.js';
+import { isOwner } from '../../utils/permissions.js';
 
 export const SON_FILE_MANAGER_COMMANDS = [
   '.ملفاتي', '.رفع ملف', '.تنزيل ملف', '.عرض ملف', '.تفاصيل ملف',
   '.حجم ملف', '.نوع ملف', '.قائمة المرفقات', '.حذف مرفق', '.حفظ مرفق',
-  '.مساحة الملفات', '.تنظيف المرفقات', '.فرز الملفات', '.ترتيب الملفات', '.ملفات حديثة'
+  '.نسخة احتياطية', '.إنشاء نسخة احتياطية', '.قائمة النسخ الاحتياطية', '.استعادة نسخة احتياطية',
+  '.حذف نسخة احتياطية', '.موعد النسخ الاحتياطي', '.حالة النسخ الاحتياطي',
+  '.مساحة الملفات', '.تنظيف المرفقات', '.فرز الملفات', '.ترتيب الملفات', '.ملفات حديثة',
+  '.ملفات مشتركة', '.إلغاء مشاركة ملف', '.صلاحيات ملف'
 ];
 
 const DATA_ROOT = path.resolve(process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || '.');
@@ -46,6 +50,53 @@ const humanSize = bytes => {
 };
 const formatFile = (item, index) => (index + 1) + '. [' + item.id + '] ' + item.name +
   ' — ' + humanSize(item.size) + ' — ' + new Date(item.createdAt).toLocaleString('ar-EG');
+
+const DB_FILE = path.resolve(process.env.DB_FILE || path.join(DATA_ROOT, 'database', 'data.json'));
+const BACKUP_ROOT = path.join(DATA_ROOT, 'son-files', 'backups');
+let backupInProgress = false;
+fs.mkdirSync(BACKUP_ROOT, { recursive: true });
+const backupId = () => 'B-' + Date.now().toString(36).toUpperCase() + '-' + randomBytes(3).toString('hex').toUpperCase();
+function listBackups() {
+  return fs.readdirSync(BACKUP_ROOT, { withFileTypes: true })
+    .filter(entry => entry.isFile() && /^B-[A-Z0-9-]+\.json$/.test(entry.name))
+    .map(entry => {
+      const file = path.join(BACKUP_ROOT, entry.name);
+      const stat = fs.statSync(file);
+      return { id: entry.name.slice(0, -5), file, size: stat.size, createdAt: stat.mtimeMs };
+    }).sort((a, b) => b.createdAt - a.createdAt);
+}
+function createDatabaseBackup(label = 'manual') {
+  if (backupInProgress) throw new Error('هناك عملية نسخ احتياطي قيد التنفيذ بالفعل.');
+  backupInProgress = true;
+  try {
+    const parsed = JSON.parse(fs.readFileSync(DB_FILE, 'utf8'));
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed) || !parsed.users || !parsed.groups) {
+      throw new Error('بنية قاعدة البيانات غير صالحة؛ لم يتم إنشاء نسخة.');
+    }
+    const id = backupId();
+    const target = path.join(BACKUP_ROOT, id + '.json');
+    const temp = target + '.tmp';
+    fs.writeFileSync(temp, JSON.stringify({ format: 'SON-BOT-DB-BACKUP', version: 1, label, createdAt: Date.now(), database: parsed }), { flag: 'wx' });
+    fs.renameSync(temp, target);
+    return { id, size: fs.statSync(target).size, createdAt: Date.now() };
+  } finally { backupInProgress = false; }
+}
+function backupTimerTick() {
+  try {
+    const db = getDB();
+    const schedule = db.fileBackupSchedule;
+    if (!schedule || !Number(schedule.intervalDays) || !Number(schedule.nextAt) || Date.now() < Number(schedule.nextAt)) return;
+    const backup = createDatabaseBackup('scheduled');
+    schedule.lastAt = backup.createdAt;
+    schedule.lastId = backup.id;
+    schedule.nextAt = backup.createdAt + Number(schedule.intervalDays) * 86400000;
+    saveDB(db);
+    console.log('[SON BOT] Scheduled database backup created:', backup.id);
+  } catch (error) { console.error('[SON BOT] Scheduled backup failed:', error?.message || error); }
+}
+const backupTimer = setInterval(backupTimerTick, 60_000);
+backupTimer.unref?.();
+
 
 export function saveUserFileBuffer(db, owner, buffer, metadata = {}) {
   if (!Buffer.isBuffer(buffer)) throw new Error('بيانات الملف غير صالحة.');
@@ -132,6 +183,121 @@ export async function sonFileManagerCommand(sock, message, rawText) {
   const send = body => sock.sendMessage(jid, { text: body }, { quoted: message });
   const persist = async body => { saveDB(db); await send(body); };
   const findOwn = id => files.find(item => item.id.toLowerCase() === String(id || '').toLowerCase());
+  const ownerOnly = async () => {
+    if (isOwner(sender)) return true;
+    await send('⛔ إدارة النسخ الاحتياطية الشاملة متاحة لمالك البوت فقط لحماية بيانات جميع المستخدمين.');
+    return false;
+  };
+  if (['.نسخة احتياطية', '.إنشاء نسخة احتياطية'].includes(command)) {
+    if (!(await ownerOnly())) return true;
+    try {
+      const backup = createDatabaseBackup('manual');
+      db.fileBackupSchedule ||= {};
+      db.fileBackupSchedule.lastAt = backup.createdAt;
+      db.fileBackupSchedule.lastId = backup.id;
+      saveDB(db);
+      await send('✅ تم إنشاء نسخة احتياطية لقاعدة بيانات SON BOT.\\nالمعرّف: ' + backup.id + '\\nالحجم: ' + humanSize(backup.size));
+    } catch (error) { await send('⚠️ تعذر إنشاء النسخة الاحتياطية: ' + (error.message || error)); }
+    return true;
+  }
+  if (command === '.قائمة النسخ الاحتياطية') {
+    if (!(await ownerOnly())) return true;
+    const backups = listBackups();
+    await send('🗄️ 『 النسخ الاحتياطية 』\\n' + (backups.length
+      ? backups.map((item, index) => (index + 1) + '. ' + item.id + ' — ' + humanSize(item.size) + ' — ' + new Date(item.createdAt).toLocaleString('ar-EG')).join('\\n')
+      : 'لا توجد نسخ احتياطية يدوية أو مجدولة.'));
+    return true;
+  }
+  if (command === '.حالة النسخ الاحتياطي') {
+    if (!(await ownerOnly())) return true;
+    const schedule = db.fileBackupSchedule || {};
+    const backups = listBackups();
+    await send('🛡️ 『 حالة النسخ الاحتياطي 』\\nعدد النسخ: ' + backups.length +
+      '\\nآخر نسخة: ' + (schedule.lastId || 'لم تُسجل بعد') +
+      '\\nموعد النسخة التالية: ' + (schedule.nextAt ? new Date(schedule.nextAt).toLocaleString('ar-EG') : 'غير مجدول') +
+      '\\nالفاصل: ' + (schedule.intervalDays ? schedule.intervalDays + ' يوم' : 'النسخ التلقائي متوقف') +
+      '\\nملاحظة: النسخة تشمل قاعدة بيانات البوت وإعداداته، ولا تشمل ملفات الوسائط المخزنة منفصلة.'));
+    return true;
+  }
+  if (command === '.موعد النسخ الاحتياطي') {
+    if (!(await ownerOnly())) return true;
+    const value = args.toLowerCase();
+    if (!value) {
+      const schedule = db.fileBackupSchedule || {};
+      await send('⏰ الفاصل الحالي: ' + (schedule.intervalDays ? schedule.intervalDays + ' يوم' : 'متوقف') +
+        '\\nلتحديد موعد: .موعد النسخ الاحتياطي 1 إلى 30\\nللإيقاف: .موعد النسخ الاحتياطي إيقاف');
+      return true;
+    }
+    if (['إيقاف', 'الغاء', 'إلغاء', 'off'].includes(value)) {
+      db.fileBackupSchedule = { ...(db.fileBackupSchedule || {}), intervalDays: 0, nextAt: 0 };
+      await persist('⏸️ تم إيقاف النسخ الاحتياطي المجدول.');
+      return true;
+    }
+    const days = Number(value);
+    if (!Number.isInteger(days) || days < 1 || days > 30) {
+      await send('⚠️ اختر عدد أيام صحيحًا من 1 إلى 30.');
+      return true;
+    }
+    db.fileBackupSchedule ||= {};
+    db.fileBackupSchedule.intervalDays = days;
+    db.fileBackupSchedule.nextAt = Date.now() + days * 86400000;
+    await persist('✅ تم ضبط النسخ الاحتياطي كل ' + days + ' يوم. يجب أن تظل عملية البوت قيد التشغيل لتنفيذ الموعد.');
+    return true;
+  }
+  if (command === '.استعادة نسخة احتياطية') {
+    if (!(await ownerOnly())) return true;
+    const id = args.trim();
+    if (!/^B-[A-Z0-9-]+$/i.test(id)) { await send('⚠️ استخدم: .استعادة نسخة احتياطية B-...'); return true; }
+    const target = path.join(BACKUP_ROOT, id.toUpperCase() + '.json');
+    if (!fs.existsSync(target)) { await send('❌ النسخة المطلوبة غير موجودة.'); return true; }
+    try {
+      const wrapper = JSON.parse(fs.readFileSync(target, 'utf8'));
+      if (wrapper.format !== 'SON-BOT-DB-BACKUP' || !wrapper.database ||
+          typeof wrapper.database !== 'object' || !wrapper.database.users || !wrapper.database.groups) {
+        throw new Error('صيغة النسخة غير معروفة أو تالفة.');
+      }
+      saveDB(wrapper.database);
+      await send('✅ تمت استعادة قاعدة البيانات من النسخة ' + id.toUpperCase() +
+        '.\\nأعد تشغيل البوت إذا لم تنعكس بعض الإعدادات في الوحدات المحمّلة بالذاكرة.');
+    } catch (error) { await send('⚠️ تعذرت الاستعادة: ' + (error.message || error)); }
+    return true;
+  }
+  if (command === '.حذف نسخة احتياطية') {
+    if (!(await ownerOnly())) return true;
+    const id = args.trim();
+    if (!/^B-[A-Z0-9-]+$/i.test(id)) { await send('⚠️ استخدم: .حذف نسخة احتياطية B-...'); return true; }
+    const target = path.join(BACKUP_ROOT, id.toUpperCase() + '.json');
+    if (!fs.existsSync(target)) { await send('❌ النسخة المطلوبة غير موجودة.'); return true; }
+    fs.unlinkSync(target);
+    await send('🗑️ تم حذف النسخة الاحتياطية ' + id.toUpperCase() + '.');
+    return true;
+  }
+  if (command === '.ملفات مشتركة') {
+    const shared = allFiles(db).filter(({ item }) => item.shared);
+    await send('🔗 『 الملفات المشتركة 』\\n' + (shared.length
+      ? shared.map(({ owner, item }, index) => (index + 1) + '. [' + item.id + '] ' + item.name +
+        ' — ' + humanSize(item.size) + ' — المالك: ' + (owner === sender ? 'أنت' : owner)).join('\\n')
+      : 'لا توجد ملفات مشتركة.'));
+    return true;
+  }
+  if (command === '.صلاحيات ملف' || command === '.إلغاء مشاركة ملف') {
+    const [id, mode] = split(args);
+    const own = findOwn(id);
+    if (!own) { await send('❌ الملف غير موجود ضمن ملفاتك.'); return true; }
+    if (command === '.إلغاء مشاركة ملف' || ['خاص', 'private', 'إيقاف', 'off'].includes(mode.toLowerCase())) {
+      own.shared = false;
+      await persist('🔒 تم جعل الملف خاصًا وإلغاء مشاركته.');
+      return true;
+    }
+    if (!['مشترك', 'عام', 'shared', 'public'].includes(mode.toLowerCase())) {
+      await send('⚠️ استخدم: .صلاحيات ملف F-ID|مشترك أو .صلاحيات ملف F-ID|خاص');
+      return true;
+    }
+    own.shared = true;
+    await persist('🔗 تم تفعيل مشاركة الملف. يمكن للمستخدمين عرض الملف وتنزيله باستخدام معرّفه.');
+    return true;
+  }
+
 
   if (command === '.ملفاتي' || command === '.ملفات حديثة') {
     const items = [...files].sort((a, b) => b.createdAt - a.createdAt);
