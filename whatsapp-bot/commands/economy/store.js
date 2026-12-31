@@ -102,7 +102,7 @@ export async function storeCommand(sock, message, text) {
   const numberChoice = command.match(/^\.?([٠-٩\d]{1,3})$/);
   const storeSelectionUntil = Number(user.storeSelectionUntil || 0);
   const recognized = command === '.المتجر' ||
-    command === '.ممتلكاتي' || command === '.مخزني' || command === '.مشتريات' ||
+    command === '.ممتلكاتي' ||
     ['.منتجات','.فاتورتي','.فواتيري','.سعر','.بيع','.سوق','.سيارات','.سيارتي','.عقارات','.عقاراتي','.إلكترونيات','.ملابس','.صيانة','.تطوير المنتج','.تقييم المنتج','.عرض للبيع','.سحب العرض','.شراء من لاعب'].some(prefix => command === prefix || command.startsWith(prefix + ' ')) ||
     command.startsWith('.شراء') || command.startsWith('.متجر اضافة') ||
     command.startsWith('store:yes:') || command === 'store:no' ||
@@ -131,20 +131,6 @@ export async function storeCommand(sock, message, text) {
   if(command==='.فاتورتي'||command==='.فواتيري'){
     const invoices=(user.purchaseHistory||[]).slice(command==='.فاتورتي'?-1:-20).reverse();
     await sock.sendMessage(jid,{text:'🧾 '+command.slice(1)+'\n'+(invoices.length?invoices.map(x=>{const item=items.find(v=>v.id===x.itemId);return '• '+(item?.name||x.itemId)+' — '+currency(x.price)+' — '+new Date(x.at).toLocaleString('ar-EG');}).join('\n'):'لا توجد فواتير شراء محفوظة.')},{quoted:message});return true;
-  }
-  if(command==='.مشتريات'){
-    const history=(user.purchaseHistory||[]).slice(-30).reverse();
-    await sock.sendMessage(jid,{text:'🧾 سجل مشترياتك في SON BOT\n'+(history.length?history.map((entry,index)=>{const item=items.find(value=>value.id===entry.itemId);return (index+1)+'. '+(item?.emoji||'📦')+' '+(item?.name||entry.itemId)+' — '+currency(entry.price)+' — '+new Date(entry.at).toLocaleString('ar-EG');}).join('\n'):'لم تسجل أي مشتريات بعد.')},{quoted:message});return true;
-  }
-  if(command==='.مخزني'){
-    const owned=showInventory();
-    const categories={vehicles:'🚗 مركبات', 'real-estate':'🏠 عقارات', electronics:'💻 إلكترونيات', clothing:'👕 ملابس', other:'📦 متنوع'};
-    const totals={};
-    for(const entry of owned){const key=itemCategory(entry.item.name);totals[key]=(totals[key]||0)+entry.count;}
-    const lines=['📦 مخزني — ملخص المخزون',''];
-    for(const [key,label] of Object.entries(categories)) if(totals[key]) lines.push(label+': '+totals[key]+' قطعة');
-    lines.push('','إجمالي القطع: '+owned.reduce((sum,entry)=>sum+entry.count,0),'القيمة التقديرية: '+currency(owned.reduce((sum,entry)=>sum+entry.item.price*entry.count,0)));
-    await sock.sendMessage(jid,{text:lines.join('\n')},{quoted:message});return true;
   }
   if(command.startsWith('.سعر ')){
     const item=findItem(command.slice('.سعر '.length).trim());
