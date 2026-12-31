@@ -215,18 +215,39 @@ export async function sonTeamCommand(sock, message, rawText) {
     return true;
   }
 
-  if (command === '.تقييم الفريق' || command === '.تقرير الفريق') {
+  if (command === '.تقييم الفريق') {
     if (!(await needTeam())) return true;
     const total = team.tasks.length;
     const done = team.tasks.filter(task => task.status === 'done').length;
+    const completionRate = total ? done / total * 100 : 0;
+    const possibleAttendance = team.meetings.length * team.members.length;
+    const attendanceCount = team.meetings.reduce((sum, meeting) => sum + (meeting.present || []).length, 0);
+    const attendanceRate = possibleAttendance ? attendanceCount / possibleAttendance * 100 : 0;
+    const score = Math.round(completionRate * 0.7 + attendanceRate * 0.3);
+    const grade = score >= 90 ? 'ممتاز' : score >= 75 ? 'جيد جدًا' : score >= 60 ? 'جيد' : score >= 40 ? 'يحتاج تحسين' : 'لم تتوفر بيانات كافية';
+    await send('⭐ 『 تقييم الفريق 』\\nالفريق: ' + team.name +
+      '\\nالتقييم: ' + grade + ' (' + score + '/100)' +
+      '\\nإنجاز المهام: ' + Math.round(completionRate) + '%' +
+      '\\nالحضور المسجل: ' + Math.round(attendanceRate) + '%');
+    return true;
+  }
+
+  if (command === '.تقرير الفريق') {
+    if (!(await needTeam())) return true;
+    const total = team.tasks.length;
+    const done = team.tasks.filter(task => task.status === 'done').length;
+    const open = total - done;
     const meetingsHeld = team.meetings.filter(meeting => meeting.at <= Date.now()).length;
+    const upcoming = team.meetings.filter(meeting => meeting.at > Date.now()).length;
     const attendance = team.meetings.reduce((sum, meeting) => sum + (meeting.present || []).length, 0);
-    const rate = total ? Math.round(done / total * 100) : 0;
-    const label = command === '.تقييم الفريق' ? 'تقييم الأداء' : 'تقرير الفريق';
-    await send('📊 『 ' + label + ' 』\nالفريق: ' + team.name +
-      '\nالأعضاء: ' + team.members.length + '\nالمهام المكتملة: ' + done + '/' + total +
-      '\nنسبة الإنجاز: ' + rate + '%' + '\nالاجتماعات المنعقدة: ' + meetingsHeld +
-      '\nإجمالي الحضور المسجل: ' + attendance);
+    const assigned = team.tasks.filter(task => task.assignedTo).length;
+    const decisions = team.meetings.reduce((sum, meeting) => sum + (meeting.decisions || []).length, 0);
+    await send('📊 『 تقرير الفريق 』\\nالفريق: ' + team.name +
+      '\\nالقائد: ' + display(team.leader) + '\\nالأعضاء: ' + team.members.length +
+      '\\nالمهام: ' + total + ' (مكتملة: ' + done + '، مفتوحة: ' + open + ')' +
+      '\\nالمهام الموزعة: ' + assigned + '\\nالاجتماعات المنعقدة: ' + meetingsHeld +
+      '\\nالاجتماعات القادمة: ' + upcoming + '\\nالحضور المسجل: ' + attendance +
+      '\\nالقرارات المسجلة: ' + decisions + '\\nالإعلانات: ' + team.announcements.length);
     return true;
   }
 
@@ -248,11 +269,18 @@ export async function sonTeamCommand(sock, message, rawText) {
 
   if (command === '.اجتماعاتي' || command === '.جدول الفريق') {
     if (!(await needTeam())) return true;
-    const meetings = [...team.meetings].sort((a, b) => a.at - b.at);
-    await send('📅 『 ' + (command === '.جدول الفريق' ? 'جدول الفريق' : 'اجتماعاتي') + ' 』\n' +
-      (meetings.length ? meetings.map((meeting, index) => (index + 1) + '. [' + meeting.id + '] ' +
-        meeting.title + ' — ' + formatDate(meeting.at) + ' — حاضر: ' + (meeting.present || []).length +
-        '/' + team.members.length).join('\n') : 'لا توجد اجتماعات مجدولة.'));
+    const meetings = [...team.meetings]
+      .filter(meeting => command === '.جدول الفريق' ||
+        meeting.createdBy === sender || (meeting.present || []).includes(sender) || (meeting.absent || []).includes(sender))
+      .sort((a, b) => a.at - b.at);
+    await send('📅 『 ' + (command === '.جدول الفريق' ? 'جدول الفريق' : 'اجتماعاتي') + ' 』\\n' +
+      (meetings.length ? meetings.map((meeting, index) => {
+        const decisions = (meeting.decisions || []).map(item => item.text).join('؛ ');
+        return (index + 1) + '. [' + meeting.id + '] ' + meeting.title + ' — ' + formatDate(meeting.at) +
+          ' — حاضر: ' + (meeting.present || []).length + '/' + team.members.length +
+          (meeting.minutes ? '\\n   المحضر: ' + meeting.minutes : '') +
+          (decisions ? '\\n   القرارات: ' + decisions : '');
+      }).join('\\n') : 'لا توجد اجتماعات مرتبطة بحسابك أو مجدولة للفريق.'));
     return true;
   }
 
