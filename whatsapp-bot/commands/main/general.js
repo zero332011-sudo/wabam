@@ -446,7 +446,7 @@ async function sendSonSection(sock,jid,id,access,quoted) {
     }
     if (!pendingCommands.length && !availableElsewhere.length) lines.push('لا توجد أوامر مسجلة في هذا القسم.');
     lines.push('لن أعرض أي أمر كأنه يعمل قبل ربطه بمعالج فعلي.');
-    await sock.sendMessage(jid, { text: lines.join('\\n') }, { quoted });
+    await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted });
     return;
   }
 
