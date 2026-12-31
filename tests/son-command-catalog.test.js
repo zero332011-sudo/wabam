@@ -138,6 +138,12 @@ test('batch one aliases and farm feed accounting stay executable', () => {
   assert.match(farmSource, /feedUsed: paidCost \? 0 : farm\.animals\.length/);
 });
 
+test('invite protection regex matches WhatsApp invite URLs and emergency mode overrides normal protection disable', () => {
+  const filter = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/security/filter.js'), 'utf8');
+  assert.match(filter, /chat\\.whatsapp\\.com\\//);
+  assert.ok(filter.indexOf('if (group.emergencyMode') < filter.indexOf('if (group.protectionEnabled === false)'));
+});
+
 test('command audit batch 2 wires group security and community statistics commands', () => {
   const security = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/security/sonGroupSecurityCommands.js'), 'utf8');
   const filter = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/security/filter.js'), 'utf8');
