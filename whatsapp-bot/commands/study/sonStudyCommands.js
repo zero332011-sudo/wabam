@@ -111,7 +111,9 @@ export async function sonStudyCommand(sock, message, rawText) {
 
   if (command === '.سؤال دراسي') {
     if (!args) { await send('اكتب سؤالك الدراسي بعد الأمر. مثال: .سؤال دراسي اشرح قانون نيوتن الثاني'); return true; }
-    return (await aiCommand(sock, message, '.اسأل ' + args)) || true;
+    const handled = await aiCommand(sock, message, '.اسأل ' + args);
+    if (!handled) await send('⚠️ خدمة الإجابة الدراسية غير متاحة الآن. يمكنك استخدام .ذكاء أو المحاولة لاحقًا.');
+    return true;
   }
 
   if (command === '.حل مسألة') {
@@ -305,7 +307,7 @@ export async function sonStudyCommand(sock, message, rawText) {
     }
     if (!study.flashcards.length) { await send('أضف بطاقة أولًا باستخدام .بطاقة جديدة السؤال | الإجابة'); return true; }
     const card = study.flashcards[Math.floor(Math.random() * study.flashcards.length)];
-    study.pendingQuiz = { cardId: card.id, card, askedAt: Date.now() };
+    study.pendingQuiz = { cardId: card.id, askedAt: Date.now() };
     await persist('🧠 سؤال المراجعة:\n' + card.question + '\n\nأرسل إجابتك باستخدام: .اختبرني إجابتك');
     return true;
   }
