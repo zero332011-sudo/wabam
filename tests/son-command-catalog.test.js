@@ -38,8 +38,8 @@ test('developer error log has one canonical command', () => {
   assert.ok(section?.commands.includes('.سجل الأخطاء'));
   assert.equal(SON_COMMANDS.includes('.أخطاء'), false);
   const developer = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/developer/sonMissingCommands.js'), 'utf8');
-  assert.match(developer, /command === '\.سجل الأخطاء'/);
-  assert.doesNotMatch(developer, /command === '\.أخطاء'/);
+  assert.ok(developer.includes("if(command==='.سجل الأخطاء')"));
+  assert.equal(developer.includes("command==='.أخطاء'"), false);
 });
 
 test('SON interactive sections expose only commands registered to implementation handlers', () => {
