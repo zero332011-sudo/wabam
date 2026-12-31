@@ -58,6 +58,18 @@ export async function sonAnnouncementCommand(sock, message, rawText) {
   group.sonTopicSuggestions = Array.isArray(group.sonTopicSuggestions) ? group.sonTopicSuggestions : [];
   const announcements = group.sonAnnouncements;
   const announcementBy = key => announcements.find(item => item.id.toLowerCase() === String(key || '').toLowerCase());
+  const scheduledEntry = announcement => {
+    if (!announcement?.scheduledMessageId) return null;
+    for (const user of Object.values(db.users || {})) {
+      const item = user.schedule?.scheduledMessages?.find(value => value.id === announcement.scheduledMessageId);
+      if (item) return item;
+    }
+    return null;
+  };
+  const cancelScheduledEntry = announcement => {
+    const item = scheduledEntry(announcement);
+    if (item && !item.sentAt) { item.sentAt = Date.now(); item.cancelled = true; }
+  };
   const topicBy = key => group.sonTopics.find(item => item.id.toLowerCase() === String(key || '').toLowerCase());
   const persist = async body => { saveDB(db); await send(body); };
   const [key, second, third] = split(args);
@@ -211,6 +223,7 @@ export async function sonAnnouncementCommand(sock, message, rawText) {
     const dueAt = new Date(rawDate).getTime();
     if (!item || !Number.isFinite(dueAt) || dueAt <= Date.now()) { await send('الصيغة: .جدولة إعلان رقم الإعلان | 2027-01-15 18:00'); return true; }
     if (!manage && !sameUser(item.createdBy, sender)) { await send('⛔ لا يمكنك جدولة إعلان لا تملكه.'); return true; }
+    cancelScheduledEntry(item);
     const user = getUser(sender);
     const schedule = scheduleFor(user);
     const scheduled = {
@@ -240,10 +253,13 @@ export async function sonAnnouncementCommand(sock, message, rawText) {
     const [id, title, body] = split(args);
     if (!title || !body) { await send('الصيغة: .تعديل إعلان رقم الإعلان | العنوان الجديد | النص الجديد'); return true; }
     announcement.title = title; announcement.body = body; announcement.updatedAt = Date.now();
+    const scheduled = scheduledEntry(announcement);
+    if (scheduled && !scheduled.sentAt) scheduled.title = '📢 ' + title + '\\n\\n' + body;
     await persist('✏️ تم تعديل الإعلان.');
     return true;
   }
   if (command === '.حذف إعلان') {
+    cancelScheduledEntry(announcement);
     announcement.status = 'archived'; announcement.archivedAt = Date.now();
     await persist('🗄️ تم نقل الإعلان إلى الأرشيف.');
     return true;
@@ -258,6 +274,7 @@ export async function sonAnnouncementCommand(sock, message, rawText) {
   }
   if (command === '.إيقاف إعلان') {
     if (!manage) { await send('⛔ إيقاف الإعلانات متاح لمشرفي المجموعة فقط.'); return true; }
+    cancelScheduledEntry(announcement);
     announcement.status = 'paused';
     await persist('⏸️ تم إيقاف الإعلان.');
     return true;
