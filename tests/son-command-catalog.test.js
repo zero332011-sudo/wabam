@@ -133,6 +133,8 @@ test('store, projects, and ranks expose one canonical command per repeated actio
   const projects = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/economy/projects.js'), 'utf8');
   const ranks = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/ranks/ranks.js'), 'utf8');
   assert.ok(store.includes("command === '.المتجر'"));
+  assert.ok(store.includes("command==='.إحصائيات مشترياتي'"));
+  assert.equal(store.includes("command==='.فاتورتي'"), false);
   for (const alias of ["command === '.متجر'", "command === '.مشتريات'", "command === '.املاكي'", "command === '.أملاكي'", "command === '.مخزني'", "command === '.تأكيد_شراء'", "command === '.الغاء_شراء'", "command.startsWith('.متجر_اضافة')"]) assert.equal(store.includes(alias), false, alias);
   assert.ok(projects.includes("text === '.المشاريع'"));
   assert.equal(projects.includes("text === '.مشاريع'"), false);
@@ -294,6 +296,9 @@ test('legacy aliases are not counted as separate catalogue commands', () => {
     assert.equal(SON_COMMANDS.includes(alias), false, alias + ' must not be counted in the canonical catalogue');
   }
   assert.ok(SON_COMMAND_SECTIONS.some(section => section.commands.includes('.بنك')));
+  const storeSection = SON_COMMAND_SECTIONS.find(section => section.id === 'section-5');
+  assert.ok(storeSection?.commands.includes('.إحصائيات مشترياتي'));
+  assert.equal(SON_COMMANDS.includes('.فاتورتي'), false);
   assert.ok(SON_COMMAND_SECTIONS.some(section => section.commands.includes('.سجل المعاملات')));
 });
 
