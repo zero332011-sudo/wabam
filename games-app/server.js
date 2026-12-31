@@ -8,6 +8,7 @@ import { createLudoState, getLegalLudoMoves, rollLudo, moveLudoToken } from './p
 import { createSpyGame, createGuessGame, getRoomGameView, applySpyAction, applyGuessAction } from './room-games.js';
 import { requestWebWhatsAppPairing, getWebWhatsAppPairingStatus, finishWebWhatsAppPairing, resendWebWhatsAppPairing, cancelWebWhatsAppPairing, unlinkWhatsApp, listWhatsAppInstances, startWhatsAppNumber, stopWhatsAppNumber, restartWhatsAppNumber, setPrimaryWhatsApp, stopWhatsApp, restartWhatsApp } from '../src/process-manager.js';
 import { DAILY_WHATSAPP_LINK_LIMIT, getDailyLinkUsage, recordSuccessfulWhatsAppLink } from '../src/install-account-policy.js';
+import { SON_COMMAND_CATALOG } from '../whatsapp-bot/commands/main/commandCatalog.js';
 
 const root = path.dirname(fileURLToPath(import.meta.url));
 const publicDir = path.join(root, 'public');
@@ -615,6 +616,11 @@ const server = http.createServer(async (req, res) => {
   }
   const url = new URL(req.url || '/', 'http://' + (req.headers.host || 'localhost'));
   if (url.pathname === '/health') return sendJson(res, 200, { ok: true, service: 'wabam-games', rooms: rooms.size });
+
+  if (url.pathname === '/api/son-menu/catalog' && req.method === 'GET') {
+    res.setHeader('cache-control', 'public, max-age=300');
+    return sendJson(res, 200, { ok: true, sections: SON_COMMAND_CATALOG.map(section => ({ id: section.id, title: section.title, commands: Array.isArray(section.commands) ? section.commands : [] })) });
+  }
 
   if (url.pathname === '/api/anime/upload' && req.method === 'POST') {
     const current = currentSession(req);
