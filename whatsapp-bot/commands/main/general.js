@@ -443,7 +443,7 @@ async function sendSonSection(sock,jid,id,access,quoted) {
     return;
   }
 
-remove empty early branch  const catalogCommands = SON_COMMAND_CATALOG.find(item => item.id === id)?.commands || [];
+const catalogCommands = SON_COMMAND_CATALOG.find(item => item.id === id)?.commands || [];
   const sectionCommands = [
     ...(section.commands.length ? section.commands : catalogCommands),
     ...(id === 'section-8' && !section.commands.includes('.المهام') ? ['.المهام'] : []),
