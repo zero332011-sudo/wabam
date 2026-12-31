@@ -118,7 +118,7 @@ test('mentioned-member bank transfer updates both wallets and both transaction h
   recipientUser.wallet = 100;
   saveDB(getDB());
   message.message = { extendedTextMessage: { contextInfo: { mentionedJid: [recipientJid] } } };
-  assert.equal(await runBank('.تحويل 300'), true);
+  assert.equal(await runBank('.تحويل @201555555552 300'), true);
   assert.equal(getUser(sender).wallet, 600);
   assert.equal(getUser(recipientJid).wallet, 400);
   assert.equal(getUser(sender).transactions.at(-1).kind, 'تحويل صادر');
