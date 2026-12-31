@@ -51,7 +51,7 @@ test('workspace records support create, edit, status, rating, history, archive a
   assert.match(sent.at(-1).payload.text, /active/);
 
   assert.equal(await run('.تقييم المظهر الشخصي ' + id + '|5|ممتاز'), true);
-  assert.match(sent.at(-1).payload.text, /5\\/5/);
+  assert.match(sent.at(-1).payload.text, /5\/5/);
 
   assert.equal(await run('.سجل المظهر الشخصي ' + id), true);
   assert.match(sent.at(-1).payload.text, /تعديل/);
