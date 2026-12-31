@@ -104,7 +104,7 @@ export async function sonProductivityCommand(sock, message, rawText) {
     else if (command === '.خطة اليوم') items = sortGoals(todayGoals()).slice(0, 5);
     else if (command === '.خطة الأسبوع') items = active().filter(item => !item.dueAt || item.dueAt < Date.now() + 7 * 86400000);
     else if (command === '.ترتيب الأولويات') items = sortGoals(active());
-    else if (command === '.أهدافي المكتملة') items = data.goals.filter(item => item.status === 'completed');
+    else if (command === '.أهدافي المكتملة') items = data.goals.filter(item => item.status === 'completed' || Number(item.completedCount || 0) > 0);
     else if (command === '.أهدافي المتأخرة') items = active().filter(item => item.dueAt && item.dueAt < todayStart.getTime());
     else items = data.goals.filter(item => ['completed', 'deleted'].includes(item.status));
     await send('📋 『 ' + title + ' 』\n' + formatList(command === '.أهدافي' || command === '.قائمة اليوم' ||
@@ -120,6 +120,7 @@ export async function sonProductivityCommand(sock, message, rawText) {
     const dueAt = command === '.مهمة عاجلة' ? todayEnd - 1000 : (dateText ? parseDate(dateText) : null);
     if (command === '.هدف جديد' && dateText && !dueAt) { await send('التاريخ غير صالح. استخدم YYYY-MM-DD أو DD/MM/YYYY.'); return true; }
     const priority = command === '.مهمة عاجلة' ? 'urgent' : (priorityValue(priorityText) || 'normal');
+    if (priorityText && !priorityValue(priorityText)) { await send('الأولوية: عاجلة أو مرتفعة أو عادية أو منخفضة.'); return true; }
     const item = { id: makeId('goal'), title: actualTitle, status: 'open', priority,
       dueAt, createdAt: Date.now(), completedAt: null, repeatInterval: null, completedCount: 0 };
     data.goals.push(item);
@@ -158,7 +159,7 @@ export async function sonProductivityCommand(sock, message, rawText) {
     item.completedCount = Number(item.completedCount || 0) + 1;
     item.lastCompletedAt = Date.now();
     if (item.repeatInterval) {
-      item.dueAt = addDays(item.dueAt || Date.now(), item.repeatInterval);
+      item.dueAt = addDays(Math.max(item.dueAt || Date.now(), Date.now()), item.repeatInterval);
       item.status = 'open';
       item.completedAt = null;
       log(data, sender, 'repeat-complete', item.id);
@@ -189,9 +190,9 @@ export async function sonProductivityCommand(sock, message, rawText) {
   if (command === '.مراجعة اليوم' || command === '.مراجعة الأسبوع' || command === '.مؤشر الإنجاز') {
     const since = command === '.مراجعة اليوم' ? todayStart.getTime() :
       command === '.مراجعة الأسبوع' ? Date.now() - 7 * 86400000 : 0;
-    const completed = data.goals.filter(item => item.completedAt && item.completedAt >= since);
+    const completed = data.goals.filter(item => Math.max(item.completedAt || 0, item.lastCompletedAt || 0) >= since);
     const total = data.goals.filter(item => item.status !== 'deleted').length;
-    const done = data.goals.filter(item => item.status === 'completed').length;
+    const done = data.goals.filter(item => item.status === 'completed' || Number(item.completedCount || 0) > 0).length;
     const percent = total ? Math.round(done / total * 100) : 0;
     await send((command === '.مؤشر الإنجاز' ? '📈 『 مؤشر الإنجاز 』' : '🧭 『 ' + command.slice(1) + ' 』') +
       '\nالأهداف المكتملة في الفترة: ' + completed.length +
