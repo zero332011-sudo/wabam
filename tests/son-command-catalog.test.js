@@ -389,6 +389,39 @@ test('section 20 install commands stay routed through the admin command module',
   assert.match(handler, /sonMissingCommand\(sock, m, text\)/);
 });
 
+test('sections 25–28 keep every catalog command connected to its dedicated implementation', () => {
+  const groups = [
+    { id: 'section-25', files: ['whatsapp-bot/commands/group/sonPollCommands.js'], route: 'sonPollCommand' },
+    { id: 'section-26', files: ['whatsapp-bot/commands/group/sonAnnouncementCommands.js','whatsapp-bot/commands/group/sonEditorialCommands.js'], routes: ['sonAnnouncementCommand','sonEditorialCommand'] },
+    { id: 'section-27', files: ['whatsapp-bot/commands/community/sonMembershipCommands.js','whatsapp-bot/commands/community/sonAccessPolicyCommands.js'], routes: ['sonMembershipCommand','sonAccessPolicyCommand'] },
+    { id: 'section-28', files: ['whatsapp-bot/commands/stats/sonReportCommands.js'], route: 'sonReportCommand' }
+  ];
+  for (const group of groups) {
+    const section = SON_COMMAND_SECTIONS.find(item => item.id === group.id);
+    assert.ok(section, group.id + ' must exist');
+    const sources = group.files.map(file => fs.readFileSync(path.join(root, file), 'utf8'));
+    for (const command of section.commands) {
+      assert.ok(SON_IMPLEMENTED_COMMANDS.has(command), command + ' must be registered');
+      assert.ok(sources.some(source => source.includes(command)), command + ' must be implemented in its feature module');
+    }
+    for (const route of group.routes || [group.route]) assert.ok(handlerSource.includes(route + '(sock, m, text)'), route + ' must remain routed');
+  }
+});
+
+test('polls, announcements, membership and reports retain role-based group authorization', () => {
+  const files = [
+    'whatsapp-bot/commands/group/sonPollCommands.js',
+    'whatsapp-bot/commands/group/sonAnnouncementCommands.js',
+    'whatsapp-bot/commands/community/sonMembershipCommands.js',
+    'whatsapp-bot/commands/community/sonAccessPolicyCommands.js',
+    'whatsapp-bot/commands/stats/sonReportCommands.js'
+  ];
+  for (const file of files) {
+    const source = fs.readFileSync(path.join(root, file), 'utf8');
+    assert.match(source, /groupMetadata|isGroupAdmin|isAdmin|isDeveloper/);
+  }
+});
+
 test('first-100 home alias opens the main section', () => {
   assert.match(handlerSource, /\['\.رئيسيه', 'section-1'\]/);
 });
