@@ -81,6 +81,20 @@ export async function sonEmpireCommand(sock, message, rawText) {
     return true;
   }
 
+  if (command === '.قبول انضمام' || command === '.رفض انضمام') {
+    const empire = empires.find(item => item.invitations?.some(invite => sameUser(invite.jid, sender)));
+    if (!empire) { await send('ℹ️ لا توجد دعوة انضمام معلقة لحسابك.'); return true; }
+    if (command === '.قبول انضمام' && empireFor(db, sender)) { await send('⚠️ أنت عضو بالفعل في إمبراطورية أخرى.'); return true; }
+    empire.invitations = empire.invitations.filter(item => !sameUser(item.jid, sender));
+    if (command === '.قبول انضمام') {
+      empire.members.push({ jid: sender, role: 'member', joinedAt: Date.now(), section: null });
+      await persist('✅ انضممت إلى إمبراطورية «' + empire.name + '».');
+    } else {
+      await persist('تم رفض دعوة إمبراطورية «' + empire.name + '».');
+    }
+    return true;
+  }
+
   if (!current) {
     await send('⚠️ هذا الأمر يتطلب الانضمام إلى إمبراطورية. اكتب .الإمبراطورية لعرض طريقة التأسيس.');
     return true;
@@ -133,21 +147,6 @@ export async function sonEmpireCommand(sock, message, rawText) {
     if (current.invitations.some(item => sameUser(item.jid, target))) { await send('⚠️ توجد دعوة معلقة لهذا العضو بالفعل.'); return true; }
     current.invitations.push({ jid: target, by: sender, at: Date.now() });
     await persist('📨 تم إرسال دعوة الانضمام إلى ' + mention(target) + '. يمكنه قبولها بالأمر .قبول انضمام أو رفضها بالأمر .رفض انضمام.');
-    return true;
-  }
-
-  if (command === '.قبول انضمام' || command === '.رفض انضمام') {
-    const empire = empires.find(item => item.invitations?.some(invite => sameUser(invite.jid, sender)));
-    if (!empire) { await send('ℹ️ لا توجد دعوة انضمام معلقة لحسابك.'); return true; }
-    const invitation = empire.invitations.find(item => sameUser(item.jid, sender));
-    empire.invitations = empire.invitations.filter(item => !sameUser(item.jid, sender));
-    if (command === '.قبول انضمام') {
-      if (empireFor(db, sender)) { await send('⚠️ أنت عضو بالفعل في إمبراطورية أخرى.'); return true; }
-      empire.members.push({ jid: sender, role: 'member', joinedAt: Date.now(), section: null });
-      await persist('✅ انضممت إلى إمبراطورية «' + empire.name + '».');
-    } else {
-      await persist('تم رفض دعوة إمبراطورية «' + empire.name + '».');
-    }
     return true;
   }
 
