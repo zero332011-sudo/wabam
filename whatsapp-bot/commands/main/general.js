@@ -571,10 +571,14 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '📅 التاريخ: ' + date,
     '📜 الأوامر المتاحة حاليًا: ' + count,
     '📚 إجمالي الأوامر المسجلة: ' + SON_COMMAND_COUNT,
-    '⏱️ مدة التشغيل: ' + duration,
-    '',
-    'اختار من الأزرار التفاعلية بالأسفل 👇'
+    '⏱️ مدة التشغيل: ' + duration
   ].join('\n');
+
+  // Keep the SON BOT information as a standalone text message.
+  // Send the native-flow controls afterwards as a separate message.
+  await sock.sendMessage(jid, {
+    text: body + '\n\n> _' + currentBotAppearance().footer + '_'
+  }, { quoted });
   const buttons = [
     {
       name: 'single_select',
@@ -606,10 +610,8 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     viewOnceMessage: {
       message: {
         interactiveMessage: proto.Message.InteractiveMessage.create({
-          body: proto.Message.InteractiveMessage.Body.create({ text: body }),
-          footer: proto.Message.InteractiveMessage.Footer.create({
-            text: currentBotAppearance().footer
-          }),
+          body: proto.Message.InteractiveMessage.Body.create({ text: 'اختار من الأزرار التفاعلية بالأسفل 👇' }),
+          footer: proto.Message.InteractiveMessage.Footer.create({ text: '' }),
           header: proto.Message.InteractiveMessage.Header.create({
             title: 'SON BOT',
             hasMediaAttachment: false
