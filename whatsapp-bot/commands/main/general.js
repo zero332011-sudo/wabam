@@ -565,31 +565,32 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
   const up = Math.floor(process.uptime());
   const duration = [Math.floor(up / 3600), Math.floor(up % 3600 / 60), up % 60].map(n => String(n).padStart(2, '0')).join(':');
   const body = [
+    'SON BOT',
     '╭━━━  SON  ━━━╮',
     '✨ ' + (hour < 12 ? 'صباح الخير ☀️' : 'مساء الخير 🌙'),
     '🕒 الوقت: ' + time,
     '📅 التاريخ: ' + date,
     '📜 الأوامر المتاحة حاليًا: ' + count,
     '📚 إجمالي الأوامر المسجلة: ' + SON_COMMAND_COUNT,
-    '⏱️ مدة التشغيل: ' + duration
+    '⏱️ مدة التشغيل: ' + duration,
+    '',
+    'اختار من الأزرار التفاعلية بالأسفل 👇',
+    '',
+    '> _' + currentBotAppearance().footer + '_'
   ].join('\n');
 
-  // Keep the SON BOT information as a standalone text message.
-  // Send the native-flow controls afterwards as a separate message.
-  await sock.sendMessage(jid, {
-    text: body + '\n\n> _' + currentBotAppearance().footer + '_'
-  }, { quoted });
-  const buttons = [
-    {
-      name: 'single_select',
-      buttonParamsJson: JSON.stringify({
-        title: '☯️『📜』-⧿-Men-⧿-『📜』☯️',
-        sections: buildSonSectionRows(access)
-      })
-    }
-  ];
+  // One status message only; each interactive control is relayed as its own message.
+  await sock.sendMessage(jid, { text: body }, { quoted });
+
+  const controls = [{
+    name: 'single_select',
+    buttonParamsJson: JSON.stringify({
+      title: '☯️『📜』-⧿-Men-⧿-『📜』☯️',
+      sections: buildSonSectionRows(access)
+    })
+  }];
   if (access.isDeveloper || access.isOwner) {
-    buttons.push({
+    controls.push({
       name: 'quick_reply',
       buttonParamsJson: JSON.stringify({
         display_text: '☯️『🔮』-⧿-DEV-⧿-『🔮』☯️',
@@ -597,49 +598,49 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
       })
     });
   }
-  buttons.push({
+  controls.push({
     name: 'quick_reply',
     buttonParamsJson: JSON.stringify({
-      display_text: '☯️『🌘』-⧿-Info-⧿-『🌘』☯️',
+      display_text: '☯️『INFO』-⧿-『INFO』☯️',
       id: '.البوت'
     })
   });
 
-  // Build the native-flow menu using Baileys protobuf helpers.
-  const message = generateWAMessageFromContent(jid, {
-    viewOnceMessage: {
-      message: {
-        interactiveMessage: proto.Message.InteractiveMessage.create({
-          body: proto.Message.InteractiveMessage.Body.create({ text: 'اختار من الأزرار التفاعلية بالأسفل 👇' }),
-          footer: proto.Message.InteractiveMessage.Footer.create({ text: '' }),
-          header: proto.Message.InteractiveMessage.Header.create({
-            title: 'SON BOT',
-            hasMediaAttachment: false
-          }),
-          nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
-            buttons
+  for (const control of controls) {
+    const message = generateWAMessageFromContent(jid, {
+      viewOnceMessage: {
+        message: {
+          interactiveMessage: proto.Message.InteractiveMessage.create({
+            body: proto.Message.InteractiveMessage.Body.create({ text: '' }),
+            footer: proto.Message.InteractiveMessage.Footer.create({ text: '' }),
+            header: proto.Message.InteractiveMessage.Header.create({
+              title: '',
+              hasMediaAttachment: false
+            }),
+            nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
+              buttons: [control]
+            })
           })
-        })
+        }
       }
-    }
-  }, { quoted, userJid: sock.user?.id });
+    }, { quoted, userJid: sock.user?.id });
 
-  // Include the native-flow business node used by some WhatsApp group clients.
-  await sock.relayMessage(jid, message.message, {
-    messageId: message.key.id,
-    additionalNodes: [{
-      tag: 'biz',
-      attrs: {},
-      content: [{
-        tag: 'interactive',
-        attrs: { type: 'native_flow', v: '1' },
+    await sock.relayMessage(jid, message.message, {
+      messageId: message.key.id,
+      additionalNodes: [{
+        tag: 'biz',
+        attrs: {},
         content: [{
-          tag: 'native_flow',
-          attrs: { v: '9', name: 'mixed' }
+          tag: 'interactive',
+          attrs: { type: 'native_flow', v: '1' },
+          content: [{
+            tag: 'native_flow',
+            attrs: { v: '9', name: 'mixed' }
+          }]
         }]
       }]
-    }]
-  });
+    });
+  }
 }
 
 async function sendDeveloperAccounts(sock,jid,quoted) {
