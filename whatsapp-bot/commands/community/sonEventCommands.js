@@ -76,10 +76,11 @@ export async function sonEventCommand(sock, message, rawText) {
   }
 
   if (command === '.فعاليات قادمة' || command === '.فعاليات سابقة' || command === '.أرشيف الفعاليات') {
-    const past = command !== '.فعاليات قادمة';
-    const rows = db.sonEvents.filter(event => past
-      ? event.status === 'ended' || event.startsAt < Date.now()
-      : event.startsAt >= Date.now() && ['scheduled', 'live'].includes(event.status))
+    const rows = db.sonEvents.filter(event => command === '.أرشيف الفعاليات'
+      ? event.status === 'ended'
+      : command === '.فعاليات سابقة'
+        ? event.status === 'ended' || event.startsAt < Date.now()
+        : event.startsAt >= Date.now() && ['scheduled', 'live'].includes(event.status))
       .sort((a, b) => past ? b.startsAt - a.startsAt : a.startsAt - b.startsAt);
     await send('📅 『 ' + command.slice(1) + ' 』\n' + (rows.length ? rows.map(eventSummary).join('\n') : 'لا توجد فعاليات في هذه القائمة.'));
     return true;
