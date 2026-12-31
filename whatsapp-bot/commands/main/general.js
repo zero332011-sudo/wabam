@@ -288,7 +288,14 @@ export const SON_COMMAND_SECTIONS = rawSonCommandSections.map(section => ({
     return true;
   })
 }));
-const visibleSectionCommands = (section, access) => section.commands.filter(command => (!(section.developerCommands || []).includes(command) || access.isDeveloper) && (!(section.ownerCommands || []).includes(command) || access.isOwner));
+const visibleSectionCommands = (section, access) => {
+  if (section.adminOnly && !access.canAdmin) return [];
+  if (section.developerOnly && !access.isDeveloper && !access.isOwner) return [];
+  return section.commands.filter(command =>
+    (!(section.developerCommands || []).includes(command) || access.isDeveloper) &&
+    (!(section.ownerCommands || []).includes(command) || access.isOwner)
+  );
+};
 const countHubCommands = (sections, access) => new Set(sections.flatMap(section => visibleSectionCommands(section, access))).size;
 
 function sonHubHeader(botName,count) {
@@ -341,8 +348,8 @@ function sectionEmoji(title){return commandEmoji(title);}
 const SON_SECTION_DISPLAY_ALIASES = [".الرئيسية",".ملفي",".رتبتي",".البنك",".المتجر",".الوظائف",".المزرعة",".الالعاب",".المسابقات",".الادارة",".الحماية",".الاحصائيات",".تحميلات",".وسائط",".أنميات",".ذكاء",".مواقيت",".ديني",".مطور",".التنصيب",".الامبراطورية",".المذاكرة",".ملاحظاتي",".الجدولة",".التصويت",".المجتمع",".الصلاحيات",".التقارير",".النصوص",".الدعم",".تفضيلاتي",".الانتاجية",".البحث",".النسخ",".الفرق",".الخدمات_الرقمية",".الفعاليات",".الاسئلة_الشائعة",".الجودة",".التواصل",".التشخيص",".الترجمة",".التقييمات",".المظهر",".المهام",".الاستبيانات",".البطولات",".المرئيات",".القنوات",".المخزون",".الحجوزات",".الدورات",".الموارد_البشرية",".العقود",".الشكاوى",".السياسات",".الاجتماعات",".التنبيهات",".التكاملات",".التحليلات",".البيانات",".التدقيق",".المعرفة",".التخطيط",".المشاريع",".خدمة_العملاء",".المنتجات",".الجودة_التشغيلية",".الموارد",".التواصل_المؤسسي",".المخاطر",".الاصدارات",".الاصول",".الاشتراكات"];
 const SON_SECTIONS_PER_PAGE = 10;
 
-function buildSonSectionRows() {
-  const entries = SON_COMMAND_SECTIONS.map((section,index) => ({
+function buildSonSectionRows(access) {
+  const entries = SON_COMMAND_SECTIONS.filter(section => visibleSectionCommands(section, access).length > 0).map((section,index) => ({
     section,
     alias: SON_SECTION_DISPLAY_ALIASES[index] || ('.قسم ' + section.id)
   }));
@@ -367,7 +374,7 @@ function buildSonSectionRows() {
 }
 
 async function sendSonSections(sock,jid,access,quoted) {
-  const sections = buildSonSectionRows();
+  const sections = buildSonSectionRows(access);
   const body = [
     '📚 *قائمة أقسام SON BOT*',
     '━━━━━━━━━━━━',
@@ -537,7 +544,7 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     buttonParamsJson: JSON.stringify({ title, sections })
   });
   const buttons = [
-    singleSelect('--- الأقسام ---', buildSonSectionRows()),
+    singleSelect('--- الأقسام ---', buildSonSectionRows(access)),
     singleSelect('--- المطور ---', [{
       title: 'خدمات المطور',
       rows: [{
