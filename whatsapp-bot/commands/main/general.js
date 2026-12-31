@@ -579,7 +579,7 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     {
       name: 'single_select',
       buttonParamsJson: JSON.stringify({
-        title: '📂 MENU',
+        title: '☯️『📜』-⧿-Men-⧿-『📜』☯️',
         sections: buildSonSectionRows(access)
       })
     }
@@ -588,7 +588,7 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     buttons.push({
       name: 'quick_reply',
       buttonParamsJson: JSON.stringify({
-        display_text: '👑 OWNER',
+        display_text: '☯️『🔮』-⧿-DEV-⧿-『🔮』☯️',
         id: '.المطور'
       })
     });
@@ -596,7 +596,7 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
   buttons.push({
     name: 'quick_reply',
     buttonParamsJson: JSON.stringify({
-      display_text: 'ℹ️ INFO',
+      display_text: '☯️『Info』☯️',
       id: '.البوت'
     })
   });
