@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { getDB, saveDB } from '../../database/db.js';
 import { isDeveloper } from '../../utils/permissions.js';
 import { jidNumber } from '../../utils/helpers.js';
+import { sonAccessPolicyPermissionEnabled } from './sonAccessPolicyCommands.js';
 
 export const SON_MEMBERSHIP_COMMANDS = [
   '.دعوة عضو', '.دعواتي', '.إلغاء دعوة', '.قائمة الدعوات', '.قبول عضو',
@@ -32,6 +33,9 @@ const ensureMembership = group => {
   data.members = Array.isArray(data.members) ? data.members : [];
   data.directPermissions ||= {};
   data.roles = Array.isArray(data.roles) ? data.roles : [];
+  data.policies = Array.isArray(data.policies) ? data.policies : [];
+  data.policyLog = Array.isArray(data.policyLog) ? data.policyLog : [];
+  data.settings = { approvalRequired: true, ...(data.settings || {}) };
   return data;
 };
 const memberRecord = (data, jid) => data.members.find(item => sameUser(item.jid, jid));
@@ -90,6 +94,7 @@ export function hasSonMembershipPermission(db, groupJid, userJid, permission) {
   const membership = (data.members || []).find(item => sameUser(item.jid, userJid));
   if (membership && (membership.status !== 'active' ||
       (membership.expiresAt && membership.expiresAt <= Date.now()))) return false;
+  if (!sonAccessPolicyPermissionEnabled(db, groupJid, permission)) return false;
   const direct = Object.entries(data.directPermissions || {}).find(([jid]) => sameUser(jid, userJid))?.[1] || [];
   if (direct.includes('*') || direct.includes(permission)) return true;
   return (data.roles || []).some(role =>
