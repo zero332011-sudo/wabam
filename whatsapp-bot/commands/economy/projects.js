@@ -33,7 +33,7 @@ export async function projectsCommand(sock, message, rawText) {
   const projects = Array.isArray(user.businessProjects) ? user.businessProjects : [];
   const send = body => sock.sendMessage(jid, { text: body }, { quoted: message });
 
-  if (text === '.المشاريع' || text === '.مشاريع') {
+  if (text === '.المشاريع') {
     const lines = ['🏢 『 مشاريع SON BOT الافتراضية 』', 'كل الأسعار والأرباح افتراضية داخل اللعبة.', ''];
     for (const item of PROJECT_TYPES) lines.push(item.emoji + ' ' + item.name + ' — شراء: ' + money(item.price) + ' — دخل يومي أساسي: ' + money(item.daily));
     lines.push('', 'للشراء: .شراء مشروع اسم المشروع', 'لمشاريعك: .مشاريعي');

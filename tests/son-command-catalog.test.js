@@ -113,6 +113,23 @@ test('farm section keeps one command for each identical overview and collection 
   assert.ok(source.includes("text === '.جمع المنتجات'"));
 });
 
+
+test('store, projects, and ranks expose one canonical command per repeated action', () => {
+  const store = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/economy/store.js'), 'utf8');
+  const projects = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/economy/projects.js'), 'utf8');
+  const ranks = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/ranks/ranks.js'), 'utf8');
+  assert.ok(store.includes("command === '.المتجر'"));
+  for (const alias of ["command === '.متجر'", "command === '.مشتريات'", "command === '.املاكي'", "command === '.أملاكي'", "command === '.مخزني'", "command === '.تأكيد_شراء'", "command === '.الغاء_شراء'", "command.startsWith('.متجر_اضافة')"]) assert.equal(store.includes(alias), false, alias);
+  assert.ok(projects.includes("text === '.المشاريع'"));
+  assert.equal(projects.includes("text === '.مشاريع'"), false);
+  assert.ok(ranks.includes("cmd === '.رتب'"));
+  assert.equal(ranks.includes("cmd === '.الرتب'"), false);
+  assert.equal(ranks.includes("cmd === '.لقبه'"), false);
+  const general = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/main/general.js'), 'utf8');
+  const mainMenu = general.slice(0, general.indexOf('const LEGACY_COMMAND_SECTIONS'));
+  assert.equal(mainMenu.includes('.محفظه'), false, 'retired wallet alias must not appear in the menu');
+});
+
 test('SON interactive sections expose only commands registered to implementation handlers', () => {
   assert.equal(SON_COMMAND_SECTIONS.length, 74);
   const visible = SON_COMMAND_SECTIONS.flatMap(section => section.commands);
