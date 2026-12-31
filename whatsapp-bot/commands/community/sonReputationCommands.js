@@ -80,7 +80,7 @@ export async function sonReputationCommand(sock, message, rawText) {
     return true;
   }
 
-  if (command === '.إضافة تقييم' || command === '.تقييم عضو') {
+  if (command === '.إضافة تقييم') {
     const [targetText, scoreText, note] = split(args);
     const target = targetFrom(targetText);
     const score = Number(scoreText);
@@ -175,7 +175,7 @@ export async function sonReputationCommand(sock, message, rawText) {
   }
 
   if (command === '.سمعتي' || command === '.نقاط السمعة' || command === '.تقييمات العضو' || command === '.تقييم عضو') {
-    const target = command === '.تقييم عضو' && args ? targetFrom(args) : sender;
+    const target = (command === '.تقييم عضو' || command === '.تقييمات العضو') && args ? targetFrom(args) : sender;
     if (command === '.تقييم عضو' && !target) { await send('استخدم: .تقييم عضو @العضو'); return true; }
     const items = received(target);
     if (command === '.تقييمات العضو') await send('⭐ تقييمات العضو\n' + listText(items));
