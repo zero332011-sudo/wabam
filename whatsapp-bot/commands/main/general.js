@@ -462,7 +462,7 @@ const catalogCommands = SON_COMMAND_CATALOG.find(item => item.id === id)?.comman
       lines.push('', 'ℹ️ أوامر مفعلة وموجودة في أقسام أخرى:', ...availableElsewhere.map((command,index) => (index + 1) + '. ' + command));
     }
     lines.push('', 'لن أعرض أوامر غير مفعّلة كأنها تعمل.', currentBotAppearance().footer);
-    await sock.sendMessage(jid, { text: lines.join('\\n') }, { quoted });
+    await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted });
     return;
   }
   const sectionCommands = [
