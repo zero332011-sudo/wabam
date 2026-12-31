@@ -289,8 +289,12 @@ test('legacy aliases are not counted as separate catalogue commands', () => {
   assert.ok(SON_COMMANDS.includes('.رفض وظيفة'));
   assert.ok(SON_COMMANDS.includes('.دعاء'));
   assert.ok(SON_RETIRED_LEGACY_COMMANDS instanceof Set);
-  assert.ok(SON_RETIRED_LEGACY_COMMANDS.has('.محفظه'));
+  for (const alias of ['.محفظة', '.محفظه', '.رصيدي', '.كشف حساب', '.ميزانيتي', '.مصروفاتي', '.دخلي', '.نقاطي المالية']) {
+    assert.ok(SON_RETIRED_LEGACY_COMMANDS.has(alias), alias + ' must be retired as a duplicate bank view');
+    assert.equal(SON_COMMANDS.includes(alias), false, alias + ' must not be counted in the canonical catalogue');
+  }
   assert.ok(SON_COMMAND_SECTIONS.some(section => section.commands.includes('.بنك')));
+  assert.ok(SON_COMMAND_SECTIONS.some(section => section.commands.includes('.سجل المعاملات')));
 });
 
 test('command audit batch 1 routes every missing catalog command in sections 1-7', () => {
