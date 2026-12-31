@@ -7,8 +7,8 @@ export async function economyCommand(sock, m, text) {
   const parts = text.trim().split(/\s+/), cmd = parts[0];
   const user = getUser(sender);
   const infinite = isDeveloper(sender);
-  if (cmd === '.محفظه' || cmd === '.محفظة') {
-    await sock.sendMessage(jid, { text: `💵 محفظتك الحالية: ${infinite ? '∞' : user.wallet} ج\n🏦 رصيد البنك: ${infinite ? '∞' : user.bank} ج` });
+  if (cmd === '.بنك') {
+    await sock.sendMessage(jid, { text: `🏦 الحساب المالي\n💵 المحفظة: ${infinite ? '∞' : user.wallet} ج\n🏦 البنك: ${infinite ? '∞' : user.bank} ج\n💰 الإجمالي: ${infinite ? '∞' : Number(user.wallet || 0) + Number(user.bank || 0)} ج` });
     return true;
   }
   if (cmd === '.تحويل' || text.trim().startsWith('.تحويل مبلغ-')) {

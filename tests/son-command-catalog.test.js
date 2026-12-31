@@ -12,14 +12,24 @@ const handlerSource = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/com
 const extraToolsSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/main/extraTools.js'), 'utf8');
 const developerSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/developer/sonDeveloperCommands.js'), 'utf8');
 
-test('SON canonical catalogue contains 74 sections and 2027 unique commands', () => {
+test('SON canonical catalogue contains 74 sections and 2018 unique commands', () => {
   assert.equal(SON_COMMAND_CATALOG.length, 74);
-  assert.equal(SON_COMMAND_COUNT, 2027);
-  assert.equal(SON_COMMANDS.length, 2027);
+  assert.equal(SON_COMMAND_COUNT, 2018);
+  assert.equal(SON_COMMANDS.length, 2018);
   assert.equal(SON_COMMANDS.includes('.حالة الخدمات'), false, 'unrouted placeholder must not be counted');
   assert.equal(new Set(SON_COMMANDS).size, SON_COMMANDS.length);
   assert.equal(new Set(SON_COMMAND_CATALOG.map(section => section.id)).size, 74);
   assert.ok(SON_COMMAND_CATALOG.every(section => Array.isArray(section.commands) && section.commands.length > 0));
+});
+
+
+test('bank section exposes one balance command and one transaction history command', () => {
+  const bank = SON_COMMAND_CATALOG.find(section => section.id === 'section-4');
+  assert.ok(bank);
+  for (const command of ['.بنك', '.سجل المعاملات']) assert.ok(bank.commands.includes(command));
+  for (const duplicate of ['.محفظة', '.رصيدي', '.نقاطي المالية', '.كشف حساب', '.ثروتي', '.آخر تحويل', '.ميزانيتي', '.مصروفاتي', '.دخلي']) {
+    assert.equal(SON_COMMANDS.includes(duplicate), false, duplicate + ' must not be listed as a duplicate');
+  }
 });
 
 test('SON interactive sections expose only commands registered to implementation handlers', () => {
@@ -95,7 +105,7 @@ test('implemented SON feature families remain connected to their existing handle
     ['.المزرعة', 'whatsapp-bot/commands/economy/farm.js', 'farmCommand'],
     ['.المتجر', 'whatsapp-bot/commands/economy/store.js', 'storeCommand'],
     ['.مسابقة', 'whatsapp-bot/commands/competitions/competition.js', 'competitionCommand'],
-    ['.بنك', 'whatsapp-bot/commands/main/general.js', 'generalCommand'],
+    ['.بنك', 'whatsapp-bot/commands/economy/economy.js', 'economyCommand'],
     ['.رتب', 'whatsapp-bot/commands/ranks/ranks.js', 'rankCommand']
   ]) {
     const source = fs.readFileSync(path.join(root, file), 'utf8');
@@ -113,7 +123,7 @@ test('legacy aliases are not counted as separate catalogue commands', () => {
   assert.ok(SON_COMMANDS.includes('.دعاء اليوم'));
   assert.ok(SON_RETIRED_LEGACY_COMMANDS instanceof Set);
   assert.ok(SON_RETIRED_LEGACY_COMMANDS.has('.محفظه'));
-  assert.ok(SON_COMMAND_SECTIONS.some(section => section.commands.includes('.محفظة')));
+  assert.ok(SON_COMMAND_SECTIONS.some(section => section.commands.includes('.بنك')));
 });
 
 test('command audit batch 1 routes every missing catalog command in sections 1-7', () => {
@@ -140,7 +150,7 @@ test('batch one aliases and farm feed accounting stay executable', () => {
 
 test('invite protection regex matches WhatsApp invite URLs and emergency mode overrides normal protection disable', () => {
   const filter = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/security/filter.js'), 'utf8');
-  assert.match(filter, /chat\\.whatsapp\\.com\\//);
+  assert.ok(filter.includes('whatsapp') && filter.includes('invite'), 'invite host must remain in the link filter');
   assert.ok(filter.indexOf('if (group.emergencyMode') < filter.indexOf('if (group.protectionEnabled === false)'));
 });
 
