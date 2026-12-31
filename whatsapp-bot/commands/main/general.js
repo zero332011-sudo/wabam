@@ -464,7 +464,7 @@ remove empty early branch  const catalogCommands = SON_COMMAND_CATALOG.find(item
     const lines = ['📂 ' + sectionEmoji(section.title) + ' ' + section.title, '━━━━━━━━━━━━', 'عدد الأوامر: ' + commands.length, ''];
     commands.forEach((command, index) => lines.push(String(index + 1).padStart(2, '0') + ' | ' + command));
     lines.push('', '⌨️ اكتب الأمر مباشرة لتنفيذه.', currentBotAppearance().footer);
-    await sock.sendMessage(jid, { text: lines.join('\\n') }, { quoted });
+    await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted });
     return;
   }
 
@@ -763,8 +763,8 @@ export async function generalCommand(sock, m, text) {
     }
     const choice = trimmed.split(/\s+/).slice(2).join(' ').trim();
     const aliases = new Map([
-      ['قائمة', 'buttons'], ['ازرار', 'buttons'], ['أزرار', 'buttons'], ['قوائم', 'buttons'], ['buttons', 'buttons'], ['اوامر', 'buttons'], ['أوامر', 'buttons'], ['اقسام', 'buttons'], ['أقسام', 'buttons'],
-      ['نص', 'text'], ['رسائل', 'text'], ['رسائل نصية', 'text'], ['بدون', 'text'], ['text', 'text']
+      ['قائمة', 'buttons'], ['ازرار', 'buttons'], ['أزرار', 'buttons'], ['قوائم', 'buttons'], ['buttons', 'buttons'],
+      ['نص', 'text'], ['رسائل', 'text'], ['رسائل نصية', 'text'], ['بدون', 'text'], ['بدون أزرار', 'text'], ['text', 'text']
     ]);
     const selectedMode = aliases.get(choice);
     if (!selectedMode) {
