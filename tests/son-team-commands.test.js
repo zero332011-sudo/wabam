@@ -86,7 +86,7 @@ test('team tasks, meetings, announcements, and team file permissions persist', a
   await run(leader, '.مهام الفريق');
   assert.match(sent.at(-1).payload.text, /مكتملة/);
   await run(leader, '.تقييم الفريق');
-  assert.match(sent.at(-1).payload.text, /نسبة الإنجاز: 100%/);
+  assert.match(sent.at(-1).payload.text, /إنجاز المهام: 100%/);
   await run(leader, '.تقرير الفريق');
   assert.match(sent.at(-1).payload.text, /تقرير الفريق/);
 
