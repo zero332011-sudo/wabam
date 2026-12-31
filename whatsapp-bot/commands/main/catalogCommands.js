@@ -39,7 +39,7 @@ export async function catalogCommand(sock,message,rawText){
   }
   if(cmd==='.حالة الموقع'){
    const websiteUrl=publicSiteUrl();
-   try{const parsed=new URL(websiteUrl);if(!['http:','https:'].includes(parsed.protocol))throw new Error('invalid protocol');await send('🟢 رابط الموقع مضبوط في إعدادات SON BOT.\\nالرابط: '+parsed.toString());}
+   try{const parsed=new URL(websiteUrl);if(!['http:','https:'].includes(parsed.protocol))throw new Error('invalid protocol');await send('🟢 رابط الموقع مضبوط في إعدادات SON BOT.\nالرابط: '+parsed.toString());}
    catch{await send('⚠️ رابط الموقع غير مضبوط أو غير صالح.');}
    return true;
   }
