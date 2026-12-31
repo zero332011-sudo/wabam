@@ -12,10 +12,11 @@ const handlerSource = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/com
 const extraToolsSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/main/extraTools.js'), 'utf8');
 const developerSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/developer/sonDeveloperCommands.js'), 'utf8');
 
-test('SON canonical catalogue contains 74 sections and 2028 unique commands', () => {
+test('SON canonical catalogue contains 74 sections and 2027 unique commands', () => {
   assert.equal(SON_COMMAND_CATALOG.length, 74);
-  assert.equal(SON_COMMAND_COUNT, 2028);
-  assert.equal(SON_COMMANDS.length, 2028);
+  assert.equal(SON_COMMAND_COUNT, 2027);
+  assert.equal(SON_COMMANDS.length, 2027);
+  assert.equal(SON_COMMANDS.includes('.حالة الخدمات'), false, 'unrouted placeholder must not be counted');
   assert.equal(new Set(SON_COMMANDS).size, SON_COMMANDS.length);
   assert.equal(new Set(SON_COMMAND_CATALOG.map(section => section.id)).size, 74);
   assert.ok(SON_COMMAND_CATALOG.every(section => Array.isArray(section.commands) && section.commands.length > 0));
@@ -135,17 +136,18 @@ test('main menu distinguishes active commands from the full catalog total', () =
   assert.match(menuSource, /SON_COMMAND_COUNT/);
 });
 
-test('.اوامر uses separate MENU, restricted OWNER, and INFO native-flow actions', () => {
-  assert.match(menuSource, /title: '☯️『📜』-⧿-Men-⧿-『📜』☯️'/);
-  assert.match(menuSource, /sections: buildSonSectionRows\(access\)/);
+test('.اوامر sends separate MENU, DEV, and INFO list-only controls', () => {
+  assert.match(menuSource, /await sock\.sendMessage\(jid, \{ text: body \}, \{ quoted \}\)/);
+  assert.match(menuSource, /sendListButton\('☯ 『📜』 ━─𝙼𝙴𝙽𝚄─━ 『📜』 ☯', buildSonSectionRows\(access\)\)/);
   assert.match(menuSource, /name: 'single_select'/);
-  assert.match(menuSource, /display_text: '☯️『🔮』-⧿-DEV-⧿-『🔮』☯️'/);
+  assert.match(menuSource, /sendListButton\('☯ 『🔮』 ━─𝙳𝙴𝚅─━ 『🔮』 ☯'/);
   assert.match(menuSource, /id: '\.المطور'/);
   assert.match(menuSource, /if \(access\.isDeveloper \|\| access\.isOwner\)/);
-  assert.match(menuSource, /display_text: '☯️『🌘』-⧿-Info-⧿-『🌘』☯️'/);
+  assert.match(menuSource, /sendListButton\('☯ 『🌖』 ━─𝙸𝚗𝚏𝚘─━ 『🌖』 ☯'/);
   assert.match(menuSource, /id: '\.البوت'/);
-  assert.match(menuSource, /name: 'quick_reply'/);
-  assert.doesNotMatch(menuSource, /--- معلومات البوت ---/);
+  assert.match(menuSource, /body: ''/);
+  assert.match(menuSource, /footer: ''/);
+  assert.doesNotMatch(menuSource, /name: 'quick_reply'/);
 });
 
 test('section command views keep the original 333 layout without extra navigation bars', () => {
