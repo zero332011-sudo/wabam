@@ -163,6 +163,23 @@ test('existing security, stats, AI, prayer, and Quran handlers are enabled in th
   assert.ok(quran.includes('.تفسير آية'));
 });
 
+
+test('existing jobs, farm, and rank handlers are visible in their catalog sections', () => {
+  const jobs = SON_COMMAND_SECTIONS.find(item => item.id === 'section-6');
+  const farm = SON_COMMAND_SECTIONS.find(item => item.id === 'section-7');
+  const ranks = SON_COMMAND_SECTIONS.find(item => item.id === 'section-3');
+  for (const command of ['.إلغاء التقديم','.ساعات العمل','.إجازة','.طلب إجازة','.سجل الرواتب']) assert.ok(jobs?.commands.includes(command), command);
+  for (const command of ['.علاج حيوان','.بيع حيوان','.مخزون الأعلاف','.شراء أعلاف']) assert.ok(farm?.commands.includes(command), command);
+  for (const command of ['.منح لقب','.سحب لقب']) assert.ok(ranks?.commands.includes(command), command);
+  const jobsSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/economy/jobs.js'), 'utf8');
+  const farmSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/economy/farm.js'), 'utf8');
+  const rankSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/ranks/ranks.js'), 'utf8');
+  for (const command of ['.إلغاء التقديم','.ساعات العمل','.إجازة','.طلب إجازة','.سجل الرواتب']) assert.ok(jobsSource.includes(command));
+  for (const command of ['.علاج حيوان','.بيع حيوان','.مخزون الأعلاف','.شراء أعلاف']) assert.ok(farmSource.includes(command));
+  assert.ok(rankSource.includes("trimmed.startsWith('.منح لقب')"));
+  assert.ok(rankSource.includes("trimmed.startsWith('.سحب لقب')"));
+});
+
 test('SON interactive sections expose only commands registered to implementation handlers', () => {
   assert.equal(SON_COMMAND_SECTIONS.length, 74);
   const visible = SON_COMMAND_SECTIONS.flatMap(section => section.commands);
