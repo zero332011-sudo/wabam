@@ -233,7 +233,7 @@ export async function sonQualityCommand(sock, message, rawText) {
 
   if (command === '.تقييم الجودة') {
     if (!await needReviewer(review)) return true;
-    const [standardId, scoreText, note] = split(args.slice(reviewId.length).replace(/^\\|/, ''));
+    const [standardId, scoreText, note] = split(args.slice(reviewId.length).replace(/^\|/, ''));
     const standard = standardById(db, standardId);
     const score = Number(scoreText);
     if (!standard || !Number.isFinite(score) || score < 0 || score > 100) {
