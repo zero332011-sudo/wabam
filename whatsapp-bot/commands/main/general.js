@@ -446,7 +446,7 @@ async function sendSonSection(sock,jid,id,access,quoted) {
     'عدد الأوامر: ' + commands.length,
     '',
     'اختار الأمر من القائمة 👇'
-  ].join('\\n');
+  ].join('\n');
 
   await sock.sendMessage(jid, {
     interactive: {
