@@ -53,7 +53,7 @@ test('teams support creation, invitations, member lists, leadership, and leaving
   await run(leader, '.دعوة للفريق 201777777772');
   team = getDB().sonTeams[0];
   assert.ok(team.members.includes(member));
-  assert.match(sent.at(-1).payload.text, /تمت إضافة العضو/);
+  assert.match(sent.at(-1).payload.text, /تمت إضافتك إلى فريق/);
 
   await run(member, '.فريقي');
   assert.match(sent.at(-1).payload.text, /فريق الاختبار/);
