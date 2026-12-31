@@ -674,7 +674,20 @@ export async function generalCommand(sock, m, text) {
     return true;
   }
   if (['.اوامر', '.الأوامر', '.الاوامر', '.القائمة', '.رجوع', '.تحديث القائمة', '.ازرار', '.أزرار'].includes(trimmed)) {
-    await sendSonHub(sock,jid,botName,m,await hubAccess());
+    console.log('[SON MENU] .اوامر received:', jid);
+    try {
+      await sendSonHub(sock,jid,botName,m,await hubAccess());
+      console.log('[SON MENU] interactive menu relayed successfully');
+    } catch (error) {
+      console.error('[SON MENU] interactive menu failed:', error?.stack || error);
+      try {
+        await sock.sendMessage(jid, {
+          text: '⚠️ أمر .اوامر وصل، لكن تعذر إرسال القائمة التفاعلية. تم تسجيل الخطأ في كونسول البوت.'
+        }, { quoted: m });
+      } catch (fallbackError) {
+        console.error('[SON MENU] fallback text failed:', fallbackError?.stack || fallbackError);
+      }
+    }
     return true;
   }
   if (trimmed === '.كل الاوامر' || trimmed === '.كل الأوامر') {
