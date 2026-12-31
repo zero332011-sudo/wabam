@@ -136,18 +136,22 @@ test('main menu distinguishes active commands from the full catalog total', () =
   assert.match(menuSource, /SON_COMMAND_COUNT/);
 });
 
-test('.اوامر sends separate MENU, DEV, and INFO list-only controls', () => {
+test('.اوامر sends one interactive message containing MENU, DEV, and INFO controls', () => {
   assert.match(menuSource, /await sock\.sendMessage\(jid, \{ text: body \}, \{ quoted \}\)/);
-  assert.match(menuSource, /sendListButton\('☯ 『📜』 ━─𝙼𝙴𝙽𝚄─━ 『📜』 ☯', buildSonSectionRows\(access\)\)/);
+  assert.match(menuSource, /const buttons = \[\{/);
   assert.match(menuSource, /name: 'single_select'/);
-  assert.match(menuSource, /sendListButton\('☯ 『🔮』 ━─𝙳𝙴𝚅─━ 『🔮』 ☯'/);
+  assert.match(menuSource, /sections: buildSonSectionRows\(access\)/);
+  assert.match(menuSource, /buttons\.push\(\{/);
+  assert.match(menuSource, /name: 'quick_reply'/);
+  assert.match(menuSource, /display_text: '☯ 『🔮』 ━─𝙳𝙴𝚅─━ 『🔮』 ☯'/);
   assert.match(menuSource, /id: '\.المطور'/);
   assert.match(menuSource, /if \(access\.isDeveloper \|\| access\.isOwner\)/);
-  assert.match(menuSource, /sendListButton\('☯ 『🌖』 ━─𝙸𝚗𝚏𝚘─━ 『🌖』 ☯'/);
+  assert.match(menuSource, /display_text: '☯ 『🌖』 ━─𝙸𝚗𝚏𝚘─━ 『🌖』 ☯'/);
   assert.match(menuSource, /id: '\.البوت'/);
   assert.match(menuSource, /body: ''/);
   assert.match(menuSource, /footer: ''/);
-  assert.doesNotMatch(menuSource, /name: 'quick_reply'/);
+  assert.match(menuSource, /nativeFlow: \{ buttons \}/);
+  assert.doesNotMatch(menuSource, /sendListButton/);
 });
 
 test('section command views keep the original 333 layout without extra navigation bars', () => {
