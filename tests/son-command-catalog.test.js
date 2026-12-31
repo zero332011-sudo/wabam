@@ -12,10 +12,10 @@ const handlerSource = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/com
 const extraToolsSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/main/extraTools.js'), 'utf8');
 const developerSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/developer/sonDeveloperCommands.js'), 'utf8');
 
-test('SON canonical catalogue contains 74 sections and 2016 unique commands', () => {
+test('SON canonical catalogue contains 74 sections and 2007 unique commands', () => {
   assert.equal(SON_COMMAND_CATALOG.length, 74);
-  assert.equal(SON_COMMAND_COUNT, 2016);
-  assert.equal(SON_COMMANDS.length, 2016);
+  assert.equal(SON_COMMAND_COUNT, 2007);
+  assert.equal(SON_COMMANDS.length, 2007);
   assert.equal(SON_COMMANDS.includes('.حالة الخدمات'), false, 'unrouted placeholder must not be counted');
   assert.equal(new Set(SON_COMMANDS).size, SON_COMMANDS.length);
   assert.equal(new Set(SON_COMMAND_CATALOG.map(section => section.id)).size, 74);
@@ -50,6 +50,17 @@ test('profile section keeps one achievements list command', () => {
   const source = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/main/catalogCommands.js'), 'utf8');
   assert.ok(source.includes("if(cmd==='.إنجازاتي')"));
   assert.equal(source.includes("cmd==='.أوسمتي'"), false);
+});
+
+
+test('group, prayer, and developer sections keep one command per identical output', () => {
+  const all = new Set(SON_COMMANDS);
+  for (const duplicate of ['.ريكوستات', '.إحصائيات', '.نشاط المجموعة', '.تقرير العضو', '.صلاه', '.إمساكية', '.معلومات إسلامية', '.دعاء اليوم', '.تست']) {
+    assert.equal(all.has(duplicate), false, duplicate + ' is a duplicate alias');
+  }
+  for (const canonical of ['.طلبات', '.عضو', '.تقرير المجموعة', '.مواقيت الصلاة', '.دعاء', '.مصدر ديني', '.حالة الاستضافة']) {
+    assert.ok(all.has(canonical), canonical + ' is the canonical command');
+  }
 });
 
 test('SON interactive sections expose only commands registered to implementation handlers', () => {
