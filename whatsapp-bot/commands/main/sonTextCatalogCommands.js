@@ -14,7 +14,7 @@ const normalizeDigits = value => String(value || '')
   .replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit)));
 const toArabicDigits = value => String(value || '').replace(/[0-9]/g, digit => '٠١٢٣٤٥٦٧٨٩'[Number(digit)]);
 const toEnglishDigits = value => normalizeDigits(value);
-const wordCount = value => clean(value).split(/s+/u).filter(Boolean).length;
+const wordCount = value => clean(value).split(/\\s+/u).filter(Boolean).length;
 
 function parseDateText(value) {
   const raw = normalizeDigits(clean(value));
