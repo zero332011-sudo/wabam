@@ -99,7 +99,7 @@ export async function storeCommand(sock, message, text) {
   const recognized = command === '.المتجر' ||
     command === '.ممتلكاتي' ||
     ['.منتجات','.فاتورتي','.فواتيري','.سعر','.بيع','.سوق','.سيارات','.سيارتي','.عقارات','.عقاراتي','.إلكترونيات','.ملابس','.مخزني','.صيانة','.تطوير المنتج','.تقييم المنتج','.عرض للبيع','.سحب العرض','.شراء من لاعب'].some(prefix => command === prefix || command.startsWith(prefix + ' ')) ||
-    command.startsWith('.شراء') || command.startsWith('.متجر اضافة') || command.startsWith('.متجر_اضافة') ||
+    command.startsWith('.شراء') || command.startsWith('.متجر اضافة') ||
     command.startsWith('store:yes:') || command === 'store:no' ||
     command === '.تأكيد شراء' || command === '.الغاء شراء' || Boolean(numberChoice && storeSelectionUntil);
   if (!recognized) return false;
