@@ -188,6 +188,13 @@ function normalizeSonArabicCommand(value) {
 }
 
 export async function commandHandler(sock, m, text) {
+  // Translate private interactive button IDs into commands internally; never expose command text as the button payload.
+  const sonHubButtonCommands = new Map([
+    ['son:hub:menu', '.اقسام'],
+    ['son:hub:dev', '.المطور'],
+    ['son:hub:info', '.البوت']
+  ]);
+  text = sonHubButtonCommands.get(String(text || '').trim()) || text;
   text = normalizeSonShortcut(normalizeSonArabicCommand(text));
   const jid = m.key.remoteJid;
   if (jid.endsWith('@g.us') && isPublicBotExtractionActive(jid) && (String(text).trim().startsWith('.') || /^\s*\d+\s*$/.test(String(text)))) {
