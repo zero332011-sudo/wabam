@@ -240,7 +240,7 @@ export async function commandHandler(sock, m, text) {
     ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid)
     : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
   if (await messageEditor(sock, m, text, editorSender)) return true;
-  const selectedSectionId = String(text || '').trim().match(/^section-(\\d{1,2})$/i)?.[0];
+  const selectedSectionId = String(text || '').trim().match(/^section-(\d{1,2})$/i)?.[0];
   if (selectedSectionId && await generalCommand(sock, m, '.قسم ' + selectedSectionId)) return true;
   const normalizedSectionAlias = [...sectionAliases.entries()].find(([alias]) => normalizeArabicCommandLetters(alias) === normalizeArabicCommandLetters(String(text).trim()));
   const sectionId = normalizedSectionAlias?.[1];
