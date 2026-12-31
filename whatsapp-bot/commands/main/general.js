@@ -18,6 +18,7 @@ import { canUseDeveloperTools } from '../../utils/groupAdmin.js';
 import { withSonMessageLinks, sonMessageLinkButtons, sendSonConfiguredImage } from '../developer/sonMissingCommands.js';
 import { BOT_APPEARANCES, readBotMessageTheme, saveBotMessageAppearance } from '../../../src/bot-message-theme.js';
 import { publicSiteUrl } from '../../../src/public-url.js';
+import { readSonMenuMode, saveSonMenuMode } from '../../../src/son-menu-settings.js';
 const currentBotAppearance = () => readBotMessageTheme(process.env.SHARED_DATA_DIR || process.env.DATA_DIR || '.', process.env.INSTANCE_NUMBER);
 const appearanceAuthorized = sender => isDeveloper(sender) || isOwner(sender);
 async function sendAppearanceMenu(sock, jid, sender, quoted) {
@@ -376,6 +377,19 @@ function buildSonSectionRows(access) {
 }
 
 async function sendSonSections(sock,jid,access,quoted) {
+  const mode = readSonMenuMode(process.env.SHARED_DATA_DIR || process.env.DATA_DIR || '.', process.env.INSTANCE_NUMBER);
+  const visibleSections = SON_COMMAND_SECTIONS.filter(section => canAccessSection(section, access));
+  if (mode === 'text') {
+    const lines = ['📚 قائمة أقسام SON BOT', '━━━━━━━━━━━━', 'عدد الأقسام المتاحة: ' + visibleSections.length, ''];
+    for (const section of visibleSections) {
+      const index = SON_COMMAND_SECTIONS.indexOf(section);
+      const alias = SON_SECTION_DISPLAY_ALIASES[index] || ('.قسم ' + section.id);
+      lines.push(String(index + 1).padStart(2, '0') + ' | ' + sectionEmoji(section.title) + ' ' + alias.replace(/_/g, ' '));
+    }
+    lines.push('', 'لفتح قسم: .قسم section-1', currentBotAppearance().footer);
+    await sock.sendMessage(jid, { text: lines.join('\\n') }, { quoted });
+    return;
+  }
   const sections = buildSonSectionRows(access);
   const body = [
     '📚 *قائمة أقسام SON BOT*',
@@ -465,6 +479,15 @@ async function sendSonSection(sock,jid,id,access,quoted) {
     return;
   }
 
+  const menuMode = readSonMenuMode(process.env.SHARED_DATA_DIR || process.env.DATA_DIR || '.', process.env.INSTANCE_NUMBER);
+  if (menuMode !== 'commands') {
+    const lines = ['📂 ' + sectionEmoji(section.title) + ' ' + section.title, '━━━━━━━━━━━━', 'عدد الأوامر: ' + commands.length, ''];
+    commands.forEach((command, index) => lines.push(String(index + 1).padStart(2, '0') + ' | ' + command));
+    lines.push('', '⌨️ اكتب الأمر مباشرة لتنفيذه.', currentBotAppearance().footer);
+    await sock.sendMessage(jid, { text: lines.join('\\n') }, { quoted });
+    return;
+  }
+
   // Send every command for this section in one interactive list message.
   // WhatsApp supports up to 10 rows per list section, so group rows without pagination.
   const rows = commands.map((command, index) => {
@@ -527,6 +550,11 @@ export async function sonLegacySectionMenuCommand(sock,m,text) {
 }
 
 async function sendSonHub(sock,jid,botName,quoted,access) {
+  const menuMode = readSonMenuMode(process.env.SHARED_DATA_DIR || process.env.DATA_DIR || '.', process.env.INSTANCE_NUMBER);
+  if (menuMode === 'sections' || menuMode === 'text') {
+    await sendSonSections(sock, jid, access, quoted);
+    return;
+  }
   const count = countHubCommands(SON_COMMAND_SECTIONS, access);
   const now = new Date();
   const zone = config.timezone || 'Africa/Cairo';
@@ -725,6 +753,55 @@ export async function generalCommand(sock, m, text) {
     }
     return { canAdmin, isDeveloper: isDev, isOwner: owner };
   };
+  if (trimmed === '.نظام الازرار' || trimmed === '.نظام الأزرار') {
+    if (!appearanceAuthorized(sender)) {
+      await sock.sendMessage(jid, { text: '⛔ تغيير نظام الأزرار متاح لصاحب الرقم أو المطوّر فقط.' }, { quoted: m });
+      return true;
+    }
+    await sock.sendMessage(jid, {
+      interactive: {
+        body: '⚙️ اختر طريقة عرض الأقسام والأوامر لهذا الرقم:',
+        footer: currentBotAppearance().footer,
+        nativeFlow: { buttons: [{
+          name: 'single_select',
+          buttonParamsJson: JSON.stringify({
+            title: '❨ ⚙️ نظام الأزرار ❩',
+            sections: [{ title: 'طرق العرض', rows: [
+              { id: '.نظام الازرار اقسام', title: 'أقسام بأزرار', description: 'الأقسام أزرار، والأوامر رسالة نصية' },
+              { id: '.نظام الازرار اوامر', title: 'أوامر بأزرار', description: 'الأقسام والأوامر قوائم تفاعلية' },
+              { id: '.نظام الازرار بدون', title: 'بدون أزرار', description: 'الأقسام والأوامر نص عادي' }
+            ] }]
+          })
+        }] }
+      }
+    }, { quoted: m });
+    return true;
+  }
+  if (trimmed.startsWith('.نظام الازرار ') || trimmed.startsWith('.نظام الأزرار ')) {
+    if (!appearanceAuthorized(sender)) {
+      await sock.sendMessage(jid, { text: '⛔ تغيير نظام الأزرار متاح لصاحب الرقم أو المطوّر فقط.' }, { quoted: m });
+      return true;
+    }
+    const choice = trimmed.replace(/^\.نظام الأزرار?\s+/, '').trim();
+    const aliases = new Map([
+      ['اقسام', 'sections'], ['أقسام', 'sections'], ['اقسام بأزرار', 'sections'], ['sections', 'sections'],
+      ['اوامر', 'commands'], ['أوامر', 'commands'], ['اوامر بأزرار', 'commands'], ['commands', 'commands'],
+      ['بدون', 'text'], ['بدون ازرار', 'text'], ['بدون أزرار', 'text'], ['نص', 'text'], ['text', 'text']
+    ]);
+    const selectedMode = aliases.get(choice);
+    if (!selectedMode) {
+      await sock.sendMessage(jid, { text: '⚠️ الاختيار غير صحيح. اكتب .نظام الازرار لعرض الاختيارات.' }, { quoted: m });
+      return true;
+    }
+    try {
+      saveSonMenuMode(process.env.SHARED_DATA_DIR || process.env.DATA_DIR || '.', process.env.INSTANCE_NUMBER, selectedMode);
+      const labels = { sections: 'أقسام بأزرار', commands: 'أوامر بأزرار', text: 'بدون أزرار' };
+      await sock.sendMessage(jid, { text: '✅ تم حفظ نظام العرض لهذا الرقم: ' + labels[selectedMode] + '\\nاكتب .اوامر لعرض القائمة بالنظام الجديد.' }, { quoted: m });
+    } catch (error) {
+      await sock.sendMessage(jid, { text: '❌ تعذر حفظ الإعداد: ' + String(error?.message || error) }, { quoted: m });
+    }
+    return true;
+  }
   if (trimmed === '.مظهر') { await sendAppearanceMenu(sock,jid,sender,m); return true; }
   if (trimmed.startsWith('.مظهر ')) {
     if (!appearanceAuthorized(sender)) {
