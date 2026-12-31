@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { getDB, saveDB } from '../../database/db.js';
 import { isDeveloper } from '../../utils/permissions.js';
 import { jidNumber } from '../../utils/helpers.js';
+import { getPublicHelpArticles } from './sonHelpCenterCommands.js';
 
 export const SON_SUPPORT_TICKET_COMMANDS = [
   '.فتح تذكرة', '.تذاكري', '.تذكرة جديدة', '.تفاصيل تذكرة', '.الرد على تذكرة',
@@ -111,9 +112,18 @@ export async function sonSupportTicketCommand(sock, message, rawText) {
     return true;
   }
 
-  if (command === '.مركز المساعدة' || command === '.الأسئلة الشائعة' || command === '.عرض مركز المساعدة') {
-    await send('📚 『 مركز مساعدة SON 』\n' + FAQ.map((item, index) =>
-      (index + 1) + '. ' + item[0] + '\n' + item[1]).join('\n\n'));
+  if (command === '.مركز المساعدة' || command === '.الأسئلة الشائعة') {
+    const published = getPublicHelpArticles(db);
+    const faq = published.filter(item => ['faq', 'الأسئلة الشائعة', 'أسئلة شائعة'].includes(
+      String(item.category || '').toLocaleLowerCase()));
+    const items = command === '.الأسئلة الشائعة' && faq.length ? faq : published;
+    if (items.length) {
+      await send('📚 『 ' + (command === '.الأسئلة الشائعة' ? 'الأسئلة الشائعة' : 'مركز مساعدة SON') + ' 』\n' +
+        items.slice(0, 30).map((item, index) => (index + 1) + '. ' + item.title + '\n' + item.content).join('\n\n'));
+    } else {
+      await send('📚 『 مركز مساعدة SON 』\n' + FAQ.map((item, index) =>
+        (index + 1) + '. ' + item[0] + '\n' + item[1]).join('\n\n'));
+    }
     return true;
   }
 
