@@ -177,7 +177,8 @@ export async function sonEditorialCommand(sock, message, rawText) {
   if (command === '.اعتماد المحتوى التحريري' || command === '.رفض المحتوى التحريري') {
     if (!admin) { await send('⛔ اعتماد أو رفض المحتوى متاح للمشرفين فقط.'); return true; }
     item.status = command === '.اعتماد المحتوى التحريري' ? 'approved' : 'rejected';
-    if (item.status === 'rejected') item.shared = false;
+    if (item.status === 'approved') item.approvedAt = Date.now();
+    if (item.status === 'rejected') { item.shared = false; item.approvedAt = null; }
     item.rejectionReason = command === '.رفض المحتوى التحريري' ? split(args)[1] || 'لم يُذكر سبب' : '';
     item.reviewedBy = sender; item.reviewedAt = Date.now();
     logAction(group, item, sender, item.status, item.rejectionReason);
@@ -187,11 +188,19 @@ export async function sonEditorialCommand(sock, message, rawText) {
 
   if (command === '.تفعيل المحتوى التحريري' || command === '.تعطيل المحتوى التحريري') {
     if (!admin) { await send('⛔ تفعيل أو تعطيل المحتوى متاح للمشرفين فقط.'); return true; }
-    if (command === '.تفعيل المحتوى التحريري' && group.sonEditorialSettings.approvalRequired && item.status !== 'approved') {
+    if (command === '.تفعيل المحتوى التحريري' && group.sonEditorialSettings.approvalRequired &&
+        item.status !== 'approved' &&
+        !(item.status === 'disabled' && ['approved', 'active'].includes(item.disabledFromStatus))) {
       await send('⚠️ يجب اعتماد المحتوى أولًا قبل تفعيله.'); return true;
     }
-    item.status = command === '.تفعيل المحتوى التحريري' ? 'active' : 'disabled';
-    if (item.status === 'disabled') item.shared = false;
+    if (command === '.تفعيل المحتوى التحريري') {
+      item.status = 'active';
+      delete item.disabledFromStatus;
+    } else {
+      item.disabledFromStatus = item.status;
+      item.status = 'disabled';
+      item.shared = false;
+    }
     logAction(group, item, sender, item.status);
     await persist(command === '.تفعيل المحتوى التحريري' ? '🟢 تم تفعيل المحتوى.' : '⏸️ تم تعطيل المحتوى.');
     return true;

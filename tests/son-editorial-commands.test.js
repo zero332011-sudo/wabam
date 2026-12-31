@@ -62,6 +62,21 @@ test('editorial content requires approval before activation and sharing', async 
   assert.equal(item.status, 'active');
   assert.equal(item.shared, true);
 
+  await sonEditorialCommand(sock, message(admin), '.تعطيل المحتوى التحريري ' + item.id);
+  item = getDB().groups[group].sonEditorial[0];
+  assert.equal(item.status, 'disabled');
+  assert.equal(item.disabledFromStatus, 'active');
+  assert.equal(item.shared, false);
+
+  await sonEditorialCommand(sock, message(admin), '.تفعيل المحتوى التحريري ' + item.id);
+  item = getDB().groups[group].sonEditorial[0];
+  assert.equal(item.status, 'active');
+  assert.equal(item.disabledFromStatus, undefined);
+  assert.equal(item.shared, false);
+
+  await sonEditorialCommand(sock, message(admin), '.مشاركة المحتوى التحريري ' + item.id);
+  assert.equal(getDB().groups[group].sonEditorial[0].shared, true);
+
   await sonEditorialCommand(sock, message(reader), '.تقييم المحتوى التحريري ' + item.id + ' | 5');
   item = getDB().groups[group].sonEditorial[0];
   assert.equal(item.ratings[0].score, 5);
