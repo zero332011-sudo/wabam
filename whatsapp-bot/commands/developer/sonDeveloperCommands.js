@@ -69,12 +69,22 @@ export async function sonDeveloperCommand(sock,m,rawText){
   const catalogCommands=[...new Set(SON_COMMAND_CATALOG.flatMap(section=>section.commands||[]))];
   const implemented=catalogCommands.filter(name=>SON_IMPLEMENTED_COMMANDS.has(name));
   const missing=catalogCommands.filter(name=>!SON_IMPLEMENTED_COMMANDS.has(name));
-  const emptySections=SON_COMMAND_CATALOG.filter(section=>(section.commands||[]).every(name=>!SON_IMPLEMENTED_COMMANDS.has(name)));
+  const sectionStatus=SON_COMMAND_CATALOG.map(section=>{
+   const total=(section.commands||[]).length;
+   const done=(section.commands||[]).filter(name=>SON_IMPLEMENTED_COMMANDS.has(name)).length;
+   return {section,total,done};
+  });
+  const completeSections=sectionStatus.filter(item=>item.total>0&&item.done===item.total);
+  const partialSections=sectionStatus.filter(item=>item.done>0&&item.done<item.total);
+  const emptySections=sectionStatus.filter(item=>item.done===0);
   await reply(sock,jid,m,'🔎 فحص كتالوج SON BOT\nالأوامر المحددة: '+SON_COMMAND_COUNT+
    '\nالأوامر الموصولة داخل الكتالوج: '+implemented.length+
    '\nالمتبقي غير الموصّل: '+missing.length+
-   '\nالأقسام الكاملة: '+(SON_COMMAND_CATALOG.length-emptySections.length)+' / '+SON_COMMAND_CATALOG.length+
-   (emptySections.length?'\nالأقسام التي لا تحتوي على أوامر مفعلة:\n'+emptySections.map(section=>'• '+section.title+' ('+section.commands.length+' أمر)').join('\n'):'')+
+   '\nالأقسام المكتملة: '+completeSections.length+
+   '\nالأقسام المنفذة جزئيًا: '+partialSections.length+
+   '\nالأقسام غير المفعلة: '+emptySections.length+
+   (partialSections.length?'\nالأقسام المنفذة جزئيًا:\n'+partialSections.map(item=>'• '+item.section.title+' ('+item.done+'/'+item.total+')').join('\n'):'')+
+   (emptySections.length?'\nالأقسام غير المفعلة:\n'+emptySections.map(item=>'• '+item.section.title+' (0/'+item.total+')').join('\n'):'')+
    '\nتنبيه: هذا فحص ربط بالكود، وليس اختبارًا حيًا لكل أمر على واتساب.');
   return true;
  }
