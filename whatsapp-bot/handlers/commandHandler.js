@@ -24,6 +24,7 @@ import { sonEventCommand } from '../commands/community/sonEventCommands.js';
 import { sonKnowledgeAdminCommand } from '../commands/knowledge/sonKnowledgeAdminCommands.js';
 import { sonQualityCommand } from '../commands/community/sonQualityCommands.js';
 import { sonReputationCommand } from '../commands/community/sonReputationCommands.js';
+import { sonEntertainmentCommand } from '../commands/community/sonEntertainmentCommands.js';
 import { sonCommunicationCommand } from '../commands/users/sonCommunicationCommands.js';
 import { sonDiagnosticCommand } from '../commands/developer/sonDiagnosticCommands.js';
 import { sonTranslationCommand } from '../commands/knowledge/sonTranslationCommands.js';
@@ -340,6 +341,7 @@ export async function commandHandler(sock, m, text) {
   if (await sonKnowledgeAdminCommand(sock, m, text)) return true;
   if (await sonQualityCommand(sock, m, text)) return true;
   if (await sonReputationCommand(sock, m, text)) return true;
+  if (await sonEntertainmentCommand(sock, m, text)) return true;
   if (await sonCommunicationCommand(sock, m, text)) return true;
   if (await sonDiagnosticCommand(sock, m, text)) return true;
   if (await sonTranslationCommand(sock, m, text)) return true;
