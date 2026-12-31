@@ -108,6 +108,39 @@ export async function sonHelpCenterCommand(sock, message, rawText) {
     return true;
   }
 
+  if (command === '.سجل مركز المساعدة') {
+    if (!await requireAdmin()) return true;
+    await send('📜 『 سجل مركز المساعدة 』\n' + (data.log.length ? data.log.slice(-40).reverse().map((row, index) =>
+      (index + 1) + '. ' + row.action + ' — ' + row.articleId + ' — ' +
+      new Date(row.at).toLocaleString('ar-EG')).join('\n') : 'السجل فارغ.'));
+    return true;
+  }
+
+  if (command === '.تقرير مركز المساعدة') {
+    if (!await requireAdmin()) return true;
+    const count = status => data.articles.filter(item => item.status === status).length;
+    const ratings = data.articles.flatMap(item => item.ratings || []).map(item => item.score);
+    const average = ratings.length ? (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(2) : 'لا يوجد';
+    await send('📊 『 تقرير مركز المساعدة 』\nالإجمالي: ' + data.articles.length +
+      '\nالمسودات: ' + count('draft') + '\nالمعتمدة: ' + count('approved') +
+      '\nالنشطة: ' + count('active') + '\nالمعطلة: ' + count('disabled') +
+      '\nالمرفوضة: ' + count('rejected') + '\nالمؤرشفة: ' + count('archived') +
+      '\nمتوسط التقييم: ' + average);
+    return true;
+  }
+
+  if (command === '.إعدادات مركز المساعدة') {
+    await send('⚙️ 『 إعدادات مركز المساعدة 』\nاعتماد قبل التفعيل: ' +
+      (data.settings.approvalRequired ? 'مطلوب' : 'غير مطلوب') +
+      '\nعدد المقالات: ' + data.articles.length);
+    return true;
+  }
+
+  if (command === '.صلاحيات مركز المساعدة') {
+    await send('🔐 『 صلاحيات مركز المساعدة 』\nإنشاء وتعديل واعتماد وحذف ومشاركة المقالات: المطورون المعتمدون فقط.\nعرض المقالات: جميع المستخدمين للمقالات المنشورة والمشاركة.');
+    return true;
+  }
+
   if (!article) { await send('❌ مقال مركز المساعدة غير موجود. استخدم .عرض مركز المساعدة.'); return true; }
   if (!visible(article)) { await send('⛔ لا تملك صلاحية الوصول إلى هذا المقال.'); return true; }
 
@@ -252,39 +285,6 @@ export async function sonHelpCenterCommand(sock, message, rawText) {
       'Status: ' + article.status, '', article.content].join('\n');
     await sock.sendMessage(jid, { document: Buffer.from(body, 'utf8'),
       mimetype: 'text/plain', fileName: 'help-' + article.id + '.txt' }, { quoted: message });
-    return true;
-  }
-
-  if (command === '.سجل مركز المساعدة') {
-    if (!await requireAdmin()) return true;
-    await send('📜 『 سجل مركز المساعدة 』\n' + (data.log.length ? data.log.slice(-40).reverse().map((row, index) =>
-      (index + 1) + '. ' + row.action + ' — ' + row.articleId + ' — ' +
-      new Date(row.at).toLocaleString('ar-EG')).join('\n') : 'السجل فارغ.'));
-    return true;
-  }
-
-  if (command === '.تقرير مركز المساعدة') {
-    if (!await requireAdmin()) return true;
-    const count = status => data.articles.filter(item => item.status === status).length;
-    const ratings = data.articles.flatMap(item => item.ratings || []).map(item => item.score);
-    const average = ratings.length ? (ratings.reduce((a, b) => a + b, 0) / ratings.length).toFixed(2) : 'لا يوجد';
-    await send('📊 『 تقرير مركز المساعدة 』\nالإجمالي: ' + data.articles.length +
-      '\nالمسودات: ' + count('draft') + '\nالمعتمدة: ' + count('approved') +
-      '\nالنشطة: ' + count('active') + '\nالمعطلة: ' + count('disabled') +
-      '\nالمرفوضة: ' + count('rejected') + '\nالمؤرشفة: ' + count('archived') +
-      '\nمتوسط التقييم: ' + average);
-    return true;
-  }
-
-  if (command === '.إعدادات مركز المساعدة') {
-    await send('⚙️ 『 إعدادات مركز المساعدة 』\nاعتماد قبل التفعيل: ' +
-      (data.settings.approvalRequired ? 'مطلوب' : 'غير مطلوب') +
-      '\nعدد المقالات: ' + data.articles.length);
-    return true;
-  }
-
-  if (command === '.صلاحيات مركز المساعدة') {
-    await send('🔐 『 صلاحيات مركز المساعدة 』\nإنشاء وتعديل واعتماد وحذف ومشاركة المقالات: المطورون المعتمدون فقط.\nعرض المقالات: جميع المستخدمين للمقالات المنشورة والمشاركة.');
     return true;
   }
 
