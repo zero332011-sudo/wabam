@@ -191,12 +191,23 @@ export async function farmCommand(sock, message, rawText) {
   }
 
   if (text === '.تطوير المزرعة' || text === '.توسعة الأرض') {
-    const cost = Math.round(5000 * farm.level * (text === '.توسعة الأرض' ? 1.5 : 1));
-    if (!debit(user, cost)) { await reply('رصيد المحفظة غير كافٍ. التكلفة: ' + money(cost)); return true; }
-    if (text === '.تطوير المزرعة' && farm.level >= 10) { await reply('وصلت المزرعة إلى المستوى الأقصى (10).'); return true; }
-    if (text === '.تطوير المزرعة') farm.level = Math.min(10, farm.level + 1);
+    const upgrading = text === '.تطوير المزرعة';
+    if (upgrading && farm.level >= 10) {
+      await reply('وصلت المزرعة إلى المستوى الأقصى (10).');
+      return true;
+    }
+    if (!upgrading && farm.land >= 100) {
+      await reply('وصلت مساحة الأرض إلى الحد الأقصى (100).');
+      return true;
+    }
+    const cost = Math.round(5000 * farm.level * (upgrading ? 1 : 1.5));
+    if (!debit(user, cost)) {
+      await reply('رصيد المحفظة غير كافٍ. التكلفة: ' + money(cost));
+      return true;
+    }
+    if (upgrading) farm.level += 1;
     else farm.land = Math.min(100, farm.land + 2);
-    farm.log.push({ action: text === '.تطوير المزرعة' ? 'upgrade' : 'expand', at: Date.now(), cost });
+    farm.log.push({ action: upgrading ? 'upgrade' : 'expand', at: Date.now(), cost });
     saveDB(db);
     await reply('⬆️ تم تحديث المزرعة بنجاح.\n⭐ المستوى: ' + farm.level + '\n🌱 مساحة الأرض: ' + farm.land);
     return true;
