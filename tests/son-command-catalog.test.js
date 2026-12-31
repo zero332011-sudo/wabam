@@ -35,6 +35,7 @@ test('SON interactive sections expose only commands registered to implementation
   assert.match(menuSource, /if \(!section\.commands\.length\)/, 'empty sections must not send an empty interactive list');
   assert.match(menuSource, /لم تُربط بمعالجات تنفيذ فعلية بعد/);
   assert.match(menuSource, /pendingCommands\.map/);
+  assert.match(menuSource, /if \(!commands\.length\)/, 'permission filtering must not send an empty list');
   assert.match(handlerSource, /catalogCommands = SON_COMMAND_CATALOG\.flatMap/);
   assert.match(handlerSource, /الأمر .* غير موجود/);
 });
