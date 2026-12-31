@@ -36,16 +36,15 @@ test('legacy anime appearance settings are normalized to SON', t => {
   assert.equal(theme.messageFooter, BOT_APPEARANCES.son.footer);
 });
 
-test('formatters keep exactly one SON signature and preserve the signature style selected by the command', () => {
-  const plain = '_⌬ ULTRA ⏤͟͟͞͞ SON⃝⃕🐉𝆺𝅥_';
-  const bold = '_⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_';
+test('formatters keep exactly one plain SON signature and remove legacy bold duplicates', () => {
+  const plain = '⌬ ULTRA ⏤͟͟͞͞ SON⃝⃕🐉𝆺𝅥';
+  const bold = '⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥';
   const telegram = formatTelegramMessage('رد\n' + plain + '\n' + bold + '\n' + plain);
-  // Every formatter collapses repeated signatures into the single canonical SON footer.
-  assert.equal(telegram.split(bold).length - 1, 1);
-  assert.equal(telegram.split(plain).length - 1, 0);
-  const whatsapp = formatWhatsAppCommandContent({ text: 'رد\n' + plain + '\n' + plain }, {}, true);
-  assert.equal(whatsapp.text.split(bold).length - 1, 1);
-  assert.equal(whatsapp.text.split(plain).length - 1, 0);
+  assert.equal(telegram.split(plain).length - 1, 1);
+  assert.equal(telegram.split(bold).length - 1, 0);
+  const whatsapp = formatWhatsAppCommandContent({ text: 'رد\n' + plain + '\n' + bold + '\n' + plain }, {}, true);
+  assert.equal(whatsapp.text.split(plain).length - 1, 1);
+  assert.equal(whatsapp.text.split(bold).length - 1, 0);
 });
 
 test('Egyptian reply normalization handles common bot phrases without changing commands or dynamic values', () => {
