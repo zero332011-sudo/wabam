@@ -81,9 +81,10 @@ test('due events deliver only to their saved chat and persist sent/repeating sta
   assert.equal(count, 6);
   assert.equal(sent.length, 6);
   assert.ok(sent.every(item => item.jid === target));
-  assert.equal(db.users['201111111111@s.whatsapp.net'].schedule.appointments[0].sentAt, now);
-  assert.ok(db.users['201111111111@s.whatsapp.net'].schedule.reminders[0].sentAt);
-  assert.equal(db.users['201111111111@s.whatsapp.net'].schedule.reminders[1].sentAt, null);
-  assert.ok(db.users['201111111111@s.whatsapp.net'].schedule.reminders[1].dueAt > now);
-  assert.equal(db.users['201111111111@s.whatsapp.net'].schedule.activeTimer, null);
+  const stored = getDB();
+  assert.equal(stored.users['201111111111@s.whatsapp.net'].schedule.appointments[0].sentAt, now);
+  assert.ok(stored.users['201111111111@s.whatsapp.net'].schedule.reminders[0].sentAt);
+  assert.equal(stored.users['201111111111@s.whatsapp.net'].schedule.reminders[1].sentAt, null);
+  assert.ok(stored.users['201111111111@s.whatsapp.net'].schedule.reminders[1].dueAt > now);
+  assert.equal(stored.users['201111111111@s.whatsapp.net'].schedule.activeTimer, null);
 });
