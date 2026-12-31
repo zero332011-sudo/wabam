@@ -580,52 +580,38 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '> _' + currentBotAppearance().footer + '_'
   ].join('\n');
 
-  // Keep the SON BOT status and all reply buttons together in one .اوامر message.
-  const buttons = [{
-    buttonId: 'son:hub:menu',
-    buttonText: { displayText: '☯ 『📜』 ━─𝙼𝙴𝙽𝚄─━ 『📜』 ☯' },
-    type: 1
-  }];
+  // Use one native WhatsApp list button. Opening it shows the sections directly.
+  const sections = buildSonSectionRows(access);
+  const hubActions = [];
   if (access.isDeveloper || access.isOwner) {
-    buttons.push({
-      buttonId: 'son:hub:dev',
-      buttonText: { displayText: '☯ 『🔮』 ━─𝙳𝙴𝚅─━ 『🔮』 ☯' },
-      type: 1
+    hubActions.push({
+      id: '.المطور',
+      title: '🔮 المطور',
+      description: 'فتح حسابات ومعلومات المطور'
     });
   }
-  buttons.push({
-    buttonId: 'son:hub:info',
-    buttonText: { displayText: '☯ 『🌖』 ━─𝙸𝚗𝚏𝚘─━ 『🌖』 ☯' },
-    type: 1
+  hubActions.push({
+    id: '.البوت',
+    title: '🌖 معلومات البوت',
+    description: 'عرض حالة ومعلومات SON BOT'
   });
+  sections.push({ title: 'معلومات إضافية', rows: hubActions });
 
-  // Restore the classic vertical reply-button layout shown in the reference.
-  // WhatsApp controls the final button height and rendering on each client.
-  const message = generateWAMessageFromContent(jid, {
-    buttonsMessage: proto.Message.ButtonsMessage.create({
-      contentText: body,
-      footerText: '',
-      buttons,
-      headerType: proto.Message.ButtonsMessage.HeaderType.EMPTY
-    })
-  }, { userJid: sock.user?.id });
-
-  await sock.relayMessage(jid, message.message, {
-    messageId: message.key.id,
-    additionalNodes: [{
-      tag: 'biz',
-      attrs: {},
-      content: [{
-        tag: 'interactive',
-        attrs: { type: 'native_flow', v: '1' },
-        content: [{
-          tag: 'native_flow',
-          attrs: { name: 'quick_reply' }
+  await sock.sendMessage(jid, {
+    interactive: {
+      body,
+      footer: '',
+      nativeFlow: {
+        buttons: [{
+          name: 'single_select',
+          buttonParamsJson: JSON.stringify({
+            title: '☯ 『📜』 ━─𝙼𝙴𝙽𝚄─━ 『📜』 ☯',
+            sections
+          })
         }]
-      }]
-    }]
-  });
-
+      }
+    }
+  }, { quoted });
 }
 
 async function sendDeveloperAccounts(sock,jid,quoted) {
