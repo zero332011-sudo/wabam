@@ -9,7 +9,7 @@ const defaults = () => ({
   users: {}, groups: {}, developers: [], ownerJids: [], botName: '', messageStats: {}, welcomedPrivate: [], packageInvites: {}, welcomeProfiles: {}, onboardingScans: {}, communityGroups: { primary: null, welcome: null },
   communityAwards: { lastDailyRun: '', lastWeeklyRun: '', dailySent: {}, weeklySent: {} },
   muted: {}, blockedWords: [], blockedEmojis: [], anime: {},
-  games: {}, marriages: {}, transfers: [], mediaCache: {}, youtubeSearches: {}, islamicSessions: {}, storeItems: [], timezoneSessions: {}, sonTeams: [], sonServices: [], sonServiceOrders: [], sonServicePackages: [], sonServiceSubscriptions: [], sonServiceInvoices: [], sonServiceRefunds: [], sonServiceCoupons: [], sonEvents: [], sonKnowledgeArticles: [], sonKnowledgeCategories: [], sonKnowledgeSuggestions: [], sonKnowledgeFaq: [], sonQualityReviews: [], sonQualityStandards: [], sonQualitySchedules: []
+  games: {}, marriages: {}, transfers: [], mediaCache: {}, youtubeSearches: {}, islamicSessions: {}, storeItems: [], timezoneSessions: {}, sonTeams: [], sonServices: [], sonServiceOrders: [], sonServicePackages: [], sonServiceSubscriptions: [], sonServiceInvoices: [], sonServiceRefunds: [], sonServiceCoupons: [], sonEvents: [], sonKnowledgeArticles: [], sonKnowledgeCategories: [], sonKnowledgeSuggestions: [], sonKnowledgeFaq: [], sonQualityReviews: [], sonQualityStandards: [], sonQualitySchedules: [], sonContacts: [], sonContactGroups: [], sonSavedMessages: [], sonMessageTemplates: [], sonOutgoingMessageLogs: []
 });
 
 fs.mkdirSync(dir, { recursive: true });
@@ -58,6 +58,11 @@ function normalize(data = {}) {
     sonQualityReviews: Array.isArray(data.sonQualityReviews) ? data.sonQualityReviews : [],
     sonQualityStandards: Array.isArray(data.sonQualityStandards) ? data.sonQualityStandards : [],
     sonQualitySchedules: Array.isArray(data.sonQualitySchedules) ? data.sonQualitySchedules : [],
+    sonContacts: Array.isArray(data.sonContacts) ? data.sonContacts : [],
+    sonContactGroups: Array.isArray(data.sonContactGroups) ? data.sonContactGroups : [],
+    sonSavedMessages: Array.isArray(data.sonSavedMessages) ? data.sonSavedMessages : [],
+    sonMessageTemplates: Array.isArray(data.sonMessageTemplates) ? data.sonMessageTemplates : [],
+    sonOutgoingMessageLogs: Array.isArray(data.sonOutgoingMessageLogs) ? data.sonOutgoingMessageLogs : [],
     developers: data.developers || [], ownerJids: data.ownerJids || [],
     botName: data.botName || '', messageStats: Number(data.schemaVersion || 1) < 5 ? {} : (data.messageStats || {}), welcomedPrivate: data.welcomedPrivate || [],
     packageInvites: data.packageInvites || {},
