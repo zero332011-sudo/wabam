@@ -587,7 +587,8 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     name: 'single_select',
     buttonParamsJson: JSON.stringify({
       title: '☯️『📜』-⧿-MENU-⧿-『📜』☯️',
-      sections: buildSonSectionRows(access)
+      sections: buildSonSectionRows(access),
+      has_multiple_buttons: true
     })
   }];
   if (access.isDeveloper || access.isOwner) {
@@ -618,7 +619,12 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
             hasMediaAttachment: false
           }),
           nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
-            buttons: controls
+            buttons: controls,
+            messageParamsJson: JSON.stringify({
+              bottom_sheet: {
+                in_thread_buttons_limit: controls.length
+              }
+            })
           })
         })
       }
