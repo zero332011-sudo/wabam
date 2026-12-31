@@ -575,43 +575,48 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '📚 إجمالي الأوامر المسجلة: ' + SON_COMMAND_COUNT,
     '⏱️ مدة التشغيل: ' + duration,
     '',
-    'اختار من الأزرار التفاعلية بالأسفل 👇',
-    '',
     '> _' + currentBotAppearance().footer + '_'
   ].join('\n');
 
-  // Use one native WhatsApp list button. Opening it shows the sections directly.
-  const sections = buildSonSectionRows(access);
-  const hubActions = [];
-  if (access.isDeveloper || access.isOwner) {
-    hubActions.push({
-      id: '.المطور',
-      title: '🔮 المطور',
-      description: 'فتح حسابات ومعلومات المطور'
-    });
-  }
-  hubActions.push({
-    id: '.البوت',
-    title: '🌖 معلومات البوت',
-    description: 'عرض حالة ومعلومات SON BOT'
-  });
-  sections.push({ title: 'معلومات إضافية', rows: hubActions });
+  // Keep the descriptive/status message separate from the three list-only controls.
+  await sock.sendMessage(jid, { text: body }, { quoted });
 
-  await sock.sendMessage(jid, {
-    interactive: {
-      body,
-      footer: '',
-      nativeFlow: {
-        buttons: [{
-          name: 'single_select',
-          buttonParamsJson: JSON.stringify({
-            title: '☯ 『📜』 ━─𝙼𝙴𝙽𝚄─━ 『📜』 ☯',
-            sections
-          })
-        }]
+  const sendListButton = async (title, sections) => {
+    await sock.sendMessage(jid, {
+      interactive: {
+        body: '',
+        footer: '',
+        nativeFlow: {
+          buttons: [{
+            name: 'single_select',
+            buttonParamsJson: JSON.stringify({ title, sections })
+          }]
+        }
       }
-    }
-  }, { quoted });
+    });
+  };
+
+  await sendListButton('☯ 『📜』 ━─𝙼𝙴𝙽𝚄─━ 『📜』 ☯', buildSonSectionRows(access));
+
+  if (access.isDeveloper || access.isOwner) {
+    await sendListButton('☯ 『🔮』 ━─𝙳𝙴𝚅─━ 『🔮』 ☯', [{
+      title: 'المطور',
+      rows: [{
+        id: '.المطور',
+        title: '🔮 حسابات المطور',
+        description: 'فتح معلومات وحسابات المطور'
+      }]
+    }]);
+  }
+
+  await sendListButton('☯ 『🌖』 ━─𝙸𝚗𝚏𝚘─━ 『🌖』 ☯', [{
+    title: 'معلومات البوت',
+    rows: [{
+      id: '.البوت',
+      title: '🌖 معلومات SON BOT',
+      description: 'عرض حالة ومعلومات البوت'
+    }]
+  }]);
 }
 
 async function sendDeveloperAccounts(sock,jid,quoted) {
