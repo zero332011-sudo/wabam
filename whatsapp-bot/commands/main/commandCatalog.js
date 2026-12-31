@@ -2471,3 +2471,41 @@ export const SON_COMMAND_CATALOG = [
     ]
   }
 ];
+
+
+export const SON_COMMANDS = [...new Set(SON_COMMAND_CATALOG.flatMap(section => section.commands))];
+
+function normalizeSonCatalogText(value) {
+  return String(value || '').normalize('NFKC')
+    .replace(/[\\u064B-\\u065F\\u0670\\u0640]/g, '')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/ة/g, 'ه')
+    .replace(/ى/g, 'ي')
+    .replace(/ؤ/g, 'و')
+    .replace(/ئ/g, 'ي')
+    .replace(/[\\u0640]/g, '')
+    .replace(/\\s+/g, ' ')
+    .trim();
+}
+
+const SON_COMMAND_LOOKUP = [...SON_COMMANDS]
+  .sort((a, b) => normalizeSonCatalogText(b).length - normalizeSonCatalogText(a).length);
+
+export function findSonCommand(input) {
+  const normalizedInput = normalizeSonCatalogText(input);
+  if (!normalizedInput.startsWith('.')) return null;
+
+  const command = SON_COMMAND_LOOKUP.find(candidate => {
+    const normalizedCommand = normalizeSonCatalogText(candidate);
+    return normalizedInput === normalizedCommand ||
+      normalizedInput.startsWith(normalizedCommand + ' ');
+  });
+
+  if (!command) return null;
+  return {
+    command,
+    args: String(input || '').trim().slice(command.length).trim()
+  };
+}
+
+export const SON_COMMAND_COUNT = SON_COMMANDS.length;
