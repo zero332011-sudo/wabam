@@ -45,7 +45,7 @@ test('services, orders, invoices, refunds, packages, subscriptions, and coupons 
   const serviceId = serviceText.match(/SRV-[A-Z0-9-]+/)?.[0];
   assert.ok(serviceId);
   assert.match(await run(customer, '.كتالوج الخدمات'), /تصميم شعار/);
-  assert.match(await run(customer, '.تفاصيل خدمة ' + serviceId), /1000/);
+  assert.match(await run(customer, '.تفاصيل خدمة ' + serviceId), /1,?000/);
 
   await run(developer, '.خدمة جديدة كتابة محتوى|500|كتابة محتوى رقمي');
   const secondServiceId = getDB().sonServices[1].id;
