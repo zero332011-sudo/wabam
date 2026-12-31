@@ -52,7 +52,7 @@ function writeStore(config, data) {
 }
 function getUser(data, from) {
   const id = keyOf(from.id);
-  data.users[id] ||= { id, telegramId:Number(from.id), nickname:[from.first_name,from.last_name].filter(Boolean).join(' ') || 'عضو جديد', rank:1, xp:0, messages:0, wallet:0, bank:40, warnings:0, lastXpAt:0 };
+  data.users[id] ||= { id, telegramId:Number(from.id), nickname:[from.first_name,from.last_name].filter(Boolean).join(' ') || 'عضو جديد', rank:1, xp:0, xpMessageCount:0, messages:0, wallet:0, bank:40, warnings:0, lastXpAt:0 };
   return data.users[id];
 }
 async function admin(ctx, id=ctx.from.id) {
@@ -73,10 +73,10 @@ function nameOf(user) { return [user?.first_name,user?.last_name].filter(Boolean
 const menu = [
   '🌀 WABAM — أوامر مجموعات Telegram','',
   '🏠 .رئيسيه | .اوامر | .الاوامر | .البوت',
-  '🛡️ .اداره | .معلومات | .رابط | .تغير الاسم الاسم الجديد | .تعديل الوصف النص',
+  '🛡️ .اداره | .معلومات | .رابط | .تغير الاسم الاسم الجديد | .تعديل الوصف النص | .ترقيه (بالرد)',
   '🔨 .طرد (بالرد) | .كتم (بالرد) | .فك كتم (بالرد) | .كتم الجروب | .فك الجروب | .رفع مشرف (بالرد) | .تنزيل مشرف (بالرد)',
   '📜 .قوانين | .تعديل القوانين نص القوانين | .ترحيب تشغيل/إيقاف',
-  '👤 .بروفايل | .رتبتي | .رتب | .لقبي الاسم',
+  '👤 .بروفايل | .رتبتي | .رتب | .نقاطي | .متصدرين | .انجازاتي | .لقبي الاسم',
   '💰 .محفظة | .تحويل المبلغ (بالرد)',
   '🎮 .الالعاب | 🖥️ .انمي | 🌅 .صلاه | 📊 .احصائيات',
   '',
@@ -103,7 +103,12 @@ export async function handleTelegramGroupMessage(ctx, config, showLibrary) {
   group.members ||= {};
   group.members[user.id]=Number(group.members[user.id] || 0)+1;
   user.messages=Number(user.messages || 0)+1;
-  if (Date.now()-Number(user.lastXpAt || 0)>=60000) { user.xp=Number(user.xp || 0)+1; user.lastXpAt=Date.now(); }
+  const previousXpMessages=Math.max(0,Math.floor(Number(user.xpMessageCount)||0));
+  const nextXpMessages=previousXpMessages+1;
+  user.xpMessageCount=nextXpMessages;
+  user.xp=Math.max(0,Number(user.xp)||0)+Math.floor(nextXpMessages/10)-Math.floor(previousXpMessages/10);
+  const previousRank=Math.max(1,Math.min(50,Math.floor(Number(user.rank)||1)));
+  if(previousRank<45) user.rank=Math.max(previousRank,Math.min(42,1+Math.floor(nextXpMessages/100)));
   if (isCommand || Date.now()-lastFlushAt>=30000) { writeStore(config,data); lastFlushAt=Date.now(); }
   if (!isCommand) return false;
 
@@ -242,6 +247,40 @@ export async function handleTelegramGroupMessage(ctx, config, showLibrary) {
     const norm=value=>String(value || '').normalize('NFKC').toLocaleLowerCase('ar').replace(/[ًٌٍَُِّْـ]/g,'');
     if(Object.entries(data.users).some(([id,item])=>id!==user.id && norm(item.nickname)===norm(args))){await send('⛔ اللقب مستخدم بالفعل.');return true;}
     user.nickname=args.slice(0,30);writeStore(config,data);await send('✅ تم تسجيل لقبك: '+user.nickname);return true;
+  }
+  if(command==='.نقاطي') {
+    await send('⭐ نقاطك: '+Number(user.xp||0)+' XP\n💬 رسائلك المسجلة: '+Number(user.xpMessageCount||0)+'\n👑 رتبتك: '+Number(user.rank||1));
+    return true;
+  }
+  if(command==='.انجازاتي') {
+    await send('🏆 إنجازاتك في المجموعة\n👑 الرتبة: '+Number(user.rank||1)+'\n⭐ الخبرة: '+Number(user.xp||0)+' XP\n💬 الرسائل: '+Number(user.xpMessageCount||0)+'\n⚠️ التحذيرات: '+Number(user.warnings||0));
+    return true;
+  }
+  if(command==='.متصدرين') {
+    const leaders=Object.entries(group.members).map(([id,count])=>({id,count,profile:data.users[id]||{}}))
+      .sort((a,b)=>Number(b.profile.xp||0)-Number(a.profile.xp||0)||b.count-a.count).slice(0,10);
+    await send('🏆 متصدرو الخبرة في المجموعة\n'+(leaders.map((item,index)=>(index+1)+'. '+(item.profile.nickname||item.id)+' — '+Number(item.profile.xp||0)+' XP').join('\n')||'لا توجد بيانات بعد.'));
+    return true;
+  }
+  if(command==='.ترقيه') {
+    if(!targetId){await send('استخدم الأمر بالرد على العضو: .ترقيه 10');return true;}
+    if(targetId===ctx.from.id){await send('⛔ لا يمكنك ترقية نفسك.');return true;}
+    const isBotOwner=Number(ctx.from.id)===Number(config.ownerId);
+    if(!isBotOwner&&!await admin(ctx)){await send('⛔ الترقية متاحة لمشرفي المجموعة أو المطور الأصلي فقط.');return true;}
+    const requestedRank=Number(digits(args).match(/\d+/)?.[0]||NaN);
+    const profile=data.users[keyOf(targetId)] ||= {id:keyOf(targetId),telegramId:targetId,nickname:nameOf(targetChat),rank:1,xp:0,xpMessageCount:0,messages:0,wallet:0,bank:40,warnings:0};
+    const oldRank=Math.max(1,Math.min(50,Number(profile.rank)||1));
+    const allowed=isBotOwner?[45,46,47,48,49].includes(requestedRank):(Number.isInteger(requestedRank)&&requestedRank>=2&&requestedRank<=42);
+    if(!allowed){await send(isBotOwner?'رتب المطور المعتمدة من 45 إلى 49 فقط.':'مشرف المجموعة يستطيع الترقية إلى الرتب 2–42 فقط.');return true;}
+    if(oldRank>=requestedRank){await send('⚠️ لا يمكن خفض الرتبة أو تكرارها.');return true;}
+    if(oldRank===50||targetId===Number(config.ownerId)){await send('⛔ رتبة المطور محمية ولا يمكن تغييرها.');return true;}
+    profile.rankHistory=Array.isArray(profile.rankHistory)?profile.rankHistory:[];
+    profile.rankHistory.push({from:oldRank,to:requestedRank,by:ctx.from.id,at:Date.now()});
+    if(profile.rankHistory.length>50)profile.rankHistory=profile.rankHistory.slice(-50);
+    profile.rank=requestedRank;
+    writeStore(config,data);
+    await send('✅ تمت ترقية '+(profile.nickname||nameOf(targetChat))+' من رتبة '+oldRank+' إلى رتبة '+requestedRank+'.');
+    return true;
   }
   if(['.بروفايل','.رتبتي','.لقب'].includes(command)) {
     const id=targetId ? keyOf(targetId) : user.id;
