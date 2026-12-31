@@ -22,14 +22,15 @@ test.after(() => fs.rmSync(temp, { recursive: true, force: true }));
 test('all generic catalog commands in sections 44-74 are routed', async () => {
   const sections = SON_COMMAND_CATALOG.filter(section => {
     const number = Number(section.id.replace('section-', ''));
-    return number >= 44 && number <= 74;
+    return (number >= 44 && number <= 74) || number === 9;
   });
   const actions = ['.إلغاء مشاركة', '.استعراض', '.إنشاء', '.تعديل', '.حذف', '.قائمة', '.تفاصيل',
     '.تفعيل', '.تعطيل', '.اعتماد', '.رفض', '.أرشفة', '.استعادة', '.تصدير', '.استيراد',
     '.معاينة', '.تقييم', '.سجل', '.تقرير', '.إعدادات', '.صلاحيات', '.مشاركة', '.تحديث'];
   const expected = sections.flatMap(section => section.commands.filter(command =>
-    actions.some(action => command.startsWith(action + ' '))));
-  assert.equal(expected.length, 682);
+    actions.some(action => command.startsWith(action + ' ')) &&
+    (section.id !== 'section-9' || command.endsWith(' تشغيل الفعاليات'))));
+  assert.equal(expected.length, 704);
   assert.equal(SON_CATALOG_ENTITY_COMMANDS.length, expected.length);
   assert.deepEqual(new Set(SON_CATALOG_ENTITY_COMMANDS), new Set(expected));
   for (const command of expected) {
