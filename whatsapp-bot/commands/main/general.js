@@ -583,85 +583,49 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
   // Keep the SON BOT status message standalone; it must not quote the .اوامر trigger.
   await sock.sendMessage(jid, { text: body });
 
-  const hubControls = [{
-    label: '☯️『📜』-⧿-MENU-⧿-『📜』☯️',
-    title: '❨ 📋 أقسام SON BOT ❩',
-    rowTitle: '📚 عرض الأقسام',
-    command: '.اقسام'
+  const buttons = [{
+    buttonId: '.اقسام',
+    buttonText: { displayText: '☯ 『📜』 ━─𝙼𝚎𝚗𝚞─━ 『📜』 ☯' },
+    type: 1
   }];
   if (access.isDeveloper || access.isOwner) {
-    hubControls.push({
-      label: '☯️『🔮』-⧿-DEV-⧿-『🔮』☯️',
-      title: '❨ 👑 المطور ❩',
-      rowTitle: '👑 فتح لوحة المطور',
-      command: '.المطور'
+    buttons.push({
+      buttonId: '.المطور',
+      buttonText: { displayText: '☯ 『🔮』 ━─𝙳𝙴𝚅─━ 『🔮』 ☯' },
+      type: 1
     });
   }
-  hubControls.push({
-    label: '☯️『INFO』-⧿-『INFO』☯️',
-    title: '❨ ℹ️ معلومات البوت ❩',
-    rowTitle: '🤖 عرض معلومات البوت',
-    command: '.البوت'
+  buttons.push({
+    buttonId: '.البوت',
+    buttonText: { displayText: '☯ 『🌖』 ━─𝙸𝚗𝚏𝚘─━ 『🌖』 ☯' },
+    type: 1
   });
 
-  // Send each single_select as a separate interactive message, one button per message.
-  // This tests WhatsApp's standalone capsule rendering while preserving command selection.
-  for (let index = 0; index < hubControls.length; index += 1) {
-    const control = hubControls[index];
-    const message = generateWAMessageFromContent(jid, {
-      viewOnceMessage: {
-        message: {
-          interactiveMessage: proto.Message.InteractiveMessage.create({
-            body: proto.Message.InteractiveMessage.Body.create({ text: '' }),
-            footer: proto.Message.InteractiveMessage.Footer.create({ text: '' }),
-            header: proto.Message.InteractiveMessage.Header.create({
-              title: '',
-              hasMediaAttachment: false
-            }),
-            nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
-              buttons: [{
-                name: 'single_select',
-                buttonParamsJson: JSON.stringify({
-                  title: control.label,
-                  sections: [{
-                    title: control.title,
-                    rows: [{
-                      id: control.command,
-                      title: control.rowTitle,
-                      description: 'اضغط لاختيار الأمر'
-                    }]
-                  }]
-                })
-              }],
-              messageParamsJson: JSON.stringify({
-                bottom_sheet: { in_thread_buttons_limit: 1 }
-              })
-            })
-          })
-        }
-      }
-    }, { userJid: sock.user?.id });
+  // Experimental legacy buttonsMessage payload; no nativeFlow buttons are used.
+  const message = generateWAMessageFromContent(jid, {
+    buttonsMessage: proto.Message.ButtonsMessage.create({
+      contentText: 'اختار من الأزرار تحت 🌖',
+      footerText: '',
+      buttons,
+      headerType: proto.Message.ButtonsMessage.HeaderType.EMPTY
+    })
+  }, { userJid: sock.user?.id });
 
-    await sock.relayMessage(jid, message.message, {
-      messageId: message.key.id,
-      additionalNodes: [{
-        tag: 'biz',
-        attrs: {},
+  await sock.relayMessage(jid, message.message, {
+    messageId: message.key.id,
+    additionalNodes: [{
+      tag: 'biz',
+      attrs: {},
+      content: [{
+        tag: 'interactive',
+        attrs: { type: 'native_flow', v: '1' },
         content: [{
-          tag: 'interactive',
-          attrs: { type: 'native_flow', v: '1' },
-          content: [{
-            tag: 'native_flow',
-            attrs: { v: '9', name: 'mixed' }
-          }]
+          tag: 'native_flow',
+          attrs: { name: 'quick_reply' }
         }]
       }]
-    });
-
-    if (index < hubControls.length - 1) {
-      await new Promise(resolve => setTimeout(resolve, 350));
-    }
-  }
+    }]
+  });
 }
 
 async function sendDeveloperAccounts(sock,jid,quoted) {
