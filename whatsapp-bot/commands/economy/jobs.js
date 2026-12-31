@@ -64,7 +64,7 @@ export async function jobsCommand(sock, message, rawText) {
     else lines.push('لا توجد فرصة متاحة لرتبتك الحالية.');
     if(next) lines.push('','🎯 الفرصة التالية: '+next.name+' عند الرتبة '+next.level);
     lines.push('','للتفاصيل: .وظيفة اسم الوظيفة','للتقديم: .تقديم وظيفة اسم الوظيفة');
-    await sock.sendMessage(jid,{text:lines.join('\\n')},{quoted:message});return true;
+    await sock.sendMessage(jid,{text:lines.join('\n')},{quoted:message});return true;
   }
 
   if (text === '.وظائف') {
