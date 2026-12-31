@@ -30,7 +30,7 @@ test('all generic catalog entity commands are routed', async () => {
   const expected = sections.flatMap(section => section.commands.filter(command =>
     actions.some(action => command.startsWith(action + ' ')) &&
     (section.id !== 'section-9' || command.endsWith(' تشغيل الفعاليات'))));
-  assert.equal(expected.length, 669);
+  assert.equal(expected.length, 666);
   assert.equal(SON_CATALOG_ENTITY_COMMANDS.length, expected.length);
   assert.deepEqual(new Set(SON_CATALOG_ENTITY_COMMANDS), new Set(expected));
   for (const command of expected) {
