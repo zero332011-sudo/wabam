@@ -16,7 +16,7 @@ export function ensureSingleSonFooter(value, style = 'bold') {
   return body ? body + '\\n\\n' + signature : signature;
 }
 const TELEGRAM_FOOTER = SON_SIGNATURE;
-const TELEGRAM_FOOTER_PLAIN = SON_SIGNATURE;
+const TELEGRAM_FOOTER_PLAIN = SON_PLAIN_SIGNATURE;
 const TELEGRAM_FOOTERS = [TELEGRAM_FOOTER, TELEGRAM_FOOTER_PLAIN];
 const SON_HEADER = '🌀 SON BOT • SMART WHATSAPP';
 
