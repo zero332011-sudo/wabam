@@ -69,14 +69,14 @@ export async function sonMembershipCommand(sock, message, rawText) {
   const persist = async body => { saveDB(db); await send(body); };
   const [key, second, third] = split(args);
   const invite = group.sonMembershipInvites.find(item => item.id === key);
-  const record = recordFor(group, key.includes('@') ? key : sender);
   const target = targetOf(message) || (key.includes('@') ? key : null);
 
   if (command === '.دعوة عضو') {
     if (!manage) { await send('⛔ دعوة الأعضاء متاحة لمشرفي المجموعة أو أصحاب صلاحية membership.manage.'); return true; }
     if (!target || sameUser(target, sender)) { await send('اعمل منشن للعضو المراد دعوته: .دعوة عضو @عضو'); return true; }
     if (group.sonSuspensions.some(item => sameUser(item.jid, target))) { await send('⛔ هذا العضو موقوف في نظام عضوية SON BOT.'); return true; }
-    if (recordFor(group, target)?.status === 'active') { await send('ℹ️ العضو مسجل بالفعل في نظام العضوية.'); return true; }
+    const existingRecord = recordFor(group, target);
+    if (existingRecord?.status === 'active' && (!existingRecord.expiresAt || existingRecord.expiresAt > Date.now())) { await send('ℹ️ العضو مسجل بالفعل في نظام العضوية.'); return true; }
     const pending = group.sonMembershipInvites.find(item => sameUser(item.jid, target) && item.status === 'pending');
     if (pending) { await send('ℹ️ توجد دعوة معلقة لهذا العضو بالفعل. رقمها: ' + pending.id); return true; }
     const created = { id: makeId('invite'), jid: target, invitedBy: sender, createdAt: Date.now(), status: 'pending' };
@@ -106,7 +106,7 @@ export async function sonMembershipCommand(sock, message, rawText) {
     selected.respondedAt = Date.now();
     if (command === '.قبول عضو') {
       const existing = recordFor(group, sender);
-      if (existing) { existing.status = 'active'; existing.joinedAt ||= Date.now(); }
+      if (existing) { existing.status = 'active'; existing.joinedAt ||= Date.now(); existing.expiresAt = null; }
       else group.sonMembershipRecords.push({ jid: sender, status: 'active', joinedAt: Date.now(), expiresAt: null, invitedBy: selected.invitedBy });
     }
     await persist(command === '.قبول عضو' ? '✅ تم قبول الدعوة وتفعيل عضويتك داخل نظام SON BOT.' : 'تم رفض الدعوة.');
@@ -129,9 +129,10 @@ export async function sonMembershipCommand(sock, message, rawText) {
     const suspension = group.sonSuspensions.find(value => sameUser(value.jid, member));
     if (!item) { await send('ℹ️ لا يوجد سجل عضوية لهذا العضو في نظام SON BOT.'); return true; }
     const days = Math.max(0, Math.floor((Date.now() - item.joinedAt) / 86400000));
+    const expired = Boolean(item.expiresAt && item.expiresAt <= Date.now());
     const remaining = item.expiresAt ? Math.ceil((item.expiresAt - Date.now()) / 86400000) : null;
     await send((command === '.حالة العضوية' ? '👤 حالة العضوية' : '⏳ مدة العضوية') +
-      '\nالعضو: ' + mention(member) + '\nالحالة: ' + (suspension ? 'موقوفة' : item.status) +
+      '\nالعضو: ' + mention(member) + '\nالحالة: ' + (suspension ? 'موقوفة' : expired ? 'منتهية' : item.status) +
       '\nتاريخ البداية: ' + new Date(item.joinedAt).toLocaleDateString('ar-EG') +
       '\nالمدة: ' + days + ' يوم' + (item.expiresAt ? '\nالانتهاء: ' + new Date(item.expiresAt).toLocaleDateString('ar-EG') +
         '\nالمتبقي: ' + remaining + ' يوم' : '\nالانتهاء: غير محدد'));
@@ -151,9 +152,18 @@ export async function sonMembershipCommand(sock, message, rawText) {
       await persist('⛔ تم تعليق العضوية داخل نظام SON BOT للعضو ' + mention(member) + '. هذا لا يزيله من مجموعة واتساب.');
       return true;
     }
-    group.sonSuspensions = group.sonSuspensions.filter(item => !sameUser(item.jid, member));
-    if (existing) existing.status = 'active';
-    await persist(command === '.استعادة عضوية' ? '♻️ تمت استعادة سجل العضوية.' : '✅ تم رفع الإيقاف الداخلي عن العضو.');
+    if (command === '.استعادة عضوية') {
+      if (!existing) { await send('ℹ️ لا يوجد سجل عضوية لاستعادته.'); return true; }
+      group.sonSuspensions = group.sonSuspensions.filter(item => !sameUser(item.jid, member));
+      existing.status = existing.expiresAt && existing.expiresAt <= Date.now() ? 'expired' : 'active';
+      await persist(existing.status === 'expired' ? '♻️ تمت استعادة السجل، لكن مدة العضوية منتهية وتحتاج إلى تجديد.' : '♻️ تمت استعادة سجل العضوية.');
+    } else {
+      const before = group.sonSuspensions.length;
+      group.sonSuspensions = group.sonSuspensions.filter(item => !sameUser(item.jid, member));
+      if (before === group.sonSuspensions.length) { await send('ℹ️ لا يوجد إيقاف مسجل لهذا العضو.'); return true; }
+      if (existing) existing.status = existing.expiresAt && existing.expiresAt <= Date.now() ? 'expired' : 'active';
+      await persist('✅ تم رفع الإيقاف الداخلي عن العضو.');
+    }
     return true;
   }
 
@@ -176,6 +186,8 @@ export async function sonMembershipCommand(sock, message, rawText) {
   if (command === '.انتهاء العضوية') {
     if (!manage) { await send('⛔ تقرير انتهاء العضوية متاح للمشرفين فقط.'); return true; }
     const expired = group.sonMembershipRecords.filter(item => item.expiresAt && item.expiresAt <= Date.now());
+    for (const item of expired) item.status = 'expired';
+    if (expired.length) saveDB(db);
     await send('⌛ 『 العضويات المنتهية 』\n' +
       (expired.length ? expired.map(item => mention(item.jid) + ' — انتهت ' + new Date(item.expiresAt).toLocaleDateString('ar-EG')).join('\n') : 'لا توجد عضويات منتهية.'));
     return true;
