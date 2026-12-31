@@ -1,4 +1,5 @@
 import { recordFailure } from '../commands/developer/failureHistory.js';
+import { publicSiteUrl } from '../../src/public-url.js';
 import { messageEditor, editedSocket } from '../commands/developer/messageEditor.js';
 import { extraUtilityCommand } from '../commands/main/extraUtilityCommands.js';
 import { generalCommand, isRetiredSonLegacyCommand, sonLegacySectionMenuCommand } from '../commands/main/general.js';
@@ -247,6 +248,12 @@ export async function commandHandler(sock, m, text) {
     ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || sock.user?.id || jid)
     : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
   if (await handlePendingDownloadSelection(sock, m, text, sender)) return true;
+  if (['.رابط الموقع', '.راب الموقع'].includes(String(text || '').trim())) {
+    await sock.sendMessage(jid, {
+      text: '🌐 رابط موقع SON Malek الرسمي:\n' + publicSiteUrl()
+    }, { quoted: m });
+    return true;
+  }
 
   // Route the public menu before unrelated command handlers.
   // Group-scoped actions still perform their own permission checks.
