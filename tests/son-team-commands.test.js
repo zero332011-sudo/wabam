@@ -69,10 +69,13 @@ test('teams support creation, invitations, member lists, leadership, and leaving
   await run(member, '.مغادرة الفريق');
   assert.equal(getDB().sonTeams[0].leader, leader);
   assert.equal(getDB().sonTeams[0].members.includes(member), false);
+  await run(leader, '.حذف فريق');
+  assert.equal(getDB().sonTeams.length, 0);
 });
 
 test('team tasks, meetings, announcements, and team file permissions persist', async () => {
   await run(leader, '.إنشاء فريق فريق المهام');
+  await run(leader, '.دعوة للفريق 201777777772');
   const taskReply = await run(leader, '.مهمة للفريق تجهيز العرض');
   const taskId = taskReply.payload.text.match(/\[([A-Z]+-[A-Z0-9]+)\]/)?.[1];
   assert.ok(taskId);
