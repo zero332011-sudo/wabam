@@ -1,5 +1,5 @@
 import os from 'node:os';
-import { generateWAMessageFromContent, proto } from 'baileys';
+
 import { SON_COMMAND_CATALOG, SON_COMMAND_COUNT, SON_COMMANDS } from './commandCatalog.js';
 import { SON_FIRST_100 } from './first100.js';
 import { SON_SECOND_100 } from './second100.js';
@@ -583,49 +583,41 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
   // Keep the SON BOT status message standalone; it must not quote the .اوامر trigger.
   await sock.sendMessage(jid, { text: body });
 
-  const buttons = [{
-    buttonId: '.اقسام',
-    buttonText: { displayText: '☯ 『📜』 ━─𝙼𝚎𝚗𝚞─━ 『📜』 ☯' },
-    type: 1
+  const rows = [{
+    id: '.اقسام',
+    title: '☯ 『📜』 MENU',
+    description: 'عرض أقسام وأوامر SON BOT'
   }];
   if (access.isDeveloper || access.isOwner) {
-    buttons.push({
-      buttonId: '.المطور',
-      buttonText: { displayText: '☯ 『🔮』 ━─𝙳𝙴𝚅─━ 『🔮』 ☯' },
-      type: 1
+    rows.push({
+      id: '.المطور',
+      title: '☯ 『🔮』 DEV',
+      description: 'لوحة المطور وحساباته'
     });
   }
-  buttons.push({
-    buttonId: '.البوت',
-    buttonText: { displayText: '☯ 『🌖』 ━─𝙸𝚗𝚏𝚘─━ 『🌖』 ☯' },
-    type: 1
+  rows.push({
+    id: '.البوت',
+    title: '☯ 『🌖』 INFO',
+    description: 'معلومات البوت وحالة التشغيل'
   });
 
-  // Experimental legacy buttonsMessage payload; no nativeFlow buttons are used.
-  const message = generateWAMessageFromContent(jid, {
-    buttonsMessage: proto.Message.ButtonsMessage.create({
-      contentText: 'اختار من الأزرار تحت 🌖',
-      footerText: '',
-      buttons,
-      headerType: proto.Message.ButtonsMessage.HeaderType.EMPTY
-    })
-  }, { userJid: sock.user?.id });
-
-  await sock.relayMessage(jid, message.message, {
-    messageId: message.key.id,
-    additionalNodes: [{
-      tag: 'biz',
-      attrs: {},
-      content: [{
-        tag: 'interactive',
-        attrs: { type: 'native_flow', v: '1' },
-        content: [{
-          tag: 'native_flow',
-          attrs: { name: 'quick_reply' }
+  // Keep the existing status message and present the three actions in one WhatsApp list.
+  await sock.sendMessage(jid, {
+    interactive: {
+      body: 'اختار من القائمة 🌖',
+      footer: '',
+      nativeFlow: {
+        buttons: [{
+          name: 'single_select',
+          buttonParamsJson: JSON.stringify({
+            title: '☯ 『 SON BOT 』 ☯',
+            sections: [{ title: 'القائمة الرئيسية', rows }]
+          })
         }]
-      }]
-    }]
+      }
+    }
   });
+
 }
 
 async function sendDeveloperAccounts(sock,jid,quoted) {
