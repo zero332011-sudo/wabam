@@ -24,13 +24,29 @@ const run = command => sonWorkspaceCommand(sock, message, command);
 test.after(() => fs.rmSync(temp, { recursive: true, force: true }));
 
 test('phase one exposes 200 distinct commands across eight workspace sections', async () => {
-  assert.equal(SON_WORKSPACE_SECTIONS.length, 8);
-  assert.equal(SON_WORKSPACE_COMMANDS.length, 200);
-  assert.equal(new Set(SON_WORKSPACE_COMMANDS).size, 200);
+  assert.equal(SON_WORKSPACE_SECTIONS.length, 16);
+  assert.equal(SON_WORKSPACE_COMMANDS.length, 400);
+  assert.equal(new Set(SON_WORKSPACE_COMMANDS).size, 400);
   for (const command of SON_WORKSPACE_COMMANDS) {
     assert.equal(await run(command), true, command + ' must be routed');
     assert.ok(sent.at(-1)?.payload?.text, command + ' must respond');
   }
+});
+
+test('phase two adds the learning and integrations workspaces with independent records', async () => {
+  assert.equal(await run('.إنشاء الدورات دورة اختبار|محتوى الدورة'), true);
+  const courseId = sent.at(-1).payload.text.match(/WS-[A-Z0-9-]+/)?.[0];
+  assert.ok(courseId);
+  assert.equal(await run('.اعتماد الدورات ' + courseId), true);
+  assert.match(sent.at(-1).payload.text, /approved/);
+  assert.equal(await run('.قائمة الدورات'), true);
+  assert.match(sent.at(-1).payload.text, /دورة اختبار/);
+
+  assert.equal(await run('.إنشاء التكاملات خدمة اختبار|وصف الخدمة'), true);
+  const integrationId = sent.at(-1).payload.text.match(/WS-[A-Z0-9-]+/)?.[0];
+  assert.ok(integrationId);
+  assert.equal(await run('.تفاصيل التكاملات ' + integrationId), true);
+  assert.match(sent.at(-1).payload.text, /خدمة اختبار/);
 });
 
 test('workspace records support create, edit, status, rating, history, archive and restore', async () => {
