@@ -332,13 +332,12 @@ function sectionEmoji(title){return commandEmoji(title);}
 const SON_SECTION_DISPLAY_ALIASES = [".الرئيسية",".ملفي",".رتبتي",".البنك",".المتجر",".الوظائف",".المزرعة",".الالعاب",".المسابقات",".الادارة",".الحماية",".الاحصائيات",".تحميلات",".وسائط",".أنميات",".ذكاء",".مواقيت",".ديني",".مطور",".التنصيب",".الامبراطورية",".المذاكرة",".ملاحظاتي",".الجدولة",".التصويت",".المجتمع",".الصلاحيات",".التقارير",".النصوص",".الدعم",".تفضيلاتي",".الانتاجية",".البحث",".النسخ",".الفرق",".الخدمات_الرقمية",".الفعاليات",".الاسئلة_الشائعة",".الجودة",".التواصل",".التشخيص",".الترجمة",".التقييمات",".المظهر",".المهام",".الاستبيانات",".البطولات",".المرئيات",".القنوات",".المخزون",".الحجوزات",".الدورات",".الموارد_البشرية",".العقود",".الشكاوى",".السياسات",".الاجتماعات",".التنبيهات",".التكاملات",".التحليلات",".البيانات",".التدقيق",".المعرفة",".التخطيط",".المشاريع",".خدمة_العملاء",".المنتجات",".الجودة_التشغيلية",".الموارد",".التواصل_المؤسسي",".المخاطر",".الاصدارات",".الاصول",".الاشتراكات"];
 const SON_SECTIONS_PER_PAGE = 10;
 
-async function sendSonSections(sock,jid,access,quoted) {
+function buildSonSectionRows() {
   const entries = SON_COMMAND_SECTIONS.map((section,index) => ({
     section,
-    alias: SON_SECTION_DISPLAY_ALIASES[index] || ('.قسم '+section.id)
+    alias: SON_SECTION_DISPLAY_ALIASES[index] || ('.قسم ' + section.id)
   }));
   const sections = [];
-
   for (let i = 0; i < entries.length; i += SON_SECTIONS_PER_PAGE) {
     const chunk = entries.slice(i, i + SON_SECTIONS_PER_PAGE);
     sections.push({
@@ -348,19 +347,29 @@ async function sendSonSections(sock,jid,access,quoted) {
         const shortName = String(alias).replace(/^\\./,'').replace(/_/g,' ');
         const title = String(absoluteIndex).padStart(2,'0') + ' | ' + sectionEmoji(section.title) + ' ' + shortName;
         return {
+          id: '.قسم ' + section.id,
           title: Array.from(title).slice(0,24).join(''),
-          rowId: '.قسم ' + section.id,
           description: ('فتح قسم ' + section.title + ' — ' + alias).slice(0,72)
         };
       })
     });
   }
+  return sections;
+}
 
+async function sendSonSections(sock,jid,access,quoted) {
+  const sections = buildSonSectionRows();
   await sock.sendMessage(jid, {
-    body: '📚 *قائمة أقسام SON BOT*\n━━━━━━━━━━━━\nعدد الأقسام: ' + entries.length + '\nاختار القسم اللي عايزه من القائمة تحت 👇\n\n↩️ الرئيسية: .اوامر',
-    footer: currentBotAppearance().footer,
-    buttonText: 'عرض كل الأقسام 📋',
-    sections
+    interactive: {
+      body: '📚 *قائمة أقسام SON BOT*\\n━━━━━━━━━━━━\\nعدد الأقسام: ' + SON_COMMAND_SECTIONS.length + '\\nاختار القسم اللي عايزه من القائمة تحت 👇',
+      footer: currentBotAppearance().footer,
+      nativeFlow: {
+        buttons: [{
+          name: 'single_select',
+          buttonParamsJson: JSON.stringify({ title: '📚 جميع الأقسام', sections })
+        }]
+      }
+    }
   }, { quoted });
 }
 async function sendAllSonCommands(sock,jid,quoted) {
@@ -479,7 +488,7 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
       footer: currentBotAppearance().footer,
       nativeFlow: {
         buttons: [
-          { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '📚 الأقسام', id: '.اقسام' }) },
+          { name: 'single_select', buttonParamsJson: JSON.stringify({ title: '📚 جميع الأقسام', sections: buildSonSectionRows() }) },
           { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '🤖 البوت', id: '.البوت' }) },
           { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '👑 المطور', id: '.المطور' }) }
         ]
