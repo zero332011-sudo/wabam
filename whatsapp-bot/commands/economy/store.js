@@ -134,7 +134,7 @@ export async function storeCommand(sock, message, text) {
   }
   if(command==='.مشتريات'){
     const history=(user.purchaseHistory||[]).slice(-30).reverse();
-    await sock.sendMessage(jid,{text:'🧾 سجل مشترياتك في SON BOT\\n'+(history.length?history.map((entry,index)=>{const item=items.find(value=>value.id===entry.itemId);return (index+1)+'. '+(item?.emoji||'📦')+' '+(item?.name||entry.itemId)+' — '+currency(entry.price)+' — '+new Date(entry.at).toLocaleString('ar-EG');}).join('\\n'):'لم تسجل أي مشتريات بعد.')},{quoted:message});return true;
+    await sock.sendMessage(jid,{text:'🧾 سجل مشترياتك في SON BOT\n'+(history.length?history.map((entry,index)=>{const item=items.find(value=>value.id===entry.itemId);return (index+1)+'. '+(item?.emoji||'📦')+' '+(item?.name||entry.itemId)+' — '+currency(entry.price)+' — '+new Date(entry.at).toLocaleString('ar-EG');}).join('\n'):'لم تسجل أي مشتريات بعد.')},{quoted:message});return true;
   }
   if(command==='.مخزني'){
     const owned=showInventory();
@@ -144,7 +144,7 @@ export async function storeCommand(sock, message, text) {
     const lines=['📦 مخزني — ملخص المخزون',''];
     for(const [key,label] of Object.entries(categories)) if(totals[key]) lines.push(label+': '+totals[key]+' قطعة');
     lines.push('','إجمالي القطع: '+owned.reduce((sum,entry)=>sum+entry.count,0),'القيمة التقديرية: '+currency(owned.reduce((sum,entry)=>sum+entry.item.price*entry.count,0)));
-    await sock.sendMessage(jid,{text:lines.join('\\n')},{quoted:message});return true;
+    await sock.sendMessage(jid,{text:lines.join('\n')},{quoted:message});return true;
   }
   if(command.startsWith('.سعر ')){
     const item=findItem(command.slice('.سعر '.length).trim());
