@@ -3,6 +3,7 @@ import { generateWAMessageFromContent, proto } from 'baileys';
 
 import { SON_COMMAND_CATALOG, SON_COMMAND_COUNT, SON_COMMANDS } from './commandCatalog.js';
 import { SON_TEAM_COMMANDS } from '../community/sonTeamCommands.js';
+import { SON_SERVICE_COMMANDS } from '../economy/sonServiceStoreCommands.js';
 import { SON_FIRST_100 } from './first100.js';
 import { SON_SECOND_100 } from './second100.js';
 import { getDB, getUser, saveDB } from '../../database/db.js';
@@ -451,6 +452,7 @@ export const SON_IMPLEMENTED_COMMANDS = new Set([
   ...SON_KNOWLEDGE_COMMANDS,
   ...SON_FILE_MANAGER_COMMANDS,
   ...SON_TEAM_COMMANDS,
+  ...SON_SERVICE_COMMANDS,
   ...SON_PAIRING_COMMANDS,
   ...SON_STATS_COMMANDS,
   ...SON_GENERAL_UTILITY_COMMANDS,
