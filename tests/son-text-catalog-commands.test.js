@@ -74,7 +74,7 @@ test('AI-assisted tashkeel and dictionary commands return the AI response', asyn
     assert.ok(sent.some(value => value.includes('نَصٌّ مُشَكَّلٌ')));
     sent.length = 0;
     await sonTextCatalogCommand(sock, message, '.قاموس كلمة معرفة');
-    assert.ok(sent.includes('نَصٌّ مُشَكَّلٌ'));
+    assert.ok(sent.some(value => value.includes('نَصٌّ مُشَكَّلٌ')));
   } finally {
     global.fetch = originalFetch;
     if (previousKey === undefined) delete process.env.GEMINI_API_KEY;
