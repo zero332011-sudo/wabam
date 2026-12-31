@@ -74,7 +74,7 @@ test('contacts, groups, saved messages, templates, and self-test messaging work'
   const log = getLatestLogId();
   assert.ok(log);
   assert.match(await run('.سجل الرسائل المرسلة'), new RegExp(log));
-  assert.match(await run('.حالة الرسالة ' + log), /لا يتوفر/);
+  assert.match(await run('.حالة الرسالة ' + log), /غير متاح/);
   await run('.إعادة إرسال رسالة ' + log);
   assert.ok(sent.some(item => item.jid === owner && item.payload.text === 'تم تحديث الموعد'));
   assert.match(await run('.رسائل محفوظة حديثة'), /ترحيب جديد/);
