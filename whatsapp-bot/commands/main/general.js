@@ -349,10 +349,10 @@ const SON_SECTION_DISPLAY_ALIASES = [".الرئيسية",".ملفي",".رتبت�
 const SON_SECTIONS_PER_PAGE = 10;
 
 function buildSonSectionRows(access) {
-  const entries = SON_COMMAND_SECTIONS.filter(section => visibleSectionCommands(section, access).length > 0).map((section,index) => ({
+  const entries = SON_COMMAND_SECTIONS.flatMap((section,index) => visibleSectionCommands(section, access).length > 0 ? [{
     section,
     alias: SON_SECTION_DISPLAY_ALIASES[index] || ('.قسم ' + section.id)
-  }));
+  }] : []);
   const sections = [];
   for (let i = 0; i < entries.length; i += SON_SECTIONS_PER_PAGE) {
     const chunk = entries.slice(i, i + SON_SECTIONS_PER_PAGE);
