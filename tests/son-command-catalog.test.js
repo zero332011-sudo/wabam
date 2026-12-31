@@ -10,6 +10,7 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const menuSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/main/general.js'), 'utf8');
 const handlerSource = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/commandHandler.js'), 'utf8');
 const extraToolsSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/main/extraTools.js'), 'utf8');
+const developerSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/developer/sonDeveloperCommands.js'), 'utf8');
 
 test('SON canonical catalogue contains 74 sections and 2028 unique commands', () => {
   assert.equal(SON_COMMAND_CATALOG.length, 74);
@@ -118,6 +119,14 @@ test('SON section menus keep WhatsApp list rows within ten items per list sectio
   assert.match(menuSource, /for \(let i = 0; i < rows\.length; i \+= 10\)/);
   assert.match(menuSource, /rows: rows\.slice\(i, i \+ 10\)/);
   assert.match(menuSource, /name: 'single_select'/);
+});
+
+test('developer command audit counts only implemented commands inside the canonical catalogue', () => {
+  assert.match(developerSource, /catalogCommands=\[\.\.\.new Set\(SON_COMMAND_CATALOG\.flatMap/);
+  assert.match(developerSource, /const implemented=catalogCommands\.filter/);
+  assert.match(developerSource, /const missing=catalogCommands\.filter/);
+  assert.match(developerSource, /emptySections/);
+  assert.match(developerSource, /الأوامر الموصولة داخل الكتالوج/);
 });
 
 test('website link aliases are routed to the real public site URL, not a group invite', () => {
