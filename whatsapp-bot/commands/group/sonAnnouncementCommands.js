@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { getDB, getUser, saveDB } from '../../database/db.js';
 import { isDeveloper } from '../../utils/permissions.js';
 import { jidNumber } from '../../utils/helpers.js';
+import { hasSonPermission } from '../../utils/sonPermissions.js';
 
 export const SON_ANNOUNCEMENT_COMMANDS = [
   '.إعلان جديد', '.جدولة إعلان', '.إعلاناتي', '.تعديل إعلان', '.حذف إعلان',
@@ -27,7 +28,7 @@ const sameUser = (a, b) => a === b || (jidNumber(a) && jidNumber(a) === jidNumbe
 const mention = jid => '@' + String(jid || '').split('@')[0].split(':')[0];
 const ensureGroup = (db, jid) => { db.groups ||= {}; db.groups[jid] ||= {}; return db.groups[jid]; };
 async function isGroupAdmin(sock, jid, sender) {
-  if (isDeveloper(sender)) return true;
+  if (isDeveloper(sender) || hasSonPermission(getDB(), jid, sender, 'announcement.manage')) return true;
   try {
     const metadata = await sock.groupMetadata(jid);
     return (metadata.participants || []).some(member =>
