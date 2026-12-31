@@ -5,7 +5,6 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SON_COMMAND_CATALOG, SON_COMMAND_COUNT } from '../whatsapp-bot/commands/main/commandCatalog.js';
-import { SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/commands/main/general.js';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = file => fs.readFileSync(path.join(root, file), 'utf8');
@@ -13,6 +12,7 @@ const tempDir = fs.mkdtempSync(path.join(os.tmpdir(), 'son-file-manager-test-'))
 process.env.DATA_DIR = tempDir;
 process.env.DB_FILE = path.join(tempDir, 'data.json');
 const { getDB, getUser, saveDB } = await import('../whatsapp-bot/database/db.js');
+const { SON_IMPLEMENTED_COMMANDS } = await import('../whatsapp-bot/commands/main/general.js');
 const { SON_FILE_MANAGER_COMMANDS, sonFileManagerCommand, saveUserFileBuffer } =
   await import('../whatsapp-bot/commands/files/sonFileManagerCommands.js');
 
