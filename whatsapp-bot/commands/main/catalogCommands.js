@@ -56,16 +56,16 @@ export async function catalogCommand(sock,message,rawText){
   }
  }
 
- if(['.معلوماتي','.حسابي','.رتبتي','.عمري','.بلدي','.مدينتي','.نبذة','.تعديل النبذة','.حذف النبذة','.خصوصيتي','.إخفاء ملفي','.إظهار ملفي','.حذف بياناتي','.نشاطي','.إنجازاتي','.أوسمتي','.بطاقتي','.تقييم حسابي','.تاريخ انضمامي','.صورتي','.تغيير صورتي','.تأكيد حذف بياناتي'].includes(cmd)||cmd==='.تأكيد'){
+ if(['.معلوماتي','.حسابي','.رتبتي','.عمري','.بلدي','.مدينتي','.نبذة','.تعديل النبذة','.حذف النبذة','.خصوصيتي','.إخفاء ملفي','.إظهار ملفي','.حذف بياناتي','.نشاطي','.إنجازاتي','.بطاقتي','.تقييم حسابي','.تاريخ انضمامي','.صورتي','.تغيير صورتي','.تأكيد حذف بياناتي'].includes(cmd)||cmd==='.تأكيد'){
   if(cmd==='.معلوماتي'||cmd==='.حسابي'){await send('👤 ملف '+name+'\nالرتبة: '+rank+'\nالمستوى: '+level+'\nالخبرة: '+xp+'\nالبلد: '+(user.profile.country||'غير محدد')+'\nالمدينة: '+(user.profile.city||'غير محددة')+'\nالنبذة: '+(user.profile.bio||'لا توجد'));return true;}
   if(cmd==='.رتبتي'){await send('⭐ رتبتك الحالية: '+rank+'\nالمستوى: '+level+'\nالخبرة: '+xp);return true;}
   if(cmd==='.نشاطي'){
    const groups=Object.entries(db.messageStats||{}).map(([group,stats])=>({group,count:Number(stats.members?.[sender]||0)})).filter(x=>x.count>0).sort((a,b)=>b.count-a.count);
    await send('📊 نشاطك في المجموعات\nإجمالي الرسائل المسجلة: '+groups.reduce((n,x)=>n+x.count,0)+'\n'+(groups.length?groups.map(x=>'• '+x.group+' — '+x.count+' رسالة').join('\n'):'لا توجد إحصائيات نشاط مسجلة لك بعد.'));return true;
   }
-  if(cmd==='.إنجازاتي'||cmd==='.أوسمتي'){
+  if(cmd==='.إنجازاتي'){
    const badges=[];if(level>=5)badges.push('⭐ صاحب مستوى 5');if(level>=10)badges.push('🌟 صاحب مستوى 10');if(Number(user.gameStats?.wins||0)>=10)badges.push('🎮 لاعب متمرس');if(Number(user.jobProfile?.completedTasks||0)>=10)badges.push('💼 موظف نشيط');if(Number(user.farm?.log?.length||0)>=20)badges.push('🌴 مزارع نشيط');
-   await send((cmd==='.أوسمتي'?'🏅 أوسمتك':'🏆 إنجازاتك')+'\n'+(badges.length?badges.map(x=>'• '+x).join('\n'):'لم تحصل على أوسمة بعد. استمر في استخدام أنظمة البوت لاكتساب الإنجازات.'));return true;
+   await send('🏆 إنجازاتك'+'\n'+(badges.length?badges.map(x=>'• '+x).join('\n'):'لم تحصل على أوسمة بعد. استمر في استخدام أنظمة البوت لاكتساب الإنجازات.'));return true;
   }
   if(cmd==='.بطاقتي'||cmd==='.تقييم حسابي'){
    const score=Math.min(100,Math.round(rank*2+level*2+Math.min(30,xp/20)+Math.min(20,Number(user.gameStats?.wins||0)*2)));
