@@ -38,6 +38,30 @@ test('all 25 section 38 knowledge commands are registered and routed', () => {
   assert.equal(SON_COMMAND_COUNT, 2027);
 });
 
+test('ordinary members cannot create, edit, delete, approve, publish, archive, or review knowledge content', async () => {
+  const beforeArticles = getDB().sonKnowledgeArticles.length;
+  const beforeCategories = getDB().sonKnowledgeCategories.length;
+  const commands = [
+    '.إضافة مقال محاولة||محتوى',
+    '.مسودة مقال محاولة||محتوى',
+    '.تعديل مقال KB-NOT-FOUND|عنوان|محتوى',
+    '.حذف مقال KB-NOT-FOUND',
+    '.تصنيف جديد تصنيف غير مصرح',
+    '.ربط مقال بتصنيف KB-NOT-FOUND|CAT-NOT-FOUND',
+    '.مراجعة اقتراح مقال SUG-NOT-FOUND|قبول',
+    '.اعتماد مقال KB-NOT-FOUND',
+    '.رفض مقال KB-NOT-FOUND',
+    '.نشر مقال KB-NOT-FOUND',
+    '.أرشفة مقال KB-NOT-FOUND',
+    '.إضافة سؤال شائع سؤال؟|إجابة'
+  ];
+  for (const command of commands) {
+    assert.match(await run(user, command), /إدارة قاعدة المعرفة متاحة للمطور فقط/);
+  }
+  assert.equal(getDB().sonKnowledgeArticles.length, beforeArticles);
+  assert.equal(getDB().sonKnowledgeCategories.length, beforeCategories);
+});
+
 test('knowledge articles support drafts, approval, publishing, search, ratings, and suggestions', async () => {
   await run(admin, '.تصنيف جديد التقنية');
   const categoryId = getDB().sonKnowledgeCategories[0].id;
