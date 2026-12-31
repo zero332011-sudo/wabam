@@ -35,6 +35,32 @@ test('all 25 section 37 event commands are registered', () => {
   assert.equal(SON_COMMAND_COUNT, 2027);
 });
 
+test('non-organizers cannot edit, delete, start, end, or administer another organizer event', async () => {
+  const created = await run(organizer, '.فعالية جديدة اختبار صلاحيات المنظم|2030-05-01 18:00|');
+  const eventId = created.payload.text.match(/EVT-[A-Z0-9-]+/)?.[0];
+  assert.ok(eventId);
+  const event = getDB().sonEvents.find(item => item.id === eventId);
+  const commands = [
+    '.تعديل فعالية ' + eventId + '|تغيير غير مصرح|2030-05-02 18:00|',
+    '.حذف فعالية ' + eventId,
+    '.قائمة المسجلين ' + eventId,
+    '.تذكير فعالية ' + eventId,
+    '.بدء فعالية ' + eventId,
+    '.إنهاء فعالية ' + eventId,
+    '.تعيين منظم ' + eventId + '|201999999992',
+    '.تقرير فعالية ' + eventId,
+    '.جوائز المشاركين ' + eventId + '|جائزة'
+  ];
+  for (const command of commands) {
+    assert.match((await run(member, command)).payload.text, /متاح لمنظم الفعالية فقط/);
+  }
+  assert.equal(event.title, 'اختبار صلاحيات المنظم');
+  assert.equal(event.status, 'scheduled');
+  assert.equal(event.organizer, organizer);
+  assert.ok(getDB().sonEvents.some(item => item.id === eventId));
+  await run(organizer, '.حذف فعالية ' + eventId);
+});
+
 test('community events support scheduling, registration, organizer tools, feedback, and archive', async () => {
   const created = await run(organizer, '.فعالية جديدة يوم المجتمع|2030-01-15 18:00|لقاء مجتمعي');
   const eventId = created.payload.text.match(/EVT-[A-Z0-9-]+/)?.[0];
