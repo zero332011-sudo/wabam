@@ -105,7 +105,7 @@ test('implemented SON feature families remain connected to their existing handle
     ['.المزرعة', 'whatsapp-bot/commands/economy/farm.js', 'farmCommand'],
     ['.المتجر', 'whatsapp-bot/commands/economy/store.js', 'storeCommand'],
     ['.مسابقة', 'whatsapp-bot/commands/competitions/competition.js', 'competitionCommand'],
-    ['.بنك', 'whatsapp-bot/commands/main/general.js', 'generalCommand'],
+    ['.بنك', 'whatsapp-bot/commands/economy/economy.js', 'economyCommand'],
     ['.رتب', 'whatsapp-bot/commands/ranks/ranks.js', 'rankCommand']
   ]) {
     const source = fs.readFileSync(path.join(root, file), 'utf8');
