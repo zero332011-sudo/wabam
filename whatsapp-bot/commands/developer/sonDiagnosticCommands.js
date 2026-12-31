@@ -136,33 +136,46 @@ export async function sonDiagnosticCommand(sock, message, rawText) {
       const detail = 'الحالة: ' + (valid ? 'سليمة' : 'بنية غير مكتملة') +
         '\nالإصدار: ' + (raw.schemaVersion || 'قديم') +
         '\nالمستخدمون: ' + Object.keys(db.users || {}).length +
-        '\nالمجموعات: ' + Object.keys(db.groups || {}).length +
-        '\nالفرق: ' + (db.sonTeams || []).length +
-        '\nالخدمات: ' + (db.sonServices || []).length +
-        '\nالفعاليات: ' + (db.sonEvents || []).length;
+        '\nالمجموعات: ' + Object.keys(db.groups || {}).length;
       if (command === '.حالة قاعدة البيانات') {
         await send('🗄️ ' + detail + '\nحجم الملف: ' + size(fs.statSync(DB_FILE).size));
-      } else {
+      } else if (command === '.فحص قاعدة البيانات') {
         const checks = [
           ['users', raw.users && typeof raw.users === 'object'],
-          ['groups', raw.groups && typeof raw.groups === 'object'],
-          ['sonTeams', Array.isArray(raw.sonTeams || [])],
-          ['sonServices', Array.isArray(raw.sonServices || [])],
-          ['sonEvents', Array.isArray(raw.sonEvents || [])]
+          ['groups', raw.groups && typeof raw.groups === 'object']
         ];
         await send('🔍 فحص قاعدة البيانات\n' + detail + '\n' +
           checks.map(([name, ok]) => (ok ? '✅ ' : '❌ ') + name).join('\n'));
+      } else {
+        const arrays = ['sonTeams','sonServices','sonServiceOrders','sonServicePackages','sonServiceSubscriptions','sonServiceInvoices','sonServiceRefunds','sonServiceCoupons','sonEvents','sonKnowledgeArticles','sonKnowledgeCategories','sonKnowledgeSuggestions','sonKnowledgeFaq','sonQualityReviews','sonQualityStandards','sonQualitySchedules','sonContacts','sonContactGroups','sonSavedMessages','sonMessageTemplates','sonOutgoingMessageLogs'];
+        const malformed = arrays.filter(key => raw[key] !== undefined && !Array.isArray(raw[key]));
+        let serializable = true;
+        try { JSON.stringify(raw); } catch { serializable = false; }
+        await send('🛡️ فحص سلامة البيانات\n' +
+          (valid && serializable && !malformed.length ? '✅ بنية البيانات قابلة للقراءة والحفظ.' : '❌ تم رصد مشكلة في بنية البيانات.') +
+          (malformed.length ? '\nحقول غير سليمة: ' + malformed.join('، ') : '\nلم يتم رصد حقول قوائم غير سليمة.'));
       }
     } catch (error) { await send('❌ فشل فحص قاعدة البيانات: ' + (error.message || error)); }
     return true;
   }
 
-  if (command === '.حالة الاتصال' || command === '.فحص الاتصال') {
+  if (command === '.حالة الاتصال') {
     const readyState = sock.ws?.readyState;
     const connected = Boolean(sock.user) && (readyState === undefined || readyState === 1);
     await send((connected ? '🟢' : '🔴') + ' اتصال واتساب: ' + (connected ? 'متصل حسب حالة المقبس' : 'غير متصل أو غير مكتمل') +
       '\nالحساب المسجل: ' + (sock.user?.id ? 'نعم' : 'لا') +
       '\nحالة WebSocket: ' + (readyState === undefined ? 'غير متاحة' : readyState));
+    return true;
+  }
+  if (command === '.فحص الاتصال') {
+    const checks = [
+      ['الحساب', Boolean(sock.user?.id)],
+      ['إرسال الرسائل', typeof sock.sendMessage === 'function'],
+      ['أحداث الاتصال', Boolean(sock.ev && typeof sock.ev.on === 'function')],
+      ['WebSocket', sock.ws?.readyState === undefined || sock.ws.readyState === 1]
+    ];
+    await send('🔎 فحص بنية الاتصال\n' + checks.map(([name, ok]) => (ok ? '✅ ' : '❌ ') + name).join('\n') +
+      '\nهذا فحص محلي ولا يرسل رسالة إلى أي جهة.');
     return true;
   }
 
@@ -221,18 +234,27 @@ export async function sonDiagnosticCommand(sock, message, rawText) {
   if (command === '.فحص التبعيات' || command === '.حالة التبعيات') {
     const rows = dependencyStatus();
     const missing = rows.filter(item => !item.installed);
-    await send('📦 فحص التبعيات\nالمثبتة: ' + (rows.length - missing.length) + '/' + rows.length +
-      '\n' + (missing.length ? 'غير موجودة:\n' + missing.map(item => '• ' + item.name).join('\n') : 'لم يتم رصد اعتماد مفقود ضمن القائمة المحددة.'));
+    if (command === '.فحص التبعيات') {
+      await send('📦 نتيجة فحص التبعيات\nالمثبتة: ' + (rows.length - missing.length) + '/' + rows.length +
+        '\n' + (missing.length ? 'غير موجودة:\n' + missing.map(item => '• ' + item.name).join('\n') : 'لم يتم رصد اعتماد مفقود ضمن القائمة المحددة.'));
+    } else {
+      await send('📦 حالة التبعيات\n' + rows.map(item => (item.installed ? '✅ ' : '❌ ') + item.name).join('\n'));
+    }
     return true;
   }
 
   if (command === '.فحص الإعدادات' || command === '.التحقق من الإعدادات') {
     const rows = configChecks();
     const missing = rows.filter(item => item.required && !item.present);
-    await send('⚙️ فحص الإعدادات\n' + rows.map(item =>
-      (item.present ? '✅ ' : item.required ? '❌ ' : '▫️ ') + item.name + (item.required ? ' (مطلوب)' : ' (اختياري)')).join('\n') +
-      (missing.length ? '\nإعدادات مطلوبة ناقصة: ' + missing.map(item => item.name).join('، ') : '\nالإعدادات المطلوبة الأساسية موجودة.') +
-      '\nلا يتم عرض قيم المفاتيح أو كلمات المرور.');
+    if (command === '.فحص الإعدادات') {
+      await send('⚙️ فحص الإعدادات\n' + rows.map(item =>
+        (item.present ? '✅ ' : item.required ? '❌ ' : '▫️ ') + item.name + (item.required ? ' (مطلوب)' : ' (اختياري)')).join('\n') +
+        '\nلا يتم عرض قيم المفاتيح أو كلمات المرور.');
+    } else {
+      await send(missing.length
+        ? '❌ إعدادات مطلوبة ناقصة: ' + missing.map(item => item.name).join('، ')
+        : '✅ تم اجتياز التحقق من وجود الإعدادات المطلوبة. لم يتم عرض أي قيمة سرية.');
+    }
     return true;
   }
 
