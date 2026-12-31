@@ -16,6 +16,7 @@ const { SON_REPORT_COMMANDS, sonReportCommand, nextReportAt, buildGroupReportTex
   await import('../whatsapp-bot/commands/stats/sonReportCommands.js');
 const { dispatchDueScheduleItems } =
   await import('../whatsapp-bot/commands/scheduler/sonScheduleCommands.js');
+const { activityReportCommand } = await import('../whatsapp-bot/commands/stats/activityReport.js');
 
 test.after(() => fs.rmSync(tempDir, { recursive: true, force: true }));
 
@@ -136,4 +137,18 @@ test('daily weekly and monthly recurrence dates are calculated correctly', () =>
   assert.equal(new Date(nextMonth).getMonth(), 1);
   assert.equal(new Date(nextMonth).getDate(), 28);
   assert.throws(() => nextReportAt('yearly', '08:00', monthEnd), /نوع التقرير/);
+});
+
+
+test('legacy developer report no longer intercepts section 28 report subcommands', async () => {
+  const jid = '201888888888@s.whatsapp.net';
+  const sent = [];
+  const sock = { sendMessage: async (target, payload) => { sent.push({ target, payload }); } };
+  const message = { key: { remoteJid: jid } };
+
+  assert.equal(await activityReportCommand(sock, message, '.تقرير يومي'), false);
+  assert.equal(await activityReportCommand(sock, message, '.تقرير أسبوعي'), false);
+  assert.equal(await activityReportCommand(sock, message, '.تقرير مخصص 14'), false);
+  assert.equal(await activityReportCommand(sock, message, '.تقرير'), true);
+  assert.match(sent.at(-1).payload.text, /للمطورين المعتمدين/);
 });
