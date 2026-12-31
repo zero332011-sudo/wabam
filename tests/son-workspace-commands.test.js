@@ -25,8 +25,8 @@ test.after(() => fs.rmSync(temp, { recursive: true, force: true }));
 
 test('phase one exposes 200 distinct commands across eight workspace sections', async () => {
   assert.equal(SON_WORKSPACE_SECTIONS.length, 31);
-  assert.equal(SON_WORKSPACE_COMMANDS.length, 759);
-  assert.equal(new Set(SON_WORKSPACE_COMMANDS).size, 759);
+  assert.equal(SON_WORKSPACE_COMMANDS.length, 758);
+  assert.equal(new Set(SON_WORKSPACE_COMMANDS).size, 758);
   for (const command of SON_WORKSPACE_COMMANDS) {
     assert.equal(await run(command), true, command + ' must be routed');
     assert.ok(sent.at(-1)?.payload?.text, command + ' must respond');
