@@ -24,9 +24,9 @@ const run = command => sonWorkspaceCommand(sock, message, command);
 test.after(() => fs.rmSync(temp, { recursive: true, force: true }));
 
 test('phase one exposes 200 distinct commands across eight workspace sections', async () => {
-  assert.equal(SON_WORKSPACE_SECTIONS.length, 16);
-  assert.equal(SON_WORKSPACE_COMMANDS.length, 400);
-  assert.equal(new Set(SON_WORKSPACE_COMMANDS).size, 400);
+  assert.equal(SON_WORKSPACE_SECTIONS.length, 24);
+  assert.equal(SON_WORKSPACE_COMMANDS.length, 600);
+  assert.equal(new Set(SON_WORKSPACE_COMMANDS).size, 600);
   for (const command of SON_WORKSPACE_COMMANDS) {
     assert.equal(await run(command), true, command + ' must be routed');
     assert.ok(sent.at(-1)?.payload?.text, command + ' must respond');
@@ -47,6 +47,22 @@ test('phase two adds the learning and integrations workspaces with independent r
   assert.ok(integrationId);
   assert.equal(await run('.تفاصيل التكاملات ' + integrationId), true);
   assert.match(sent.at(-1).payload.text, /خدمة اختبار/);
+});
+
+test('phase three supports analytics and project workspaces using the catalog استعراض action', async () => {
+  assert.equal(await run('.إنشاء تحليلات الأداء تقرير الأداء|ملخص شهري'), true);
+  const reportId = sent.at(-1).payload.text.match(/WS-[A-Z0-9-]+/)?.[0];
+  assert.ok(reportId);
+  assert.equal(await run('.استعراض تحليلات الأداء'), true);
+  assert.match(sent.at(-1).payload.text, /تقرير الأداء/);
+  assert.equal(await run('.تقرير تحليلات الأداء'), true);
+  assert.match(sent.at(-1).payload.text, /تقرير التقارير والتحليلات المتقدمة/);
+
+  assert.equal(await run('.إنشاء المشاريع مشروع تجريبي|وصف المشروع'), true);
+  const projectId = sent.at(-1).payload.text.match(/WS-[A-Z0-9-]+/)?.[0];
+  assert.ok(projectId);
+  assert.equal(await run('.تفاصيل المشاريع ' + projectId), true);
+  assert.match(sent.at(-1).payload.text, /مشروع تجريبي/);
 });
 
 test('workspace records support create, edit, status, rating, history, archive and restore', async () => {
