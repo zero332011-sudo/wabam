@@ -209,9 +209,10 @@ export async function sonKnowledgeAdminCommand(sock, message, rawText) {
     if (!article) { await send('المقال غير موجود.'); return true; }
     const status = command === '.اعتماد مقال' ? 'approved' :
       command === '.رفض مقال' ? 'rejected' : command === '.نشر مقال' ? 'published' : 'archived';
-    if (command === '.نشر مقال' && !['approved', 'draft', 'pending'].includes(article.status)) {
+    if (command === '.نشر مقال' && article.status !== 'approved') {
       await send('لا يمكن نشر المقال من حالته الحالية.'); return true;
     }
+    if (command === '.أرشفة مقال' && article.status !== 'published') { await send('لا يمكن أرشفة مقال غير منشور.'); return true; }
     article.status = status;
     article.updatedAt = Date.now();
     await persist('تم تحديث حالة المقال ' + article.id + ' إلى ' + status + '.');
