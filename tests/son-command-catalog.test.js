@@ -118,6 +118,7 @@ test('admin and developer-only controls stay restricted in the section model', (
   assert.match(menuSource, /section\.adminOnly && !access\.canAdmin/);
   assert.match(menuSource, /section\.developerOnly && !access\.isDeveloper && !access\.isOwner/);
   assert.match(menuSource, /buildSonSectionRows\(access\)/);
+  assert.match(menuSource, /SON_COMMAND_SECTIONS\.flatMap\(\(section,index\)/, 'section labels must keep their original index after permission filtering');
   assert.doesNotMatch(menuSource, /أوامر متوافقة مع الإصدارات القديمة/);
 });
 
