@@ -123,7 +123,7 @@ export async function sonIslamicCommand(sock,m,rawText){
   try{
    const data=await getPrayerSchedule(settings.city,settings.country),timings=data.timings;
    if(command==='.مواقيت الصلاة'){
-    await reply('🕌 '+(command==='.إمساكية'?'إمساكية اليوم':'مواقيت الصلاة اليوم')+'\n📍 '+settings.city+'، '+settings.country+'\n📅 '+data.date+'\n'+PRAYERS.map(([key,name])=>name+': '+clock(timings[key])).join('\n'));
+    await reply('🕌 مواقيت الصلاة اليوم'+'\n📍 '+settings.city+'، '+settings.country+'\n📅 '+data.date+'\n'+PRAYERS.map(([key,name])=>name+': '+clock(timings[key])).join('\n'));
     return true;
    }
    if(command==='.الصلاة القادمة'||command==='.الوقت المتبقي للصلاة'){
