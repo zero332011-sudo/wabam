@@ -138,6 +138,16 @@ test('batch one aliases and farm feed accounting stay executable', () => {
   assert.match(farmSource, /feedUsed: paidCost \? 0 : farm\.animals\.length/);
 });
 
+test('command audit batch 2 wires group security and community statistics commands', () => {
+  const security = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/security/sonGroupSecurityCommands.js'), 'utf8');
+  const filter = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/security/filter.js'), 'utf8');
+  const community = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/stats/sonCommunityCommands.js'), 'utf8');
+  for (const command of ['.منع التكرار تشغيل','.منع الكلمات تشغيل','.قائمة الكلمات الممنوعة','.إضافة كلمة ممنوعة','.حذف كلمة ممنوعة','.قفل الدعوات','.قفل الملفات','.وضع الطوارئ']) assert.ok(security.includes(command), command + ' must be routed');
+  assert.match(filter, /group\.blockedWords/);
+  assert.match(filter, /group\.repeatProtectionEnabled/);
+  for (const command of ['.بحث عضو','.معلومات المشرف','.سجل تغييرات المجموعة','.إحصائيات الرسائل']) assert.ok(community.includes(command), command + ' must be routed');
+});
+
 test('first-100 home alias opens the main section', () => {
   assert.match(handlerSource, /\['\.رئيسيه', 'section-1'\]/);
 });
