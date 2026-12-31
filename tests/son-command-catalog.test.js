@@ -119,7 +119,7 @@ test('store, projects, and ranks expose one canonical command per repeated actio
   const projects = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/economy/projects.js'), 'utf8');
   const ranks = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/ranks/ranks.js'), 'utf8');
   assert.ok(store.includes("command === '.المتجر'"));
-  for (const alias of ["command === '.متجر'", "command === '.مشتريات'", "command === '.املاكي'", "command === '.أملاكي'", "command === '.تأكيد_شراء'", "command === '.الغاء_شراء'", "command.startsWith('.متجر_اضافة')"]) assert.equal(store.includes(alias), false, alias);
+  for (const alias of ["command === '.متجر'", "command === '.مشتريات'", "command === '.املاكي'", "command === '.أملاكي'", "command === '.مخزني'", "command === '.تأكيد_شراء'", "command === '.الغاء_شراء'", "command.startsWith('.متجر_اضافة')"]) assert.equal(store.includes(alias), false, alias);
   assert.ok(projects.includes("text === '.المشاريع'"));
   assert.equal(projects.includes("text === '.مشاريع'"), false);
   assert.ok(ranks.includes("cmd === '.رتب'"));
