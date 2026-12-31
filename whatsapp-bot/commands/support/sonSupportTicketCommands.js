@@ -3,6 +3,7 @@ import { getDB, saveDB } from '../../database/db.js';
 import { isDeveloper } from '../../utils/permissions.js';
 import { jidNumber } from '../../utils/helpers.js';
 import { getPublicHelpArticles } from './sonHelpCenterCommands.js';
+import { shouldSendSonNotification } from '../users/sonUserPreferenceCommands.js';
 
 export const SON_SUPPORT_TICKET_COMMANDS = [
   '.فتح تذكرة', '.تذاكري', '.تذكرة جديدة', '.تفاصيل تذكرة', '.الرد على تذكرة',
@@ -44,6 +45,7 @@ const developerJid = value => String(value || '').includes('@') ? value : String
 async function notifyDevelopers(sock, db, text) {
   const developers = [...new Set((Array.isArray(db.developers) ? db.developers : []).map(developerJid).filter(Boolean))];
   for (const developer of developers) {
+    if (!shouldSendSonNotification(db, developer)) continue;
     try { await sock.sendMessage(developer, { text }); } catch {}
   }
 }
@@ -226,7 +228,7 @@ export async function sonSupportTicketCommand(sock, message, rawText) {
     ticket.updatedAt = Date.now();
     log(db, sender, ticket.status, ticket.id);
     await persist(ticket.status === 'closed' ? '🔒 تم إغلاق التذكرة.' : '🔓 تمت إعادة فتح التذكرة.');
-    if (admin && !sameUser(ticket.userJid, sender)) {
+    if (admin && !sameUser(ticket.userJid, sender) && shouldSendSonNotification(db, ticket.userJid)) {
       try { await sock.sendMessage(ticket.userJid, { text: 'تحديث على تذكرتك ' + ticket.id + ': ' + ticketStatus(ticket.status) }); } catch {}
     }
     return true;
