@@ -27,6 +27,8 @@ test('bank deposits and withdrawals fund store purchases and every action appear
   user.bank = 500000;
   saveDB(getDB());
 
+  assert.equal(await runStore('.المتجر'), true);
+  assert.match(sent.at(-1).payload.text, /متجر SON BOT/);
   assert.equal(await runBank('.إيداع 500'), true);
   assert.equal(getUser(sender).wallet, 500);
   assert.equal(getUser(sender).bank, 500500);
@@ -41,6 +43,10 @@ test('bank deposits and withdrawals fund store purchases and every action appear
   assert.equal(getUser(sender).properties.villa, 1);
   assert.equal(getUser(sender).wallet, 0);
   assert.equal(getUser(sender).bank, 51000);
+  assert.equal(await runStore('.ممتلكاتي'), true);
+  assert.match(sent.at(-1).payload.text, /فيلا/);
+  assert.equal(await runStore('.فواتيري'), true);
+  assert.match(sent.at(-1).payload.text, /فيلا/);
 
   assert.equal(await runBank('.سجل المعاملات'), true);
   const history = sent.at(-1).payload.text;
