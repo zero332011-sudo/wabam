@@ -583,7 +583,7 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
   // Keep the SON BOT status message standalone; it must not quote the .اوامر trigger.
   await sock.sendMessage(jid, { text: body });
 
-  const botNumber = String(sock.user?.id || '').split('@')[0].split(':')[0].replace(/\\D/g, '');
+  const botNumber = String(sock.user?.id || '').split('@')[0].split(':')[0].replace(/\D/g, '');
   if (!botNumber) {
     throw new Error('Cannot build SON menu links: WhatsApp bot number is unavailable');
   }
