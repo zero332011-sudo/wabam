@@ -51,7 +51,7 @@ test('formatters keep exactly one SON signature and preserve the signature style
 test('ensureSingleSonFooter removes duplicates and selects the hub or normal reply style', () => {
   const plain = '⌬ ULTRA ⏤͟͟͞͞ SON⃝⃕🐉𝆺𝅥';
   const bold = '⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥';
-  const input = 'رد\\n' + plain + '\\n' + bold + '\\n' + plain;
+  const input = 'رد\n' + plain + '\n' + bold + '\n' + plain;
   const hub = ensureSingleSonFooter(input, 'plain');
   assert.equal(hub.split(plain).length - 1, 1);
   assert.equal(hub.split(bold).length - 1, 0);
