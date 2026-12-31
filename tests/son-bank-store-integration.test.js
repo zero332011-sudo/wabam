@@ -10,6 +10,7 @@ process.env.DB_FILE = path.join(temp, 'data.json');
 const { getDB, getUser, saveDB } = await import('../whatsapp-bot/database/db.js');
 const { catalogCommand } = await import('../whatsapp-bot/commands/main/catalogCommands.js');
 const { storeCommand } = await import('../whatsapp-bot/commands/economy/store.js');
+const { jobsCommand } = await import('../whatsapp-bot/commands/economy/jobs.js');
 
 const sender = '201555555551@s.whatsapp.net';
 const sent = [];
@@ -82,6 +83,32 @@ test('bank overview, rewards, loan lifecycle, and interest all execute', async (
   assert.equal(getUser(sender).bank, 20100);
   assert.ok(getUser(sender).transactions.some(item => item.kind === 'bank-interest'));
 });
+
+
+test('job leaderboard, completed-task history, and rejecting an offer are distinct working actions', async () => {
+  const user = getUser(sender);
+  user.nickname = 'عامل اختبار';
+  user.jobProfile = { jobId: 'test-role', name: 'موظف اختبار', completedTasks: 4, xp: 40 };
+  user.jobTaskHistory = [{ jobName: 'موظف اختبار', title: 'مراجعة تقرير', reward: 100, xp: 10, at: Date.now() }];
+  user.jobInterview = { jobId: 'test-role', passed: true, expiresAt: Date.now() + 60000 };
+  user.jobApplication = { jobId: 'test-role', status: 'pending' };
+  saveDB(getDB());
+
+  assert.equal(await jobsCommand(sock, message, '.أفضل الموظفين'), true);
+  assert.match(sent.at(-1).payload.text, /عامل اختبار/);
+  assert.match(sent.at(-1).payload.text, /4 مهمة/);
+
+  assert.equal(await jobsCommand(sock, message, '.سجل مهام العمل'), true);
+  assert.match(sent.at(-1).payload.text, /مراجعة تقرير/);
+
+  delete user.jobProfile;
+  saveDB(getDB());
+  assert.equal(await jobsCommand(sock, message, '.رفض وظيفة'), true);
+  assert.equal(getUser(sender).jobInterview, undefined);
+  assert.equal(getUser(sender).jobApplication, undefined);
+  assert.match(sent.at(-1).payload.text, /تم رفض عرض الوظيفة/);
+});
+
 
 test('mentioned-member bank transfer updates both wallets and both transaction histories', async () => {
   const recipientJid = '201555555552@s.whatsapp.net';
