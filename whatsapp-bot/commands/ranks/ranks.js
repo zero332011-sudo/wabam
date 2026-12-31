@@ -374,8 +374,48 @@ export async function rankCommand(sock, m, text) {
     return true;
   }
 
-  if (cmd === '.لقبه' || cmd === '.ترقيه' || trimmed.startsWith('.ترقيه-')) {
-    const titleCommand = cmd === '.لقبه';
+  if (trimmed.startsWith('.سحب لقب')) {
+    const developer = isDeveloper(sender);
+    const actualGroupAdmin = await isActualGroupAdmin(sock, jid, sender, m);
+    if (!(developer || actualGroupAdmin || hasRankPermission(sender))) {
+      await sock.sendMessage(jid, { text: '⛔ سحب الرتبة متاح للمطورين أو مشرفي المجموعة أو أصحاب صلاحية الرتب فقط.' });
+      return true;
+    }
+    const target = getTargetJid(m);
+    if (!target) {
+      await sock.sendMessage(jid, { text: 'اعمل ردًا على العضو أو منشن له، ثم اكتب .سحب لقب.' });
+      return true;
+    }
+    if (isDeveloper(target)) {
+      await sock.sendMessage(jid, { text: '👑 لا يمكن سحب رتبة المطور.' });
+      return true;
+    }
+    const db = getDB();
+    const targetDigits = String(target).split('@')[0].split(':')[0].replace(/\\D/g, '');
+    const userKey = db.users?.[target] ? target : (Object.keys(db.users || {}).find(id =>
+      String(id).split('@')[0].split(':')[0].replace(/\\D/g, '') === targetDigits
+    ) || target);
+    const user = getUser(userKey);
+    const oldRank = Math.max(1, Math.min(50, Number(user.rank) || 1));
+    if (oldRank === 1) {
+      await sock.sendMessage(jid, { text: 'ℹ️ العضو على الرتبة الأساسية بالفعل.', mentions: [target] });
+      return true;
+    }
+    user.rankHistory = Array.isArray(user.rankHistory) ? user.rankHistory : [];
+    user.rankHistory.push({ from: oldRank, to: 1, by: sender, at: Date.now() });
+    if (user.rankHistory.length > 50) user.rankHistory = user.rankHistory.slice(-50);
+    user.rank = 1;
+    db.users[userKey] = user;
+    saveDB(db);
+    await sock.sendMessage(jid, {
+      text: '✅ تم سحب الرتبة الخاصة من @' + target.split('@')[0].split(':')[0] + ' وإعادته للرتبة الأساسية.',
+      mentions: [target]
+    });
+    return true;
+  }
+
+  if (cmd === '.لقبه' || cmd === '.ترقيه' || trimmed.startsWith('.ترقيه-') || trimmed.startsWith('.منح لقب')) {
+    const titleCommand = cmd === '.لقبه' || trimmed.startsWith('.منح لقب');
     const developer = isDeveloper(sender);
     const actualGroupAdmin = await isActualGroupAdmin(sock, jid, sender, m);
     if (!(developer || actualGroupAdmin || hasRankPermission(sender))) {
@@ -387,7 +427,7 @@ export async function rankCommand(sock, m, text) {
       try { target = await sock.signalRepository?.lidMapping?.getPNForLID?.(target) || target; } catch {}
     }
     const normalizeDigits = value => String(value || '').replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
-    const commandPrefix = cmd === '.لقبه' ? '.لقبه' : '.ترقيه';
+    const commandPrefix = trimmed.startsWith('.منح لقب') ? '.منح لقب' : cmd === '.لقبه' ? '.لقبه' : '.ترقيه';
     const rankToken = trimmed.slice(commandPrefix.length).trim().replace(/^[-–]\s*/, '').split(/\s+/).find(token => /^\d{1,2}$/.test(normalizeDigits(token)));
     const number = rankToken ? Number(normalizeDigits(rankToken)) : NaN;
     if (!target) {
