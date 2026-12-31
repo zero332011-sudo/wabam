@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { getDB, saveDB } from '../../database/db.js';
 import { isDeveloper } from '../../utils/permissions.js';
 import { jidNumber } from '../../utils/helpers.js';
+import { hasSonPermission } from '../../utils/sonPermissions.js';
 
 export const SON_POLL_COMMANDS = [
   '.استطلاع', '.استطلاع جديد', '.تصويت', '.تصويت جديد', '.خيارات التصويت',
@@ -35,7 +36,7 @@ const ensureGroup = (db, jid) => {
   return db.groups[jid].sonPolls;
 };
 async function canManage(sock, jid, sender, poll) {
-  if (isDeveloper(sender) || sameUser(poll.createdBy, sender)) return true;
+  if (isDeveloper(sender) || sameUser(poll.createdBy, sender) || hasSonPermission(getDB(), jid, sender, 'poll.manage')) return true;
   try {
     const metadata = await sock.groupMetadata(jid);
     return (metadata.participants || []).some(member =>
