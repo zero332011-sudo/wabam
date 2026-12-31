@@ -107,7 +107,7 @@ test('workspace sharing, permissions, import, export, search and reports are fun
   assert.match(sent.at(-1).payload.text, /حفظ إعداد اللون/);
 
   assert.equal(await run('.تقرير المظهر الشخصي'), true);
-  assert.match(sent.at(-1).payload.text, /تقرير المظهر الشخصي/);
+  assert.match(sent.at(-1).payload.text, /تقرير التخصيص والمظهر/);
 
   assert.equal(await run('.قائمة المظهر الشخصي'), true);
   assert.match(sent.at(-1).payload.text, /Imported item/);
