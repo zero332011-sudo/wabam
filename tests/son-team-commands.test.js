@@ -5,12 +5,12 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { SON_COMMAND_CATALOG, SON_COMMAND_COUNT } from '../whatsapp-bot/commands/main/commandCatalog.js';
-import { SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/commands/main/general.js';
 
 const temp = fs.mkdtempSync(path.join(os.tmpdir(), 'son-team-commands-'));
 process.env.DATA_DIR = temp;
 process.env.DB_FILE = path.join(temp, 'data.json');
 const { getDB, saveDB } = await import('../whatsapp-bot/database/db.js');
+const { SON_IMPLEMENTED_COMMANDS } = await import('../whatsapp-bot/commands/main/general.js');
 const { SON_TEAM_COMMANDS, sonTeamCommand } = await import('../whatsapp-bot/commands/community/sonTeamCommands.js');
 const { saveUserFileBuffer, sonFileManagerCommand } = await import('../whatsapp-bot/commands/files/sonFileManagerCommands.js');
 
