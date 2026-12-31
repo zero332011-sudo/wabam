@@ -165,6 +165,24 @@ export async function handleTelegramGroupMessage(ctx, config, showLibrary) {
         }
       } catch {}
     }
+    let cpuLimit = null;
+    try {
+      const raw = (await fs.promises.readFile('/sys/fs/cgroup/cpu.max','utf8')).trim().split(/\\s+/);
+      if (raw.length >= 2 && raw[0] !== 'max') {
+        const quota = Number(raw[0]), period = Number(raw[1]);
+        if (quota > 0 && period > 0) cpuLimit = quota / period;
+      }
+    } catch {}
+    if (cpuLimit === null) {
+      try {
+        const [quotaRaw, periodRaw] = await Promise.all([
+          fs.promises.readFile('/sys/fs/cgroup/cpu/cpu.cfs_quota_us','utf8'),
+          fs.promises.readFile('/sys/fs/cgroup/cpu/cpu.cfs_period_us','utf8')
+        ]);
+        const quota = Number(quotaRaw.trim()), period = Number(periodRaw.trim());
+        if (quota > 0 && period > 0) cpuLimit = quota / period;
+      } catch {}
+    }
     let disk = 'غير متاح';
     try {
       const stats = await fs.promises.statfs(config.dataDir);
@@ -184,8 +202,11 @@ export async function handleTelegramGroupMessage(ctx, config, showLibrary) {
       '',
       '💻 النظام',
       '• النظام: ' + os.platform() + ' ' + os.arch(),
+      '• Node.js: ' + process.version,
+      '• معرّف العملية: ' + process.pid,
       '• المعالج: ' + (cpus[0]?.model || 'غير متاح'),
       '• المعالجات المنطقية الظاهرة: ' + cpus.length,
+      '• حد المعالج للحاوية: ' + (cpuLimit ? cpuLimit.toFixed(2) + ' vCPU' : 'غير متاح'),
       '• متوسط الحمل (دقيقة): ' + os.loadavg()[0].toFixed(2),
       '',
       '🧠 الذاكرة',
