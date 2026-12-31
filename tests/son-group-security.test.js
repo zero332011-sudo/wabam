@@ -8,11 +8,11 @@ const filter=fs.readFileSync(new URL('../whatsapp-bot/commands/security/filter.j
 const messages=fs.readFileSync(new URL('../whatsapp-bot/handlers/messageHandler.js',import.meta.url),'utf8');
 const router=fs.readFileSync(new URL('../whatsapp-bot/handlers/commandHandler.js',import.meta.url),'utf8');
 
-test('SON BOT section 11 exposes all 25 security commands as implemented',()=>{
+test('SON BOT section 11 exposes all 37 security commands as implemented',()=>{
   const section=SON_COMMAND_SECTIONS.find(item=>item.id==='section-11');
   assert.ok(section);
-  assert.equal(section.commands.length,25);
-  assert.equal(new Set(section.commands).size,25);
+  assert.equal(section.commands.length,37);
+  assert.equal(new Set(section.commands).size,37);
   assert.ok(section.commands.every(command=>SON_IMPLEMENTED_COMMANDS.has(command)));
   assert.equal(section.adminOnly,true);
 });

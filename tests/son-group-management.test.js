@@ -11,8 +11,8 @@ const groupFeatures=fs.readFileSync(new URL('../whatsapp-bot/commands/group/grou
 test('SON BOT section 10 exposes 25 unique implemented group-management commands',()=>{
   const section=SON_COMMAND_SECTIONS.find(item=>item.id==='section-10');
   assert.ok(section);
-  assert.equal(section.commands.length,25);
-  assert.equal(new Set(section.commands).size,25);
+  assert.equal(section.commands.length,26);
+  assert.equal(new Set(section.commands).size,26);
   assert.ok(section.commands.every(command=>SON_IMPLEMENTED_COMMANDS.has(command)));
 });
 

@@ -9,16 +9,16 @@ const messages=fs.readFileSync(new URL('../whatsapp-bot/handlers/messageHandler.
 test('SON BOT prayer section exposes all commands',()=>{
   const section=SON_COMMAND_SECTIONS.find(item=>item.id==='section-17');
   assert.ok(section);
-  assert.equal(section.commands.length,21);
-  assert.equal(new Set(section.commands).size,21);
+  assert.equal(section.commands.length,24);
+  assert.equal(new Set(section.commands).size,24);
   assert.ok(section.commands.every(command=>SON_IMPLEMENTED_COMMANDS.has(command)));
 });
 
 test('SON BOT Quran section exposes all commands',()=>{
   const section=SON_COMMAND_SECTIONS.find(item=>item.id==='section-18');
   assert.ok(section);
-  assert.equal(section.commands.length,23);
-  assert.equal(new Set(section.commands).size,23);
+  assert.equal(section.commands.length,25);
+  assert.equal(new Set(section.commands).size,25);
   assert.ok(section.commands.every(command=>SON_IMPLEMENTED_COMMANDS.has(command)));
 });
 
