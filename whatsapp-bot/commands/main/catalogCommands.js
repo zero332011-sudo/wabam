@@ -143,7 +143,7 @@ export async function catalogCommand(sock,message,rawText){
   if(cmd==='.مكافآتي'){await send('🎁 المكافآت: يومية 250 ج، أسبوعية 1,500 ج، شهرية 6,000 ج.');return true;}
   if(cmd==='.سجل المعاملات'){
    const rows=(user.transactions||[]).slice(-15).reverse();
-   await send('📜 سجل المعاملات\n'+(rows.length?rows.map(x=>'• '+x.kind+' — '+money(x.amount)+' — '+new Date(x.at).toLocaleDateString('ar-EG')).join('\n'):'لا توجد معاملات مسجلة.'));return true;
+   await send('📜 سجل المعاملات\n'+(rows.length?rows.map(x=>'• '+x.kind+' — '+money(x.amount)+(x.note?' — '+x.note:'')+' — '+new Date(x.at).toLocaleDateString('ar-EG')).join('\n'):'لا توجد معاملات مسجلة.'));return true;
   }
   if(cmd==='.أعلى رصيد'){const top=Object.entries(db.users||{}).map(([id,u])=>({id,total:Number(u.wallet||0)+Number(u.bank||0)})).sort((a,b)=>b.total-a.total).slice(0,10);await send('🏦 أعلى الأرصدة\n'+top.map((x,i)=>(i+1)+'. '+x.id.split('@')[0]+' — '+money(x.total)).join('\n'));return true;}
   if(cmd==='.قرض'){await send('🏦 قرض افتراضي داخل اللعبة\nالحد الأقصى: 10,000 ج\nرسوم ثابتة: 5%\nمدة السداد: 7 أيام\nللطلب: .طلب قرض 2000\nلا يمكن فتح قرض جديد قبل سداد الحالي.');return true;}
