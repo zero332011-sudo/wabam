@@ -135,15 +135,21 @@ test('main menu distinguishes active commands from the full catalog total', () =
   assert.match(menuSource, /SON_COMMAND_COUNT/);
 });
 
-test('.اوامر uses a mixed OWNER quick-reply and MENU section selector', () => {
-  assert.match(menuSource, /name: 'quick_reply'/);
-  assert.match(menuSource, /display_text: '👑 OWNER'/);
-  assert.match(menuSource, /id: '\.المطور'/);
-  assert.match(menuSource, /if \(access\.isDeveloper \|\| access\.isOwner\)/);
+test('.اوامر uses separate MENU, restricted OWNER, and INFO native-flow actions', () => {
   assert.match(menuSource, /title: '📂 MENU'/);
   assert.match(menuSource, /sections: buildSonSectionRows\(access\)/);
   assert.match(menuSource, /name: 'single_select'/);
+  assert.match(menuSource, /display_text: '👑 OWNER'/);
+  assert.match(menuSource, /id: '\.المطور'/);
+  assert.match(menuSource, /if \(access\.isDeveloper \|\| access\.isOwner\)/);
+  assert.match(menuSource, /display_text: 'ℹ️ INFO'/);
+  assert.match(menuSource, /id: '\.البوت'/);
+  assert.match(menuSource, /name: 'quick_reply'/);
   assert.doesNotMatch(menuSource, /--- معلومات البوت ---/);
+});
+
+test('section command views keep the original 333 layout without extra navigation bars', () => {
+  assert.doesNotMatch(menuSource, /sendSonSectionNavigation/);
 });
 
 test('button settings accept Arabic command spelling variants and remain per linked bot number', () => {
