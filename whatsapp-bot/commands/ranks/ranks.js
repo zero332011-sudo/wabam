@@ -2,6 +2,7 @@ import { getDB, saveDB, getUser } from '../../database/db.js';
 import { isDeveloper, hasRankPermission } from '../../utils/permissions.js';
 import { getTargetJid } from '../../utils/helpers.js';
 import { ranks } from '../../config/settings.js';
+import { GROUP_MESSAGES_PER_AUTO_RANK, MAX_AUTOMATIC_RANK } from './rankProgression.js';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
@@ -196,6 +197,76 @@ export async function rankCommand(sock, m, text) {
     .replace(/^\.ترقية(?=\s|$)/, '.ترقيه')
     .replace(/^\.تنزيل(?=\s|$)/, '.سحب لقب');
   const cmd = trimmed.split(/\s+/)[0];
+
+  if (trimmed === '.تقدم الرتبة') {
+    const user = getUser(sender);
+    const currentRank = isDeveloper(sender) ? 50 : Math.max(1, Math.min(50, Math.floor(Number(user.rank) || 1)));
+    const messages = Math.max(0, Math.floor(Number(user.xpMessageCount) || 0));
+    if (currentRank >= MAX_AUTOMATIC_RANK) {
+      await sock.sendMessage(jid, { text: '📈 تقدم الرتبة\nرتبتك الحالية: ' + (ranks[currentRank] || currentRank) +
+        '\nرسائل مسجلة: ' + messages + '\nوصلت إلى حد الرتب التلقائية. أي ترقية أعلى تحتاج اعتمادًا إداريًا.' }, { quoted: m });
+    } else {
+      const targetMessages = currentRank * GROUP_MESSAGES_PER_AUTO_RANK;
+      const remaining = Math.max(0, targetMessages - messages);
+      await sock.sendMessage(jid, { text: '📈 تقدم الرتبة\nرتبتك الحالية: ' + (ranks[currentRank] || currentRank) +
+        '\nالرتبة التالية: ' + (ranks[currentRank + 1] || currentRank + 1) +
+        '\nالرسائل المطلوبة للترقية: ' + remaining +
+        '\nإجمالي الرسائل المسجلة: ' + messages }, { quoted: m });
+    }
+    return true;
+  }
+
+  if (trimmed === '.متوسط الرتب' || trimmed === '.أعلى رتبة') {
+    if (!jid.endsWith('@g.us')) {
+      await sock.sendMessage(jid, { text: 'هذا الأمر متاح داخل المجموعات فقط.' }, { quoted: m });
+      return true;
+    }
+    let metadata;
+    try { metadata = await sock.groupMetadata(jid); }
+    catch {
+      await sock.sendMessage(jid, { text: 'تعذر قراءة أعضاء المجموعة حاليًا.' }, { quoted: m });
+      return true;
+    }
+    const db = getDB();
+    const digitsOf = value => String(value || '').split('@')[0].split(':')[0].replace(/\D/g, '');
+    const members = [];
+    const seen = new Set();
+    for (const participant of metadata.participants || []) {
+      const mentionJid = participant.id || participant.lid || participant.phoneNumber;
+      if (!mentionJid) continue;
+      const aliases = [participant.id, participant.lid, participant.phoneNumber].filter(Boolean).map(value =>
+        String(value).includes('@') ? String(value) : String(value) + '@s.whatsapp.net'
+      );
+      const entry = Object.entries(db.users || {}).find(([id]) =>
+        aliases.includes(id) || aliases.some(alias => digitsOf(alias) && digitsOf(alias) === digitsOf(id))
+      );
+      const identity = entry?.[0] || mentionJid;
+      if (seen.has(identity)) continue;
+      seen.add(identity);
+      const user = entry?.[1] || getUser(identity);
+      const rank = isDeveloper(identity) ? 50 : Math.max(1, Math.min(50, Math.floor(Number(user.rank) || 1)));
+      members.push({ jid: mentionJid, rank, xp: Number(user.xp || 0) });
+    }
+    if (!members.length) {
+      await sock.sendMessage(jid, { text: 'لا توجد بيانات رتب لأعضاء المجموعة.' }, { quoted: m });
+      return true;
+    }
+    if (trimmed === '.متوسط الرتب') {
+      const average = members.reduce((sum, member) => sum + member.rank, 0) / members.length;
+      const rounded = Math.max(1, Math.min(50, Math.round(average)));
+      await sock.sendMessage(jid, { text: '📊 متوسط رتب المجموعة\nعدد الأعضاء: ' + members.length +
+        '\nمتوسط رقم الرتبة: ' + average.toFixed(2) +
+        '\nأقرب رتبة: ' + (ranks[rounded] || rounded) }, { quoted: m });
+    } else {
+      const leaders = members.sort((a, b) => b.rank - a.rank || b.xp - a.xp).slice(0, 5);
+      const lines = leaders.map((member, index) =>
+        (index + 1) + '. @' + String(member.jid).split('@')[0].split(':')[0] +
+        ' — ' + (ranks[member.rank] || member.rank) + ' (' + member.rank + ')'
+      );
+      await sock.sendMessage(jid, { text: '👑 أعلى رتب المجموعة\n' + lines.join('\n'), mentions: leaders.map(member => member.jid) }, { quoted: m });
+    }
+    return true;
+  }
 
   if (cmd === '.رتب') {
     const db = getDB();
