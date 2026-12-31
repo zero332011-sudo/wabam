@@ -87,6 +87,9 @@ const formatMember = item => mention(item.jid) + ' — ' + (item.status === 'sus
 export function hasSonMembershipPermission(db, groupJid, userJid, permission) {
   const data = db.groups?.[groupJid]?.sonMembership;
   if (!data) return false;
+  const membership = (data.members || []).find(item => sameUser(item.jid, userJid));
+  if (membership && (membership.status !== 'active' ||
+      (membership.expiresAt && membership.expiresAt <= Date.now()))) return false;
   const direct = Object.entries(data.directPermissions || {}).find(([jid]) => sameUser(jid, userJid))?.[1] || [];
   if (direct.includes('*') || direct.includes(permission)) return true;
   return (data.roles || []).some(role =>
@@ -109,6 +112,22 @@ export async function sonMembershipCommand(sock, message, rawText) {
   db.groups[jid] ||= {};
   const group = db.groups[jid];
   const data = ensureMembership(group);
+  let expiryChanged = false;
+  const now = Date.now();
+  for (const member of data.members) {
+    if (member.status === 'suspended' && member.suspendedUntil && member.suspendedUntil <= now) {
+      member.status = 'active';
+      member.suspendedUntil = null;
+      member.restoredAt = now;
+      expiryChanged = true;
+    }
+    if (member.status === 'active' && member.expiresAt && member.expiresAt <= now) {
+      member.status = 'expired';
+      member.expiredAt = now;
+      expiryChanged = true;
+    }
+  }
+  if (expiryChanged) saveDB(db);
   const admin = await groupAdmin(sock, jid, sender);
   const persist = async body => { saveDB(db); await send(body); };
   const requireAdmin = async () => {
@@ -138,6 +157,7 @@ export async function sonMembershipCommand(sock, message, rawText) {
         data.members.push(member);
       } else {
         member.status = 'active';
+        member.expiresAt = null;
         member.joinedAt = Date.now();
       }
       await persist('✅ تم قبول الدعوة وتسجيل عضويتك داخل نظام SON للمجموعة.');
