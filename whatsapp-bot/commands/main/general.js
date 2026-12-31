@@ -502,12 +502,9 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '',
     'اختار من الأزرار التفاعلية بالأسفل 👇'
   ].join('\n');
-  const singleSelect = (title, sectionTitle, rows) => ({
+  const singleSelect = (title, sections) => ({
     name: 'single_select',
-    buttonParamsJson: JSON.stringify({
-      title,
-      sections: [{ title: sectionTitle, rows }]
-    })
+    buttonParamsJson: JSON.stringify({ title, sections })
   });
   await sock.sendMessage(jid, {
     interactive: {
@@ -515,27 +512,22 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
       footer: currentBotAppearance().footer,
       nativeFlow: {
         buttons: [
-          singleSelect('❨ 📚 الأقسام ❩', 'أقسام SON BOT', buildSonSectionRows().flatMap(section =>
-            (section.rows || []).map(row => ({
-              title: row.title,
-              description: row.description,
-              id: row.id
-            }))
-          ).reduce((groups, row, index) => {
-            const groupIndex = Math.floor(index / 10);
-            if (!groups[groupIndex]) groups[groupIndex] = { title: 'الأقسام ' + (groupIndex * 10 + 1) + ' - ' + (groupIndex * 10 + 10), rows: [] };
-            groups[groupIndex].rows.push(row);
-            return groups;
-          }, [])),
-          singleSelect('❨ 🤖 البوت ❩', 'خدمات البوت', [{
-            title: 'معلومات البوت',
-            description: 'عرض حالة البوت ومعلومات التشغيل',
-            id: '.البوت'
+          singleSelect('❨ 📚 الأقسام ❩', buildSonSectionRows()),
+          singleSelect('❨ 🤖 البوت ❩', [{
+            title: 'خدمات البوت',
+            rows: [{
+              title: 'معلومات البوت',
+              description: 'عرض حالة البوت ومعلومات التشغيل',
+              id: '.البوت'
+            }]
           }]),
-          singleSelect('❨ 👑 المطور ❩', 'خدمات المطور', [{
-            title: 'حسابات المطور',
-            description: 'عرض حسابات التواصل الخاصة بالمطور',
-            id: '.المطور'
+          singleSelect('❨ 👑 المطور ❩', [{
+            title: 'خدمات المطور',
+            rows: [{
+              title: 'حسابات المطور',
+              description: 'عرض حسابات التواصل الخاصة بالمطور',
+              id: '.المطور'
+            }]
           }])
         ]
       }
