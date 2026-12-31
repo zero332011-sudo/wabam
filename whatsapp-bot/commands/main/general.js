@@ -580,7 +580,8 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
   ].join('\n');
 
   // One status message only; each interactive control is relayed as its own message.
-  await sock.sendMessage(jid, { text: body }, { quoted });
+  // Keep the SON BOT status message standalone; it must not quote the .اوامر trigger.
+  await sock.sendMessage(jid, { text: body });
 
   const controls = [{
     name: 'single_select',
@@ -623,7 +624,8 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
           })
         }
       }
-    }, { quoted, userJid: sock.user?.id });
+    // Do not attach the original command as a quoted context to interactive buttons.
+    }, { userJid: sock.user?.id });
 
     await sock.relayMessage(jid, message.message, {
       messageId: message.key.id,
