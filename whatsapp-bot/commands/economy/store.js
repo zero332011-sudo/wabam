@@ -103,7 +103,7 @@ export async function storeCommand(sock, message, text) {
   const storeSelectionUntil = Number(user.storeSelectionUntil || 0);
   const recognized = command === '.المتجر' ||
     command === '.ممتلكاتي' ||
-    ['.منتجات','.فاتورتي','.فواتيري','.سعر','.بيع','.سوق','.سيارات','.سيارتي','.عقارات','.عقاراتي','.إلكترونيات','.ملابس','.صيانة','.تطوير المنتج','.تقييم المنتج','.عرض للبيع','.سحب العرض','.شراء من لاعب'].some(prefix => command === prefix || command.startsWith(prefix + ' ')) ||
+    ['.منتجات','.فواتيري','.إحصائيات مشترياتي','.سعر','.بيع','.سوق','.سيارات','.سيارتي','.عقارات','.عقاراتي','.إلكترونيات','.ملابس','.صيانة','.تطوير المنتج','.تقييم المنتج','.عرض للبيع','.سحب العرض','.شراء من لاعب'].some(prefix => command === prefix || command.startsWith(prefix + ' ')) ||
     command.startsWith('.شراء') || command.startsWith('.متجر اضافة') ||
     command.startsWith('store:yes:') || command === 'store:no' ||
     command === '.تأكيد شراء' || command === '.الغاء شراء' || Boolean(numberChoice && storeSelectionUntil);
@@ -128,9 +128,23 @@ export async function storeCommand(sock, message, text) {
     const rows=showInventory(filter);
     await sock.sendMessage(jid,{text:'📦 '+command.slice(1)+'\n'+(rows.length?rows.map(x=>x.item.emoji+' '+x.item.name+' × '+x.count).join('\n'):'لا توجد ممتلكات في هذا القسم.')},{quoted:message});return true;
   }
-  if(command==='.فاتورتي'||command==='.فواتيري'){
-    const invoices=(user.purchaseHistory||[]).slice(command==='.فاتورتي'?-1:-20).reverse();
-    await sock.sendMessage(jid,{text:'🧾 '+command.slice(1)+'\n'+(invoices.length?invoices.map(x=>{const item=items.find(v=>v.id===x.itemId);return '• '+(item?.name||x.itemId)+' — '+currency(x.price)+' — '+new Date(x.at).toLocaleString('ar-EG');}).join('\n'):'لا توجد فواتير شراء محفوظة.')},{quoted:message});return true;
+  if(command==='.فواتيري'){
+    const invoices=(user.purchaseHistory||[]).slice(-20).reverse();
+    await sock.sendMessage(jid,{text:'🧾 فواتير مشترياتك\n'+(invoices.length?invoices.map(x=>{const item=items.find(v=>v.id===x.itemId);return '• '+(item?.name||x.itemId)+' — '+currency(x.price)+' — '+new Date(x.at).toLocaleString('ar-EG');}).join('\n'):'لا توجد فواتير شراء محفوظة.')},{quoted:message});return true;
+  }
+  if(command==='.إحصائيات مشترياتي'){
+    const purchases=Array.isArray(user.purchaseHistory)?user.purchaseHistory:[];
+    const totalSpent=purchases.reduce((sum,item)=>sum+Math.max(0,Number(item.price)||0),0);
+    const counts=new Map();
+    for(const purchase of purchases) counts.set(purchase.itemId,(counts.get(purchase.itemId)||0)+1);
+    const mostPurchased=[...counts.entries()].sort((a,b)=>b[1]-a[1])[0];
+    const mostItem=mostPurchased?items.find(item=>item.id===mostPurchased[0]):null;
+    const lastPurchase=purchases.at(-1);
+    await sock.sendMessage(jid,{text:'📊 إحصائيات مشترياتك\nعدد عمليات الشراء: '+purchases.length+
+      '\nإجمالي ما أنفقته: '+currency(totalSpent)+
+      '\nمتوسط العملية: '+currency(purchases.length?Math.round(totalSpent/purchases.length):0)+
+      '\nالأكثر شراءً: '+(mostPurchased?(mostItem?.name||mostPurchased[0])+' ('+mostPurchased[1]+' مرات)':'لا يوجد')+
+      '\nآخر عملية: '+(lastPurchase?new Date(lastPurchase.at).toLocaleString('ar-EG'):'لا توجد عمليات شراء بعد.')},{quoted:message});return true;
   }
   if(command.startsWith('.سعر ')){
     const item=findItem(command.slice('.سعر '.length).trim());
