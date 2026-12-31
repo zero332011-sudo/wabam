@@ -136,13 +136,13 @@ test('main menu distinguishes active commands from the full catalog total', () =
 });
 
 test('button settings accept Arabic command spelling variants and remain per linked bot number', () => {
-  assert.match(handlerSource, /normalizeButtonCommand/);
+  assert.match(menuSource, /normalizeButtonCommand/);
   for (const alias of ['.غير الازرار', '.غير ازرار', '.تغير الازرار', '.تغير ازرار', '.تغيير الازرار', '.تغيير ازرار']) {
-    assert.ok(handlerSource.includes(alias), alias + ' must open the button settings');
+    assert.ok(menuSource.includes(alias), alias + ' must open the button settings');
   }
-  assert.ok(handlerSource.includes('appearanceAuthorized(sender)'));
-  assert.ok(handlerSource.includes('saveSonMenuMode'));
-  assert.ok(handlerSource.includes('process.env.INSTANCE_NUMBER'));
+  assert.ok(menuSource.includes('appearanceAuthorized(sender)'));
+  assert.ok(menuSource.includes('saveSonMenuMode'));
+  assert.ok(menuSource.includes('process.env.INSTANCE_NUMBER'));
 });
 
 test('SON section menus keep WhatsApp list rows within ten items per list section', () => {
