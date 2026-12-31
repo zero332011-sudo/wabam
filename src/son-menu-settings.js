@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 
-const MODES = new Set(['sections', 'commands', 'text']);
+const MODES = new Set(['buttons', 'text']);
 
 function settingsPath(sharedDir, instanceNumber) {
   const number = String(instanceNumber || 'default').replace(/[^0-9]/g, '') || 'default';
@@ -11,7 +11,7 @@ function settingsPath(sharedDir, instanceNumber) {
 export function readSonMenuMode(sharedDir, instanceNumber) {
   try {
     const saved = JSON.parse(fs.readFileSync(settingsPath(sharedDir, instanceNumber), 'utf8'));
-    return MODES.has(saved?.mode) ? saved.mode : 'commands';
+    return saved?.mode === 'text' ? 'text' : 'buttons';
   } catch {
     return 'commands';
   }
