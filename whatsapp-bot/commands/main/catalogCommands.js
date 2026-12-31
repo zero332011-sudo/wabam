@@ -129,7 +129,7 @@ export async function catalogCommand(sock,message,rawText){
   if(cmd==='.تحويل'){
    const target=targetOf(message);
    const amountText=String(text.slice(cmd.length)).replace(/[٠-٩]/g,digit=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
-   const amountMatch=amountText.match(/(?:^|\\s)(\\d{1,9})(?=\\s|$)/);
+   const amountMatch=amountText.match(/(?:^|\s)(\d{1,9})(?=\s|$)/);
    const amount=amountMatch?Number(amountMatch[1]):0;
    if(!target){await send('لتحويل المال: اعمل منشن للعضو أو رد على رسالته، ثم اكتب .تحويل المبلغ.');return true;}
    if(target===sender){await send('لا يمكنك تحويل المال إلى نفسك.');return true;}
