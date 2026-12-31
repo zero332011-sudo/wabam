@@ -344,8 +344,17 @@ function clearSession(req, res) {
 function authRateLimited(key) {
   const now = Date.now(), previous = authAttempts.get(key) || [];
   const recent = previous.filter(time => now - time < 15 * 60 * 1000);
-  if (recent.length >= 10) { authAttempts.set(key, recent); return true; }
-  recent.push(now); authAttempts.set(key, recent); return false;
+  authAttempts.set(key, recent);
+  return recent.length >= 9;
+}
+function recordAuthFailure(key) {
+  const now = Date.now(), previous = authAttempts.get(key) || [];
+  const recent = previous.filter(time => now - time < 15 * 60 * 1000);
+  recent.push(now);
+  authAttempts.set(key, recent);
+}
+function clearAuthFailures(key) {
+  authAttempts.delete(key);
 }
 function clientAddress(req) { return req.socket?.remoteAddress || 'unknown'; }
 function sameOriginRequest(req) {
@@ -1198,12 +1207,14 @@ const server = http.createServer(async (req, res) => {
       const password = typeof body.password === 'string' ? body.password : '';
       const configuredPassword = String(process.env.DEV_LOGIN_PASSWORD || '').trim();
       const ip = clientAddress(req);
+      const rateLimitKey = ip + ':developer';
       if (!configuredPassword) return sendJson(res, 503, { ok: false, error: 'حساب المطور غير مُعدّ. أضف DEV_LOGIN_PASSWORD في إعدادات الاستضافة.' });
-      if (authRateLimited(ip + ':developer')) return sendJson(res, 429, { ok: false, error: 'محاولات كثيرة. انتظر 15 دقيقة ثم حاول مجددًا.' });
+      if (authRateLimited(rateLimitKey)) return sendJson(res, 429, { ok: false, error: 'محاولات كثيرة غير صحيحة. انتظر 15 دقيقة ثم حاول مجددًا.' });
       const supplied = Buffer.from(password, 'utf8');
       const expected = Buffer.from(configuredPassword, 'utf8');
       const valid = supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
-      if (!valid) return sendJson(res, 401, { ok: false, error: 'رقم المطور غير صحيح.' });
+      if (!valid) { recordAuthFailure(rateLimitKey); return sendJson(res, 401, { ok: false, error: 'رقم المطور غير صحيح.' }); }
+      clearAuthFailures(rateLimitKey);
       const user = { name: 'SON Developer', role: 'developer', accountKey: '__developer__' }; createSession(res, user);
       return sendJson(res, 200, { ok: true, user });
     } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر تنفيذ الطلب.' }); }
@@ -1215,12 +1226,14 @@ const server = http.createServer(async (req, res) => {
       const password = typeof body.password === 'string' ? body.password : '';
       const configuredPassword = String(process.env.PUBLISHER_LOGIN_PASSWORD || '').trim();
       const ip = clientAddress(req);
+      const rateLimitKey = ip + ':publisher';
       if (!configuredPassword) return sendJson(res, 503, { ok: false, error: 'حساب الناشر غير مُعدّ. أضف PUBLISHER_LOGIN_PASSWORD في إعدادات الاستضافة.' });
-      if (authRateLimited(ip + ':publisher')) return sendJson(res, 429, { ok: false, error: 'محاولات كثيرة. انتظر 15 دقيقة ثم حاول مجددًا.' });
+      if (authRateLimited(rateLimitKey)) return sendJson(res, 429, { ok: false, error: 'محاولات كثيرة غير صحيحة. انتظر 15 دقيقة ثم حاول مجددًا.' });
       const supplied = Buffer.from(password, 'utf8');
       const expected = Buffer.from(configuredPassword, 'utf8');
       const valid = supplied.length === expected.length && crypto.timingSafeEqual(supplied, expected);
-      if (!valid) return sendJson(res, 401, { ok: false, error: 'كلمة سر الناشر غير صحيحة.' });
+      if (!valid) { recordAuthFailure(rateLimitKey); return sendJson(res, 401, { ok: false, error: 'كلمة سر الناشر غير صحيحة.' }); }
+      clearAuthFailures(rateLimitKey);
       const user = { name: 'SON Publisher', role: 'publisher' }; createSession(res, user);
       return sendJson(res, 200, { ok: true, user });
     } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر تنفيذ الطلب.' }); }
@@ -1234,18 +1247,24 @@ const server = http.createServer(async (req, res) => {
       const password = typeof body.password === 'string' ? body.password : '';
       const normalized = normalizeAccountName(name);
       const ip = clientAddress(req);
+      const rateLimitKey = ip + ':' + normalized;
       if (rawName.length < 2 || rawName.length > 32 || /[\u0000-\u001f<>]/.test(rawName)) return sendJson(res, 400, { ok: false, error: 'الاسم يجب أن يكون من حرفين إلى 32 حرفًا.' });
       if (password.length < 8 || password.length > 128) return sendJson(res, 400, { ok: false, error: 'كلمة السر يجب أن تكون من 8 إلى 128 حرفًا.' });
-      if (authRateLimited(ip + ':' + normalized)) return sendJson(res, 429, { ok: false, error: 'محاولات كثيرة. انتظر 15 دقيقة ثم حاول مجددًا.' });
+      if (authRateLimited(rateLimitKey)) return sendJson(res, 429, { ok: false, error: 'محاولات كثيرة غير صحيحة. انتظر 15 دقيقة ثم حاول مجددًا.' });
       if (url.pathname.endsWith('/register')) {
         if (users[normalized]) return sendJson(res, 409, { ok: false, error: 'الاسم مستخدم بالفعل. اختر اسمًا آخر أو سجّل الدخول.' });
         users[normalized] = { name, ...passwordRecord(password), createdAt: new Date().toISOString() };
         persistUsers();
+        clearAuthFailures(rateLimitKey);
         const user = { name: users[normalized].name, role: 'player', accountKey: normalized, authProvider: 'password' }; createSession(res, user);
         return sendJson(res, 201, { ok: true, user });
       }
       const account = users[normalized];
-      if (!account || !verifyPassword(password, account)) return sendJson(res, 401, { ok: false, error: 'الاسم أو كلمة السر غير صحيحة.' });
+      if (!account || !verifyPassword(password, account)) {
+        recordAuthFailure(rateLimitKey);
+        return sendJson(res, 401, { ok: false, error: 'الاسم أو كلمة السر غير صحيحة.' });
+      }
+      clearAuthFailures(rateLimitKey);
       const user = { name: account.name, role: 'player', accountKey: normalized, authProvider: account.googleSub ? 'google' : 'password' }; createSession(res, user);
       return sendJson(res, 200, { ok: true, user });
     } catch (error) { return sendJson(res, error.status || 400, { ok: false, error: error.message || 'تعذر تنفيذ الطلب.' }); }

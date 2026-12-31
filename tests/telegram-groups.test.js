@@ -7,7 +7,7 @@ import { handleTelegramGroupMessage, handleTelegramGroupNewMembers } from '../sr
 
 function setup(text, options = {}) {
   const root=fs.mkdtempSync(path.join(os.tmpdir(),'wabam-tg-group-'));
-  const config={dataDir:root,gamesAppUrl:'https://son.fadehost.app'};
+  const config={dataDir:root,gamesAppUrl:'https://son.fadehost.app',ownerId:options.ownerId};
   const calls={replies:[],bans:[],restrictions:[],permissions:[],promotions:[],titles:[],descriptions:[],links:0};
   const ctx={
     chat:{id:-1001234567890,type:'supergroup',title:'Test Group'},
@@ -36,6 +36,56 @@ test('Telegram group commands menu responds in a group',async()=>{
   try{
     assert.equal(await handleTelegramGroupMessage(x.ctx,x.config),true);
     assert.match(x.calls.replies[0].message,/أوامر مجموعات Telegram/);
+  }finally{x.cleanup();}
+});
+
+test('Telegram .البوت reports live runtime and current group information',async()=>{
+  const x=setup('.البوت');
+  try{
+    await handleTelegramGroupMessage(x.ctx,x.config);
+    const message=x.calls.replies[0].message;
+    assert.match(message,/SON BOT — معلومات التشغيل/);
+    assert.match(message,/النظام:/);
+    assert.match(message,/ذاكرة العملية RSS:/);
+    assert.match(message,/المجموعة الحالية: Test Group/);
+    assert.match(message,/عدد الأعضاء: 3/);
+  }finally{x.cleanup();}
+});
+
+test('Telegram group XP and automatic ranks follow WhatsApp message milestones',async()=>{
+  const x=setup('رسالة عادية');
+  try{
+    for(let i=0;i<100;i++){
+      x.ctx.message={message_id:i+1,text:'رسالة عادية',entities:[]};
+      await handleTelegramGroupMessage(x.ctx,x.config);
+    }
+    x.ctx.message={message_id:101,text:'.نقاطي',entities:[]};
+    await handleTelegramGroupMessage(x.ctx,x.config);
+    assert.match(x.calls.replies.at(-1).message,/10 XP/);
+    assert.match(x.calls.replies.at(-1).message,/101/);
+    assert.equal(JSON.parse(fs.readFileSync(path.join(x.root,'shared','telegram-groups.json'),'utf8')).users['tg:101'].rank,2);
+  }finally{x.cleanup();}
+});
+
+test('Telegram group promotion enforces WhatsApp rank limits',async()=>{
+  const x=setup('.ترقيه 42',{admin:true,replyTo:202});
+  try{
+    await handleTelegramGroupMessage(x.ctx,x.config);
+    let data=JSON.parse(fs.readFileSync(path.join(x.root,'shared','telegram-groups.json'),'utf8'));
+    assert.equal(data.users['tg:202'].rank,42);
+    x.ctx.message={message_id:8,text:'.ترقيه 48',entities:[],reply_to_message:{from:{id:203,first_name:'Target'}}};
+    await handleTelegramGroupMessage(x.ctx,x.config);
+    data=JSON.parse(fs.readFileSync(path.join(x.root,'shared','telegram-groups.json'),'utf8'));
+    assert.equal(data.users['tg:203']?.rank,undefined,'a denied promotion must not assign a protected rank');
+  }finally{x.cleanup();}
+});
+
+test('Telegram original developer can grant protected ranks 45 through 49 only',async()=>{
+  const x=setup('.ترقيه 49',{ownerId:101,admin:false,replyTo:202});
+  try{
+    await handleTelegramGroupMessage(x.ctx,x.config);
+    const data=JSON.parse(fs.readFileSync(path.join(x.root,'shared','telegram-groups.json'),'utf8'));
+    assert.equal(data.users['tg:202'].rank,49);
   }finally{x.cleanup();}
 });
 

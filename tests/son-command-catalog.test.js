@@ -39,6 +39,8 @@ test('SON interactive sections expose only commands registered to implementation
   assert.match(menuSource, /أوامر مفعلة وموجودة في أقسام أخرى/);
   assert.match(menuSource, /pendingCommands\.map/);
   assert.match(menuSource, /if \(!commands\.length\)/, 'permission filtering must not send an empty list');
+  assert.ok(menuSource.includes("id: '.نظام الازرار قسم نص'"), 'hybrid menu mode must be selectable');
+  assert.match(menuSource, /menuMode === 'text' \|\| menuMode === 'buttons_text'/, 'hybrid mode must send section commands as text');
   assert.match(handlerSource, /catalogCommands = SON_COMMAND_CATALOG\.flatMap/);
   assert.match(handlerSource, /الأمر .* غير موجود/);
 });
@@ -131,6 +133,16 @@ test('main menu distinguishes active commands from the full catalog total', () =
   assert.match(menuSource, /الأوامر المتاحة حاليًا:/);
   assert.match(menuSource, /إجمالي الأوامر المسجلة:/);
   assert.match(menuSource, /SON_COMMAND_COUNT/);
+});
+
+test('button settings accept Arabic command spelling variants and remain per linked bot number', () => {
+  assert.match(menuSource, /normalizeButtonCommand/);
+  for (const alias of ['.غير الازرار', '.غير ازرار', '.تغير الازرار', '.تغير ازرار', '.تغيير الازرار', '.تغيير ازرار']) {
+    assert.ok(menuSource.includes(alias), alias + ' must open the button settings');
+  }
+  assert.ok(menuSource.includes('appearanceAuthorized(sender)'));
+  assert.ok(menuSource.includes('saveSonMenuMode'));
+  assert.ok(menuSource.includes('process.env.INSTANCE_NUMBER'));
 });
 
 test('SON section menus keep WhatsApp list rows within ten items per list section', () => {
