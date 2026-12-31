@@ -130,6 +130,36 @@ test('store, projects, and ranks expose one canonical command per repeated actio
   assert.equal(mainMenu.includes('.محفظه'), false, 'retired wallet alias must not appear in the menu');
 });
 
+
+test('existing security, stats, AI, prayer, and Quran handlers are enabled in their sections', () => {
+  const groups = [
+    ['section-11', ['.منع التكرار تشغيل','.منع التكرار إيقاف','.منع الكلمات تشغيل','.منع الكلمات إيقاف','.قائمة الكلمات الممنوعة','.إضافة كلمة ممنوعة','.حذف كلمة ممنوعة','.قفل الدعوات','.فتح الدعوات','.قفل الملفات','.فتح الملفات','.وضع الطوارئ']],
+    ['section-12', ['.بحث عضو','.معلومات المشرف','.سجل تغييرات المجموعة','.إحصائيات الرسائل']],
+    ['section-16', ['.اختصار نص','.تدقيق لغوي','.توليد عنوان','.نقاط رئيسية','.جدول من نص','.تنسيق نص']],
+    ['section-17', ['.أذكار بعد الصلاة','.تذكير الأذكار تشغيل','.تذكير الأذكار إيقاف']],
+    ['section-18', ['.تفسير آية','.حديث اليوم']]
+  ];
+  for (const [id, commands] of groups) {
+    const section = SON_COMMAND_SECTIONS.find(item => item.id === id);
+    assert.ok(section, id + ' must exist');
+    for (const command of commands) {
+      assert.ok(SON_IMPLEMENTED_COMMANDS.has(command), command + ' must be registered');
+      assert.ok(section.commands.includes(command), command + ' must be visible');
+    }
+  }
+  const security = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/security/sonGroupSecurityCommands.js'), 'utf8');
+  const stats = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/stats/sonCommunityCommands.js'), 'utf8');
+  const ai = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/ai/ai.js'), 'utf8');
+  const islamic = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/islamic/sonIslamicCommands.js'), 'utf8');
+  const quran = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/islamic/islamic.js'), 'utf8');
+  for (const command of groups[0][1]) assert.ok(security.includes(command), command + ' must have a security handler');
+  for (const command of groups[1][1]) assert.ok(stats.includes(command), command + ' must have a stats handler');
+  for (const command of groups[2][1]) assert.ok(ai.includes(command), command + ' must have an AI handler');
+  for (const command of groups[3][1]) assert.ok(islamic.includes(command), command + ' must have an Islamic handler');
+  assert.ok(islamic.includes('.حديث اليوم'));
+  assert.ok(quran.includes('.تفسير آية'));
+});
+
 test('SON interactive sections expose only commands registered to implementation handlers', () => {
   assert.equal(SON_COMMAND_SECTIONS.length, 74);
   const visible = SON_COMMAND_SECTIONS.flatMap(section => section.commands);
