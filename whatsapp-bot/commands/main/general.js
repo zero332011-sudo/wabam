@@ -354,6 +354,11 @@ const SON_KNOWLEDGE_COMMANDS = [
   '.شرح قانون','.سؤال علمي','.اختبار معلومات','.مصادر موثوقة',
   '.تلخيص موضوع','.خريطة مفاهيم','.بطاقة معلومة','.معلومة عشوائية'
 ];
+const SON_FILE_MANAGER_COMMANDS = [
+  '.ملفاتي','.رفع ملف','.تنزيل ملف','.عرض ملف','.تفاصيل ملف',
+  '.حجم ملف','.نوع ملف','.قائمة المرفقات','.حذف مرفق','.حفظ مرفق',
+  '.مساحة الملفات','.تنظيف المرفقات','.فرز الملفات','.ترتيب الملفات','.ملفات حديثة'
+];
 const SON_PAIRING_COMMANDS = [
   '.تنصيب','.تنصيب رقم','.ارقام البوت','.تفاصيل رقم','.تحديد الرقم الأساسي',
   '.تحديد لقب الرقم','.حالة الرقم','.مجموعات الرقم','.صلاحيات الرقم',
@@ -440,6 +445,7 @@ export const SON_IMPLEMENTED_COMMANDS = new Set([
   ...SON_PRODUCTIVITY_COMMANDS,
   ...SON_DAILY_DASHBOARD_COMMANDS,
   ...SON_KNOWLEDGE_COMMANDS,
+  ...SON_FILE_MANAGER_COMMANDS,
   ...SON_PAIRING_COMMANDS,
   ...SON_STATS_COMMANDS,
   ...SON_GENERAL_UTILITY_COMMANDS,
