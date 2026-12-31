@@ -265,9 +265,11 @@ export async function sonAccessPolicyCommand(sock, message, rawText) {
       await send('⚠️ يجب اعتماد السياسة أولًا قبل تفعيلها.'); return true;
     }
     if (command === '.تفعيل الوصول والصلاحيات') {
+      if (item.status === 'active') { await send('ℹ️ السياسة مفعلة بالفعل.'); return true; }
       item.status = 'active';
       delete item.disabledFromStatus;
     } else {
+      if (item.status === 'disabled') { await send('ℹ️ السياسة معطلة بالفعل.'); return true; }
       item.disabledFromStatus = item.status;
       item.status = 'disabled';
       item.shared = false;
@@ -278,13 +280,17 @@ export async function sonAccessPolicyCommand(sock, message, rawText) {
   }
 
   if (command === '.نسخ الوصول والصلاحيات') {
-    const [id, title] = split(args);
-    if (!title) { await send('الصيغة: .نسخ الوصول والصلاحيات رقم السياسة | الاسم الجديد'); return true; }
-    if (policies.some(value => value.permission === item.permission)) {
-      await send('⚠️ توجد سياسة بالفعل لهذه الصلاحية؛ لا يمكن إنشاء نسخة مكررة لها.'); return true;
+    const [id, title, permission, description] = split(args);
+    if (!title || !permission) {
+      await send('الصيغة: .نسخ الوصول والصلاحيات رقم السياسة | الاسم الجديد | الصلاحية الجديدة | الوصف');
+      return true;
     }
-    const copy = { ...item, id: makeId(), title, createdBy: sender, createdAt: Date.now(),
-      updatedAt: Date.now(), status: 'draft', shared: false, ratings: [], approvedAt: null };
+    if (policies.some(value => value.permission === permission)) {
+      await send('⚠️ توجد سياسة بالفعل للصلاحية الجديدة. اختر اسم صلاحية مختلفًا.'); return true;
+    }
+    const copy = { ...item, id: makeId(), title, permission, description: description || item.description,
+      createdBy: sender, createdAt: Date.now(), updatedAt: Date.now(),
+      status: 'draft', shared: false, ratings: [], approvedAt: null, disabledFromStatus: undefined };
     policies.push(copy);
     logAction(group, copy, sender, 'copy', item.id);
     await persist('📑 تم نسخ سياسة الوصول كمسودة جديدة. رقمها: ' + copy.id);
