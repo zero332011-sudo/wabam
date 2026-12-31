@@ -115,7 +115,7 @@ async function sendPersonalReminders(sock) {
   const db = getDB();
   for (const [jid, user] of Object.entries(db.users || {})) {
     const settings = user?.islamicPackage;
-    if (!settings?.active || settings.prayerEnabled !== true) continue;
+    if (!settings?.active || (settings.prayerEnabled !== true && settings.adhkarEnabled !== true)) continue;
     const city = user.prayerCity || config.prayerCity;
     const country = user.timezoneCountry || config.prayerCountry;
     const timeZone = safeTimeZone(user.timezone || config.timezone);
@@ -125,6 +125,17 @@ async function sendPersonalReminders(sock) {
       const now = parts.hour + ':' + parts.minute;
       const date = parts.year + '-' + parts.month + '-' + parts.day;
       const reminders = [];
+      if (settings.adhkarEnabled === true && now === '07:00') reminders.push(['adhkar-morning', '🌅 أذكار الصباح', 'أصبحنا وأصبح الملك لله، والحمد لله.\nاللهم بك أصبحنا وبك أمسينا وبك نحيا وبك نموت وإليك النشور.\nرضيت بالله ربًا، وبالإسلام دينًا، وبمحمد ﷺ نبيًا.']);
+      if (settings.adhkarEnabled === true && now === '18:00') reminders.push(['adhkar-evening', '🌇 أذكار المساء', 'أمسينا وأمسى الملك لله، والحمد لله.\nاللهم بك أمسينا وبك أصبحنا وبك نحيا وبك نموت وإليك المصير.\nرضيت بالله ربًا، وبالإسلام دينًا، وبمحمد ﷺ نبيًا.']);
+      if (settings.prayerEnabled !== true) {
+        for (const [kind, title, body] of reminders) {
+          const sentKey = date + ':' + jid + ':' + kind;
+          if (sent.has(sentKey)) continue;
+          await sock.sendMessage(jid, { text: title + '\n\n' + body + '\n\n🌿 باقة طاعة الله — WABAM' });
+          sent.add(sentKey);
+        }
+        continue;
+      }
       if (settings.wakeTime === now) reminders.push(['wake', '🌅 دعاء الاستيقاظ', wakeDua]);
       if (settings.sleepTime === now) reminders.push(['sleep', '🌙 دعاء النوم', sleepDua]);
       for (const [key, label] of Object.entries(names)) {

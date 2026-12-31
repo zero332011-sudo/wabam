@@ -340,7 +340,7 @@ export async function islamicMessage(sock, m, text) {
     }
     return true;
   }
-  if (trimmed === '.تفسير قرآن' || trimmed === '.تفسير قران') {
+  if (trimmed === '.تفسير قرآن' || trimmed === '.تفسير قران' || trimmed === '.تفسير آية') {
     saveSession(sender, { mode: 'tafsir-select' });
     await sock.sendMessage(jid, { text: '📚 فهرس سور القرآن الكريم للتفسير (114 سورة)\n\n' + surahList() + '\n\nاكتب رقم السورة، وبعدها اختر آية محددة أو مدى آيات أو السورة كاملة.' }, { quoted: m }); return true;
   }
@@ -360,7 +360,7 @@ export async function islamicMessage(sock, m, text) {
 
   // A pending package invitation or setup prompt must not consume unrelated
   // bot commands such as .نشر, .اوامر, or moderation/admin commands.
-  const packageCommands = ['.تذكير', '.الباقات', '.سوره', '.سورة', '.قرآن', '.قران', '.المصحف', '.تفسير', '.حديث', '.احاديث', '.أحاديث', '.دعاء', '.ادعية', '.أدعية'];
+  const packageCommands = ['.تذكير', '.الباقات', '.تفسير', '.سوره', '.سورة', '.قرآن', '.قران', '.المصحف', '.حديث', '.احاديث', '.أحاديث', '.دعاء', '.ادعية', '.أدعية'];
   if (trimmed.startsWith('.') && !packageCommands.includes(cmd)) return false;
 
   const activeQuranSession = getSession(sender);

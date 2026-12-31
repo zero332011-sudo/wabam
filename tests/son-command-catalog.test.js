@@ -154,6 +154,17 @@ test('command audit batch 2 wires group security and community statistics comman
   for (const command of ['.بحث عضو','.معلومات المشرف','.سجل تغييرات المجموعة','.إحصائيات الرسائل']) assert.ok(community.includes(command), command + ' must be routed');
 });
 
+test('command audit batch 3 routes AI text tools and Islamic reminders', () => {
+  const ai = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/ai/ai.js'), 'utf8');
+  const islamic = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/islamic/sonIslamicCommands.js'), 'utf8');
+  const reminders = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/prayer/prayer.js'), 'utf8');
+  const quran = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/islamic/islamic.js'), 'utf8');
+  for (const command of ['.اختصار نص','.تدقيق لغوي','.توليد عنوان','.نقاط رئيسية','.جدول من نص','.تنسيق نص']) assert.ok(ai.includes(command), command + ' must be routed');
+  for (const command of ['.صلاه','.أذكار بعد الصلاة','.تذكير الأذكار تشغيل','.تذكير الأذكار إيقاف','.حديث اليوم']) assert.ok(islamic.includes(command), command + ' must be routed');
+  assert.match(reminders, /settings\.adhkarEnabled/);
+  assert.match(quran, /trimmed === '\.تفسير آية'/);
+});
+
 test('first-100 home alias opens the main section', () => {
   assert.match(handlerSource, /\['\.رئيسيه', 'section-1'\]/);
 });

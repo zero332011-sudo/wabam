@@ -4,13 +4,13 @@ import { getPrayerSchedule } from '../prayer/prayer.js';
 import { reciters, surahs, parseSurahAudioRequest, sendSurahAudio } from './islamic.js';
 
 const COMMANDS=[
- '.مواقيت الصلاة','.تحديد البلد','.تحديد المدينة','.تغيير المدينة',
+ '.مواقيت الصلاة','.صلاه','.تحديد البلد','.تحديد المدينة','.تغيير المدينة',
  '.الفجر','.الشروق','.الظهر','.العصر','.المغرب','.العشاء',
  '.الصلاة القادمة','.الوقت المتبقي للصلاة','.إعدادات الصلاة','.اتجاه القبلة',
  '.التاريخ الهجري','.رمضان','.إمساكية','.أذكار الصباح','.أذكار المساء','.أذكار النوم',
  '.دعاء','.دعاء عشوائي','.سور','.آية','.بحث قرآن','.جزء','.صفحة قرآن',
  '.استماع قرآن','.قارئ','.قراء','.بحث حديث','.شرح حديث','.دعاء اليوم',
- '.تسبيح','.عداد التسبيح','.إعادة التسبيح','.ورد يومي','.إنجاز الورد',
+ '.تسبيح','.عداد التسبيح','.إعادة التسبيح','.ورد يومي','.إنجاز الورد','.أذكار بعد الصلاة','.تذكير الأذكار تشغيل','.تذكير الأذكار إيقاف','.حديث اليوم',
  '.سجل الورد','.معلومات إسلامية','.مصدر ديني'
 ];
 const PRAYERS=[['Fajr','الفجر'],['Sunrise','الشروق'],['Dhuhr','الظهر'],['Asr','العصر'],['Maghrib','المغرب'],['Isha','العشاء']];
@@ -79,6 +79,24 @@ export async function sonIslamicCommand(sock,m,rawText){
   await reply('✅ تم حفظ مدينة مواقيت الصلاة: '+user.prayerCity+'.');
   return true;
  }
+ if(command==='.أذكار بعد الصلاة'){
+  await reply('🤲 الذكر بعد الصلاة: اللهم أعنّي على ذكرك وشكرك وحسن عبادتك.\n📚 المصدر: سنن أبي داود (1522).');
+  return true;
+ }
+ if(command==='.تذكير الأذكار تشغيل'||command==='.تذكير الأذكار إيقاف'){
+  if(!jid.endsWith('@g.us')&&!user?.islamicPackage?.active&&!isDeveloper(sender)){
+   await reply('🔒 التذكيرات الشخصية متاحة ضمن باقة طاعة الله المجانية. اكتب .الباقات للاشتراك.');
+   return true;
+  }
+  user.islamicPackage ||= { id:'taat-allah', name:'طاعة الله', activatedAt:new Date().toISOString(), active:true, prayerEnabled:false };
+  user.islamicPackage.active = true;
+  user.islamicPackage.adhkarEnabled = command==='.تذكير الأذكار تشغيل';
+  saveDB(db);
+  await reply(command==='.تذكير الأذكار تشغيل'
+   ? '🌿 تم تشغيل تذكيرات الأذكار اليومية الاختيارية: أذكار الصباح 07:00 وأذكار المساء 18:00 حسب توقيتك المحفوظ.'
+   : '🔕 تم إيقاف تذكيرات الأذكار اليومية.');
+  return true;
+ }
  if(command==='.إعدادات الصلاة'){
   await reply('🕌 إعدادات الصلاة\nالبلد: '+settings.country+'\nالمدينة: '+settings.city+'\nالمنطقة الزمنية: '+settings.timezone+'\nلتعديل البلد: .تحديد البلد اسم البلد\nلتعديل المدينة: .تحديد المدينة اسم المدينة');
   return true;
@@ -101,10 +119,10 @@ export async function sonIslamicCommand(sock,m,rawText){
  if(command==='.دعاء'||command==='.دعاء عشوائي'||command==='.دعاء اليوم'){
   await reply(duaText(chooseDua()));return true;
  }
- if(command==='.مواقيت الصلاة'||command==='.إمساكية'||PRAYERS.some(([,name])=>command==='.'+name)||command==='.الصلاة القادمة'||command==='.الوقت المتبقي للصلاة'){
+ if(command==='.مواقيت الصلاة'||command==='.صلاه'||command==='.إمساكية'||PRAYERS.some(([,name])=>command==='.'+name)||command==='.الصلاة القادمة'||command==='.الوقت المتبقي للصلاة'){
   try{
    const data=await getPrayerSchedule(settings.city,settings.country),timings=data.timings;
-   if(command==='.مواقيت الصلاة'||command==='.إمساكية'){
+   if(command==='.مواقيت الصلاة'||command==='.صلاه'||command==='.إمساكية'){
     await reply('🕌 '+(command==='.إمساكية'?'إمساكية اليوم':'مواقيت الصلاة اليوم')+'\n📍 '+settings.city+'، '+settings.country+'\n📅 '+data.date+'\n'+PRAYERS.map(([key,name])=>name+': '+clock(timings[key])).join('\n'));
     return true;
    }
@@ -181,6 +199,11 @@ export async function sonIslamicCommand(sock,m,rawText){
   const wanted=normalize(args),item=reciters.find(x=>normalize(x.name)===wanted||x.aliases.some(a=>normalize(a)===wanted));
   if(!item){await reply('⚠️ لم أجد هذا القارئ. استخدم .قراء لعرض الأسماء.');return true;}
   user.preferredQuranReciter=item.id;saveDB(db);await reply('✅ تم حفظ القارئ المفضل: '+item.name+'.');return true;
+ }
+ if(command==='.حديث اليوم'){
+  const item=HADITHS[Math.floor(Math.random()*HADITHS.length)];
+  await reply('📜 حديث اليوم\n«'+item[0]+'»\n📚 '+item[1]+'\n💡 '+item[2]);
+  return true;
  }
  if(command==='.بحث حديث'||command==='.شرح حديث'){
   if(!args){await reply('🔎 اكتب كلمة من الحديث بعد الأمر.');return true;}
