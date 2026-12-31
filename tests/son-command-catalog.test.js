@@ -422,6 +422,37 @@ test('polls, announcements, membership and reports retain role-based group autho
   }
 });
 
+test('sections 29–32 connect text, support, preferences and productivity commands to handlers', () => {
+  const groups = [
+    { id: 'section-29', files: ['whatsapp-bot/commands/main/sonTextCatalogCommands.js','whatsapp-bot/commands/main/extraTools.js'], routes: ['sonTextCatalogCommand'] },
+    { id: 'section-30', files: ['whatsapp-bot/commands/support/sonHelpCenterCommands.js','whatsapp-bot/commands/support/sonSupportTicketCommands.js'], routes: ['sonHelpCenterCommand','sonSupportTicketCommand'] },
+    { id: 'section-31', files: ['whatsapp-bot/commands/users/sonUserPreferenceCommands.js'], routes: ['sonUserPreferenceCommand'] },
+    { id: 'section-32', files: ['whatsapp-bot/commands/users/sonProductivityCommands.js','whatsapp-bot/commands/users/sonDailyDashboardCommands.js'], routes: ['sonProductivityCommand','sonDailyDashboardCommand'] }
+  ];
+  for (const group of groups) {
+    const section = SON_COMMAND_SECTIONS.find(item => item.id === group.id);
+    assert.ok(section, group.id + ' must exist');
+    const sources = group.files.map(file => fs.readFileSync(path.join(root, file), 'utf8'));
+    for (const command of section.commands) {
+      assert.ok(SON_IMPLEMENTED_COMMANDS.has(command), command + ' must be registered');
+      assert.ok(sources.some(source => source.includes(command)), command + ' must have a dedicated implementation');
+    }
+    for (const route of group.routes) assert.ok(handlerSource.includes(route + '(sock, m, text)'), route + ' must remain routed');
+  }
+});
+
+test('personal notes, preferences and productivity data are scoped to the sender', () => {
+  const files = [
+    'whatsapp-bot/commands/users/sonUserPreferenceCommands.js',
+    'whatsapp-bot/commands/users/sonProductivityCommands.js',
+    'whatsapp-bot/commands/users/sonDailyDashboardCommands.js'
+  ];
+  for (const file of files) {
+    const source = fs.readFileSync(path.join(root, file), 'utf8');
+    assert.match(source, /getUser\(sender\)/);
+  }
+});
+
 test('first-100 home alias opens the main section', () => {
   assert.match(handlerSource, /\['\.رئيسيه', 'section-1'\]/);
 });
