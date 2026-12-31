@@ -60,7 +60,7 @@ test('invites, membership suspension, roles, and feature permissions work togeth
   let membership = getDB().groups[group].sonMembershipRecords.find(item => item.jid === member);
   assert.equal(membership.status, 'active');
 
-  await sonMembershipCommand(sock, message(admin, member), '.تجديد عضوية 30');
+  await sonMembershipCommand(sock, message(admin, member), '.تجديد عضوية ' + member + ' | 30');
   membership = getDB().groups[group].sonMembershipRecords.find(item => item.jid === member);
   assert.ok(membership.expiresAt > Date.now());
 
