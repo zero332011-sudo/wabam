@@ -506,33 +506,40 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     name: 'single_select',
     buttonParamsJson: JSON.stringify({ title, sections })
   });
-  await sock.sendMessage(jid, {
-    interactive: {
-      body,
-      footer: currentBotAppearance().footer,
-      nativeFlow: {
-        buttons: [
-          singleSelect('--- Men ---', buildSonSectionRows()),
-          singleSelect('--- DEV ---', [{
-            title: 'خدمات المطور',
-            rows: [{
-              title: 'حسابات المطور',
-              description: 'عرض حسابات التواصل الخاصة بالمطور',
-              id: '.المطور'
-            }]
-          }]),
-          singleSelect('--- Info ---', [{
-            title: 'معلومات البوت',
-            rows: [{
-              title: 'معلومات البوت',
-              description: 'عرض حالة البوت ومعلومات التشغيل',
-              id: '.البوت'
-            }]
-          }])
-        ]
+  const buttons = [
+    singleSelect('--- الأقسام ---', buildSonSectionRows()),
+    singleSelect('--- المطور ---', [{
+      title: 'خدمات المطور',
+      rows: [{
+        title: 'حسابات المطور',
+        description: 'عرض حسابات التواصل الخاصة بالمطور',
+        id: '.المطور'
+      }]
+    }]),
+    singleSelect('--- معلومات البوت ---', [{
+      title: 'معلومات البوت',
+      rows: [{
+        title: 'معلومات البوت',
+        description: 'عرض حالة البوت ومعلومات التشغيل',
+        id: '.البوت'
+      }]
+    }])
+  ];
+
+  // Send the main hub as a raw native-flow interactive message (not legacy buttons).
+  const message = generateWAMessageFromContent(jid, {
+    viewOnceMessage: {
+      message: {
+        interactiveMessage: {
+          body: { text: body },
+          footer: { text: currentBotAppearance().footer },
+          header: { title: 'SON BOT', hasMediaAttachment: false },
+          nativeFlowMessage: { buttons }
+        }
       }
     }
-  }, { quoted });
+  }, { quoted, userJid: sock.user?.id });
+  await sock.relayMessage(jid, message.message, { messageId: message.key.id });
 }
 
 async function sendDeveloperAccounts(sock,jid,quoted) {
