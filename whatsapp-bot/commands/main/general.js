@@ -383,6 +383,7 @@ const SON_GENERAL_UTILITY_COMMANDS = ['.اقسام','.البوت','.توقيت',
 const SON_PROFILE_EXTRA_COMMANDS = ['.تعديل بروفايل','.لقبه','.تأكيد حذف بياناتي','.ملاحظاتي','.ملاحظة','.حذف ملاحظة','.تعديل ملاحظة','.بحث ملاحظة','.تثبيت ملاحظة','.إلغاء تثبيت ملاحظة','.نسخ ملاحظة','.إحصائيات ملاحظاتي','.مسح ملاحظاتي','.تأكيد مسح ملاحظاتي','.مهامي','.مهمة','.إنجاز مهمة','.حذف مهمة','.تعديل مهمة','.أولوية مهمة','.مهام مكتملة','.بحث مهمة','.مسح المهام المكتملة','.إحصائيات مهامي'];
 const SON_RANK_EXTRA_COMMANDS = ['.سجل ترقياتي','.منح لقب','.سحب لقب'];
 const SON_PROJECT_COMMANDS = ['.المشاريع','.مشاريعي','.شراء مشروع','.اسم المشروع'];
+const SON_STORE_COMMANDS = ['.إحصائيات مشترياتي'];
 const SON_JOB_COMMANDS = ['.إلغاء التقديم','.ساعات العمل','.إجازة','.طلب إجازة','.سجل الرواتب','.أفضل الموظفين','.سجل مهام الموظف'];
 const SON_FARM_COMMANDS = ['.علاج حيوان','.بيع حيوان','.مخزون الأعلاف','.شراء أعلاف'];
 const SON_GAME_EXTRA_COMMANDS = ['.الجاسوس','.احزر شخصية','.مبارزة','.يوغي','.خمن','.انهاء'];
@@ -471,6 +472,7 @@ export const SON_IMPLEMENTED_COMMANDS = new Set([
   ...SON_PROFILE_EXTRA_COMMANDS,
   ...SON_RANK_EXTRA_COMMANDS,
   ...SON_PROJECT_COMMANDS,
+  ...SON_STORE_COMMANDS,
   ...SON_JOB_COMMANDS,
   ...SON_FARM_COMMANDS,
   ...SON_GAME_EXTRA_COMMANDS,
@@ -481,7 +483,7 @@ const canonicalCommandNames = new Set(SON_COMMAND_CATALOG.flatMap(section => sec
 const canonicalCommandRoots = new Set([...canonicalCommandNames].map(command => command.split(/\s+/)[0]));
 const SON_EXPLICITLY_RETIRED_FINANCIAL_ALIASES = new Set([
   '.محفظة', '.محفظه', '.رصيدي', '.كشف حساب',
-  '.ميزانيتي', '.مصروفاتي', '.دخلي', '.نقاطي المالية'
+  '.ميزانيتي', '.مصروفاتي', '.دخلي', '.نقاطي المالية', '.فاتورتي'
 ]);
 export const SON_RETIRED_LEGACY_COMMANDS = new Set([
   ...[...new Set(LEGACY_COMMAND_SECTIONS.filter(section => !section.adminOnly && !section.developerOnly).flatMap(section => section.commands))]
@@ -495,7 +497,7 @@ export function isRetiredSonLegacyCommand(value) {
 const rawSonCommandSections = SON_COMMAND_CATALOG.map((section,index) => ({
   ...section,
   title: (SON_COMMAND_ICONS[index] || sectionEmoji(section.title)) + ' ' + section.title,
-  commands: [...new Set([...section.commands.filter(command => SON_IMPLEMENTED_COMMANDS.has(command)), ...(index === 0 ? SON_GENERAL_UTILITY_COMMANDS : []), ...(index === 1 ? SON_PROFILE_EXTRA_COMMANDS : []), ...(index === 2 ? SON_RANK_EXTRA_COMMANDS : []), ...(index === 4 ? SON_PROJECT_COMMANDS : []), ...(index === 5 ? SON_JOB_COMMANDS : []), ...(index === 6 ? SON_FARM_COMMANDS : []), ...(section.id === 'section-8' ? SON_GAME_EXTRA_COMMANDS : []), ...(index === 8 ? SON_COMPETITION_COMMANDS.filter(command => section.commands.includes(command)) : []), ...(index === 9 ? SON_GROUP_COMMANDS : []), ...(index === 10 ? SON_SECURITY_COMMANDS : []), ...(index === 12 ? SON_DOWNLOAD_COMMANDS : []), ...(index === 13 ? SON_MEDIA_COMMANDS : []), ...(index === 14 ? SON_ANIME_COMMANDS : []), ...(index === 15 ? SON_AI_COMMANDS : []), ...(index === 16 ? SON_PRAYER_COMMANDS : []), ...(index === 17 ? SON_QURAN_COMMANDS : []), ...(index === 11 ? SON_STATS_COMMANDS : []), ...(index === 18 ? SON_DEVELOPER_COMMANDS : []), ...(index === 19 ? SON_PAIRING_COMMANDS : [])])].filter(command => command !== '.بكاسا'),
+  commands: [...new Set([...section.commands.filter(command => SON_IMPLEMENTED_COMMANDS.has(command)), ...(index === 0 ? SON_GENERAL_UTILITY_COMMANDS : []), ...(index === 1 ? SON_PROFILE_EXTRA_COMMANDS : []), ...(index === 2 ? SON_RANK_EXTRA_COMMANDS : []), ...(index === 4 ? [...SON_PROJECT_COMMANDS, ...SON_STORE_COMMANDS] : []), ...(index === 5 ? SON_JOB_COMMANDS : []), ...(index === 6 ? SON_FARM_COMMANDS : []), ...(section.id === 'section-8' ? SON_GAME_EXTRA_COMMANDS : []), ...(index === 8 ? SON_COMPETITION_COMMANDS.filter(command => section.commands.includes(command)) : []), ...(index === 9 ? SON_GROUP_COMMANDS : []), ...(index === 10 ? SON_SECURITY_COMMANDS : []), ...(index === 12 ? SON_DOWNLOAD_COMMANDS : []), ...(index === 13 ? SON_MEDIA_COMMANDS : []), ...(index === 14 ? SON_ANIME_COMMANDS : []), ...(index === 15 ? SON_AI_COMMANDS : []), ...(index === 16 ? SON_PRAYER_COMMANDS : []), ...(index === 17 ? SON_QURAN_COMMANDS : []), ...(index === 11 ? SON_STATS_COMMANDS : []), ...(index === 18 ? SON_DEVELOPER_COMMANDS : []), ...(index === 19 ? SON_PAIRING_COMMANDS : [])])].filter(command => command !== '.بكاسا'),
   adminOnly: index === 9 || index === 10,
   developerOnly: index === 18,
   ownerCommands: index === 18 ? ['.تحديث البوت','.تغير الصلاحيات','.صوره رساله'] : index === 19 ? ['.تحديد الرقم الأساسي','.تحديد لقب الرقم','.تعديل صلاحيات الرقم','.إيقاف الرقم','.تشغيل الرقم','.فصل الرقم','.تأكيد التنصيب','.إعادة ربط الرقم'] : [],
