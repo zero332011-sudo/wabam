@@ -686,7 +686,7 @@ async function sendSonInfo(sock,jid,quoted) {
     : 'غير متاح';
   const readCpuLimit = async () => {
     try {
-      const raw = (await (await import('node:fs/promises')).readFile('/sys/fs/cgroup/cpu.max','utf8')).trim().split(/\\s+/);
+      const raw = (await (await import('node:fs/promises')).readFile('/sys/fs/cgroup/cpu.max','utf8')).trim().split(/\s+/);
       if (raw.length >= 2 && raw[0] !== 'max') {
         const quota = Number(raw[0]), period = Number(raw[1]);
         if (quota > 0 && period > 0) return quota / period;
