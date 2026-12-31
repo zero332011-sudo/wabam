@@ -169,7 +169,7 @@ export async function sonEventCommand(sock, message, rawText) {
   }
 
   if (command === '.تقييم فعالية') {
-    const [ratingText, comment] = split(args.slice(eventId.length).replace(/^\\|/, ''));
+    const [ratingText, comment] = split(args.slice(eventId.length).replace(/^\|/, ''));
     const rating = Number(ratingText);
     if (!event || event.status !== 'ended' || !event.participants.includes(sender) ||
         !Number.isInteger(rating) || rating < 1 || rating > 5) {
