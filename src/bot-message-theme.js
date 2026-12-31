@@ -144,7 +144,7 @@ function stripSignatures(value, extraFooters = []) {
   const signatures = new Set([...TELEGRAM_FOOTERS, ...extraFooters].filter(Boolean).map(s => s.normalize('NFKC').trim()));
   return value.split('\n').filter(line => {
     const normalized = line.normalize('NFKC').trim().replace(/^>\s*/, '');
-    const isSonFooter = /⌬.*ULTRA.*SON.*🐉/i.test(normalized);
+    const isSonFooter = /⌬.*🐉/i.test(normalized);
     return !signatures.has(normalized) && !isSonFooter;
   }).join('\n').trim();
 }
