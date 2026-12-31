@@ -18,7 +18,7 @@ const send = (sock, jid, message, text) => sock.sendMessage(jid, { text }, { quo
 function ensureFarm(user) {
   user.farm ||= { level: 1, land: 4, seeds: {}, crops: [], animals: [], products: {}, log: [] };
   const f = user.farm;
-  f.seeds ||= {}; f.crops ||= []; f.animals ||= []; f.products ||= {}; f.log ||= [];
+  f.seeds ||= {}; f.crops ||= []; f.animals ||= []; f.products ||= {}; f.log ||= []; f.feed = Math.max(0, Math.floor(Number(f.feed) || 0));
   return f;
 }
 function debit(user, amount) {
@@ -35,7 +35,7 @@ export async function farmCommand(sock, message, rawText) {
     ? (message.key.participantPn || message.key.participantAlt || message.key.senderPn || message.key.participant || jid)
     : (message.key.remoteJidAlt || message.key.senderPn || message.key.participantPn || message.key.participantAlt || message.key.participant || jid);
   const text = String(rawText || '').trim().replace(/\s+/g, ' ');
-  const recognized = ['.المزرعة','.أرضي','.مخزن المزرعة','.بذور','.سقي','.محصولي','.حصاد','.بيع المحصول','.حيوانات','.إطعام','.منتجات الحيوانات','.جمع المنتجات','.بيع منتجات الحيوانات','.تطوير المزرعة','.توسعة الأرض','.دخل المزرعة','.سجل المزرعة','.أدوات المزرعة','.طقس المزرعة','.مهام المزرعة','.مكافأة المزرعة','.إحصائيات المزرعة','.شراء بذور','.زراعة','.شراء حيوان','.شراء أداة'].includes(text) || ['.شراء بذور ','.زراعة ','.شراء حيوان ','.شراء أداة '].some(prefix => text.startsWith(prefix));
+  const recognized = ['.المزرعة','.أرضي','.مخزن المزرعة','.بذور','.سقي','.محصولي','.حالة المحاصيل','.حصاد','.بيع المحصول','.حيوانات','.إطعام','.منتجات الحيوانات','.جمع المنتجات','.بيع منتجات الحيوانات','.تطوير المزرعة','.توسعة الأرض','.دخل المزرعة','.سجل المزرعة','.أدوات المزرعة','.طقس المزرعة','.مهام المزرعة','.مكافأة المزرعة','.إحصائيات المزرعة','.شراء بذور','.زراعة','.شراء حيوان','.شراء أداة','.علاج حيوان','.بيع حيوان','.مخزون الأعلاف','.شراء أعلاف'].includes(text) || ['.شراء بذور ','.زراعة ','.شراء حيوان ','.شراء أداة ','.بيع حيوان ','.شراء أعلاف '].some(prefix => text.startsWith(prefix));
   if (!recognized) return false;
   const db = getDB();
   const user = getUser(sender);
@@ -91,7 +91,7 @@ export async function farmCommand(sock, message, rawText) {
     await reply('💧 تم ري ' + farm.crops.length + ' من المحاصيل.'); return true;
   }
 
-  if (text === '.محصولي') {
+  if (text === '.محصولي' || text === '.حالة المحاصيل') {
     if (!farm.crops.length) { await reply('لا توجد محاصيل مزروعة حاليًا.'); return true; }
     const lines = farm.crops.map((item, i) => {
       const type = cropType(item.cropId);
@@ -141,21 +141,101 @@ export async function farmCommand(sock, message, rawText) {
     if (!animal) { await reply('حيوان غير معروف. استخدم .حيوانات.'); return true; }
     if (farm.animals.length >= farm.level * 3) { await reply('حظيرة المزرعة ممتلئة. طوّر المزرعة لزيادة سعتها.'); return true; }
     if (!debit(user, animal.price)) { await reply('رصيد المحفظة غير كافٍ. التكلفة: ' + money(animal.price)); return true; }
-    farm.animals.push({ animalId: animal.id, fedAt: 0, productAt: 0 });
+    farm.animals.push({ animalId: animal.id, fedAt: 0, productAt: 0, health: 100, createdAt: Date.now() });
     farm.log.push({ action: 'buy-animal', animal: animal.id, at: Date.now() });
     saveDB(db);
     await reply('🐾 تمت إضافة ' + animal.id + ' إلى مزرعتك. استخدم .إطعام لتبدأ دورة الإنتاج.'); return true;
   }
 
+  if (text === '.مخزون الأعلاف') {
+    await reply('🌾 مخزون الأعلاف: ' + farm.feed + ' وحدة\\n🐾 الحيوانات: ' + farm.animals.length + '\\nلشراء الأعلاف: .شراء أعلاف عدد');
+    return true;
+  }
+
+  if (text.startsWith('.شراء أعلاف')) {
+    const rawCount = text.slice('.شراء أعلاف'.length).trim();
+    const count = rawCount ? Number(rawCount.replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))) : 1;
+    if (!Number.isInteger(count) || count < 1 || count > 100) {
+      await reply('الاستخدام: .شراء أعلاف 5 — من 1 إلى 100 وحدة.');
+      return true;
+    }
+    const cost = count * 100;
+    if (!debit(user, cost)) {
+      await reply('رصيد المحفظة غير كافٍ. التكلفة: ' + money(cost));
+      return true;
+    }
+    farm.feed += count;
+    farm.log.push({ action: 'buy-feed', count, cost, at: Date.now() });
+    saveDB(db);
+    await reply('✅ اشتريت ' + count + ' وحدة علف مقابل ' + money(cost) + '.\\nالمخزون الحالي: ' + farm.feed);
+    return true;
+  }
+
+  if (text === '.بيع حيوان' || text.startsWith('.بيع حيوان ')) {
+    if (!farm.animals.length) { await reply('لا توجد حيوانات للبيع.'); return true; }
+    const token = text.slice('.بيع حيوان'.length).trim();
+    if (!token) {
+      await reply('🐾 حيواناتك الحالية:\\n' + farm.animals.map((animal, i) => {
+        const type = animalType(animal.animalId);
+        return (i + 1) + '. ' + (type?.emoji || '🐾') + ' ' + animal.animalId + ' — سعر البيع ' + money(Math.floor((type?.price || 0) * 0.5));
+      }).join('\\n') + '\\nللبيع: .بيع حيوان رقم الحيوان');
+      return true;
+    }
+    const index = Number(token.replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))) - 1;
+    const animalIndex = Number.isInteger(index) && index >= 0 ? index : farm.animals.findIndex(animal => normalize(animal.animalId) === normalize(token));
+    const animal = farm.animals[animalIndex];
+    if (!animal) { await reply('لم أجد هذا الحيوان. استخدم .بيع حيوان لعرض قائمتك.'); return true; }
+    const type = animalType(animal.animalId);
+    const amount = Math.floor((type?.price || 0) * 0.5);
+    farm.animals.splice(animalIndex, 1);
+    user.wallet = Number(user.wallet || 0) + amount;
+    farm.log.push({ action: 'sell-animal', animal: animal.animalId, amount, at: Date.now() });
+    saveDB(db);
+    await reply('✅ تم بيع ' + animal.animalId + ' مقابل ' + money(amount) + '.');
+    return true;
+  }
+
+  if (text === '.علاج حيوان') {
+    if (!farm.animals.length) { await reply('لا توجد حيوانات في المزرعة.'); return true; }
+    const now = Date.now();
+    let treated = 0, cost = 0;
+    for (const animal of farm.animals) {
+      const lastCare = Number(animal.fedAt || animal.createdAt || now);
+      const missedDays = Math.floor(Math.max(0, now - lastCare) / (24 * 60 * 60 * 1000));
+      const health = Math.max(0, Math.min(100, Number(animal.health ?? 100) - missedDays * 10));
+      animal.health = health;
+      if (health < 100) {
+        const fee = Math.ceil((100 - health) / 10) * 50;
+        cost += fee;
+        animal.health = 100;
+        treated++;
+      }
+    }
+    if (!treated) { await reply('✅ حيواناتك بصحة جيدة ولا تحتاج إلى علاج.'); return true; }
+    if (!debit(user, cost)) { await reply('تحتاج ' + money(cost) + ' لعلاج الحيوانات. لم يتم تغيير صحتها.'); return true; }
+    farm.log.push({ action: 'treat-animals', count: treated, cost, at: now });
+    saveDB(db);
+    await reply('🩺 تم علاج ' + treated + ' حيوان مقابل ' + money(cost) + '.');
+    return true;
+  }
+
   if (text === '.إطعام') {
     if (!farm.animals.length) { await reply('لا توجد حيوانات في المزرعة.'); return true; }
-    const cost = farm.animals.length * 30;
-    if (!debit(user, cost)) { await reply('تحتاج ' + money(cost) + ' لشراء علف الحيوانات.'); return true; }
     const now = Date.now();
-    for (const animal of farm.animals) animal.fedAt = now;
-    farm.log.push({ action: 'feed', count: farm.animals.length, cost, at: now });
+    const cost = farm.animals.length * 30;
+    if (farm.feed >= farm.animals.length) {
+      farm.feed -= farm.animals.length;
+    } else if (!debit(user, cost)) {
+      await reply('تحتاج ' + money(cost) + ' لإطعام الحيوانات، أو اشترِ علفًا باستخدام .شراء أعلاف.');
+      return true;
+    }
+    for (const animal of farm.animals) {
+      animal.fedAt = now;
+      animal.health = Math.min(100, Number(animal.health ?? 100) + 10);
+    }
+    farm.log.push({ action: 'feed', count: farm.animals.length, cost: farm.feed >= 0 ? cost : 0, at: now });
     saveDB(db);
-    await reply('🌿 تم إطعام الحيوانات. يمكن جمع المنتجات بعد 6 ساعات.'); return true;
+    await reply('🌿 تم إطعام الحيوانات. يمكن جمع المنتجات بعد 6 ساعات.\\n🌾 مخزون الأعلاف: ' + farm.feed); return true;
   }
 
   if (text === '.منتجات الحيوانات' || text === '.جمع المنتجات') {
