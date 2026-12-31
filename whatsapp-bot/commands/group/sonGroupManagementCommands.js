@@ -3,7 +3,7 @@ import { isDeveloper } from '../../utils/permissions.js';
 import { isBotGroupAdmin } from '../../utils/groupAdmin.js';
 import { getTargetJid, jidNumber } from '../../utils/helpers.js';
 
-const COMMANDS=['.طلبات','.رابط الأساسي','.تغير الاسم','.قبول الكل','.قبول','.إبقاء','.لقبي في المجموعة','.رسالة المجموعة','.إعدادات المجموعة','.لعبي'];
+const COMMANDS=['.طلبات','.رابط الأساسي','.تغير الاسم','.قبول الكل','.قبول','.إبقاء','.لقبي في المجموعة','.رسالة المجموعة','.إعدادات المجموعة','.لعبي','.وداع تشغيل','.وداع إيقاف','.تعيين صورة المجموعة','.تغيير صورة المجموعة','.تثبيت رسالة','.إلغاء تثبيت رسالة','.قفل المجموعة','.فتح المجموعة','.وضع المجموعة'];
 const mention=id=>'@'+String(id||'').split('@')[0].split(':')[0];
 async function isAdmin(sock,jid,sender) {
   if(isDeveloper(sender)) return true;
@@ -24,7 +24,7 @@ export async function sonGroupManagementCommand(sock,m,rawText) {
   // '.قبول تحدي' belongs to the competitions handler, not join requests.
   if(command==='.قبول'&&/^\.قبول تحدي(?:\s|$)/.test(text))return false;
   if(!jid.endsWith('@g.us')){await reply(sock,jid,m,'👥 هذا الأمر متاح داخل مجموعة واتساب.');return true;}
-  const privilegedGroupCommands=['.رابط الأساسي','.تغير الاسم','.قبول','.قبول الكل','.إبقاء','.رسالة المجموعة','.إعدادات المجموعة'];
+  const privilegedGroupCommands=['.رابط الأساسي','.تغير الاسم','.قبول','.قبول الكل','.إبقاء','.رسالة المجموعة','.إعدادات المجموعة','.وداع تشغيل','.وداع إيقاف','.تعيين صورة المجموعة','.تغيير صورة المجموعة','.تثبيت رسالة','.إلغاء تثبيت رسالة','.قفل المجموعة','.فتح المجموعة','.وضع المجموعة'];
   if(privilegedGroupCommands.includes(command)&&!await isAdmin(sock,jid,sender)){await reply(sock,jid,m,'⛔ الأمر للمشرفين فقط.');return true;}
   if(privilegedGroupCommands.includes(command)&&!await isBotGroupAdmin(sock,jid)){await reply(sock,jid,m,'⚠️ لازم يكون البوت مشرفًا في المجموعة لتنفيذ هذا الأمر.');return true;}
   const db=getDB();db.groups||={};db.groups[jid]||={};const group=db.groups[jid];
@@ -101,6 +101,52 @@ export async function sonGroupManagementCommand(sock,m,rawText) {
       '\nلقب خاص بك: '+(group.nicknames?.[sender]||'غير محدد')+
       '\nقفل الأوامر: '+(group.commandsLocked?'مفعل':'متوقف')+
       '\nحماية الروابط: '+(group.linkProtectionEnabled===false?'متوقفة':'مفعلة'));
+    return true;
+  }
+  if(command==='.وداع تشغيل'||command==='.وداع إيقاف'){
+    group.leaveEnabled=command==='.وداع تشغيل';saveDB(db);
+    await reply(sock,jid,m,group.leaveEnabled?'👋 تم تفعيل رسالة الوداع عند مغادرة الأعضاء.':'🔕 تم إيقاف رسالة الوداع.');
+    return true;
+  }
+  if(command==='.قفل المجموعة'||command==='.فتح المجموعة'){
+    try{
+      await sock.groupSettingUpdate(jid,command==='.قفل المجموعة'?'announcement':'not_announcement');
+      await reply(sock,jid,m,command==='.قفل المجموعة'?'🔒 تم قفل إرسال الرسائل للأعضاء، وأصبح الإرسال للمشرفين فقط.':'🔓 تم فتح إرسال الرسائل لجميع الأعضاء.');
+    }catch(error){await reply(sock,jid,m,'❌ تعذر تغيير وضع المجموعة. تأكد أن البوت مشرف وأن واتساب يسمح بالتغيير.');}
+    return true;
+  }
+  if(command==='.وضع المجموعة'){
+    try{
+      const metadata=await sock.groupMetadata(jid);
+      await reply(sock,jid,m,'⚙️ وضع المجموعة الحالي: '+(metadata.announce?'المشرفون فقط':'جميع الأعضاء')+
+        '\\nرسالة الوداع: '+(group.leaveEnabled?'مفعّلة':'متوقفة'));
+    }catch{await reply(sock,jid,m,'❌ تعذر قراءة إعدادات المجموعة.');}
+    return true;
+  }
+  if(command==='.تثبيت رسالة'||command==='.إلغاء تثبيت رسالة'){
+    const context=m.message?.extendedTextMessage?.contextInfo||m.message?.imageMessage?.contextInfo||m.message?.videoMessage?.contextInfo||{};
+    if(!context.stanzaId){await reply(sock,jid,m,'📌 رد على الرسالة التي تريد تثبيتها أو إلغاء تثبيتها.');return true;}
+    const key={remoteJid:context.remoteJid||jid,id:context.stanzaId,participant:context.participant,fromMe:Boolean(context.fromMe)};
+    try{
+      await sock.sendMessage(jid,{pin:{type:command==='.تثبيت رسالة'?1:0,time:86400,key}});
+      await reply(sock,jid,m,command==='.تثبيت رسالة'?'📌 تم إرسال طلب تثبيت الرسالة.':'📍 تم إرسال طلب إلغاء تثبيت الرسالة.');
+    }catch{await reply(sock,jid,m,'❌ تعذر تثبيت الرسالة أو إلغاء تثبيتها. تأكد من صلاحيات البوت.');}
+    return true;
+  }
+  if(command==='.تعيين صورة المجموعة'||command==='.تغيير صورة المجموعة'){
+    const context=m.message?.extendedTextMessage?.contextInfo||{};
+    const quotedMessage=context.quotedMessage;
+    const imageSource=quotedMessage?.imageMessage
+      ? {key:{remoteJid:jid,id:context.stanzaId,participant:context.participant,fromMe:Boolean(context.fromMe)},message:quotedMessage}
+      : m;
+    const hasImage=Boolean(quotedMessage?.imageMessage||m.message?.imageMessage);
+    if(!hasImage){await reply(sock,jid,m,'🖼️ أرسل صورة أو رد على صورة ثم استخدم '+command+'.');return true;}
+    try{
+      const {downloadMediaMessage}=await import('baileys');
+      const buffer=await downloadMediaMessage(imageSource,'buffer',{}, {logger:console,reuploadRequest:sock.updateMediaMessage});
+      await sock.updateProfilePicture(jid,buffer);
+      await reply(sock,jid,m,'✅ تم تحديث صورة المجموعة.');
+    }catch{await reply(sock,jid,m,'❌ تعذر تحديث صورة المجموعة. تأكد من صلاحيات البوت وأن الصورة صالحة.');}
     return true;
   }
   if(command==='.لعبي'){
