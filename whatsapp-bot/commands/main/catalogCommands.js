@@ -93,9 +93,9 @@ export async function catalogCommand(sock,message,rawText){
   if(text.startsWith('.تأكيد حذف بياناتي')){if(!user.profileDeletionRequestedAt||Date.now()-user.profileDeletionRequestedAt>10*60*1000){await send('انتهت مهلة التأكيد. أرسل .حذف بياناتي لبدء طلب جديد.');return true;}user.profile={};user.nickname='عضو جديد';delete user.profileDeletionRequestedAt;saveDB(db);await send('✅ تم حذف بيانات الملف الشخصي والنبذة والبلد والمدينة والعمر. احتفظنا برصيدك ونقاطك وسجلاتك وجلسات الأرقام حتى لا تفقد تقدمك.');return true;}
  }
 
- if(['.الخبرة','.مستواي','.ترتيبي','.لوحة الصدارة','.المتصدرين','.إضافة خبرة','.خصم خبرة','.تصفير خبرة','.مكافأة مستوى','.استلام مكافأة مستوى','.سجل الخبرة','.إنجازات الرتب','.رتبة العضو'].includes(cmd)){
-  if(cmd==='.الخبرة'||cmd==='.مستواي'){await send('✨ خبرتك: '+xp+' نقطة\n⭐ مستواك: '+level+'\nالمتبقي للمستوى التالي: '+(level*100-xp));return true;}
-  if(cmd==='.ترتيبي'||cmd==='.لوحة الصدارة'||cmd==='.المتصدرين'){
+ if(['.الخبرة','.ترتيبي','.لوحة الصدارة','.إضافة خبرة','.خصم خبرة','.تصفير خبرة','.مكافأة مستوى','.استلام مكافأة مستوى','.سجل الخبرة','.إنجازات الرتب','.رتبة العضو'].includes(cmd)){
+  if(cmd==='.الخبرة'){await send('✨ خبرتك: '+xp+' نقطة\n⭐ مستواك: '+level+'\nالمتبقي للمستوى التالي: '+(level*100-xp));return true;}
+  if(cmd==='.ترتيبي'||cmd==='.لوحة الصدارة'){
    const rows=Object.entries(db.users||{}).map(([id,u])=>({id,xp:Number(u.xp||0),name:u.nickname||id.split('@')[0]})).sort((a,b)=>b.xp-a.xp).slice(0,10);
    await send('🏆 لوحة صدارة الخبرة\n'+(rows.length?rows.map((x,i)=>(i+1)+'. '+x.name+' — '+x.xp+' XP').join('\n'):'لا توجد بيانات كافية.')+(cmd==='.ترتيبي'?'\nترتيبك التقريبي: '+(Object.values(db.users||{}).filter(u=>Number(u.xp||0)>xp).length+1):''));return true;
   }
