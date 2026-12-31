@@ -9,8 +9,8 @@ const router=fs.readFileSync(new URL('../whatsapp-bot/handlers/commandHandler.js
 test('SON BOT developer section exposes implemented commands behind developer access',()=>{
   const section=SON_COMMAND_SECTIONS.find(item=>item.id==='section-19');
   assert.ok(section);
-  assert.equal(section.commands.length,34);
-  assert.equal(new Set(section.commands).size,34);
+  assert.equal(section.commands.length,33);
+  assert.equal(new Set(section.commands).size,33);
   assert.ok(section.commands.every(command=>SON_IMPLEMENTED_COMMANDS.has(command)));
   assert.equal(section.developerOnly,true);
 });
@@ -19,7 +19,9 @@ test('developer diagnostics and developer management use owner/developer authori
   assert.match(router,/sonDeveloperCommand\(sock, m, text\)/);
   assert.match(source,/isDeveloper\(sender\)/);
   assert.match(source,/isOwner\(sender\)/);
-  assert.match(source,/SON_IMPLEMENTED_COMMANDS\.size/);
+  assert.match(source,/catalogCommands=\[\.\.\.new Set\(SON_COMMAND_CATALOG\.flatMap/);
+  assert.match(source,/catalogCommands\.filter/);
+  assert.match(source,/الأوامر الموصولة داخل الكتالوج/);
   assert.match(source,/saveDB\(db\)/);
 });
 
