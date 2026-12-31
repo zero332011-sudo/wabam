@@ -481,7 +481,7 @@ const catalogCommands = SON_COMMAND_CATALOG.find(item => item.id === id)?.comman
   }
 
   const menuMode = readSonMenuMode(process.env.SHARED_DATA_DIR || process.env.DATA_DIR || '.', process.env.INSTANCE_NUMBER);
-  if (menuMode === 'text') {
+  if (menuMode === 'text' || menuMode === 'buttons_text') {
     const lines = ['📂 ' + sectionEmoji(section.title) + ' ' + section.title, '━━━━━━━━━━━━', 'عدد الأوامر: ' + commands.length, ''];
     commands.forEach((command, index) => lines.push(String(index + 1).padStart(2, '0') + ' | ' + command));
     lines.push('', '⌨️ اكتب الأمر مباشرة لتنفيذه.', currentBotAppearance().footer);
