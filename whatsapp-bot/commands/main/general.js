@@ -364,7 +364,7 @@ async function sendSonSections(sock,jid,access,quoted) {
     '━━━━━━━━━━━━',
     'عدد الأقسام: ' + SON_COMMAND_SECTIONS.length,
     'اختار القسم اللي عايزه من القائمة تحت 👇'
-  ].join('\\n');
+  ].join('\n');
   await sock.sendMessage(jid, {
     interactive: {
       body,
@@ -471,7 +471,7 @@ async function sendSonSection(sock,jid,id,access,quoted,page=0) {
     'الصفحة: ' + (page + 1) + ' من ' + pageCount,
     '',
     'اختار الأمر من القائمة 👇'
-  ].join('\\n');
+  ].join('\n');
 
   await sock.sendMessage(jid, {
     interactive: {
@@ -526,7 +526,7 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '⏱️ مدة التشغيل: ' + duration,
     '',
     'اختار من الأزرار التفاعلية بالأسفل 👇'
-  ].join('\\n');
+  ].join('\n');
   const quickReply = (label, id) => ({
     name: 'quick_reply',
     buttonParamsJson: JSON.stringify({ display_text: label, id })
