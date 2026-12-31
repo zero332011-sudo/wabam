@@ -431,17 +431,22 @@ async function sendSonSection(sock,jid,id,access,quoted) {
 
   if (!section.commands.length) {
     const catalogSection = SON_COMMAND_CATALOG.find(item => item.id === id);
-    const pendingCommands = catalogSection?.commands || [];
-    const body = [
-      '⚠️ هذا القسم مسجل ضمن أقسام SON BOT، لكن أوامره لم تُربط بمعالجات تنفيذ فعلية بعد.',
-      'عدد الأوامر المسجلة: ' + pendingCommands.length,
-      'الحالة: غير مفعلة حاليًا — لن أعرضها كأنها تعمل.',
-      '',
-      ...pendingCommands.map((command, index) => (index + 1) + '. ' + command),
-      '',
-      'سيظهر اختيار الأوامر التفاعلي بعد توصيلها بالتنفيذ.'
-    ].join('\n');
-    await sock.sendMessage(jid, { text: body }, { quoted });
+    const catalogCommands = catalogSection?.commands || [];
+    const pendingCommands = catalogCommands.filter(command => !SON_IMPLEMENTED_COMMANDS.has(command));
+    const availableElsewhere = catalogCommands.filter(command => SON_IMPLEMENTED_COMMANDS.has(command));
+    const lines = [
+      '📂 ' + section.title,
+      '⚠️ لا توجد قائمة تفاعلية مستقلة لهذا القسم حاليًا.'
+    ];
+    if (pendingCommands.length) {
+      lines.push('أوامر مسجلة لكنها غير مفعلة: ' + pendingCommands.length, ...pendingCommands.map((command, index) => (index + 1) + '. ' + command));
+    }
+    if (availableElsewhere.length) {
+      lines.push('أوامر مفعلة وموجودة في أقسام أخرى: ' + availableElsewhere.length, ...availableElsewhere.map(command => '• ' + command));
+    }
+    if (!pendingCommands.length && !availableElsewhere.length) lines.push('لا توجد أوامر مسجلة في هذا القسم.');
+    lines.push('لن أعرض أي أمر كأنه يعمل قبل ربطه بمعالج فعلي.');
+    await sock.sendMessage(jid, { text: lines.join('\\n') }, { quoted });
     return;
   }
 
