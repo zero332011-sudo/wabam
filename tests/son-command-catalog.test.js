@@ -180,6 +180,18 @@ test('existing jobs, farm, and rank handlers are visible in their catalog sectio
   assert.ok(rankSource.includes("trimmed.startsWith('.سحب لقب')"));
 });
 
+
+test('competition section exposes the actual subscription commands handled by the competition module', () => {
+  const section = SON_COMMAND_SECTIONS.find(item => item.id === 'section-9');
+  assert.ok(section?.commands.includes('.اشتراك مسابقة'));
+  assert.ok(section?.commands.includes('.انسحاب مسابقة'));
+  assert.equal(SON_COMMANDS.includes('.اشتراك'), false);
+  assert.equal(SON_COMMANDS.includes('.انسحاب'), false);
+  const source = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/competitions/competition.js'), 'utf8');
+  assert.ok(source.includes("trimmed==='.اشتراك مسابقة'"));
+  assert.ok(source.includes("trimmed==='.انسحاب مسابقة'"));
+});
+
 test('SON interactive sections expose only commands registered to implementation handlers', () => {
   assert.equal(SON_COMMAND_SECTIONS.length, 74);
   const visible = SON_COMMAND_SECTIONS.flatMap(section => section.commands);
