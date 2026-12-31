@@ -288,9 +288,11 @@ export const SON_COMMAND_SECTIONS = rawSonCommandSections.map(section => ({
     return true;
   })
 }));
+const canAccessSection = (section, access) =>
+  (!section.adminOnly || access.canAdmin) &&
+  (!section.developerOnly || access.isDeveloper || access.isOwner);
 const visibleSectionCommands = (section, access) => {
-  if (section.adminOnly && !access.canAdmin) return [];
-  if (section.developerOnly && !access.isDeveloper && !access.isOwner) return [];
+  if (!canAccessSection(section, access)) return [];
   return section.commands.filter(command =>
     (!(section.developerCommands || []).includes(command) || access.isDeveloper) &&
     (!(section.ownerCommands || []).includes(command) || access.isOwner)
@@ -349,7 +351,7 @@ const SON_SECTION_DISPLAY_ALIASES = [".الرئيسية",".ملفي",".رتبت�
 const SON_SECTIONS_PER_PAGE = 10;
 
 function buildSonSectionRows(access) {
-  const entries = SON_COMMAND_SECTIONS.flatMap((section,index) => visibleSectionCommands(section, access).length > 0 ? [{
+  const entries = SON_COMMAND_SECTIONS.flatMap((section,index) => canAccessSection(section, access) ? [{
     section,
     alias: SON_SECTION_DISPLAY_ALIASES[index] || ('.قسم ' + section.id)
   }] : []);
