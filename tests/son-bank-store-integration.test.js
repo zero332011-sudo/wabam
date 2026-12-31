@@ -67,7 +67,7 @@ test('missing store catalogue commands show purchase history and inventory summa
 
 test('فرص العمل lists only roles unlocked by the member rank', async () => {
   const user = getUser(sender);
-  user.rank = 3;
+  user.rank = 5;
   saveDB(getDB());
   assert.equal(await jobsCommand(sock, message, '.فرص العمل'), true);
   const output = sent.at(-1).payload.text;
