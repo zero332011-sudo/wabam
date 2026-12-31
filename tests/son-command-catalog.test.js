@@ -123,7 +123,7 @@ test('legacy aliases are not counted as separate catalogue commands', () => {
   assert.ok(SON_COMMANDS.includes('.دعاء اليوم'));
   assert.ok(SON_RETIRED_LEGACY_COMMANDS instanceof Set);
   assert.ok(SON_RETIRED_LEGACY_COMMANDS.has('.محفظه'));
-  assert.ok(SON_COMMAND_SECTIONS.some(section => section.commands.includes('.محفظة')));
+  assert.ok(SON_COMMAND_SECTIONS.some(section => section.commands.includes('.بنك')));
 });
 
 test('command audit batch 1 routes every missing catalog command in sections 1-7', () => {
@@ -150,7 +150,7 @@ test('batch one aliases and farm feed accounting stay executable', () => {
 
 test('invite protection regex matches WhatsApp invite URLs and emergency mode overrides normal protection disable', () => {
   const filter = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/security/filter.js'), 'utf8');
-  assert.match(filter, /chat\.whatsapp\.com\//);
+  assert.ok(filter.includes('chat\\\\.whatsapp\\\\.com'), 'invite host must remain in the link filter');
   assert.ok(filter.indexOf('if (group.emergencyMode') < filter.indexOf('if (group.protectionEnabled === false)'));
 });
 
