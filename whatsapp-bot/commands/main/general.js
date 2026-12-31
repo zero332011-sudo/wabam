@@ -782,7 +782,7 @@ export async function generalCommand(sock, m, text) {
       await sock.sendMessage(jid, { text: '⛔ تغيير نظام الأزرار متاح لصاحب الرقم أو المطوّر فقط.' }, { quoted: m });
       return true;
     }
-    const choice = trimmed.replace(/^\.نظام الأزرار?\s+/, '').trim();
+    const choice = trimmed.split(/\\s+/).slice(2).join(' ').trim();
     const aliases = new Map([
       ['اقسام', 'sections'], ['أقسام', 'sections'], ['اقسام بأزرار', 'sections'], ['sections', 'sections'],
       ['اوامر', 'commands'], ['أوامر', 'commands'], ['اوامر بأزرار', 'commands'], ['commands', 'commands'],
