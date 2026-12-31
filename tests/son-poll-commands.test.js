@@ -60,5 +60,5 @@ test('group polls support creation, voting, vote locks, and extension by hours',
   await sonPollCommand(sock, message(owner), '.تمديد استطلاع ' + poll.id + ' | 24');
   poll = getDB().groups[group].sonPolls[0];
   assert.ok(poll.endsAt > Date.now());
-  assert.equal(sent.length, 4);
+  assert.equal(sent.length, 5);
 });
