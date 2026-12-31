@@ -9,6 +9,7 @@ import { SON_KNOWLEDGE_ADMIN_COMMANDS } from '../knowledge/sonKnowledgeAdminComm
 import { SON_QUALITY_COMMANDS } from '../community/sonQualityCommands.js';
 import { SON_COMMUNICATION_COMMANDS } from '../users/sonCommunicationCommands.js';
 import { SON_DIAGNOSTIC_COMMANDS } from '../developer/sonDiagnosticCommands.js';
+import { SON_TRANSLATION_COMMANDS } from '../knowledge/sonTranslationCommands.js';
 import { SON_FIRST_100 } from './first100.js';
 import { SON_SECOND_100 } from './second100.js';
 import { getDB, getUser, saveDB } from '../../database/db.js';
@@ -463,6 +464,7 @@ export const SON_IMPLEMENTED_COMMANDS = new Set([
   ...SON_QUALITY_COMMANDS,
   ...SON_COMMUNICATION_COMMANDS,
   ...SON_DIAGNOSTIC_COMMANDS,
+  ...SON_TRANSLATION_COMMANDS,
   ...SON_PAIRING_COMMANDS,
   ...SON_STATS_COMMANDS,
   ...SON_GENERAL_UTILITY_COMMANDS,
