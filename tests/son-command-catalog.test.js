@@ -575,3 +575,26 @@ test('section 34 file and backup commands are implemented and routed', () => {
     'backupTimerTick', 'isOwner(sender)', "own.shared = true", "own.shared = false"
   ]) assert.ok(fileCommands.includes(marker), marker + ' must exist in the implementation');
 });
+
+
+test('all 2027 canonical commands are implemented and appear exactly once in the menu', () => {
+  const catalogCommands = SON_COMMAND_CATALOG.flatMap(section => section.commands);
+  const visibleCommands = SON_COMMAND_SECTIONS.flatMap(section => section.commands);
+  const catalogSet = new Set(catalogCommands);
+  assert.equal(SON_COMMAND_COUNT, 2027);
+  assert.equal(catalogCommands.length, 2027);
+  assert.equal(catalogSet.size, 2027);
+  assert.equal(visibleCommands.length, 2027);
+  assert.equal(new Set(visibleCommands).size, 2027);
+  assert.deepEqual(catalogCommands.filter(command => !SON_IMPLEMENTED_COMMANDS.has(command)), []);
+  assert.deepEqual(catalogCommands.filter(command => !visibleCommands.includes(command)), []);
+  assert.ok(visibleCommands.every(command => catalogSet.has(command)));
+});
+
+test('website configuration status is a distinct canonical command', () => {
+  const catalogCommands = SON_COMMAND_CATALOG.flatMap(section => section.commands);
+  const catalogSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/main/catalogCommands.js'), 'utf8');
+  assert.ok(catalogCommands.includes('.حالة الموقع'));
+  assert.match(catalogSource, /if\(cmd===\'\.حالة الموقع\'\)/);
+  assert.match(catalogSource, /publicSiteUrl\(\)/);
+});
