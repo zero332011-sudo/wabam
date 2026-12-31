@@ -575,7 +575,15 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '',
     'اختار من الأزرار التفاعلية بالأسفل 👇'
   ].join('\n');
-  const buttons = [];
+  const buttons = [
+    {
+      name: 'single_select',
+      buttonParamsJson: JSON.stringify({
+        title: '📂 MENU',
+        sections: buildSonSectionRows(access)
+      })
+    }
+  ];
   if (access.isDeveloper || access.isOwner) {
     buttons.push({
       name: 'quick_reply',
@@ -586,10 +594,10 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     });
   }
   buttons.push({
-    name: 'single_select',
+    name: 'quick_reply',
     buttonParamsJson: JSON.stringify({
-      title: '📂 MENU',
-      sections: buildSonSectionRows(access)
+      display_text: 'ℹ️ INFO',
+      id: '.البوت'
     })
   });
 
