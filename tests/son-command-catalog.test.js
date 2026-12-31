@@ -282,7 +282,7 @@ test('legacy aliases are not counted as separate catalogue commands', () => {
   }
   assert.equal(SON_COMMANDS.includes('.تقييم العمل'), false);
   assert.ok(SON_COMMANDS.includes('.أفضل الموظفين'));
-  assert.ok(SON_COMMANDS.includes('.سجل مهام العمل'));
+  assert.ok(SON_COMMANDS.includes('.سجل مهام الموظف'));
   assert.ok(SON_COMMANDS.includes('.رفض وظيفة'));
   assert.ok(SON_COMMANDS.includes('.دعاء'));
   assert.ok(SON_RETIRED_LEGACY_COMMANDS instanceof Set);
