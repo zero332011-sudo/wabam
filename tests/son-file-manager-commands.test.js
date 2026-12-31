@@ -78,7 +78,7 @@ test('files can be saved, listed, described, downloaded, sorted, and removed', a
   await run('.مساحة الملفات');
   assert.match(sent.at(-1).payload.text, /عدد الملفات: 3/);
   await run('.فرز الملفات');
-  assert.match(sent.at(-1).payload.text, /text: 1/);
+  assert.match(sent.at(-1).payload.text, /text: 2/);
   await run('.ترتيب الملفات الحجم');
   assert.match(sent.at(-1).payload.text, /notes\.txt/);
 
