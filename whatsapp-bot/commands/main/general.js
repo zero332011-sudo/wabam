@@ -512,7 +512,13 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
       footer: currentBotAppearance().footer,
       nativeFlow: {
         buttons: [
-          quickReply('❨ 📚 الأقسام ❩', '.اقسام'),
+          {
+            name: 'single_select',
+            buttonParamsJson: JSON.stringify({
+              title: '❨ 📚 الأقسام ❩',
+              sections: buildSonSectionRows()
+            })
+          },
           quickReply('❨ 🤖 البوت ❩', '.البوت'),
           quickReply('❨ 👑 المطور ❩', '.المطور')
         ]
