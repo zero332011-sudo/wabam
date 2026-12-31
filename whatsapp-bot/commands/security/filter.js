@@ -87,7 +87,6 @@ export async function filterMessage(sock, m, text) {
 
   const db = getDB();
   const group = db.groups?.[jid] || {};
-  if (group.protectionEnabled === false) return false;
   const messageTypes = Object.keys(m.message || {});
   const isSticker = messageTypes.includes('stickerMessage');
   const isMedia = messageTypes.some(type => ['imageMessage','videoMessage','audioMessage','documentMessage'].includes(type));
@@ -96,6 +95,7 @@ export async function filterMessage(sock, m, text) {
     try { await sock.sendMessage(jid, { delete: m.key }); } catch {}
     return true;
   }
+  if (group.protectionEnabled === false) return false;
   if (group.filesLocked && isFile && !await isGroupAdmin(sock, jid, sender)) {
     try { await sock.sendMessage(jid, { delete: m.key }); } catch {}
     await sock.sendMessage(jid, { text: '🚫 إرسال الملفات مقفول في هذه المجموعة.' }, { quoted: m });
@@ -108,7 +108,7 @@ export async function filterMessage(sock, m, text) {
     await sock.sendMessage(jid, { text: group.stickersLocked && isSticker ? '🚫 الملصقات مقفولة في هذه المجموعة.' : '🚫 إرسال الوسائط مقفول في هذه المجموعة.', mentions: [sender] }, { quoted: m });
     return true;
   }
-  const inviteLink = /(?:chat\\.whatsapp\\.com\\/|whatsapp\\.com\\/(?:channel|invite)\\/)/i.test(String(text || ''));
+  const inviteLink = /(?:chat\.whatsapp\.com\/|whatsapp\.com\/(?:channel|invite)\/)/i.test(String(text || ''));
   const hasLink = (group.linkProtectionEnabled !== false && LINK_PATTERN.test(String(text || ''))) || (group.inviteProtectionEnabled && inviteLink);
   const tokens = normalizedTokens(text), compact = tokens.join('');
   const blocked = [...DEFAULT_BLOCKED_WORDS, ...(db.blockedWords || []), ...(group.wordFilterEnabled ? (group.blockedWords || []) : [])].map(normalize).filter(Boolean);
