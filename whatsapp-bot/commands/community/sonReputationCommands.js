@@ -194,13 +194,13 @@ export async function sonReputationCommand(sock, message, rawText) {
     const target = (command === '.تقييم عضو' || command === '.تقييمات العضو') && args ? targetFrom(args) : sender;
     if (command === '.تقييم عضو' && !target) { await send('استخدم: .تقييم عضو @العضو'); return true; }
     const items = received(target);
-    if (command === '.تقييمات العضو') await send('⭐ تقييمات العضو\\n' + listText(items));
+    if (command === '.تقييمات العضو') await send('⭐ تقييمات العضو\n' + listText(items));
     else {
       const rewards = db.sonReputationRewards.filter(item => item.target === target && item.scope === scope);
-      await send('🏅 السمعة\\nالعضو: ' + target + '\\nمتوسط التقييم: ' + average(items).toFixed(2) + '/5\\nعدد التقييمات: ' + items.length +
-        '\\nنقاط السمعة: ' + Math.round(average(items) * 20) +
-        '\\nمكافآت السمعة: ' + rewards.length +
-        (rewards.length ? '\\nآخر مكافأة: ' + rewards.at(-1).reason : ''));
+      await send('🏅 السمعة\nالعضو: ' + target + '\nمتوسط التقييم: ' + average(items).toFixed(2) + '/5\nعدد التقييمات: ' + items.length +
+        '\nنقاط السمعة: ' + Math.round(average(items) * 20) +
+        '\nمكافآت السمعة: ' + rewards.length +
+        (rewards.length ? '\nآخر مكافأة: ' + rewards.at(-1).reason : ''));
     }
     return true;
   }
