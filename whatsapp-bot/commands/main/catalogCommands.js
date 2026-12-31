@@ -30,11 +30,17 @@ export async function catalogCommand(sock,message,rawText){
  const level=Math.max(1,Math.floor(xp/100)+1);
  const rank=Number(user.rank||1);
 
- if(['.مساعدة','.عن البوت','.الخدمات','.القائمة','.رجوع','.الغاء','.تحديث القائمة','.الدعم','.ملاحظات','.سياسة البوت','.نسخة الأوامر','.معلومات الحساب','.وقت','.تاريخ','.اصدار','.معلومات البوت','.الموقع','.بلاغ','.اقتراح','.اللغة','.عربي','.انجليزي'].includes(cmd)){
+ if(['.مساعدة','.عن البوت','.الخدمات','.القائمة','.رجوع','.الغاء','.تحديث القائمة','.الدعم','.ملاحظات','.سياسة البوت','.نسخة الأوامر','.معلومات الحساب','.وقت','.تاريخ','.اصدار','.معلومات البوت','.الموقع','.حالة الموقع','.بلاغ','.اقتراح','.اللغة','.عربي','.انجليزي'].includes(cmd)){
   if(cmd==='.الموقع'){
    const websiteUrl=publicSiteUrl();
    try{const parsed=new URL(websiteUrl);if(!['http:','https:'].includes(parsed.protocol))throw new Error('invalid protocol');await send('🌐 موقع SON الرسمي:\n'+parsed.toString());}
    catch{await send('⚠️ تعذر تحديد رابط الموقع.');}
+   return true;
+  }
+  if(cmd==='.حالة الموقع'){
+   const websiteUrl=publicSiteUrl();
+   try{const parsed=new URL(websiteUrl);if(!['http:','https:'].includes(parsed.protocol))throw new Error('invalid protocol');await send('🟢 رابط الموقع مضبوط في إعدادات SON BOT.\\nالرابط: '+parsed.toString());}
+   catch{await send('⚠️ رابط الموقع غير مضبوط أو غير صالح.');}
    return true;
   }
   if(cmd==='.وقت'){await send('🕒 الوقت الحالي: '+new Date().toLocaleTimeString('ar-EG'));return true;}
