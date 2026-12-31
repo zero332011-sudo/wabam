@@ -98,7 +98,7 @@ test('job leaderboard, completed-task history, and rejecting an offer are distin
   assert.match(sent.at(-1).payload.text, /عامل اختبار/);
   assert.match(sent.at(-1).payload.text, /4 مهمة/);
 
-  assert.equal(await jobsCommand(sock, message, '.سجل مهام العمل'), true);
+  assert.equal(await jobsCommand(sock, message, '.سجل مهام الموظف'), true);
   assert.match(sent.at(-1).payload.text, /مراجعة تقرير/);
 
   delete user.jobProfile;
