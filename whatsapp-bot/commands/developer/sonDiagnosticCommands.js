@@ -73,6 +73,10 @@ export async function sonDiagnosticCommand(sock, message, rawText) {
   const args = clean(text.slice(command.length));
   const send = body => sock.sendMessage(jid, { text: body }, { quoted: message });
   const admin = isDeveloper(sender) || isOwner(sender);
+  if (!admin) {
+    await send('⛔ أوامر التشخيص متاحة لمالك البوت والمطورين المعتمدين فقط.');
+    return true;
+  }
 
   if (command === '.معلومات النظام') {
     await send('🖥️ 『 معلومات النظام 』\nالنظام: ' + os.platform() + ' ' + os.release() +
