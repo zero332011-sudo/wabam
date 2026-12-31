@@ -32,6 +32,16 @@ test('bank section exposes one balance command and one transaction history comma
   }
 });
 
+
+test('developer error log has one canonical command', () => {
+  const section = SON_COMMAND_CATALOG.find(item => item.id === 'section-19');
+  assert.ok(section?.commands.includes('.سجل الأخطاء'));
+  assert.equal(SON_COMMANDS.includes('.أخطاء'), false);
+  const developer = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/developer/sonMissingCommands.js'), 'utf8');
+  assert.match(developer, /command === '\.سجل الأخطاء'/);
+  assert.doesNotMatch(developer, /command === '\.أخطاء'/);
+});
+
 test('SON interactive sections expose only commands registered to implementation handlers', () => {
   assert.equal(SON_COMMAND_SECTIONS.length, 74);
   const visible = SON_COMMAND_SECTIONS.flatMap(section => section.commands);
