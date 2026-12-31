@@ -280,7 +280,9 @@ test('legacy aliases are not counted as separate catalogue commands', () => {
   for (const alias of ['.الاوامر','.رئيسيه','.مساعدة','.الساعة','.تقدم العمل','.خبرة العمل','.موعد الراتب','.دورات','.طلبات التوظيف','.شهادة','.تغيير المدينة','.دعاء عشوائي','.أعلى متفاعل','.ترتيب النشاط']) {
     assert.equal(SON_COMMANDS.includes(alias), false, alias + ' remains a handler alias');
   }
-  assert.ok(SON_COMMANDS.includes('.تقييم العمل'));
+  assert.equal(SON_COMMANDS.includes('.تقييم العمل'), false);
+  assert.ok(SON_COMMANDS.includes('.أفضل الموظفين'));
+  assert.ok(SON_COMMANDS.includes('.سجل مهام العمل'));
   assert.ok(SON_COMMANDS.includes('.رفض وظيفة'));
   assert.ok(SON_COMMANDS.includes('.دعاء'));
   assert.ok(SON_RETIRED_LEGACY_COMMANDS instanceof Set);
