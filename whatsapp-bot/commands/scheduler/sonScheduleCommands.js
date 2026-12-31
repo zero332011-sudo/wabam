@@ -158,8 +158,8 @@ export async function sonScheduleCommand(sock, message, rawText) {
     if (!item) { await send('❌ التذكير غير موجود.'); return true; }
     const date = third || second;
     const dueAt = dateValue(date);
-    if (third) item.title = second || item.title;
     if (!dueAt || dueAt <= Date.now()) { await send('الصيغة: .تعديل تذكير الرقم | النص الجديد | التاريخ الجديد'); return true; }
+    if (third) item.title = second || item.title;
     item.dueAt = dueAt; item.sentAt = null; item.active = true; item.repeat = null;
     await persist('✏️ تم تحديث التذكير «' + item.title + '».');
     return true;
@@ -299,10 +299,10 @@ export async function dispatchDueScheduleItems(sock, now = Date.now()) {
     const schedule = user?.schedule;
     if (!schedule) continue;
     for (const item of schedule.appointments || []) {
-      if (item.status !== 'cancelled') enqueue(item, '📅 تذكير بموعدك: ' + item.title + '\n' + dateText(item.dueAt));
+      if (item.status !== 'cancelled') enqueue(item, '📅 تذكير بموعدك: ' + item.title + '\n' + dateText(item.dueAt), userJid);
     }
     for (const item of schedule.reminders || []) {
-      if (item.active) enqueue(item, '🔔 تذكير: ' + item.title + '\n' + dateText(item.dueAt));
+      if (item.active) enqueue(item, '🔔 تذكير: ' + item.title + '\n' + dateText(item.dueAt), userJid);
     }
     for (const item of schedule.alarms || []) enqueue(item, '⏰ المنبه: ' + item.title, userJid);
     for (const item of schedule.scheduledMessages || []) enqueue(item, item.title, userJid);
