@@ -3,9 +3,9 @@ import { isDeveloper } from '../../utils/permissions.js';
 import { getTargetJid, jidNumber } from '../../utils/helpers.js';
 
 const COMMANDS = new Set([
-  '.الأعضاء','.عضو','.المشرفين','.المالك','.المطورين','.إحصائيات',
-  '.نشاط المجموعة','.أكثر الأعضاء نشاطًا','.أقل الأعضاء نشاطًا','.نشاطي في المجموعة',
-  '.تقرير المجموعة','.تقرير العضو','.تاريخ الانضمام','.الأعضاء الجدد',
+  '.الأعضاء','.عضو','.المشرفين','.المالك','.المطورين',
+  '.أكثر الأعضاء نشاطًا','.أقل الأعضاء نشاطًا','.نشاطي في المجموعة',
+  '.تقرير المجموعة','.تاريخ الانضمام','.الأعضاء الجدد',
   '.الأعضاء المغادرون','.عدد الرسائل','.أعلى متفاعل','.ترتيب النشاط',
   '.سجل الإدارة','.سجل الطرد','.سجل الكتم','.سجل الترحيب','.سجل الانضمام',
   '.إحصائيات البوت','.تصدير التقرير','.بحث عضو','.معلومات المشرف','.سجل تغييرات المجموعة','.إحصائيات الرسائل'
@@ -137,7 +137,7 @@ export async function sonCommunityCommand(sock, message, rawText) {
     await send('📈 إحصائيات الرسائل\n💬 الإجمالي المسجل: '+total.toLocaleString('en-US')+'\n👥 أعضاء نشطون: '+members.length+'\n📅 آخر 7 أيام:\n'+(lines.length?lines.join('\n'):'لا توجد بيانات يومية محفوظة.'));
     return true;
   }
-  if(command==='.عضو'||command==='.تقرير العضو'||command==='.تاريخ الانضمام') {
+  if(command==='.عضو'||command==='.تاريخ الانضمام') {
     const target=getTargetJid(message);
     if(!target){await send('👤 اعمل منشن للعضو أو رد على رسالته ثم أعد الأمر.');return true;}
     const member=(metadata.participants||[]).find(p=>[p.id,p.lid,p.phoneNumber].filter(Boolean).some(id=>id===target||(jidNumber(id)&&jidNumber(id)===jidNumber(target))));
@@ -148,7 +148,7 @@ export async function sonCommunityCommand(sock, message, rawText) {
       return true;
     }
     const count=number(db.messageStats?.[jid]?.members?.[target]||db.messageStats?.[jid]?.members?.[member.id]||0);
-    const title=command==='.تقرير العضو'?'📄 تقرير العضو':'👤 معلومات العضو';
+    const title='👤 معلومات العضو';
     await send(title+'\nالهوية: '+(member.id||member.lid||target)+'\nالصفة: '+(member.admin==='superadmin'?'مالك/منشئ المجموعة':member.admin==='admin'?'مشرف':'عضو')+'\nالرسائل المسجلة: '+count,{mentions:[target]});
     return true;
   }
@@ -169,7 +169,7 @@ export async function sonCommunityCommand(sock, message, rawText) {
     await send('📉 『 أقل الأعضاء نشاطًا بين المسجلين 』\n'+formatTop(bottom,'لا توجد بيانات نشاط كافية.'));
     return true;
   }
-  if(command==='.نشاط المجموعة'||command==='.تقرير المجموعة'||command==='.إحصائيات') {
+  if(command==='.تقرير المجموعة') {
     await send('📊 『 تقرير نشاط المجموعة 』\n👥 الأعضاء الحاليون: '+memberCount(metadata)+
       '\n💬 الرسائل المسجلة: '+total.toLocaleString('en-US')+
       '\n👤 أعضاء لديهم نشاط مسجل: '+members.length+
