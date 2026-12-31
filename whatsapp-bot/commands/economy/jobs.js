@@ -211,7 +211,7 @@ export async function jobsCommand(sock, message, rawText) {
     return true;
   }
 
-  if (text === '.سجل مهام العمل') {
+  if (text === '.سجل مهام الموظف') {
     const history = Array.isArray(user.jobTaskHistory) ? user.jobTaskHistory.slice(-10).reverse() : [];
     const lines = ['📚 سجل مهام العمل', ''];
     if (history.length) lines.push(...history.map((item, index) =>
