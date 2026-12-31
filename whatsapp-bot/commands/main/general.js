@@ -387,7 +387,7 @@ async function sendSonSections(sock,jid,access,quoted) {
       lines.push(String(index + 1).padStart(2, '0') + ' | ' + sectionEmoji(section.title) + ' ' + alias.replace(/_/g, ' '));
     }
     lines.push('', 'لفتح قسم: .قسم section-1', currentBotAppearance().footer);
-    await sock.sendMessage(jid, { text: lines.join('\\n') }, { quoted });
+    await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted });
     return;
   }
   const sections = buildSonSectionRows(access);
@@ -796,7 +796,7 @@ export async function generalCommand(sock, m, text) {
     try {
       saveSonMenuMode(process.env.SHARED_DATA_DIR || process.env.DATA_DIR || '.', process.env.INSTANCE_NUMBER, selectedMode);
       const labels = { sections: 'أقسام بأزرار', commands: 'أوامر بأزرار', text: 'بدون أزرار' };
-      await sock.sendMessage(jid, { text: '✅ تم حفظ نظام العرض لهذا الرقم: ' + labels[selectedMode] + '\\nاكتب .اوامر لعرض القائمة بالنظام الجديد.' }, { quoted: m });
+      await sock.sendMessage(jid, { text: '✅ تم حفظ نظام العرض لهذا الرقم: ' + labels[selectedMode] + '\nاكتب .اوامر لعرض القائمة بالنظام الجديد.' }, { quoted: m });
     } catch (error) {
       await sock.sendMessage(jid, { text: '❌ تعذر حفظ الإعداد: ' + String(error?.message || error) }, { quoted: m });
     }
