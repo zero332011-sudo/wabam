@@ -125,6 +125,9 @@ test('store, projects, and ranks expose one canonical command per repeated actio
   assert.ok(ranks.includes("cmd === '.رتب'"));
   assert.equal(ranks.includes("cmd === '.الرتب'"), false);
   assert.equal(ranks.includes("cmd === '.لقبه'"), false);
+  const general = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/main/general.js'), 'utf8');
+  const mainMenu = general.slice(0, general.indexOf('const LEGACY_COMMAND_SECTIONS'));
+  assert.equal(mainMenu.includes('.محفظه'), false, 'retired wallet alias must not appear in the menu');
 });
 
 test('SON interactive sections expose only commands registered to implementation handlers', () => {
