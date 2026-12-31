@@ -357,7 +357,7 @@ async function sendSonSections(sock,jid,access,quoted) {
   }
 
   await sock.sendMessage(jid, {
-    text: '📚 *قائمة أقسام SON BOT*\\n━━━━━━━━━━━━\\nعدد الأقسام: ' + entries.length + '\\nاختار القسم اللي عايزه من القائمة تحت 👇\\n\\n↩️ الرئيسية: .اوامر',
+    body: '📚 *قائمة أقسام SON BOT*\\n━━━━━━━━━━━━\\nعدد الأقسام: ' + entries.length + '\\nاختار القسم اللي عايزه من القائمة تحت 👇\\n\\n↩️ الرئيسية: .اوامر',
     footer: currentBotAppearance().footer,
     buttonText: 'عرض كل الأقسام 📋',
     sections
