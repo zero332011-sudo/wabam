@@ -2,6 +2,7 @@ import { randomBytes } from 'node:crypto';
 import { getDB, saveDB } from '../../database/db.js';
 import { isDeveloper } from '../../utils/permissions.js';
 import { jidNumber } from '../../utils/helpers.js';
+import { hasSonPermission } from '../../utils/sonPermissions.js';
 
 export const SON_EDITORIAL_COMMANDS = [
   '.عرض المحتوى التحريري', '.إنشاء المحتوى التحريري', '.تعديل المحتوى التحريري',
@@ -38,7 +39,7 @@ const ensureGroup = (db, jid) => {
   return group;
 };
 async function isGroupAdmin(sock, jid, sender) {
-  if (isDeveloper(sender)) return true;
+  if (isDeveloper(sender) || hasSonPermission(getDB(), jid, sender, 'editorial.manage')) return true;
   try {
     const metadata = await sock.groupMetadata(jid);
     return (metadata.participants || []).some(member =>
