@@ -332,79 +332,30 @@ function sectionEmoji(title){return commandEmoji(title);}
 const SON_SECTION_DISPLAY_ALIASES = [".الرئيسية",".ملفي",".رتبتي",".البنك",".المتجر",".الوظائف",".المزرعة",".الالعاب",".المسابقات",".الادارة",".الحماية",".الاحصائيات",".تحميلات",".وسائط",".أنميات",".ذكاء",".مواقيت",".ديني",".مطور",".التنصيب",".الامبراطورية",".المذاكرة",".ملاحظاتي",".الجدولة",".التصويت",".المجتمع",".الصلاحيات",".التقارير",".النصوص",".الدعم",".تفضيلاتي",".الانتاجية",".البحث",".النسخ",".الفرق",".الخدمات_الرقمية",".الفعاليات",".الاسئلة_الشائعة",".الجودة",".التواصل",".التشخيص",".الترجمة",".التقييمات",".المظهر",".المهام",".الاستبيانات",".البطولات",".المرئيات",".القنوات",".المخزون",".الحجوزات",".الدورات",".الموارد_البشرية",".العقود",".الشكاوى",".السياسات",".الاجتماعات",".التنبيهات",".التكاملات",".التحليلات",".البيانات",".التدقيق",".المعرفة",".التخطيط",".المشاريع",".خدمة_العملاء",".المنتجات",".الجودة_التشغيلية",".الموارد",".التواصل_المؤسسي",".المخاطر",".الاصدارات",".الاصول",".الاشتراكات"];
 const SON_SECTIONS_PER_PAGE = 10;
 
-async function sendSonSections(sock,jid,access,quoted,page=0) {
+async function sendSonSections(sock,jid,access,quoted) {
   const entries = SON_COMMAND_SECTIONS.map((section,index) => ({
     section,
     alias: SON_SECTION_DISPLAY_ALIASES[index] || ('.قسم '+section.id)
   }));
-  const totalPages = Math.ceil(entries.length / SON_SECTIONS_PER_PAGE);
-  const footer = currentBotAppearance().footer;
-  const sendTextFallback = async (items, heading) => {
-    const lines = [heading, '━━━━━━━━━━━━'];
-    for (const {section,alias} of items) {
-      const index = entries.findIndex(item => item.section.id === section.id);
-      lines.push(String(index + 1).padStart(2,'0') + '. ' + section.title + ' — ' + alias);
-    }
-    lines.push('', '↩️ اكتب .اقسام للعودة إلى مجموعات الأقسام.', footer);
-    await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted });
-  };
+  const lines = [
+    '📚 *قائمة أقسام SON BOT كاملة*',
+    '━━━━━━━━━━━━━━━━━━',
+    'عدد الأقسام: ' + entries.length,
+    'اكتب الاختصار أو أمر فتح القسم الموجود أسفل كل قسم.',
+    ''
+  ];
 
-  if (!Number.isInteger(page) || page < 0 || page > totalPages) {
-    await sock.sendMessage(jid, { text: '⚠️ رقم صفحة الأقسام غير صحيح. اكتب .اقسام لعرض الصفحات.' }, { quoted });
-    return;
-  }
-
-  if (page === 0) {
-    const rows = Array.from({length: totalPages}, (_,index) => {
-      const first = index * SON_SECTIONS_PER_PAGE + 1;
-      const last = Math.min(first + SON_SECTIONS_PER_PAGE - 1, entries.length);
-      return {
-        title: 'الأقسام ' + String(first).padStart(2,'0') + '–' + String(last).padStart(2,'0'),
-        rowId: '.قائمة أقسام ' + (index + 1),
-        description: 'عرض الأقسام من ' + first + ' إلى ' + last
-      };
-    });
-    try {
-      await sock.sendMessage(jid, {
-        text: '📚 *قائمة أقسام SON BOT*\nاختر مجموعة لعرض أقسامها. عدد الأقسام: ' + entries.length,
-        footer,
-        buttonText: 'عرض الأقسام',
-        sections: [{ title: 'مجموعات الأقسام', rows }]
-      }, { quoted });
-    } catch (error) {
-      console.warn('SON interactive section index unavailable:', error?.message || error);
-      await sendTextFallback(entries, '📚 قائمة أقسام SON BOT');
-    }
-    return;
+  for (const [index,{section,alias}] of entries.entries()) {
+    lines.push(
+      String(index + 1).padStart(2,'0') + ' | ' + sectionEmoji(section.title) + ' *' + section.title + '*',
+      '   الاختصار: ' + alias,
+      '   فتح القسم: .قسم ' + section.id,
+      ''
+    );
   }
 
-  const firstIndex = (page - 1) * SON_SECTIONS_PER_PAGE;
-  const items = entries.slice(firstIndex, firstIndex + SON_SECTIONS_PER_PAGE);
-  if (!items.length) {
-    await sock.sendMessage(jid, { text: '⚠️ صفحة الأقسام غير موجودة.' }, { quoted });
-    return;
-  }
-  const rows = items.map(({section,alias},index) => {
-    const absoluteIndex = firstIndex + index + 1;
-    const shortName = String(alias).replace(/^\./,'').replace(/_/g,' ');
-    const title = String(absoluteIndex).padStart(2,'0') + ' ' + sectionEmoji(section.title) + ' ' + shortName;
-    return {
-      title: Array.from(title).slice(0,24).join(''),
-      rowId: '.قسم ' + section.id,
-      description: ('فتح قسم ' + section.title + ' — ' + alias).slice(0,72)
-    };
-  });
-  try {
-    await sock.sendMessage(jid, {
-      text: '📚 *أقسام SON BOT*\nالمجموعة ' + page + ' من ' + totalPages + ' — اختر القسم المطلوب.\nللعودة اكتب .اقسام',
-      footer,
-      buttonText: 'اختيار القسم',
-      sections: [{ title: 'الأقسام ' + page, rows }]
-    }, { quoted });
-  } catch (error) {
-    console.warn('SON interactive section page unavailable:', error?.message || error);
-    await sendTextFallback(items, '📚 أقسام المجموعة ' + page + ' من ' + totalPages);
-  }
+  lines.push(currentBotAppearance().footer);
+  await sock.sendMessage(jid,{text:lines.join('\\n')},{quoted});
 }
 async function sendAllSonCommands(sock,jid,quoted) {
   const lines = [
