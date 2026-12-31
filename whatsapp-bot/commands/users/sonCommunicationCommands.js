@@ -52,7 +52,7 @@ export async function sonCommunicationCommand(sock, message, rawText) {
 
   if (command === '.إضافة جهة اتصال') {
     const [name, numberText, notes] = split(args);
-    const number = numberText.replace(/\D/g, '');
+    const number = String(numberText || '').replace(/\D/g, '');
     if (!name || number.length < 10 || number.length > 15) {
       await send('استخدم: .إضافة جهة اتصال الاسم|رقم دولي|ملاحظات اختيارية');
       return true;
@@ -67,7 +67,7 @@ export async function sonCommunicationCommand(sock, message, rawText) {
   if (command === '.تعديل جهة اتصال') {
     const [contactId, name, numberText, notes] = split(args);
     const contact = contactById(db, sender, contactId);
-    const number = numberText.replace(/\D/g, '');
+    const number = String(numberText || '').replace(/\D/g, '');
     if (!contact || !name || number.length < 10 || number.length > 15) {
       await send('استخدم: .تعديل جهة اتصال CON-ID|الاسم|الرقم الدولي|ملاحظات');
       return true;
