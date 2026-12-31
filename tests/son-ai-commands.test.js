@@ -6,11 +6,11 @@ import { SON_COMMAND_SECTIONS, SON_IMPLEMENTED_COMMANDS } from '../whatsapp-bot/
 const ai=fs.readFileSync(new URL('../whatsapp-bot/commands/ai/ai.js',import.meta.url),'utf8');
 const router=fs.readFileSync(new URL('../whatsapp-bot/handlers/commandHandler.js',import.meta.url),'utf8');
 
-test('SON BOT AI section exposes all 25 unique commands',()=>{
+test('SON BOT AI section exposes all 31 unique commands',()=>{
   const section=SON_COMMAND_SECTIONS.find(item=>item.id==='section-16');
   assert.ok(section);
-  assert.equal(section.commands.length,25);
-  assert.equal(new Set(section.commands).size,25);
+  assert.equal(section.commands.length,31);
+  assert.equal(new Set(section.commands).size,31);
   assert.ok(section.commands.every(command=>SON_IMPLEMENTED_COMMANDS.has(command)));
 });
 
