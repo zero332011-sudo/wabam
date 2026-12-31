@@ -128,10 +128,12 @@ export async function catalogCommand(sock,message,rawText){
  if(['.إيداع','.سحب','.بنك','.تحويل','.يومي','.أسبوعي','.شهري','.مكافآتي','.سجل المعاملات','.أعلى رصيد','.قرض','.طلب قرض','.سداد قرض','.قروضي','.فوائد البنك','.استلام الفوائد'].includes(cmd)){
   if(cmd==='.تحويل'){
    const target=targetOf(message);
-   const amount=parseAmount(text,cmd);
+   const amountText=String(text.slice(cmd.length)).replace(/[٠-٩]/g,digit=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
+   const amountMatch=amountText.match(/(?:^|\\s)(\\d{1,9})(?=\\s|$)/);
+   const amount=amountMatch?Number(amountMatch[1]):0;
    if(!target){await send('لتحويل المال: اعمل منشن للعضو أو رد على رسالته، ثم اكتب .تحويل المبلغ.');return true;}
    if(target===sender){await send('لا يمكنك تحويل المال إلى نفسك.');return true;}
-   if(!amount){await send('الاستخدام: منشن العضو ثم .تحويل 500');return true;}
+   if(!Number.isSafeInteger(amount)||amount<=0||amount>100000000){await send('الاستخدام: منشن العضو ثم .تحويل 500');return true;}
    if(Number(user.wallet||0)<amount){await send('رصيد محفظتك غير كافٍ. المتاح: '+money(user.wallet));return true;}
    const recipient=ensure(getUser(target));
    user.wallet=Number(user.wallet||0)-amount;
