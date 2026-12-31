@@ -191,7 +191,10 @@ async function syncReceptionNickname(sock, db, nickname, previousNickname = '') 
 
 export async function rankCommand(sock, m, text) {
   const jid = m.key.remoteJid, sender = jid.endsWith('@g.us') ? (m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid) : (m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid);
-  const trimmed = text.trim();
+  const trimmed = text.trim()
+    .replace(/^\.رتبة(?=\s|$)/, '.رتبتي')
+    .replace(/^\.ترقية(?=\s|$)/, '.ترقيه')
+    .replace(/^\.تنزيل(?=\s|$)/, '.سحب لقب');
   const cmd = trimmed.split(/\s+/)[0];
 
   if (cmd === '.رتب') {
