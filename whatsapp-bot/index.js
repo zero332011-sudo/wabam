@@ -1,5 +1,5 @@
 import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion, fetchLatestWaWebVersion, makeCacheableSignalKeyStore, useMultiFileAuthState } from 'baileys';
-import { formatWhatsAppCommandContent, isCommandReplyFormattingActive, normalizeEgyptianReply, readBotMessageTheme } from '../src/bot-message-theme.js';
+import { ensureSingleSonFooter, formatWhatsAppCommandContent, isCommandReplyFormattingActive, normalizeEgyptianReply, readBotMessageTheme } from '../src/bot-message-theme.js';
 import pino from 'pino';
 import path from 'node:path';
 import fs from 'node:fs/promises';
@@ -285,12 +285,13 @@ async function startBot() {
         ? formatWhatsAppCommandContent(content, readBotMessageTheme(sharedDataDir, process.env.INSTANCE_NUMBER))
         : content;
       const outgoingContent = prepareOutgoingContent(formattedContent);
-      // Preserve the developer signature's decorative Unicode after normalization.
-      const developerSignature = '> _⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_';
+      const isMainSonHub = typeof content?.text === 'string' &&
+        content.text.includes('📜 الأوامر المتاحة حاليًا:') &&
+        content.text.includes('📚 إجمالي الأوامر المسجلة:');
       if (outgoingContent && typeof outgoingContent === 'object') {
         for (const field of ['text', 'caption']) {
           if (typeof outgoingContent[field] === 'string' && outgoingContent[field].trim()) {
-            outgoingContent[field] += '\n\n' + developerSignature;
+            outgoingContent[field] = ensureSingleSonFooter(outgoingContent[field], isMainSonHub ? 'plain' : 'bold');
           }
         }
       }

@@ -5,8 +5,18 @@ import path from 'node:path';
 const commandReplyContext = new AsyncLocalStorage();
 const TELEGRAM_BORDER = '╭━━━━━━━━━━━━━━━━━━━━━━╮';
 export const SON_SIGNATURE = '> _⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_';
+export const SON_PLAIN_SIGNATURE = '⌬ ULTRA ⏤͟͟͞͞ SON⃝⃕🐉𝆺𝅥';
+export const SON_BOLD_SIGNATURE_TEXT = '⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥';
+
+export function ensureSingleSonFooter(value, style = 'bold') {
+  const body = String(value ?? '').split('\n')
+    .filter(line => !/⌬.*🐉/i.test(line.normalize('NFKC')))
+    .join('\n').trim();
+  const signature = style === 'plain' ? SON_PLAIN_SIGNATURE : SON_BOLD_SIGNATURE_TEXT;
+  return body ? body + '\n\n' + signature : signature;
+}
 const TELEGRAM_FOOTER = SON_SIGNATURE;
-const TELEGRAM_FOOTER_PLAIN = SON_SIGNATURE;
+const TELEGRAM_FOOTER_PLAIN = SON_PLAIN_SIGNATURE;
 const TELEGRAM_FOOTERS = [TELEGRAM_FOOTER, TELEGRAM_FOOTER_PLAIN];
 const SON_HEADER = '🌀 SON BOT • SMART WHATSAPP';
 

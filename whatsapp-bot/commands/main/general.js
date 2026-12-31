@@ -796,8 +796,6 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '📜 الأوامر المتاحة حاليًا: ' + count,
     '📚 إجمالي الأوامر المسجلة: ' + SON_COMMAND_COUNT,
     '⏱️ مدة التشغيل: ' + duration,
-    '',
-    '> _' + currentBotAppearance().footer + '_'
   ].join('\n');
 
   // Status text remains separate; all available controls are sent in one interactive message.
