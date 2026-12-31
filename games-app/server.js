@@ -345,7 +345,7 @@ function authRateLimited(key) {
   const now = Date.now(), previous = authAttempts.get(key) || [];
   const recent = previous.filter(time => now - time < 15 * 60 * 1000);
   authAttempts.set(key, recent);
-  return recent.length >= 10;
+  return recent.length >= 9;
 }
 function recordAuthFailure(key) {
   const now = Date.now(), previous = authAttempts.get(key) || [];
