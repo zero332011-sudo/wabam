@@ -9,7 +9,7 @@ const defaults = () => ({
   users: {}, groups: {}, developers: [], ownerJids: [], botName: '', messageStats: {}, welcomedPrivate: [], packageInvites: {}, welcomeProfiles: {}, onboardingScans: {}, communityGroups: { primary: null, welcome: null },
   communityAwards: { lastDailyRun: '', lastWeeklyRun: '', dailySent: {}, weeklySent: {} },
   muted: {}, blockedWords: [], blockedEmojis: [], anime: {},
-  games: {}, marriages: {}, transfers: [], mediaCache: {}, youtubeSearches: {}, islamicSessions: {}, storeItems: [], timezoneSessions: {}
+  games: {}, marriages: {}, transfers: [], mediaCache: {}, youtubeSearches: {}, islamicSessions: {}, storeItems: [], timezoneSessions: {}, sonTeams: [], sonServices: [], sonServiceOrders: [], sonServicePackages: [], sonServiceSubscriptions: [], sonServiceInvoices: [], sonServiceRefunds: [], sonServiceCoupons: [], sonEvents: [], sonKnowledgeArticles: [], sonKnowledgeCategories: [], sonKnowledgeSuggestions: [], sonKnowledgeFaq: [], sonQualityReviews: [], sonQualityStandards: [], sonQualitySchedules: [], sonContacts: [], sonContactGroups: [], sonSavedMessages: [], sonMessageTemplates: [], sonOutgoingMessageLogs: [], sonTranslations: [], sonTranslationGlossary: []
 });
 
 fs.mkdirSync(dir, { recursive: true });
@@ -42,7 +42,29 @@ function normalize(data = {}) {
   }
   return {
     ...base, ...safeData, schemaVersion: 5,
-    users, groups,
+    users, groups, sonTeams: Array.isArray(data.sonTeams) ? data.sonTeams : [],
+    sonServices: Array.isArray(data.sonServices) ? data.sonServices : [],
+    sonServiceOrders: Array.isArray(data.sonServiceOrders) ? data.sonServiceOrders : [],
+    sonServicePackages: Array.isArray(data.sonServicePackages) ? data.sonServicePackages : [],
+    sonServiceSubscriptions: Array.isArray(data.sonServiceSubscriptions) ? data.sonServiceSubscriptions : [],
+    sonServiceInvoices: Array.isArray(data.sonServiceInvoices) ? data.sonServiceInvoices : [],
+    sonServiceRefunds: Array.isArray(data.sonServiceRefunds) ? data.sonServiceRefunds : [],
+    sonServiceCoupons: Array.isArray(data.sonServiceCoupons) ? data.sonServiceCoupons : [],
+    sonEvents: Array.isArray(data.sonEvents) ? data.sonEvents : [],
+    sonKnowledgeArticles: Array.isArray(data.sonKnowledgeArticles) ? data.sonKnowledgeArticles : [],
+    sonKnowledgeCategories: Array.isArray(data.sonKnowledgeCategories) ? data.sonKnowledgeCategories : [],
+    sonKnowledgeSuggestions: Array.isArray(data.sonKnowledgeSuggestions) ? data.sonKnowledgeSuggestions : [],
+    sonKnowledgeFaq: Array.isArray(data.sonKnowledgeFaq) ? data.sonKnowledgeFaq : [],
+    sonQualityReviews: Array.isArray(data.sonQualityReviews) ? data.sonQualityReviews : [],
+    sonQualityStandards: Array.isArray(data.sonQualityStandards) ? data.sonQualityStandards : [],
+    sonQualitySchedules: Array.isArray(data.sonQualitySchedules) ? data.sonQualitySchedules : [],
+    sonContacts: Array.isArray(data.sonContacts) ? data.sonContacts : [],
+    sonContactGroups: Array.isArray(data.sonContactGroups) ? data.sonContactGroups : [],
+    sonSavedMessages: Array.isArray(data.sonSavedMessages) ? data.sonSavedMessages : [],
+    sonMessageTemplates: Array.isArray(data.sonMessageTemplates) ? data.sonMessageTemplates : [],
+    sonOutgoingMessageLogs: Array.isArray(data.sonOutgoingMessageLogs) ? data.sonOutgoingMessageLogs : [],
+    sonTranslations: Array.isArray(data.sonTranslations) ? data.sonTranslations : [],
+    sonTranslationGlossary: Array.isArray(data.sonTranslationGlossary) ? data.sonTranslationGlossary : [],
     developers: data.developers || [], ownerJids: data.ownerJids || [],
     botName: data.botName || '', messageStats: Number(data.schemaVersion || 1) < 5 ? {} : (data.messageStats || {}), welcomedPrivate: data.welcomedPrivate || [],
     packageInvites: data.packageInvites || {},

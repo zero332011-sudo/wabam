@@ -2,6 +2,14 @@ import os from 'node:os';
 import { generateWAMessageFromContent, proto } from 'baileys';
 
 import { SON_COMMAND_CATALOG, SON_COMMAND_COUNT, SON_COMMANDS } from './commandCatalog.js';
+import { SON_TEAM_COMMANDS } from '../community/sonTeamCommands.js';
+import { SON_SERVICE_COMMANDS } from '../economy/sonServiceStoreCommands.js';
+import { SON_EVENT_COMMANDS } from '../community/sonEventCommands.js';
+import { SON_KNOWLEDGE_ADMIN_COMMANDS } from '../knowledge/sonKnowledgeAdminCommands.js';
+import { SON_QUALITY_COMMANDS } from '../community/sonQualityCommands.js';
+import { SON_COMMUNICATION_COMMANDS } from '../users/sonCommunicationCommands.js';
+import { SON_DIAGNOSTIC_COMMANDS } from '../developer/sonDiagnosticCommands.js';
+import { SON_TRANSLATION_COMMANDS } from '../knowledge/sonTranslationCommands.js';
 import { SON_FIRST_100 } from './first100.js';
 import { SON_SECOND_100 } from './second100.js';
 import { getDB, getUser, saveDB } from '../../database/db.js';
@@ -357,7 +365,10 @@ const SON_KNOWLEDGE_COMMANDS = [
 const SON_FILE_MANAGER_COMMANDS = [
   '.ملفاتي','.رفع ملف','.تنزيل ملف','.عرض ملف','.تفاصيل ملف',
   '.حجم ملف','.نوع ملف','.قائمة المرفقات','.حذف مرفق','.حفظ مرفق',
-  '.مساحة الملفات','.تنظيف المرفقات','.فرز الملفات','.ترتيب الملفات','.ملفات حديثة'
+  '.نسخة احتياطية','.إنشاء نسخة احتياطية','.قائمة النسخ الاحتياطية','.استعادة نسخة احتياطية',
+  '.حذف نسخة احتياطية','.موعد النسخ الاحتياطي','.حالة النسخ الاحتياطي',
+  '.مساحة الملفات','.تنظيف المرفقات','.فرز الملفات','.ترتيب الملفات','.ملفات حديثة',
+  '.ملفات مشتركة','.إلغاء مشاركة ملف','.صلاحيات ملف'
 ];
 const SON_PAIRING_COMMANDS = [
   '.تنصيب','.تنصيب رقم','.ارقام البوت','.تفاصيل رقم','.تحديد الرقم الأساسي',
@@ -446,6 +457,14 @@ export const SON_IMPLEMENTED_COMMANDS = new Set([
   ...SON_DAILY_DASHBOARD_COMMANDS,
   ...SON_KNOWLEDGE_COMMANDS,
   ...SON_FILE_MANAGER_COMMANDS,
+  ...SON_TEAM_COMMANDS,
+  ...SON_SERVICE_COMMANDS,
+  ...SON_EVENT_COMMANDS,
+  ...SON_KNOWLEDGE_ADMIN_COMMANDS,
+  ...SON_QUALITY_COMMANDS,
+  ...SON_COMMUNICATION_COMMANDS,
+  ...SON_DIAGNOSTIC_COMMANDS,
+  ...SON_TRANSLATION_COMMANDS,
   ...SON_PAIRING_COMMANDS,
   ...SON_STATS_COMMANDS,
   ...SON_GENERAL_UTILITY_COMMANDS,

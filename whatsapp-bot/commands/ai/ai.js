@@ -121,12 +121,12 @@ async function sendAI(sock, jid, prompt, useSearch, quoted) {
       }
     }
     const message = error?.message === 'GEMINI_API_KEY_MISSING'
-      ? '⚠️ مفتاح Gemini غير مضبوط. أضف GEMINI_API_KEY في Environment Variables على FadeHost ثم أعد تشغيل السيرفر.'
+      ? '⚠️ مفتاح Gemini غير مضبوط. أضف GEMINI_API_KEY في إعدادات Environment Variables على Altare ثم أعد تشغيل البوت.'
       : error?.message?.startsWith('GEMINI_API_ERROR:')
         ? '❌ Gemini رفض الطلب: ' + error.message.replace('GEMINI_API_ERROR: ', '').slice(0, 350)
         : '❌ تعذر الحصول على رد من الذكاء الاصطناعي الآن. حاول لاحقًا.';
     await sock.sendMessage(jid, { text: message }, quoted ? { quoted } : {});
-    throw error;
+    return;
   }
 }
 

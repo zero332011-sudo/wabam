@@ -55,6 +55,11 @@ function imageUrl(item) {
   return 'https://cdn.jsdelivr.net/gh/hfg-gmuend/openmoji@master/color/618x618/' + item.imageCode + '.png';
 }
 function currency(value) { return Number(value || 0).toLocaleString('en-US') + ' ج'; }
+function recordTransaction(user, kind, amount, note = '') {
+  user.transactions = Array.isArray(user.transactions) ? user.transactions : [];
+  user.transactions.push({ kind, amount: Number(amount) || 0, note: String(note || ''), at: Date.now() });
+  if (user.transactions.length > 200) user.transactions = user.transactions.slice(-200);
+}
 function normalizeStoreNumber(value) {
   return String(value || '').replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
 }
@@ -137,6 +142,7 @@ export async function storeCommand(sock, message, text) {
     user.properties[item.id]--;
     const amount=Math.floor(item.price*0.5);user.wallet=Number(user.wallet||0)+amount;
     user.saleHistory||=[];user.saleHistory.push({itemId:item.id,amount,at:Date.now()});
+    recordTransaction(user,'بيع متجر',amount,item.name);
     saveDB(db);await sock.sendMessage(jid,{text:'✅ بعت '+item.name+' مقابل '+currency(amount)+'.'},{quoted:message});return true;
   }
   if(command.startsWith('.تطوير المنتج ')){
@@ -184,6 +190,8 @@ export async function storeCommand(sock, message, text) {
     if(!listing||listing.seller===sender){await sock.sendMessage(jid,{text:'العرض غير متاح أو لا يمكنك شراء عرضك الشخصي.'},{quoted:message});return true;}
     if(Number(user.wallet||0)<Number(listing.price)){await sock.sendMessage(jid,{text:'رصيد المحفظة غير كافٍ لشراء هذا العرض.'},{quoted:message});return true;}
     const seller=getUser(listing.seller);user.wallet-=Number(listing.price);seller.wallet=Number(seller.wallet||0)+Number(listing.price);
+    recordTransaction(user,'شراء من لاعب',listing.price,listing.name);
+    recordTransaction(seller,'بيع للاعب',listing.price,listing.name);
     user.properties||={};user.properties[listing.itemId]=Number(user.properties[listing.itemId]||0)+1;
     listing.status='sold';listing.buyer=sender;listing.soldAt=Date.now();saveDB(db);
     await sock.sendMessage(jid,{text:'✅ اشتريت '+listing.name+' من لاعب مقابل '+currency(listing.price)+'.'},{quoted:message});return true;
@@ -252,6 +260,7 @@ export async function storeCommand(sock, message, text) {
     user.properties[item.id] = Number(user.properties[item.id] || 0) + 1;
     user.purchaseHistory ||= [];
     user.purchaseHistory.push({ itemId: item.id, price, at: Date.now() });
+    if (!isDeveloper(sender)) recordTransaction(user, 'شراء متجر', price, item.name);
     delete user.pendingStorePurchase;
     db.users[sender] = user;
     saveDB(db);

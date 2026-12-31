@@ -4,6 +4,7 @@ import { messageEditor, editedSocket } from '../commands/developer/messageEditor
 import { extraUtilityCommand } from '../commands/main/extraUtilityCommands.js';
 import { generalCommand, isRetiredSonLegacyCommand, sonLegacySectionMenuCommand } from '../commands/main/general.js';
 import { catalogCommand } from '../commands/main/catalogCommands.js';
+import { sonCatalogEntityCommand } from '../commands/main/sonCatalogEntityCommands.js';
 import { sonCommunityCommand } from '../commands/stats/sonCommunityCommands.js';
 import { sonEditorialCommand } from '../commands/group/sonEditorialCommands.js';
 import { sonMembershipCommand } from '../commands/community/sonMembershipCommands.js';
@@ -17,6 +18,16 @@ import { sonProductivityCommand } from '../commands/users/sonProductivityCommand
 import { sonDailyDashboardCommand } from '../commands/users/sonDailyDashboardCommands.js';
 import { sonKnowledgeCommand } from '../commands/knowledge/sonKnowledgeCommands.js';
 import { sonFileManagerCommand } from '../commands/files/sonFileManagerCommands.js';
+import { sonTeamCommand } from '../commands/community/sonTeamCommands.js';
+import { sonServiceStoreCommand } from '../commands/economy/sonServiceStoreCommands.js';
+import { sonEventCommand } from '../commands/community/sonEventCommands.js';
+import { sonKnowledgeAdminCommand } from '../commands/knowledge/sonKnowledgeAdminCommands.js';
+import { sonQualityCommand } from '../commands/community/sonQualityCommands.js';
+import { sonReputationCommand } from '../commands/community/sonReputationCommands.js';
+import { sonEntertainmentCommand } from '../commands/community/sonEntertainmentCommands.js';
+import { sonCommunicationCommand } from '../commands/users/sonCommunicationCommands.js';
+import { sonDiagnosticCommand } from '../commands/developer/sonDiagnosticCommands.js';
+import { sonTranslationCommand } from '../commands/knowledge/sonTranslationCommands.js';
 import { sonAnnouncementCommand } from '../commands/group/sonAnnouncementCommands.js';
 import { sonPollCommand } from '../commands/group/sonPollCommands.js';
 import { sonScheduleCommand } from '../commands/scheduler/sonScheduleCommands.js';
@@ -324,6 +335,16 @@ export async function commandHandler(sock, m, text) {
   if (await sonProductivityCommand(sock, m, text)) return true;
   if (await sonDailyDashboardCommand(sock, m, text)) return true;
   if (await sonKnowledgeCommand(sock, m, text)) return true;
+  if (await sonTeamCommand(sock, m, text)) return true;
+  if (await sonServiceStoreCommand(sock, m, text)) return true;
+  if (await sonEventCommand(sock, m, text)) return true;
+  if (await sonKnowledgeAdminCommand(sock, m, text)) return true;
+  if (await sonQualityCommand(sock, m, text)) return true;
+  if (await sonReputationCommand(sock, m, text)) return true;
+  if (await sonEntertainmentCommand(sock, m, text)) return true;
+  if (await sonCommunicationCommand(sock, m, text)) return true;
+  if (await sonDiagnosticCommand(sock, m, text)) return true;
+  if (await sonTranslationCommand(sock, m, text)) return true;
   if (await sonFileManagerCommand(sock, m, text)) return true;
   if (await sonHelpCenterCommand(sock, m, text)) return true;
   if (await sonSupportTicketCommand(sock, m, text)) return true;
@@ -562,6 +583,7 @@ export async function commandHandler(sock, m, text) {
     () => sonAccessPolicyCommand(sock, m, text),
     () => sonReportCommand(sock, m, text),
     () => sonEmpireCommand(sock, m, text),
+    () => sonCatalogEntityCommand(sock, m, text),
     () => trimmed.startsWith('.') ? catalogCommand(sock, m, text) : false,
     () => marriageCommand(sock, m, ({ 'الزواج': 'زواج', 'الطلاق': 'طلاق' })[cmd.slice(1)] || cmd.slice(1)),
     () => generalCommand(sock, m, trimmed.startsWith('.ملصق صوت') ? '.ملصق' + trimmed.slice('.ملصق صوت'.length) : text)

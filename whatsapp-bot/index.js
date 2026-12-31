@@ -475,10 +475,36 @@ async function startBot() {
     // New members in the configured reception/primary groups get a profile-style welcome.
     // A member who reaches the primary group is then removed from reception when possible.
     sock.ev.on('group-participants.update', async update => {
-      if (!['add', 'invite'].includes(update.action)) return;
-      await syncGroupDirectory(sock);
       const groupJid = update.id;
       if (!groupJid?.endsWith('@g.us')) return;
+      if (['remove', 'leave'].includes(update.action)) {
+        try {
+          const db = reloadDB();
+          const settings = db.groups?.[groupJid] || {};
+          if (settings.leaveEnabled !== true) return;
+          const botIds = new Set([sock.user?.id, sock.user?.lid].filter(Boolean));
+          const botNumbers = new Set([sock.user?.id, sock.user?.lid].map(value =>
+            String(value || '').split('@')[0].split(':')[0].replace(/\\D/g, '')
+          ).filter(Boolean));
+          const departed = [...new Set((update.participants || []).filter(id =>
+            typeof id === 'string' && id && !botIds.has(id) &&
+            !botNumbers.has(String(id).split('@')[0].split(':')[0].replace(/\\D/g, ''))
+          ))];
+          if (!departed.length) return;
+          const mentions = departed;
+          const names = departed.map(id => '@' + String(id).split('@')[0].split(':')[0]);
+          const subject = (await sock.groupMetadata(groupJid).catch(() => null))?.subject || 'المجموعة';
+          const body = settings.leaveMessage
+            ? String(settings.leaveMessage).replace(/\\{group\\}/g, subject).replace(/\\{name\\}/g, names.join('، '))
+            : '👋 غادر المجموعة: ' + names.join('، ') + '\\nنتمنى لكم التوفيق.';
+          await sock.sendMessage(groupJid, { text: body, mentions });
+        } catch (error) {
+          console.error('تعذر إرسال رسالة الوداع:', error?.message || error);
+        }
+        return;
+      }
+      if (!['add', 'invite'].includes(update.action)) return;
+      await syncGroupDirectory(sock);
       try {
         const db = reloadDB();
         const primaryId = db.communityGroups?.primary?.id;

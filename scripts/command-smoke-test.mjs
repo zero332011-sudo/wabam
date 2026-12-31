@@ -48,7 +48,7 @@ for(const ctx of ctxs){
 const outFile=path.join(os.tmpdir(),'wabam-smoke-'+(process.argv[2]||'all')+'.json');fs.writeFileSync(outFile,JSON.stringify(out,null,1));console.log('results:',outFile);
 const c={};for(const o of out){c[o.ctx+':'+o.status]=(c[o.ctx+':'+o.status]||0)+1}
 console.log(JSON.stringify(c));
-const bad=out.filter(o=>o.status!=='handled'||!o.replies||/لم يُنفّذ في هذه المحادثة/.test(o.reply));
+const bad=out.filter(o=>o.status!=='handled'||!o.replies||/لم يُنفّذ في هذه المحادثة|لا يمكن تنفيذه في هذه المحادثة|الأمر .* غير موجود/.test(o.reply));
 for(const o of bad) console.log('FAIL',o.ctx,o.cmd,o.status,o.replies?'':'(no reply)',o.err||o.reply.slice(0,120));
 process.exitCode=bad.length?1:0;
 setTimeout(()=>process.exit(process.exitCode||0),100);
