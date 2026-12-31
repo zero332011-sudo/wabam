@@ -12,10 +12,24 @@ const handlerSource = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/com
 const extraToolsSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/main/extraTools.js'), 'utf8');
 const developerSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/developer/sonDeveloperCommands.js'), 'utf8');
 
-test('SON canonical catalogue contains 74 sections and 2000 unique commands', () => {
+
+test('27 new text utilities are unique, visible, registered, and implemented', () => {
+  const commands = [".استخراج التواريخ",".استخراج الألوان",".استخراج الاقتباسات",".تطبيع Unicode",".تحويل إلى عنوان",".تنسيق اقتباس",".تنسيق كود",".تحويل CSV إلى قائمة",".تحويل قائمة إلى CSV",".تنسيق JSON",".ضغط JSON",".فحص JSON",".استخراج مفاتيح JSON",".عدد بايتات النص",".بصمة النص",".توليد UUID",".توليد رمز عشوائي",".تحويل ثواني",".تحويل مدة إلى ثواني",".حساب الأيام بين تاريخين",".إضافة أيام لتاريخ",".اليوم من التاريخ",".حساب العمر",".حساب فرق الوقت",".تحويل تاريخ",".تنسيق قائمة نقطية",".تحويل نص إلى slug"];
+  const section = SON_COMMAND_SECTIONS.find(item => item.id === 'section-29');
+  const source = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/main/extraTools.js'), 'utf8');
+  for (const command of commands) {
+    assert.ok(SON_IMPLEMENTED_COMMANDS.has(command), command + ' must be registered');
+    assert.ok(section.commands.includes(command), command + ' must be visible');
+    assert.ok(source.includes(command), command + ' must have an implementation');
+  }
+  assert.equal(SON_COMMAND_COUNT, 2027);
+  assert.equal(new Set(SON_COMMANDS).size, 2027);
+});
+
+test('SON canonical catalogue contains 74 sections and 2027 unique commands', () => {
   assert.equal(SON_COMMAND_CATALOG.length, 74);
-  assert.equal(SON_COMMAND_COUNT, 2000);
-  assert.equal(SON_COMMANDS.length, 2000);
+  assert.equal(SON_COMMAND_COUNT, 2027);
+  assert.equal(SON_COMMANDS.length, 2027);
   assert.equal(SON_COMMANDS.includes('.حالة الخدمات'), false, 'unrouted placeholder must not be counted');
   assert.equal(new Set(SON_COMMANDS).size, SON_COMMANDS.length);
   assert.equal(new Set(SON_COMMAND_CATALOG.map(section => section.id)).size, 74);

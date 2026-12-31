@@ -253,6 +253,35 @@ const SON_STATS_COMMANDS = [
   '.سجل الإدارة','.سجل الطرد','.سجل الكتم','.سجل الترحيب','.سجل الانضمام',
   '.إحصائيات البوت','.تصدير التقرير'
 ];
+const SON_TEXT_EXTRA_COMMANDS = [
+  ".استخراج التواريخ",
+  ".استخراج الألوان",
+  ".استخراج الاقتباسات",
+  ".تطبيع Unicode",
+  ".تحويل إلى عنوان",
+  ".تنسيق اقتباس",
+  ".تنسيق كود",
+  ".تحويل CSV إلى قائمة",
+  ".تحويل قائمة إلى CSV",
+  ".تنسيق JSON",
+  ".ضغط JSON",
+  ".فحص JSON",
+  ".استخراج مفاتيح JSON",
+  ".عدد بايتات النص",
+  ".بصمة النص",
+  ".توليد UUID",
+  ".توليد رمز عشوائي",
+  ".تحويل ثواني",
+  ".تحويل مدة إلى ثواني",
+  ".حساب الأيام بين تاريخين",
+  ".إضافة أيام لتاريخ",
+  ".اليوم من التاريخ",
+  ".حساب العمر",
+  ".حساب فرق الوقت",
+  ".تحويل تاريخ",
+  ".تنسيق قائمة نقطية",
+  ".تحويل نص إلى slug"
+];
 export const SON_IMPLEMENTED_COMMANDS = new Set([
   ...SON_FIRST_100,
   ...SON_SECOND_100,
@@ -274,7 +303,8 @@ export const SON_IMPLEMENTED_COMMANDS = new Set([
   ...SON_PROJECT_COMMANDS,
   ...SON_JOB_COMMANDS,
   ...SON_FARM_COMMANDS,
-  ...SON_GAME_EXTRA_COMMANDS
+  ...SON_GAME_EXTRA_COMMANDS,
+  ...SON_TEXT_EXTRA_COMMANDS
 ]);
 const SON_COMMAND_NAMES = new Set([...SON_COMMAND_CATALOG.flatMap(section => section.commands), ...SON_COMPETITION_COMMANDS, ...SON_GROUP_COMMANDS, ...SON_SECURITY_COMMANDS, ...SON_MEDIA_COMMANDS, ...SON_DOWNLOAD_COMMANDS, ...SON_ANIME_COMMANDS, ...SON_AI_COMMANDS, ...SON_PRAYER_COMMANDS, ...SON_QURAN_COMMANDS, ...SON_DEVELOPER_COMMANDS, ...SON_PAIRING_COMMANDS]);
 const canonicalCommandNames = new Set(SON_COMMAND_CATALOG.flatMap(section => section.commands));
