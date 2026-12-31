@@ -135,6 +135,17 @@ test('main menu distinguishes active commands from the full catalog total', () =
   assert.match(menuSource, /SON_COMMAND_COUNT/);
 });
 
+test('.اوامر uses a mixed OWNER quick-reply and MENU section selector', () => {
+  assert.match(menuSource, /name: 'quick_reply'/);
+  assert.match(menuSource, /display_text: '👑 OWNER'/);
+  assert.match(menuSource, /id: '\.المطور'/);
+  assert.match(menuSource, /if \(access\.isDeveloper \|\| access\.isOwner\)/);
+  assert.match(menuSource, /title: '📂 MENU'/);
+  assert.match(menuSource, /sections: buildSonSectionRows\(access\)/);
+  assert.match(menuSource, /name: 'single_select'/);
+  assert.doesNotMatch(menuSource, /--- معلومات البوت ---/);
+});
+
 test('button settings accept Arabic command spelling variants and remain per linked bot number', () => {
   assert.match(menuSource, /normalizeButtonCommand/);
   for (const alias of ['.غير الازرار', '.غير ازرار', '.تغير الازرار', '.تغير ازرار', '.تغيير الازرار', '.تغيير ازرار']) {
