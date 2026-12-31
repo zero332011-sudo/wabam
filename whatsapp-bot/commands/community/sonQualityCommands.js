@@ -99,7 +99,7 @@ export async function sonQualityCommand(sock, message, rawText) {
     if (!admin) { await send('⛔ تعيين المراجعين للمطور فقط.'); return true; }
     const [reviewId, number] = split(args);
     const review = reviewById(db, reviewId);
-    const digits = number.replace(/\D/g, '');
+    const digits = String(number || '').replace(/\D/g, '');
     if (!review || digits.length < 10 || digits.length > 15) { await send('استخدم: .تعيين مراجع REV-ID|رقم المراجع'); return true; }
     review.reviewer = digits + '@s.whatsapp.net';
     review.status = 'assigned';
