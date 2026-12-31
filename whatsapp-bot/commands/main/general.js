@@ -512,21 +512,21 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
       footer: currentBotAppearance().footer,
       nativeFlow: {
         buttons: [
-          singleSelect('❨ 📚 الأقسام ❩', buildSonSectionRows()),
-          singleSelect('❨ 🤖 البوت ❩', [{
-            title: 'خدمات البوت',
-            rows: [{
-              title: 'معلومات البوت',
-              description: 'عرض حالة البوت ومعلومات التشغيل',
-              id: '.البوت'
-            }]
-          }]),
-          singleSelect('❨ 👑 المطور ❩', [{
+          singleSelect('--- Men ---', buildSonSectionRows()),
+          singleSelect('--- DEV ---', [{
             title: 'خدمات المطور',
             rows: [{
               title: 'حسابات المطور',
               description: 'عرض حسابات التواصل الخاصة بالمطور',
               id: '.المطور'
+            }]
+          }]),
+          singleSelect('--- Info ---', [{
+            title: 'معلومات البوت',
+            rows: [{
+              title: 'معلومات البوت',
+              description: 'عرض حالة البوت ومعلومات التشغيل',
+              id: '.البوت'
             }]
           }])
         ]
