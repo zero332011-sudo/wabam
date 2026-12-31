@@ -586,7 +586,7 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
 
   const buttons = [{
     buttonId: '.اقسام',
-    buttonText: { displayText: '☯ 『📜』 ━─قائمة─━ 『📜』 ☯' },
+    buttonText: { displayText: '☯ 『📜』 ━─𝙼𝙴𝙽𝚄─━ 『📜』 ☯' },
     type: 1
   }];
   if (access.isDeveloper || access.isOwner) {
