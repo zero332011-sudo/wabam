@@ -150,7 +150,7 @@ test('batch one aliases and farm feed accounting stay executable', () => {
 
 test('invite protection regex matches WhatsApp invite URLs and emergency mode overrides normal protection disable', () => {
   const filter = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/security/filter.js'), 'utf8');
-  assert.match(filter, /chat\\.whatsapp\\.com\\//);
+  assert.match(filter, /chat\.whatsapp\.com\//);
   assert.ok(filter.indexOf('if (group.emergencyMode') < filter.indexOf('if (group.protectionEnabled === false)'));
 });
 
