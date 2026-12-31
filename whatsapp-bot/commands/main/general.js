@@ -596,7 +596,7 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
   buttons.push({
     name: 'quick_reply',
     buttonParamsJson: JSON.stringify({
-      display_text: '☯️『Info』☯️',
+      display_text: '☯️『🌘』-⧿-Info-⧿-『🌘』☯️',
       id: '.البوت'
     })
   });
