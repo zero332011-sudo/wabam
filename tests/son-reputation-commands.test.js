@@ -27,7 +27,7 @@ const run = command => sonReputationCommand(sock, message, command);
 test.after(() => fs.rmSync(temp, { recursive: true, force: true }));
 
 test('all 24 reputation commands are routed and return a response', async () => {
-  assert.equal(SON_REPUTATION_COMMANDS.length, 24);
+  assert.equal(SON_REPUTATION_COMMANDS.length, 25);
   for (const command of SON_REPUTATION_COMMANDS) {
     assert.equal(await run(command), true, command + ' must be handled');
     assert.ok(sent.at(-1)?.payload?.text, command + ' must respond');
@@ -69,4 +69,10 @@ test('rating creation, moderation, reply, report, member summary and group stati
   };
   assert.equal(await sonReputationCommand(sock, targetMessage, '.الرد على تقييم ' + id + '|شكرًا على التقييم'), true);
   assert.match(sent.at(-1).payload.text, /حفظ ردك/);
+
+  assert.equal(await run('.مكافأة السمعة @201555555554|مساعدة الفريق'), true);
+  assert.match(sent.at(-1).payload.text, /تم منح مكافأة سمعة/);
+  assert.equal(await sonReputationCommand(sock, targetMessage, '.سمعتي'), true);
+  assert.match(sent.at(-1).payload.text, /مكافآت السمعة: 1/);
+  assert.match(sent.at(-1).payload.text, /مساعدة الفريق/);
 });
