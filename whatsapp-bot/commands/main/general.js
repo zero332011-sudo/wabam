@@ -339,6 +339,13 @@ const SON_PRODUCTIVITY_COMMANDS = [
   '.إنهاء التركيز','.استراحة','.جدول الاستراحات','.مهمة عاجلة',
   '.تأجيل مهمة','.تكرار مهمة','.أرشيف المهام'
 ];
+const SON_DAILY_DASHBOARD_COMMANDS = [
+  '.عرض لوحة المتابعة اليومية','.إنشاء لوحة المتابعة اليومية',
+  '.تعديل لوحة المتابعة اليومية','.حذف لوحة المتابعة اليومية',
+  '.بحث لوحة المتابعة اليومية','.استعراض لوحة المتابعة اليومية',
+  '.تفاصيل لوحة المتابعة اليومية','.تفعيل لوحة المتابعة اليومية',
+  '.تعطيل لوحة المتابعة اليومية','.اعتماد لوحة المتابعة اليومية'
+];
 const SON_PAIRING_COMMANDS = [
   '.تنصيب','.تنصيب رقم','.ارقام البوت','.تفاصيل رقم','.تحديد الرقم الأساسي',
   '.تحديد لقب الرقم','.حالة الرقم','.مجموعات الرقم','.صلاحيات الرقم',
@@ -423,6 +430,7 @@ export const SON_IMPLEMENTED_COMMANDS = new Set([
   ...SON_HELP_CENTER_COMMANDS,
   ...SON_USER_PREFERENCE_COMMANDS,
   ...SON_PRODUCTIVITY_COMMANDS,
+  ...SON_DAILY_DASHBOARD_COMMANDS,
   ...SON_PAIRING_COMMANDS,
   ...SON_STATS_COMMANDS,
   ...SON_GENERAL_UTILITY_COMMANDS,
