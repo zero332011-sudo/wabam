@@ -558,6 +558,6 @@ test('section 34 file and backup commands are implemented and routed', () => {
   }
   for (const marker of [
     'createDatabaseBackup', 'listBackups()', 'saveDB(wrapper.database)',
-    'backupTimerTick', 'isOwner(sender)', "item.shared = true", "own.shared = false"
+    'backupTimerTick', 'isOwner(sender)', "own.shared = true", "own.shared = false"
   ]) assert.ok(fileCommands.includes(marker), marker + ' must exist in the implementation');
 });
