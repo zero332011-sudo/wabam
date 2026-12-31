@@ -49,6 +49,40 @@ test('bank deposits and withdrawals fund store purchases and every action appear
   assert.match(history, /فيلا/);
 });
 
+test('bank overview, rewards, loan lifecycle, and interest all execute', async () => {
+  const user = getUser(sender);
+  user.wallet = 5000;
+  user.bank = 20000;
+  user.transactions = [];
+  user.dailyClaims = {};
+  user.bankInterestAt = 0;
+  delete user.loan;
+  saveDB(getDB());
+
+  assert.equal(await runBank('.بنك'), true);
+  assert.match(sent.at(-1).payload.text, /المحفظة: 5,000/);
+  assert.match(sent.at(-1).payload.text, /البنك: 20,000/);
+  assert.equal(await runBank('.مكافآتي'), true);
+  assert.equal(await runBank('.يومي'), true);
+  assert.equal(await runBank('.أسبوعي'), true);
+  assert.equal(await runBank('.شهري'), true);
+  assert.equal(await runBank('.أعلى رصيد'), true);
+  assert.match(sent.at(-1).payload.text, /201555555551/);
+
+  assert.equal(await runBank('.قرض'), true);
+  assert.equal(await runBank('.طلب قرض 1000'), true);
+  assert.equal(getUser(sender).loan.total, 1050);
+  assert.equal(getUser(sender).wallet, 8750);
+  assert.equal(await runBank('.قروضي'), true);
+  assert.match(sent.at(-1).payload.text, /1,050/);
+  assert.equal(await runBank('.سداد قرض 1050'), true);
+  assert.equal(getUser(sender).loan, undefined);
+  assert.equal(await runBank('.فوائد البنك'), true);
+  assert.equal(await runBank('.استلام الفوائد'), true);
+  assert.equal(getUser(sender).bank, 20100);
+  assert.ok(getUser(sender).transactions.some(item => item.kind === 'bank-interest'));
+});
+
 test('mentioned-member bank transfer updates both wallets and both transaction histories', async () => {
   const recipientJid = '201555555552@s.whatsapp.net';
   const senderUser = getUser(sender);
