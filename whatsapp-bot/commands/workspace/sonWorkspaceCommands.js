@@ -152,8 +152,8 @@ export async function sonWorkspaceCommand(sock, message, rawText) {
   }
 
   if (action === 'تصدير') {
-    const items = records().filter(record => !record.deletedAt).slice(-10).map(record => ({
-      id: record.id, title: record.title, description: record.description, status: record.status,
+    const items = records().filter(record => !record.deletedAt).slice(-5).map(record => ({
+      id: record.id, title: record.title, description: String(record.description || '').slice(0, 250), status: record.status,
       createdAt: record.createdAt, updatedAt: record.updatedAt
     }));
     await send('📤 تصدير ' + section.title + '\n' + JSON.stringify(items));
@@ -201,7 +201,7 @@ export async function sonWorkspaceCommand(sock, message, rawText) {
     return true;
   }
 
-  const [id, field1 = '', field2 = '', field3 = ''] = splitFields(args);
+  const [id, field1 = '', field2 = ''] = splitFields(args);
   const record = findRecord(id);
   if (!record) {
     await send('لم أجد سجلًا بهذا المعرّف في ' + section.title + '.\nاكتب ' + command + ' المعرّف الصحيح.');
@@ -326,11 +326,6 @@ export async function sonWorkspaceCommand(sock, message, rawText) {
       addHistory(record, 'إلغاء مشاركة', sender, target);
       await save('🔒 تم إلغاء مشاركة السجل مع ' + target + '.');
     }
-    return true;
-  }
-
-  if (action === 'سجل') {
-    await send('لا يوجد سجل تغييرات.');
     return true;
   }
 
