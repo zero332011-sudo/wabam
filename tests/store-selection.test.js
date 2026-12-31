@@ -16,7 +16,7 @@ for (const input of ['11', '.11']) {
         const sent = [];
         const sock = { sendMessage: async (...args) => { sent.push(args); return {}; } };
         const message = { key: { remoteJid: '201000000001@s.whatsapp.net', id: 'test-message' } };
-        await storeCommand(sock, message, '.متجر');
+        await storeCommand(sock, message, '.المتجر');
         const handled = await storeCommand(sock, message, ${JSON.stringify(input)});
         console.log(JSON.stringify({ handled, sent, user: getDB().users['201000000001@s.whatsapp.net'] }));
       `;
