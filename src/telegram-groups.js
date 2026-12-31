@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import os from 'node:os';
 import { publicSiteUrl } from './public-url.js';
 
 async function getPrayerSchedule(city, country) {
@@ -71,7 +72,7 @@ function target(ctx) {
 function nameOf(user) { return [user?.first_name,user?.last_name].filter(Boolean).join(' ') || user?.username || 'عضو'; }
 const menu = [
   '🌀 WABAM — أوامر مجموعات Telegram','',
-  '🏠 .رئيسيه | .اوامر | .الاوامر',
+  '🏠 .رئيسيه | .اوامر | .الاوامر | .البوت',
   '🛡️ .اداره | .معلومات | .رابط | .تغير الاسم الاسم الجديد | .تعديل الوصف النص',
   '🔨 .طرد (بالرد) | .كتم (بالرد) | .فك كتم (بالرد) | .كتم الجروب | .فك الجروب | .رفع مشرف (بالرد) | .تنزيل مشرف (بالرد)',
   '📜 .قوانين | .تعديل القوانين نص القوانين | .ترحيب تشغيل/إيقاف',
@@ -122,6 +123,70 @@ export async function handleTelegramGroupMessage(ctx, config, showLibrary) {
   if (command==='.اداره' || command==='.إدارة') { await send('🛡️ إدارة المجموعة\n.معلومات | .رابط | .تغير الاسم الاسم الجديد | .تعديل الوصف النص\n.قوانين | .تعديل القوانين النص\nالإشراف: .طرد / .كتم / .فك كتم / .رفع مشرف / .تنزيل مشرف — بالرد على العضو.'); return true; }
   if (command==='.الالعاب' || command==='.الألعاب') { await send('🎮 ألعاب SON\n'+(config.gamesAppUrl || publicSiteUrl())); return true; }
   if (['.انمي','.الانمي','.الأنمي'].includes(command)) { if(showLibrary) await showLibrary(ctx); else await send('🖥️ مكتبة الأنمي: '+publicSiteUrl('anime.html')); return true; }
+  if (command==='.البوت' || command==='.معلومات البوت') {
+    const bytes = value => (value / 1024 / 1024).toFixed(1) + ' MB';
+    const gib = value => (value / 1024 / 1024 / 1024).toFixed(2) + ' GB';
+    const cpus = os.cpus();
+    const memory = process.memoryUsage();
+    const uptime = Math.floor(process.uptime());
+    const duration = [Math.floor(uptime / 3600), Math.floor(uptime % 3600 / 60), uptime % 60]
+      .map(value => String(value).padStart(2, '0')).join(':');
+    let containerMemory = 'غير متاح';
+    for (const [limitPath, currentPath] of [
+      ['/sys/fs/cgroup/memory.max', '/sys/fs/cgroup/memory.current'],
+      ['/sys/fs/cgroup/memory/memory.limit_in_bytes', '/sys/fs/cgroup/memory/memory.usage_in_bytes']
+    ]) {
+      try {
+        const [limitRaw, currentRaw] = await Promise.all([
+          fs.promises.readFile(limitPath, 'utf8'), fs.promises.readFile(currentPath, 'utf8')
+        ]);
+        const limit = BigInt(limitRaw.trim()), current = BigInt(currentRaw.trim());
+        if (limit > 0n && limit < 1152921504606846976n) {
+          containerMemory = bytes(Number(current)) + ' / ' + bytes(Number(limit));
+          break;
+        }
+      } catch {}
+    }
+    let disk = 'غير متاح';
+    try {
+      const stats = await fs.promises.statfs(config.dataDir);
+      const total = Number(stats.blocks) * Number(stats.bsize);
+      const free = Number(stats.bavail) * Number(stats.bsize);
+      if (total > 0) disk = gib(total - free) + ' مستخدم / ' + gib(total) + ' إجمالي / ' + gib(free) + ' متاح (نظام الملفات المشترك)';
+    } catch {}
+    const me = await ctx.api.getMe().catch(() => null);
+    const memberCount = await ctx.api.getChatMemberCount(ctx.chat.id).catch(() => null);
+    const knownGroups = Object.values(data.groups).filter(item => item && item.title).length;
+    const lines = [
+      '🌀 SON BOT — معلومات التشغيل',
+      '━━━━━━━━━━━━━━━━',
+      '🤖 البوت: ' + (me?.username ? '@' + me.username : (me?.first_name || 'WABAM Telegram')),
+      '🟢 الحالة: يعمل',
+      '⏱️ مدة التشغيل: ' + duration,
+      '',
+      '💻 النظام',
+      '• النظام: ' + os.platform() + ' ' + os.arch(),
+      '• المعالج: ' + (cpus[0]?.model || 'غير متاح'),
+      '• المعالجات المنطقية الظاهرة: ' + cpus.length,
+      '• متوسط الحمل (دقيقة): ' + os.loadavg()[0].toFixed(2),
+      '',
+      '🧠 الذاكرة',
+      '• ذاكرة العملية RSS: ' + bytes(memory.rss),
+      '• ذاكرة JavaScript: ' + bytes(memory.heapUsed) + ' / ' + bytes(memory.heapTotal),
+      '• ذاكرة الحاوية (مستخدم / حد): ' + containerMemory,
+      '',
+      '💾 التخزين',
+      '• ' + disk,
+      '• ملاحظة: مساحة نظام الملفات ليست بالضرورة حصة التطبيق المخصصة.',
+      '',
+      '👥 المجموعة الحالية: ' + (ctx.chat.title || 'غير معروف'),
+      '• عدد الأعضاء: ' + (memberCount ?? 'غير متاح'),
+      '• المجموعات التي رصدها البوت: ' + knownGroups,
+      '• الرسائل المسجلة في هذه المجموعة: ' + Number(group.messages || 0)
+    ];
+    await send(lines.join('\\n'));
+    return true;
+  }
   if (command==='.حاله' || command==='.حالة') { await send('🟢 WABAM Telegram يعمل\n⏱️ مدة التشغيل: '+Math.floor(process.uptime())+' ثانية'); return true; }
   if (command==='.معلومات') {
     const count=await ctx.api.getChatMemberCount(ctx.chat.id).catch(()=>null);
