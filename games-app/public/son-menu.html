@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#10131d">
+<title>SON BOT | الأقسام</title>
+<style>
+:root{color-scheme:dark;--bg:#0d1018;--panel:#171c29;--panel2:#20283a;--line:#30394d;--text:#f4f6fb;--muted:#aab4c8;--accent:#8b9cff;--accent2:#bdc6ff}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top,#202947 0,#0d1018 55%);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",sans-serif;min-height:100vh}
+main{width:min(920px,100%);margin:auto;padding:24px 16px 48px}.top{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px}.brand{font-weight:900;letter-spacing:.08em;font-size:20px}.count{color:var(--muted);font-size:13px}
+h1{font-size:23px;margin:10px 0 6px}.sub{color:var(--muted);margin:0 0 18px;font-size:14px}
+.search{width:100%;border:1px solid var(--line);background:#121725;color:var(--text);padding:14px 18px;border-radius:999px;font:inherit;outline:none;margin-bottom:18px}.search:focus{border-color:var(--accent)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:10px}
+.pill{border:1px solid var(--line);background:linear-gradient(145deg,#20283a,#151b29);color:var(--text);border-radius:999px;min-height:48px;padding:11px 17px;font:inherit;font-weight:650;text-align:center;cursor:pointer;transition:transform .15s,border-color .15s,background .15s;box-shadow:0 5px 18px #0003}
+.pill:hover,.pill:focus-visible{border-color:var(--accent);background:#293452;transform:translateY(-1px);outline:none}
+.pill.active{border-color:var(--accent2);background:#303d63;color:#fff}
+.panel{margin-top:20px;padding:18px;border:1px solid var(--line);border-radius:24px;background:#131a28dd;box-shadow:0 18px 50px #0004}
+.panelhead{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:14px}.panelhead h2{font-size:18px;margin:0}.back{border:0;background:transparent;color:var(--accent2);font:inherit;cursor:pointer;padding:8px 12px;border-radius:999px}.commands{display:flex;flex-wrap:wrap;gap:9px}.command{display:inline-flex;align-items:center;justify-content:center;min-height:42px;padding:9px 15px;border-radius:999px;border:1px solid #3c4967;background:#202b43;color:#eaf0ff;text-decoration:none;font-size:14px;font-weight:650}.command:hover{background:#303e60;border-color:var(--accent)}
+.status{padding:22px;text-align:center;color:var(--muted)}.hidden{display:none!important}
+@media(max-width:520px){main{padding:18px 12px 36px}.grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pill{font-size:13px;padding:10px 8px;min-height:46px}.panel{padding:14px;border-radius:20px}}
+</style>
+</head>
+<body>
+<main>
+<header class="top"><div class="brand">⌬ SON BOT</div><div class="count" id="count">جاري تحميل الأقسام…</div></header>
+<h1>📚 جميع الأقسام</h1>
+<p class="sub">اختار قسمًا لعرض أوامره. اضغط على أي أمر لفتحه في واتساب.</p>
+<input class="search" id="search" type="search" placeholder="🔎 ابحث عن قسم…" autocomplete="off">
+<section class="grid" id="sections" aria-label="أقسام البوت"></section>
+<section class="panel hidden" id="commandsPanel">
+<div class="panelhead"><h2 id="sectionTitle">أوامر القسم</h2><button class="back" id="back" type="button">← كل الأقسام</button></div>
+<div class="commands" id="commands"></div>
+</section>
+<div class="status" id="status">تحميل قائمة الأقسام…</div>
+</main>
+<script>
+const sectionsEl=document.getElementById('sections'),panel=document.getElementById('commandsPanel'),commandsEl=document.getElementById('commands'),titleEl=document.getElementById('sectionTitle'),statusEl=document.getElementById('status'),searchEl=document.getElementById('search');
+let catalog=[];
+function renderSections(query=''){
+ const q=query.trim().toLocaleLowerCase('ar');
+ sectionsEl.replaceChildren();
+ const filtered=catalog.filter(s=>String(s.title||'').toLocaleLowerCase('ar').includes(q));
+ filtered.forEach((section,index)=>{
+  const b=document.createElement('button');b.type='button';b.className='pill';b.textContent=String(catalog.indexOf(section)+1).padStart(2,'0')+' · '+section.title;
+  b.addEventListener('click',()=>showCommands(section,b));sectionsEl.append(b);
+ });
+ document.getElementById('count').textContent=catalog.length+' قسم';
+ statusEl.classList.toggle('hidden',filtered.length>0);
+ if(!filtered.length)statusEl.textContent='لا توجد أقسام مطابقة للبحث.';
+}
+function showCommands(section,button){
+ document.querySelectorAll('.pill.active').forEach(x=>x.classList.remove('active'));if(button)button.classList.add('active');
+ titleEl.textContent=section.title+' · '+(section.commands||[]).length+' أمر';
+ commandsEl.replaceChildren();
+ (section.commands||[]).forEach(command=>{
+  const a=document.createElement('a');a.className='command';a.textContent=command;
+  a.href='https://wa.me/?text='+encodeURIComponent(command);a.target='_blank';a.rel='noopener noreferrer';commandsEl.append(a);
+ });
+ panel.classList.remove('hidden');panel.scrollIntoView({behavior:'smooth',block:'start'});
+}
+document.getElementById('back').addEventListener('click',()=>{panel.classList.add('hidden');document.querySelectorAll('.pill.active').forEach(x=>x.classList.remove('active'));sectionsEl.scrollIntoView({behavior:'smooth',block:'start'});});
+searchEl.addEventListener('input',()=>renderSections(searchEl.value));
+fetch('/api/son-menu/catalog',{headers:{accept:'application/json'}}).then(r=>{if(!r.ok)throw new Error('تعذر تحميل الكتالوج');return r.json();}).then(data=>{
+ if(!data.ok||!Array.isArray(data.sections))throw new Error('بيانات الأقسام غير صالحة');
+ catalog=data.sections;renderSections();statusEl.classList.add('hidden');
+}).catch(()=>{statusEl.textContent='تعذر تحميل الأقسام. حدّث الصفحة وحاول مرة أخرى.';});
+</script>
+</body>
+</html>
