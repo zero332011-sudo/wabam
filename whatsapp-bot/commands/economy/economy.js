@@ -55,6 +55,14 @@ export async function economyCommand(sock, m, text) {
     db.users[targetKey].wallet = Number(db.users[targetKey].wallet || 0) + amount;
     db.transfers ||= [];
     db.transfers.push({ from: senderKey, to: targetKey, amount, at: Date.now() });
+    const senderAccount = db.users[senderKey];
+    const recipientAccount = db.users[targetKey];
+    senderAccount.transactions = Array.isArray(senderAccount.transactions) ? senderAccount.transactions : [];
+    recipientAccount.transactions = Array.isArray(recipientAccount.transactions) ? recipientAccount.transactions : [];
+    senderAccount.transactions.push({ kind: 'تحويل صادر', amount, note: 'إلى ' + digits(targetKey), at: Date.now() });
+    recipientAccount.transactions.push({ kind: 'تحويل وارد', amount, note: 'من ' + digits(senderKey), at: Date.now() });
+    senderAccount.transactions = senderAccount.transactions.slice(-200);
+    recipientAccount.transactions = recipientAccount.transactions.slice(-200);
     saveDB(db);
     await sock.sendMessage(jid, {
       text: '✅ تمت عملية التحويل بنجاح!\n👤 المستلم: @' + String(recipientJid).split('@')[0].split(':')[0] +
