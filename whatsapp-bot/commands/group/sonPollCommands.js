@@ -101,7 +101,9 @@ export async function sonPollCommand(sock, message, rawText) {
   if (command === '.تصويت') {
     const [pollId, rawChoice] = split(args);
     const target = pollBy(polls, pollId);
-    const choice = Number(String(rawChoice || '').replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit))));
+    const choice = Number(String(rawChoice || '')
+      .replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)))
+      .replace(/[۰-۹]/g, digit => String('۰۱۲۳۴۵۶۷۸۹'.indexOf(digit))));
     if (!target || !Number.isInteger(choice) || choice < 1 || choice > target.options.length) {
       await send('الصيغة: .تصويت رقم_التصويت | رقم_الخيار');
       return true;
@@ -110,8 +112,11 @@ export async function sonPollCommand(sock, message, rawText) {
     if (target.endsAt && target.endsAt <= Date.now()) {
       target.status = 'closed'; saveDB(db); await send('⌛ انتهى وقت التصويت.'); return true;
     }
-    const previous = target.votes[sender];
+    target.votes ||= {};
+    const previousVoter = Object.keys(target.votes).find(user => sameUser(user, sender));
+    const previous = previousVoter === undefined ? undefined : target.votes[previousVoter];
     if (previous !== undefined && !target.allowChange) { await send('⛔ تغيير التصويت غير مسموح في هذا الاستطلاع.'); return true; }
+    if (previousVoter !== undefined) delete target.votes[previousVoter];
     if (previous !== undefined) target.options[previous].votes = target.options[previous].votes.filter(user => !sameUser(user, sender));
     target.votes[sender] = choice - 1;
     target.options[choice - 1].votes.push(sender);
