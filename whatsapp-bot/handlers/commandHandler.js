@@ -204,6 +204,7 @@ export async function commandHandler(sock, m, text) {
   // Exact aliases only: do not shadow existing commands with arguments.
   const sectionAliases = new Map([
   ['.الرئيسية', 'section-1'],
+  ['.رئيسيه', 'section-1'],
   ['.ملفي', 'section-2'],
   ['.رتبتي', 'section-3'],
   ['.البنك', 'section-4'],
