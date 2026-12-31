@@ -337,25 +337,31 @@ async function sendSonSections(sock,jid,access,quoted) {
     section,
     alias: SON_SECTION_DISPLAY_ALIASES[index] || ('.قسم '+section.id)
   }));
-  const lines = [
-    '📚 *قائمة أقسام SON BOT كاملة*',
-    '━━━━━━━━━━━━━━━━━━',
-    'عدد الأقسام: ' + entries.length,
-    'اكتب الاختصار أو أمر فتح القسم الموجود أسفل كل قسم.',
-    ''
-  ];
+  const sections = [];
 
-  for (const [index,{section,alias}] of entries.entries()) {
-    lines.push(
-      String(index + 1).padStart(2,'0') + ' | ' + sectionEmoji(section.title) + ' *' + section.title + '*',
-      '   الاختصار: ' + alias,
-      '   فتح القسم: .قسم ' + section.id,
-      ''
-    );
+  for (let i = 0; i < entries.length; i += SON_SECTIONS_PER_PAGE) {
+    const chunk = entries.slice(i, i + SON_SECTIONS_PER_PAGE);
+    sections.push({
+      title: 'الأقسام ' + (i + 1) + ' - ' + (i + chunk.length),
+      rows: chunk.map(({section,alias},index) => {
+        const absoluteIndex = i + index + 1;
+        const shortName = String(alias).replace(/^\\./,'').replace(/_/g,' ');
+        const title = String(absoluteIndex).padStart(2,'0') + ' | ' + sectionEmoji(section.title) + ' ' + shortName;
+        return {
+          title: Array.from(title).slice(0,24).join(''),
+          rowId: '.قسم ' + section.id,
+          description: ('فتح قسم ' + section.title + ' — ' + alias).slice(0,72)
+        };
+      })
+    });
   }
 
-  lines.push(currentBotAppearance().footer);
-  await sock.sendMessage(jid,{text:lines.join('\\n')},{quoted});
+  await sock.sendMessage(jid, {
+    text: '📚 *قائمة أقسام SON BOT*\\n━━━━━━━━━━━━\\nعدد الأقسام: ' + entries.length + '\\nاختار القسم اللي عايزه من القائمة تحت 👇\\n\\n↩️ الرئيسية: .اوامر',
+    footer: currentBotAppearance().footer,
+    buttonText: 'عرض كل الأقسام 📋',
+    sections
+  }, { quoted });
 }
 async function sendAllSonCommands(sock,jid,quoted) {
   const lines = [
@@ -616,13 +622,7 @@ export async function generalCommand(sock, m, text) {
     return true;
   }
   if (trimmed === '.اقسام' || trimmed === '.أقسام' || trimmed === '.قائمة أقسام' || trimmed.startsWith('.قائمة أقسام ')) {
-    const pageText = trimmed.startsWith('.قائمة أقسام ') ? trimmed.slice('.قائمة أقسام '.length).trim() : '';
-    const page = pageText ? Number(pageText) : 0;
-    if (pageText && (!/^\d+$/.test(pageText) || !Number.isInteger(page) || page < 1)) {
-      await sock.sendMessage(jid, { text: '⚠️ استخدم .اقسام أو اختر صفحة من القائمة.' }, { quoted: m });
-      return true;
-    }
-    await sendSonSections(sock,jid,await hubAccess(),m,page);
+    await sendSonSections(sock,jid,await hubAccess(),m);
     return true;
   }
   if (trimmed.startsWith('.قسم ')) {
