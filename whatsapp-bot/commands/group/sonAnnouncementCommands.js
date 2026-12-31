@@ -146,6 +146,7 @@ export async function sonAnnouncementCommand(sock, message, rawText) {
   }
 
   if (command === '.تنبيه مجدول') {
+    if (!manage) { await send('⛔ جدولة التنبيهات متاحة لمشرفي المجموعة فقط.'); return true; }
     const separator = args.indexOf('|');
     const body = separator >= 0 ? clean(args.slice(0, separator)) : '';
     const dueAt = separator >= 0 ? new Date(args.slice(separator + 1).trim()).getTime() : NaN;
@@ -225,6 +226,13 @@ export async function sonAnnouncementCommand(sock, message, rawText) {
     return true;
   }
 
+  if (command === '.إلغاء إعلان مثبت') {
+    if (!manage) { await send('⛔ إلغاء تمييز الإعلان متاح لمشرفي المجموعة فقط.'); return true; }
+    group.sonPinnedAnnouncement = null;
+    await persist('تم إلغاء تمييز الإعلان في لوحة البوت.');
+    return true;
+  }
+
   if (!announcement) { await send('❌ الإعلان غير موجود. استخدم .إعلاناتي لعرض الإعلانات.'); return true; }
   if (!manage && !sameUser(announcement.createdBy, sender)) { await send('⛔ هذا الإعلان ليس ضمن صلاحياتك.'); return true; }
 
@@ -258,12 +266,6 @@ export async function sonAnnouncementCommand(sock, message, rawText) {
     if (!manage) { await send('⛔ تمييز الإعلان متاح لمشرفي المجموعة فقط.'); return true; }
     group.sonPinnedAnnouncement = announcement.id;
     await persist('📌 تم تمييز الإعلان في لوحة SON BOT. هذا لا يثبت رسالة واتساب نفسها.');
-    return true;
-  }
-  if (command === '.إلغاء إعلان مثبت') {
-    if (!manage) { await send('⛔ إلغاء تمييز الإعلان متاح لمشرفي المجموعة فقط.'); return true; }
-    group.sonPinnedAnnouncement = null;
-    await persist('تم إلغاء تمييز الإعلان في لوحة البوت.');
     return true;
   }
   return false;
