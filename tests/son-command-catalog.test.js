@@ -63,6 +63,20 @@ test('group, prayer, and developer sections keep one command per identical outpu
   }
 });
 
+
+test('profile keeps one account summary and one account card command', () => {
+  const profile = SON_COMMAND_CATALOG.find(section => section.id === 'section-2');
+  assert.ok(profile?.commands.includes('.حسابي'));
+  assert.ok(profile?.commands.includes('.بطاقتي'));
+  assert.equal(SON_COMMANDS.includes('.معلوماتي'), false);
+  assert.equal(SON_COMMANDS.includes('.تقييم حسابي'), false);
+  const source = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/main/catalogCommands.js'), 'utf8');
+  assert.ok(source.includes("if(cmd==='.حسابي')"));
+  assert.ok(source.includes("if(cmd==='.بطاقتي')"));
+  assert.equal(source.includes("cmd==='.معلوماتي'"), false);
+  assert.equal(source.includes("cmd==='.تقييم حسابي'"), false);
+});
+
 test('SON interactive sections expose only commands registered to implementation handlers', () => {
   assert.equal(SON_COMMAND_SECTIONS.length, 74);
   const visible = SON_COMMAND_SECTIONS.flatMap(section => section.commands);
