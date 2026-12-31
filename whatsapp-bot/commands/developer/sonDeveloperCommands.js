@@ -66,12 +66,16 @@ export async function sonDeveloperCommand(sock,m,rawText){
   return true;
  }
  if(command==='.فحص الأوامر'){
-  const sections=SON_COMMAND_CATALOG.length;
-  await reply(sock,jid,m,'🔎 فحص كتالوج SON BOT\nالأوامر المحددة في المواصفات: '+SON_COMMAND_COUNT+
-   '\nالأوامر الموصولة حاليًا: '+SON_IMPLEMENTED_COMMANDS.size+
-   '\nالأقسام: '+sections+
-   '\nالمتبقي غير الموصّل: '+Math.max(0,SON_COMMAND_COUNT-SON_IMPLEMENTED_COMMANDS.size)+
-   '\nتنبيه: هذا فحص تسجيل وربط، وليس اختبارًا حيًا لكل أمر على واتساب.');
+  const catalogCommands=[...new Set(SON_COMMAND_CATALOG.flatMap(section=>section.commands||[]))];
+  const implemented=catalogCommands.filter(name=>SON_IMPLEMENTED_COMMANDS.has(name));
+  const missing=catalogCommands.filter(name=>!SON_IMPLEMENTED_COMMANDS.has(name));
+  const emptySections=SON_COMMAND_CATALOG.filter(section=>(section.commands||[]).every(name=>!SON_IMPLEMENTED_COMMANDS.has(name)));
+  await reply(sock,jid,m,'🔎 فحص كتالوج SON BOT\nالأوامر المحددة: '+SON_COMMAND_COUNT+
+   '\nالأوامر الموصولة داخل الكتالوج: '+implemented.length+
+   '\nالمتبقي غير الموصّل: '+missing.length+
+   '\nالأقسام الكاملة: '+(SON_COMMAND_CATALOG.length-emptySections.length)+' / '+SON_COMMAND_CATALOG.length+
+   (emptySections.length?'\nالأقسام التي لا تحتوي على أوامر مفعلة:\n'+emptySections.map(section=>'• '+section.title+' ('+section.commands.length+' أمر)').join('\n'):'')+
+   '\nتنبيه: هذا فحص ربط بالكود، وليس اختبارًا حيًا لكل أمر على واتساب.');
   return true;
  }
  if(command==='.مطور'){
