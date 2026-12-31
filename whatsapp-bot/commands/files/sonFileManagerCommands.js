@@ -188,7 +188,11 @@ export async function sonFileManagerCommand(sock, message, rawText) {
     await send('⛔ إدارة النسخ الاحتياطية الشاملة متاحة لمالك البوت فقط لحماية بيانات جميع المستخدمين.');
     return false;
   };
-  if (['.نسخة احتياطية', '.إنشاء نسخة احتياطية'].includes(command)) {
+  if (command === '.نسخة احتياطية') {
+    await send('🗄️ 『 النسخ الاحتياطي 』\\n.إنشاء نسخة احتياطية — إنشاء نسخة يدوية لقاعدة البيانات\\n.قائمة النسخ الاحتياطية — عرض النسخ المحفوظة\\n.استعادة نسخة احتياطية ID — استعادة نسخة\\n.حذف نسخة احتياطية ID — حذف نسخة\\n.موعد النسخ الاحتياطي 1-30 — جدولة النسخ التلقائي\\n.حالة النسخ الاحتياطي — عرض الحالة\\nملاحظة: النسخ تشمل قاعدة البيانات والإعدادات، ولا تشمل ملفات الوسائط المنفصلة.');
+    return true;
+  }
+  if (command === '.إنشاء نسخة احتياطية') {
     if (!(await ownerOnly())) return true;
     try {
       const backup = createDatabaseBackup('manual');
@@ -284,6 +288,10 @@ export async function sonFileManagerCommand(sock, message, rawText) {
     const [id, mode] = split(args);
     const own = findOwn(id);
     if (!own) { await send('❌ الملف غير موجود ضمن ملفاتك.'); return true; }
+    if (command === '.صلاحيات ملف' && !mode) {
+      await send('🔐 صلاحية الملف ' + own.id + ': ' + (own.shared ? 'مشترك' : 'خاص') + '\\nلتغييرها: .صلاحيات ملف ' + own.id + '|مشترك أو خاص');
+      return true;
+    }
     if (command === '.إلغاء مشاركة ملف' || ['خاص', 'private', 'إيقاف', 'off'].includes(mode.toLowerCase())) {
       own.shared = false;
       await persist('🔒 تم جعل الملف خاصًا وإلغاء مشاركته.');
@@ -376,6 +384,32 @@ export async function sonFileManagerCommand(sock, message, rawText) {
   const located = locateFile(db, key, sender);
   if (!located) { await send('❌ الملف غير موجود أو لا تملك صلاحية الوصول إليه.'); return true; }
   const { owner, item } = located;
+
+  if (command === '.عرض ملف') {
+    if (item.sourceUrl) { await send('🔗 ' + item.sourceUrl); return true; }
+    const resolved = path.resolve(FILE_ROOT, item.storagePath || '');
+    if (!resolved.startsWith(FILE_ROOT + path.sep) || !fs.existsSync(resolved)) {
+      await send('⚠️ الملف غير موجود على وحدة التخزين الحالية.'); return true;
+    }
+    const buffer = fs.readFileSync(resolved);
+    if (item.mimeType.startsWith('text/') || /application\/(json|xml|javascript|csv)/.test(item.mimeType)) {
+      const preview = buffer.toString('utf8').slice(0, 3500);
+      await send('📝 『 معاينة الملف: ' + item.name + ' 』\\n' + preview +
+        (buffer.length > 3500 ? '\\n… تم اختصار المعاينة. استخدم .تنزيل ملف ' + item.id + ' للملف كاملًا.' : ''));
+      return true;
+    }
+    if (item.mimeType.startsWith('image/')) {
+      await sock.sendMessage(jid, { image: buffer, caption: item.name }, { quoted: message });
+      return true;
+    }
+    if (item.mimeType.startsWith('video/')) {
+      await sock.sendMessage(jid, { video: buffer, caption: item.name }, { quoted: message });
+      return true;
+    }
+    await sock.sendMessage(jid, { document: buffer, mimetype: item.mimeType,
+      fileName: item.name }, { quoted: message });
+    return true;
+  }
 
   if (command === '.عرض ملف' || command === '.تفاصيل ملف') {
     await send('📄 『 تفاصيل الملف 』\nالرقم: ' + item.id +
