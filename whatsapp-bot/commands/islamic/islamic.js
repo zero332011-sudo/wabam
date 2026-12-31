@@ -360,7 +360,7 @@ export async function islamicMessage(sock, m, text) {
 
   // A pending package invitation or setup prompt must not consume unrelated
   // bot commands such as .نشر, .اوامر, or moderation/admin commands.
-  const packageCommands = ['.تذكير', '.الباقات', '.تفسير', '.سوره', '.سورة', '.قرآن', '.قران', '.المصحف', '.تفسير', '.حديث', '.احاديث', '.أحاديث', '.دعاء', '.ادعية', '.أدعية'];
+  const packageCommands = ['.تذكير', '.الباقات', '.تفسير', '.سوره', '.سورة', '.قرآن', '.قران', '.المصحف', '.حديث', '.احاديث', '.أحاديث', '.دعاء', '.ادعية', '.أدعية'];
   if (trimmed.startsWith('.') && !packageCommands.includes(cmd)) return false;
 
   const activeQuranSession = getSession(sender);
