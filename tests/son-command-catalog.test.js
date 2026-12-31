@@ -116,6 +116,28 @@ test('legacy aliases are not counted as separate catalogue commands', () => {
   assert.ok(SON_COMMAND_SECTIONS.some(section => section.commands.includes('.محفظة')));
 });
 
+test('command audit batch 1 routes every missing catalog command in sections 1-7', () => {
+  const rankSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/ranks/ranks.js'), 'utf8');
+  const jobsSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/economy/jobs.js'), 'utf8');
+  const farmSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/economy/farm.js'), 'utf8');
+  for (const command of ['.منح لقب', '.سحب لقب']) assert.ok(rankSource.includes(command), command + ' must be routed');
+  for (const command of ['.قائمة الوظائف', '.إلغاء التقديم', '.ساعات العمل', '.إجازة', '.طلب إجازة', '.سجل الرواتب']) assert.ok(jobsSource.includes(command), command + ' must be routed');
+  for (const command of ['.حالة المحاصيل', '.علاج حيوان', '.بيع حيوان', '.مخزون الأعلاف', '.شراء أعلاف']) assert.ok(farmSource.includes(command), command + ' must be routed');
+  assert.match(handlerSource, /jobsCommand\(sock, m, text\)/);
+  assert.match(handlerSource, /farmCommand\(sock, m, text\)/);
+  assert.match(handlerSource, /rankCommand\(sock, m, text/);
+});
+
+test('batch one aliases and farm feed accounting stay executable', () => {
+  const rankSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/ranks/ranks.js'), 'utf8');
+  const jobsSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/economy/jobs.js'), 'utf8');
+  const farmSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/economy/farm.js'), 'utf8');
+  assert.match(rankSource, /replace\(\/\\D\/g, ''\)/);
+  assert.match(jobsSource, /text === '\.قائمة الوظائف'/);
+  assert.match(farmSource, /animal\.healthCheckedAt = now/);
+  assert.match(farmSource, /feedUsed: paidCost \? 0 : farm\.animals\.length/);
+});
+
 test('first-100 home alias opens the main section', () => {
   assert.match(handlerSource, /\['\.رئيسيه', 'section-1'\]/);
 });

@@ -55,7 +55,7 @@ export async function jobsCommand(sock, message, rawText) {
   const user = getUser(sender);
   let profile = getJob(user);
 
-  if (text === '.وظائف' || text === '.فرص العمل') {
+  if (text === '.وظائف' || text === '.فرص العمل' || text === '.قائمة الوظائف') {
     const lines = ['💼 『 وظائف SON BOT الافتراضية 』', 'هذه وظائف داخل اللعبة وليست وظائف أو رواتب حقيقية.', ''];
     for (const job of JOBS) lines.push('• ' + job.name + ' — المستوى ' + job.level + ' — راتب أسبوعي ' + money(job.salary));
     lines.push('', 'للتفاصيل: .وظيفة اسم الوظيفة', 'للتقديم: .تقديم وظيفة اسم الوظيفة');
@@ -122,6 +122,76 @@ export async function jobsCommand(sock, message, rawText) {
   }
   if(text==='.تغيير الوظيفة'){
     await sock.sendMessage(jid,{text:profile?'للتغيير بأمان: استخدم .ترك الوظيفة أولًا، ثم .وظائف واختر وظيفة جديدة وأكمل .مقابلة عمل.':'ليس لديك وظيفة حالية. استخدم .وظائف للتقديم.'},{quoted:message});return true;
+  }
+
+  if (text === '.إلغاء التقديم') {
+    if (profile) {
+      await sock.sendMessage(jid, { text: 'لديك وظيفة حالية بالفعل. استخدم .ترك الوظيفة لإنهائها.' }, { quoted: message });
+      return true;
+    }
+    if (!user.jobInterview && !user.jobApplication) {
+      await sock.sendMessage(jid, { text: 'لا يوجد طلب تقديم أو مقابلة معلقة لإلغائها.' }, { quoted: message });
+      return true;
+    }
+    delete user.jobInterview;
+    delete user.jobApplication;
+    saveDB(db);
+    await sock.sendMessage(jid, { text: '✅ تم إلغاء طلب التقديم أو المقابلة المعلقة.' }, { quoted: message });
+    return true;
+  }
+
+  if (text === '.ساعات العمل') {
+    if (!profile) {
+      await sock.sendMessage(jid, { text: 'لا توجد وظيفة حالية. استخدم .وظائف.' }, { quoted: message });
+      return true;
+    }
+    const elapsedHours = Math.max(0, Math.floor((Date.now() - Number(profile.hiredAt || Date.now())) / 3600000));
+    await sock.sendMessage(jid, {
+      text: '⏱️ 『 سجل ساعات العمل الافتراضي 』\n💼 الوظيفة: ' + profile.name +
+        '\n⌛ مدة الالتحاق: ' + elapsedHours + ' ساعة' +
+        '\n📋 المهام المكتملة: ' + Number(profile.completedTasks || 0) +
+        '\n🎓 أيام التدريب: ' + Number(profile.trainingDays || 0)
+    }, { quoted: message });
+    return true;
+  }
+
+  if (text === '.طلب إجازة' || text === '.إجازة') {
+    if (!profile) {
+      await sock.sendMessage(jid, { text: 'لا توجد وظيفة حالية لتسجيل إجازة لها.' }, { quoted: message });
+      return true;
+    }
+    const now = Date.now();
+    if (text === '.طلب إجازة') {
+      if (Number(profile.leaveUntil || 0) > now) {
+        await sock.sendMessage(jid, { text: 'لديك إجازة سارية حتى ' + new Date(profile.leaveUntil).toLocaleString('ar-EG') + '.' }, { quoted: message });
+        return true;
+      }
+      profile.leaveUntil = now + 24 * 60 * 60 * 1000;
+      profile.leaveHistory ||= [];
+      profile.leaveHistory.push({ startedAt: now, until: profile.leaveUntil });
+      if (profile.leaveHistory.length > 30) profile.leaveHistory = profile.leaveHistory.slice(-30);
+      saveDB(db);
+      await sock.sendMessage(jid, { text: '🏖️ تمت الموافقة على إجازة افتراضية لمدة 24 ساعة. يتوقف احتساب التقدم الوظيفي خلالها.' }, { quoted: message });
+      return true;
+    }
+    const remaining = Number(profile.leaveUntil || 0) - now;
+    await sock.sendMessage(jid, {
+      text: remaining > 0
+        ? '🏖️ إجازتك سارية حتى ' + new Date(profile.leaveUntil).toLocaleString('ar-EG') + '.'
+        : 'لا توجد إجازة سارية. استخدم .طلب إجازة للحصول على إجازة افتراضية لمدة 24 ساعة.'
+    }, { quoted: message });
+    return true;
+  }
+
+  if (text === '.سجل الرواتب') {
+    const history = Array.isArray(profile?.salaryHistory) ? profile.salaryHistory.slice(-20).reverse() : [];
+    await sock.sendMessage(jid, {
+      text: '💰 『 سجل الرواتب 』\n' +
+        (history.length
+          ? history.map((item, index) => (index + 1) + '. ' + money(item.amount) + ' — ' + new Date(item.at).toLocaleString('ar-EG')).join('\n')
+          : 'لا توجد رواتب مستلمة مسجلة بعد.')
+    }, { quoted: message });
+    return true;
   }
 
   if (text === '.وظيفتي' || text === '.تقدم العمل' || text === '.خبرة العمل' || text === '.تقييم العمل') {
