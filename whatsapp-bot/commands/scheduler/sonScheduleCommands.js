@@ -181,6 +181,11 @@ export async function sonScheduleCommand(sock, message, rawText) {
   }
 
   if (command === '.مؤقت') {
+    if (schedule.activeTimer) {
+      const remaining = Math.max(0, Math.ceil((schedule.activeTimer.dueAt - Date.now()) / 1000));
+      await send('⏳ لديك مؤقت نشط بالفعل. المتبقي: ' + remaining + ' ثانية. أوقفه أولًا باستخدام .إيقاف المؤقت.');
+      return true;
+    }
     if (!args) { await send('الصيغة: .مؤقت 30s أو .مؤقت 5m أو .مؤقت 1h'); return true; }
     let seconds;
     try { seconds = parseTimerDuration(args); } catch (error) { await send('⚠️ ' + error.message); return true; }
