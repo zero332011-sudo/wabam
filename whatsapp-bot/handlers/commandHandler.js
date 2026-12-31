@@ -4,6 +4,7 @@ import { messageEditor, editedSocket } from '../commands/developer/messageEditor
 import { extraUtilityCommand } from '../commands/main/extraUtilityCommands.js';
 import { generalCommand, isRetiredSonLegacyCommand, sonLegacySectionMenuCommand } from '../commands/main/general.js';
 import { catalogCommand } from '../commands/main/catalogCommands.js';
+import { sonCatalogEntityCommand } from '../commands/main/sonCatalogEntityCommands.js';
 import { sonCommunityCommand } from '../commands/stats/sonCommunityCommands.js';
 import { sonEditorialCommand } from '../commands/group/sonEditorialCommands.js';
 import { sonMembershipCommand } from '../commands/community/sonMembershipCommands.js';
@@ -578,6 +579,7 @@ export async function commandHandler(sock, m, text) {
     () => sonAccessPolicyCommand(sock, m, text),
     () => sonReportCommand(sock, m, text),
     () => sonEmpireCommand(sock, m, text),
+    () => sonCatalogEntityCommand(sock, m, text),
     () => trimmed.startsWith('.') ? catalogCommand(sock, m, text) : false,
     () => marriageCommand(sock, m, ({ 'الزواج': 'زواج', 'الطلاق': 'طلاق' })[cmd.slice(1)] || cmd.slice(1)),
     () => generalCommand(sock, m, trimmed.startsWith('.ملصق صوت') ? '.ملصق' + trimmed.slice('.ملصق صوت'.length) : text)
