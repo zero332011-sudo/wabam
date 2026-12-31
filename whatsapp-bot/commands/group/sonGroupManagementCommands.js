@@ -3,7 +3,7 @@ import { isDeveloper } from '../../utils/permissions.js';
 import { isBotGroupAdmin } from '../../utils/groupAdmin.js';
 import { getTargetJid, jidNumber } from '../../utils/helpers.js';
 
-const COMMANDS=['.طلبات','.ريكوستات','.رابط الأساسي','.تغير الاسم','.قبول الكل','.قبول','.إبقاء','.لقبي في المجموعة','.رسالة المجموعة','.إعدادات المجموعة','.لعبي'];
+const COMMANDS=['.طلبات','.رابط الأساسي','.تغير الاسم','.قبول الكل','.قبول','.إبقاء','.لقبي في المجموعة','.رسالة المجموعة','.إعدادات المجموعة','.لعبي'];
 const mention=id=>'@'+String(id||'').split('@')[0].split(':')[0];
 async function isAdmin(sock,jid,sender) {
   if(isDeveloper(sender)) return true;
@@ -28,7 +28,7 @@ export async function sonGroupManagementCommand(sock,m,rawText) {
   if(privilegedGroupCommands.includes(command)&&!await isAdmin(sock,jid,sender)){await reply(sock,jid,m,'⛔ الأمر للمشرفين فقط.');return true;}
   if(privilegedGroupCommands.includes(command)&&!await isBotGroupAdmin(sock,jid)){await reply(sock,jid,m,'⚠️ لازم يكون البوت مشرفًا في المجموعة لتنفيذ هذا الأمر.');return true;}
   const db=getDB();db.groups||={};db.groups[jid]||={};const group=db.groups[jid];
-  if(command==='.طلبات'||command==='.ريكوستات'){
+  if(command==='.طلبات'){
     if(!await isAdmin(sock,jid,sender)){await reply(sock,jid,m,'⛔ عرض الطلبات للمشرفين فقط.');return true;}
     try {
       const list=await sock.groupRequestParticipantsList(jid);const requests=Array.isArray(list)?list:[];
