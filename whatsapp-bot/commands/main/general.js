@@ -509,9 +509,9 @@ const catalogCommands = SON_COMMAND_CATALOG.find(item => item.id === id)?.comman
     const menuMode = readSonMenuMode(process.env.SHARED_DATA_DIR || process.env.DATA_DIR || '.', process.env.INSTANCE_NUMBER);
     if (menuMode === 'text') {
       lines.push('', currentBotAppearance().footer);
-      await sock.sendMessage(jid, { text: lines.join('\\n') }, { quoted });
+      await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted });
     } else {
-      await sendSonSectionNavigation(sock, jid, lines.join('\\n'), quoted, access);
+      await sendSonSectionNavigation(sock, jid, lines.join('\n'), quoted, access);
     }
     return;
   }
@@ -542,9 +542,9 @@ const catalogCommands = SON_COMMAND_CATALOG.find(item => item.id === id)?.comman
     lines.push('', '⌨️ اكتب الأمر مباشرة لتنفيذه.');
     if (menuMode === 'text') {
       lines.push('', currentBotAppearance().footer);
-      await sock.sendMessage(jid, { text: lines.join('\\n') }, { quoted });
+      await sock.sendMessage(jid, { text: lines.join('\n') }, { quoted });
     } else {
-      await sendSonSectionNavigation(sock, jid, lines.join('\\n'), quoted, access);
+      await sendSonSectionNavigation(sock, jid, lines.join('\n'), quoted, access);
     }
     return;
   }
