@@ -184,7 +184,7 @@ export async function handleTelegramGroupMessage(ctx, config, showLibrary) {
       '• المجموعات التي رصدها البوت: ' + knownGroups,
       '• الرسائل المسجلة في هذه المجموعة: ' + Number(group.messages || 0)
     ];
-    await send(lines.join('\\n'));
+    await send(lines.join('\n'));
     return true;
   }
   if (command==='.حاله' || command==='.حالة') { await send('🟢 WABAM Telegram يعمل\n⏱️ مدة التشغيل: '+Math.floor(process.uptime())+' ثانية'); return true; }
