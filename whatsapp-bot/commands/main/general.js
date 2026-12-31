@@ -411,6 +411,22 @@ async function sendSonSection(sock,jid,id,access,quoted) {
     return;
   }
 
+  if (!section.commands.length) {
+    const catalogSection = SON_COMMAND_CATALOG.find(item => item.id === id);
+    const pendingCommands = catalogSection?.commands || [];
+    const body = [
+      '⚠️ هذا القسم مسجل ضمن أقسام SON BOT، لكن أوامره لم تُربط بمعالجات تنفيذ فعلية بعد.',
+      'عدد الأوامر المسجلة: ' + pendingCommands.length,
+      'الحالة: غير مفعلة حاليًا — لن أعرضها كأنها تعمل.',
+      '',
+      ...pendingCommands.map((command, index) => (index + 1) + '. ' + command),
+      '',
+      'سيظهر اختيار الأوامر التفاعلي بعد توصيلها بالتنفيذ.'
+    ].join('\\n');
+    await sock.sendMessage(jid, { text: body }, { quoted });
+    return;
+  }
+
   const sectionCommands = [
     ...section.commands,
     ...(id === 'section-8' && !section.commands.includes('.المهام') ? ['.المهام'] : []),
