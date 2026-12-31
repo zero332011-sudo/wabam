@@ -167,7 +167,7 @@ export async function handleTelegramGroupMessage(ctx, config, showLibrary) {
     }
     let cpuLimit = null;
     try {
-      const raw = (await fs.promises.readFile('/sys/fs/cgroup/cpu.max','utf8')).trim().split(/\\s+/);
+      const raw = (await fs.promises.readFile('/sys/fs/cgroup/cpu.max','utf8')).trim().split(/\s+/);
       if (raw.length >= 2 && raw[0] !== 'max') {
         const quota = Number(raw[0]), period = Number(raw[1]);
         if (quota > 0 && period > 0) cpuLimit = quota / period;
