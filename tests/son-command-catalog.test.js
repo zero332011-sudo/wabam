@@ -142,7 +142,7 @@ test('.اوامر uses separate MENU, restricted OWNER, and INFO native-flow act
   assert.match(menuSource, /display_text: '☯️『🔮』-⧿-DEV-⧿-『🔮』☯️'/);
   assert.match(menuSource, /id: '\.المطور'/);
   assert.match(menuSource, /if \(access\.isDeveloper \|\| access\.isOwner\)/);
-  assert.match(menuSource, /display_text: '☯️『Info』☯️'/);
+  assert.match(menuSource, /display_text: '☯️『🌘』-⧿-Info-⧿-『🌘』☯️'/);
   assert.match(menuSource, /id: '\.البوت'/);
   assert.match(menuSource, /name: 'quick_reply'/);
   assert.doesNotMatch(menuSource, /--- معلومات البوت ---/);
