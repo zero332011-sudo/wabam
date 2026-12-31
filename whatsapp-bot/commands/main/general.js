@@ -344,8 +344,8 @@ function buildSonSectionRows() {
       title: 'الأقسام ' + (i + 1) + ' - ' + (i + chunk.length),
       rows: chunk.map(({section,alias},index) => {
         const absoluteIndex = i + index + 1;
-        const shortName = String(alias).replace(/^\\./,'').replace(/_/g,' ');
-        const title = String(absoluteIndex).padStart(2,'0') + ' | ' + sectionEmoji(section.title) + ' ' + shortName;
+        const displayName = String(alias).replace(/_/g,' ');
+        const title = String(absoluteIndex).padStart(2,'0') + ' | ' + sectionEmoji(section.title) + ' ' + displayName;
         return {
           id: '.قسم ' + section.id,
           title: Array.from(title).slice(0,24).join(''),
