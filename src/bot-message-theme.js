@@ -5,8 +5,9 @@ import path from 'node:path';
 const commandReplyContext = new AsyncLocalStorage();
 const TELEGRAM_BORDER = '╭━━━━━━━━━━━━━━━━━━━━━━╮';
 export const SON_SIGNATURE = '⌬ ULTRA ⏤͟͟͞͞ SON⃝⃕🐉𝆺𝅥';
-const TELEGRAM_FOOTER = '> _⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_';
-const TELEGRAM_FOOTER_PLAIN = SON_SIGNATURE;
+export const SON_PLAIN_SIGNATURE = '⌬ ULTRA ⏤͟͟͞͞ SON⃝⃕🐉𝆺𝅥';
+const TELEGRAM_FOOTER = SON_SIGNATURE;
+const TELEGRAM_FOOTER_PLAIN = SON_PLAIN_SIGNATURE;
 const TELEGRAM_FOOTERS = [TELEGRAM_FOOTER, TELEGRAM_FOOTER_PLAIN];
 const SON_HEADER = '🌀 SON BOT • SMART WHATSAPP';
 
@@ -175,9 +176,9 @@ export function formatWhatsAppCommandContent(content, theme = {}, active = isCom
     if (typeof next[key] !== 'string' || !next[key].trim()) continue;
     const original = next[key];
     const hasPlainSonSignature = original.split('\n').some(line =>
-      line.normalize('NFKC').trim().replace(/^>\s*/, '').replace(/^_+|_+$/g, '') === SON_SIGNATURE.normalize('NFKC')
+      line.normalize('NFKC').trim().replace(/^>\s*/, '').replace(/^_+|_+$/g, '') === SON_PLAIN_SIGNATURE.normalize('NFKC')
     );
-    const messageFooter = hasPlainSonSignature ? SON_SIGNATURE : footer;
+    const messageFooter = hasPlainSonSignature ? SON_PLAIN_SIGNATURE : footer;
     let body = normalizeEgyptianReply(stripSignatures(original, [footer, messageFooter]));
     if (!live && body === original.trim()) continue;
     if (header && body.startsWith(header)) body = body.slice(header.length).trim();
