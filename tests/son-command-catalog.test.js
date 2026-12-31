@@ -385,8 +385,11 @@ test('install and info access codes are consumed under an exclusive shared-store
 test('section 20 install commands stay routed through the admin command module', () => {
   const missing = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/developer/sonMissingCommands.js'), 'utf8');
   const handler = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/commandHandler.js'), 'utf8');
-  for (const command of ['.تنصيب رقم','.ارقام البوت','.تحديد الرقم الأساسي','.صلاحيات الرقم','.فصل الرقم','.مزامنة الأرقام','.مساعدة التنصيب']) assert.ok(missing.includes(command), command);
+  const messageHandler = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/messageHandler.js'), 'utf8');
+  for (const command of ['.ارقام البوت','.تحديد الرقم الأساسي','.صلاحيات الرقم','.فصل الرقم','.مزامنة الأرقام','.مساعدة التنصيب']) assert.ok(missing.includes(command), command);
   assert.match(handler, /sonMissingCommand\(sock, m, text\)/);
+  assert.match(messageHandler, /\['\.تنصيب', '\.تنصيب رقم'\]\.includes\(text\.trim\(\)\)/, 'public number-install commands must be handled by the dedicated pairing flow');
+  assert.match(messageHandler, /requestPairingCode|pairing-code-to-wa|pairing code/i);
 });
 
 test('sections 25–28 keep every catalog command connected to its dedicated implementation', () => {
