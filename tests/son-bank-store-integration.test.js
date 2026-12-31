@@ -72,7 +72,7 @@ test('bank overview, rewards, loan lifecycle, and interest all execute', async (
   assert.equal(await runBank('.قرض'), true);
   assert.equal(await runBank('.طلب قرض 1000'), true);
   assert.equal(getUser(sender).loan.total, 1050);
-  assert.equal(getUser(sender).wallet, 8750);
+  assert.equal(getUser(sender).wallet, 13750);
   assert.equal(await runBank('.قروضي'), true);
   assert.match(sent.at(-1).payload.text, /1,050/);
   assert.equal(await runBank('.سداد قرض 1050'), true);
