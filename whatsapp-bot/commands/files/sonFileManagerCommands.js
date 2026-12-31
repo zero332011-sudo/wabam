@@ -131,8 +131,13 @@ function allFiles(db) {
 }
 function locateFile(db, id, sender) {
   const records = allFiles(db);
-  return records.find(({ owner, item }) => item.id.toLowerCase() === String(id || '').toLowerCase() &&
-    (owner === sender || item.shared)) || null;
+  return records.find(({ owner, item }) => {
+    const teamAccess = (db.sonTeams || []).some(team =>
+      Array.isArray(team.members) && team.members.includes(sender) &&
+      (team.files || []).some(file => file.id === item.id && file.owner === owner));
+    return item.id.toLowerCase() === String(id || '').toLowerCase() &&
+      (owner === sender || item.shared || teamAccess);
+  }) || null;
 }
 function removeStoredFile(owner, item) {
   if (!item.storagePath) return;
