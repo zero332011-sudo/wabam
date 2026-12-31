@@ -9,7 +9,7 @@ export const SON_REPUTATION_COMMANDS = [
   '.إضافة تقييم', '.تعديل تقييمي', '.حذف تقييمي', '.الرد على تقييم', '.الإبلاغ عن تقييم',
   '.مراجعة تقييم', '.تقييمات معلقة', '.اعتماد تقييم', '.رفض تقييم', '.متوسط التقييم',
   '.ترتيب التقييمات', '.أعلى التقييمات', '.أحدث التقييمات', '.ملخص التقييمات',
-  '.تقرير السمعة', '.سجل السمعة', '.نقاط السمعة', '.سياسة التقييم', '.إعدادات التقييم'
+  '.تقرير السمعة', '.سجل السمعة', '.نقاط السمعة', '.مكافأة السمعة', '.سياسة التقييم', '.إعدادات التقييم'
 ];
 
 const clean = value => String(value || '').trim().replace(/\s+/g, ' ').slice(0, 1000);
@@ -36,6 +36,7 @@ export async function sonReputationCommand(sock, message, rawText) {
   const db = getDB();
   db.sonReputationRatings ||= [];
   db.sonReputationSettings ||= { enabled: true, minScore: 1, maxScore: 5, moderation: true };
+  db.sonReputationRewards ||= [];
   const rows = db.sonReputationRatings;
   const args = clean(text.slice(command.length));
   const send = body => sock.sendMessage(jid, { text: body }, { quoted: message });
@@ -77,6 +78,21 @@ export async function sonReputationCommand(sock, message, rawText) {
     else if (['مراجعة', 'moderation'].includes(value)) db.sonReputationSettings.moderation = !db.sonReputationSettings.moderation;
     else { await send('استخدم: .إعدادات التقييم تشغيل أو إيقاف أو مراجعة'); return true; }
     await save('✅ تم تحديث إعدادات التقييم.');
+    return true;
+  }
+
+  if (command === '.مكافأة السمعة') {
+    if (!admin) { await send('⛔ منح مكافآت السمعة متاح للمطور أو مشرف المجموعة.'); return true; }
+    const [targetText, reason] = split(args);
+    const target = targetFrom(targetText);
+    if (!target || !reason) {
+      await send('استخدم: .مكافأة السمعة @العضو|سبب المكافأة');
+      return true;
+    }
+    const reward = { id: 'REP-' + makeId(), scope, target, awardedBy: sender, reason, createdAt: Date.now() };
+    db.sonReputationRewards.push(reward);
+    if (db.sonReputationRewards.length > 2000) db.sonReputationRewards.splice(0, db.sonReputationRewards.length - 2000);
+    await save('🏅 تم منح مكافأة سمعة للعضو. المعرّف: ' + reward.id);
     return true;
   }
 
@@ -179,8 +195,13 @@ export async function sonReputationCommand(sock, message, rawText) {
     if (command === '.تقييم عضو' && !target) { await send('استخدم: .تقييم عضو @العضو'); return true; }
     const items = received(target);
     if (command === '.تقييمات العضو') await send('⭐ تقييمات العضو\n' + listText(items));
-    else await send('🏅 السمعة\nالعضو: ' + target + '\nمتوسط التقييم: ' + average(items).toFixed(2) + '/5\nعدد التقييمات: ' + items.length +
-      '\nنقاط السمعة: ' + Math.round(average(items) * 20));
+    else {
+      const rewards = db.sonReputationRewards.filter(item => item.target === target && item.scope === scope);
+      await send('🏅 السمعة\nالعضو: ' + target + '\nمتوسط التقييم: ' + average(items).toFixed(2) + '/5\nعدد التقييمات: ' + items.length +
+        '\nنقاط السمعة: ' + Math.round(average(items) * 20) +
+        '\nمكافآت السمعة: ' + rewards.length +
+        (rewards.length ? '\nآخر مكافأة: ' + rewards.at(-1).reason : ''));
+    }
     return true;
   }
 
