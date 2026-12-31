@@ -80,13 +80,21 @@ export function nextReportAt(frequency, time, after = Date.now()) {
   if (hour > 23 || minute > 59) throw new Error('الوقت غير صالح.');
   const next = new Date(after);
   next.setHours(hour, minute, 0, 0);
-  if (next.getTime() <= after) next.setDate(next.getDate() + 1);
-  if (frequency === 'weekly') {
-    const daysUntilMonday = (8 - next.getDay()) % 7 || 7;
+  if (frequency === 'daily') {
+    if (next.getTime() <= after) next.setDate(next.getDate() + 1);
+  } else if (frequency === 'weekly') {
+    let daysUntilMonday = (8 - next.getDay()) % 7;
+    if (next.getTime() <= after && daysUntilMonday === 0) daysUntilMonday = 7;
     next.setDate(next.getDate() + daysUntilMonday);
   } else if (frequency === 'monthly') {
-    if (next.getTime() <= after) next.setMonth(next.getMonth() + 1);
-  } else if (frequency !== 'daily') {
+    if (next.getTime() <= after) {
+      const day = next.getDate();
+      next.setDate(1);
+      next.setMonth(next.getMonth() + 1);
+      const lastDay = new Date(next.getFullYear(), next.getMonth() + 1, 0).getDate();
+      next.setDate(Math.min(day, lastDay));
+    }
+  } else {
     throw new Error('نوع التقرير يجب أن يكون يومي أو أسبوعي أو شهري.');
   }
   return next.getTime();
