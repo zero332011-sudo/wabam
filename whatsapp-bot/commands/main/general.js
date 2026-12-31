@@ -580,10 +580,7 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '> _' + currentBotAppearance().footer + '_'
   ].join('\n');
 
-  // One status message only; each interactive control is relayed as its own message.
-  // Keep the SON BOT status message standalone; it must not quote the .اوامر trigger.
-  await sock.sendMessage(jid, { text: body });
-
+  // Keep the SON BOT status and all reply buttons together in one .اوامر message.
   const buttons = [{
     buttonId: 'son:hub:menu',
     buttonText: { displayText: '☯ 『📜』 ━─𝙼𝙴𝙽𝚄─━ 『📜』 ☯' },
@@ -606,7 +603,7 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
   // WhatsApp controls the final button height and rendering on each client.
   const message = generateWAMessageFromContent(jid, {
     buttonsMessage: proto.Message.ButtonsMessage.create({
-      contentText: 'اختار من الأزرار تحت 🌖',
+      contentText: body,
       footerText: '',
       buttons,
       headerType: proto.Message.ButtonsMessage.HeaderType.EMPTY
