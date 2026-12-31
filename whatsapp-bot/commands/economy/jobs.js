@@ -147,10 +147,10 @@ export async function jobsCommand(sock, message, rawText) {
     }
     const elapsedHours = Math.max(0, Math.floor((Date.now() - Number(profile.hiredAt || Date.now())) / 3600000));
     await sock.sendMessage(jid, {
-      text: '⏱️ 『 سجل ساعات العمل الافتراضي 』\\n💼 الوظيفة: ' + profile.name +
-        '\\n⌛ مدة الالتحاق: ' + elapsedHours + ' ساعة' +
-        '\\n📋 المهام المكتملة: ' + Number(profile.completedTasks || 0) +
-        '\\n🎓 أيام التدريب: ' + Number(profile.trainingDays || 0)
+      text: '⏱️ 『 سجل ساعات العمل الافتراضي 』\n💼 الوظيفة: ' + profile.name +
+        '\n⌛ مدة الالتحاق: ' + elapsedHours + ' ساعة' +
+        '\n📋 المهام المكتملة: ' + Number(profile.completedTasks || 0) +
+        '\n🎓 أيام التدريب: ' + Number(profile.trainingDays || 0)
     }, { quoted: message });
     return true;
   }
@@ -186,9 +186,9 @@ export async function jobsCommand(sock, message, rawText) {
   if (text === '.سجل الرواتب') {
     const history = Array.isArray(profile?.salaryHistory) ? profile.salaryHistory.slice(-20).reverse() : [];
     await sock.sendMessage(jid, {
-      text: '💰 『 سجل الرواتب 』\\n' +
+      text: '💰 『 سجل الرواتب 』\n' +
         (history.length
-          ? history.map((item, index) => (index + 1) + '. ' + money(item.amount) + ' — ' + new Date(item.at).toLocaleString('ar-EG')).join('\\n')
+          ? history.map((item, index) => (index + 1) + '. ' + money(item.amount) + ' — ' + new Date(item.at).toLocaleString('ar-EG')).join('\n')
           : 'لا توجد رواتب مستلمة مسجلة بعد.')
     }, { quoted: message });
     return true;
