@@ -777,44 +777,53 @@ export async function generalCommand(sock, m, text) {
     }
     return { canAdmin, isDeveloper: isDev, isOwner: owner };
   };
-  if (trimmed === '.نظام الازرار' || trimmed === '.نظام الأزرار') {
+  const normalizeButtonCommand = value => String(value || '').normalize('NFKC')
+    .replace(/[أإآٱ]/g, 'ا')
+    .replace(/[ًٌٍَُِّْـٰ]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  const normalizedButtonText = normalizeButtonCommand(trimmed);
+  const buttonCommandAliases = [
+    '.نظام الازرار', '.غير الازرار', '.غير ازرار',
+    '.تغير الازرار', '.تغير ازرار', '.تغيير الازرار', '.تغيير ازرار'
+  ];
+  const matchedButtonCommand = buttonCommandAliases.find(alias =>
+    normalizedButtonText === alias || normalizedButtonText.startsWith(alias + ' ')
+  );
+  if (matchedButtonCommand) {
     if (!appearanceAuthorized(sender)) {
-      await sock.sendMessage(jid, { text: '⛔ تغيير نظام الأزرار متاح لصاحب الرقم أو المطوّر فقط.' }, { quoted: m });
+      await sock.sendMessage(jid, { text: '⛔ تغيير الأزرار متاح لصاحب الرقم المرتبط أو المطوّر فقط.' }, { quoted: m });
       return true;
     }
-    await sock.sendMessage(jid, {
-      interactive: {
-        body: '⚙️ اختر طريقة عرض الأقسام والأوامر لهذا الرقم:',
-        footer: currentBotAppearance().footer,
-        nativeFlow: { buttons: [{
-          name: 'single_select',
-          buttonParamsJson: JSON.stringify({
-            title: '❨ ⚙️ نظام الأزرار ❩',
-            sections: [{ title: 'طرق العرض', rows: [
-              { id: '.نظام الازرار قائمة', title: 'قوائم تفاعلية', description: 'الأقسام والأوامر داخل أزرار القوائم الحالية' },
-              { id: '.نظام الازرار قسم نص', title: 'زر القسم + أوامره نص', description: 'تختار القسم من زر، ثم تصلك أوامره في رسالة نصية' },
-              { id: '.نظام الازرار نص', title: 'رسائل نصية', description: 'الأقسام والأوامر رسائل عادية بدون أزرار' }
-            ] }]
-          })
-        }] }
-      }
-    }, { quoted: m });
-    return true;
-  }
-  if (trimmed.startsWith('.نظام الازرار ') || trimmed.startsWith('.نظام الأزرار ')) {
-    if (!appearanceAuthorized(sender)) {
-      await sock.sendMessage(jid, { text: '⛔ تغيير نظام الأزرار متاح لصاحب الرقم أو المطوّر فقط.' }, { quoted: m });
+    const choice = normalizedButtonText.slice(matchedButtonCommand.length).trim();
+    if (!choice) {
+      await sock.sendMessage(jid, {
+        interactive: {
+          body: '⚙️ اختر طريقة عرض الأقسام والأوامر لهذا الرقم المرتبط:',
+          footer: currentBotAppearance().footer,
+          nativeFlow: { buttons: [{
+            name: 'single_select',
+            buttonParamsJson: JSON.stringify({
+              title: '❨ ⚙️ تغيير الأزرار ❩',
+              sections: [{ title: 'طرق العرض', rows: [
+                { id: '.نظام الازرار قائمة', title: 'قوائم تفاعلية', description: 'الأقسام والأوامر داخل أزرار القوائم الحالية' },
+                { id: '.نظام الازرار قسم نص', title: 'زر القسم + أوامره نص', description: 'تختار القسم من زر، ثم تصلك أوامره في رسالة نصية' },
+                { id: '.نظام الازرار نص', title: 'رسائل نصية', description: 'الأقسام والأوامر رسائل عادية بدون أزرار' }
+              ] }]
+            })
+          }] }
+        }
+      }, { quoted: m });
       return true;
     }
-    const choice = trimmed.split(/\s+/).slice(2).join(' ').trim();
     const aliases = new Map([
-      ['قائمة', 'buttons'], ['ازرار', 'buttons'], ['أزرار', 'buttons'], ['قوائم', 'buttons'], ['buttons', 'buttons'],
+      ['قائمة', 'buttons'], ['ازرار', 'buttons'], ['قوائم', 'buttons'], ['buttons', 'buttons'],
       ['قسم نص', 'buttons_text'], ['زر القسم نص', 'buttons_text'], ['قائمة نص', 'buttons_text'], ['buttons_text', 'buttons_text'],
-      ['نص', 'text'], ['رسائل', 'text'], ['رسائل نصية', 'text'], ['بدون', 'text'], ['بدون أزرار', 'text'], ['text', 'text']
+      ['نص', 'text'], ['رسائل', 'text'], ['رسائل نصية', 'text'], ['بدون', 'text'], ['بدون ازرار', 'text'], ['text', 'text']
     ]);
     const selectedMode = aliases.get(choice);
     if (!selectedMode) {
-      await sock.sendMessage(jid, { text: '⚠️ الاختيار غير صحيح. اكتب .نظام الازرار لعرض الاختيارات.' }, { quoted: m });
+      await sock.sendMessage(jid, { text: '⚠️ الاختيار غير صحيح. اكتب .غير الازرار لعرض الاختيارات.' }, { quoted: m });
       return true;
     }
     try {
@@ -824,7 +833,7 @@ export async function generalCommand(sock, m, text) {
         buttons_text: 'زر لاختيار القسم ثم رسالة نصية بأوامر القسم',
         text: 'رسائل نصية (بدون أزرار)'
       };
-      await sock.sendMessage(jid, { text: '✅ تم حفظ نظام العرض لهذا الرقم: ' + labels[selectedMode] + '\nاكتب .اوامر لعرض القائمة بالنظام الجديد.' }, { quoted: m });
+      await sock.sendMessage(jid, { text: '✅ تم حفظ نظام العرض لهذا الرقم المرتبط فقط: ' + labels[selectedMode] + '\nاكتب .اوامر لعرض القائمة بالنظام الجديد.' }, { quoted: m });
     } catch (error) {
       await sock.sendMessage(jid, { text: '❌ تعذر حفظ الإعداد: ' + String(error?.message || error) }, { quoted: m });
     }
