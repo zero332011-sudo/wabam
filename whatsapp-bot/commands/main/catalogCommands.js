@@ -65,7 +65,7 @@ export async function catalogCommand(sock,message,rawText){
   }
   if(cmd==='.إنجازاتي'){
    const badges=[];if(level>=5)badges.push('⭐ صاحب مستوى 5');if(level>=10)badges.push('🌟 صاحب مستوى 10');if(Number(user.gameStats?.wins||0)>=10)badges.push('🎮 لاعب متمرس');if(Number(user.jobProfile?.completedTasks||0)>=10)badges.push('💼 موظف نشيط');if(Number(user.farm?.log?.length||0)>=20)badges.push('🌴 مزارع نشيط');
-   await send((cmd==='.أوسمتي'?'🏅 أوسمتك':'🏆 إنجازاتك')+'\n'+(badges.length?badges.map(x=>'• '+x).join('\n'):'لم تحصل على أوسمة بعد. استمر في استخدام أنظمة البوت لاكتساب الإنجازات.'));return true;
+   await send('🏆 إنجازاتك'+'\n'+(badges.length?badges.map(x=>'• '+x).join('\n'):'لم تحصل على أوسمة بعد. استمر في استخدام أنظمة البوت لاكتساب الإنجازات.'));return true;
   }
   if(cmd==='.بطاقتي'||cmd==='.تقييم حسابي'){
    const score=Math.min(100,Math.round(rank*2+level*2+Math.min(30,xp/20)+Math.min(20,Number(user.gameStats?.wins||0)*2)));
