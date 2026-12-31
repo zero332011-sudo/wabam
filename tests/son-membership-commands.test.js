@@ -121,6 +121,14 @@ test('custom permissions and roles are granted, resolved, and revoked consistent
   db = getDB();
   assert.equal(hasSonMembershipPermission(db, group, member, 'إدارة المحتوى'), true);
 
+  await sonMembershipCommand(sock, message(admin), '.تعليق عضوية 201777777777 | 7 | اختبار الإيقاف');
+  db = getDB();
+  assert.equal(hasSonMembershipPermission(db, group, member, 'إدارة المحتوى'), false);
+
+  await sonMembershipCommand(sock, message(admin), '.رفع إيقاف عضو 201777777777');
+  db = getDB();
+  assert.equal(hasSonMembershipPermission(db, group, member, 'إدارة المحتوى'), true);
+
   await sonMembershipCommand(sock, message(admin), '.سحب صلاحية 201777777777 | إدارة المحتوى');
   db = getDB();
   assert.equal(hasSonMembershipPermission(db, group, member, 'إدارة المحتوى'), false);
