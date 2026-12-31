@@ -583,41 +583,35 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
   // Keep the SON BOT status message standalone; it must not quote the .اوامر trigger.
   await sock.sendMessage(jid, { text: body });
 
+  const botNumber = String(sock.user?.id || '').split('@')[0].split(':')[0].replace(/\D/g, '');
+  if (!botNumber) {
+    throw new Error('Cannot build SON menu links: WhatsApp bot number is unavailable');
+  }
+  const makePrivateCommandUrl = command => 'https://wa.me/' + botNumber + '?text=' + encodeURIComponent(command);
   const controls = [{
-    name: 'single_select',
+    name: 'cta_url',
     buttonParamsJson: JSON.stringify({
-      title: '☯️『📜』-⧿-MENU-⧿-『📜』☯️',
-      sections: buildSonSectionRows(access)
+      display_text: '☯️『📜』-⧿-MENU-⧿-『📜』☯️',
+      url: makePrivateCommandUrl('.اقسام'),
+      merchant_url: makePrivateCommandUrl('.اقسام')
     })
   }];
   if (access.isDeveloper || access.isOwner) {
     controls.push({
-      name: 'single_select',
+      name: 'cta_url',
       buttonParamsJson: JSON.stringify({
-        title: '☯️『🔮』-⧿-DEV-⧿-『🔮』☯️',
-        sections: [{
-          title: 'المطور',
-          rows: [{
-            title: '👑 التواصل مع المطور',
-            id: '.المطور',
-            description: 'فتح بيانات وحسابات المطور'
-          }]
-        }]
+        display_text: '☯️『🔮』-⧿-DEV-⧿-『🔮』☯️',
+        url: makePrivateCommandUrl('.المطور'),
+        merchant_url: makePrivateCommandUrl('.المطور')
       })
     });
   }
   controls.push({
-    name: 'single_select',
+    name: 'cta_url',
     buttonParamsJson: JSON.stringify({
-      title: '☯️『INFO』-⧿-『INFO』☯️',
-      sections: [{
-        title: 'معلومات البوت',
-        rows: [{
-          title: 'ℹ️ معلومات وحالة البوت',
-          id: '.البوت',
-          description: 'عرض معلومات وحالة SON BOT'
-        }]
-      }]
+      display_text: '☯️『INFO』-⧿-『INFO』☯️',
+      url: makePrivateCommandUrl('.البوت'),
+      merchant_url: makePrivateCommandUrl('.البوت')
     })
   });
 
@@ -642,7 +636,7 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
         })
       }
     }
-  // Keep all quick-reply capsules together in one standalone interactive message.
+  // CTA URL buttons open the bot's private chat with the selected command prefilled.
   // Do not attach the original .اوامر command as quoted context.
   }, { userJid: sock.user?.id });
 
