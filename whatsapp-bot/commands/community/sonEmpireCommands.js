@@ -122,6 +122,7 @@ export async function sonEmpireCommand(sock, message, rawText) {
       await persist('✅ انضممت إلى قسم «' + section + '» في إمبراطورية «' + current.name + '».');
     } else {
       if (member.role === 'owner' && section === 'الإدارة') { await send('⚠️ لا يمكن للمؤسس مغادرة قسم الإدارة.'); return true; }
+      if (member.section !== section) { await send('ℹ️ أنت لست عضوًا في هذا القسم حاليًا.'); return true; }
       member.section = null;
       await persist('✅ غادرت القسم «' + section + '».');
     }
@@ -146,7 +147,11 @@ export async function sonEmpireCommand(sock, message, rawText) {
     current.invitations ||= [];
     if (current.invitations.some(item => sameUser(item.jid, target))) { await send('⚠️ توجد دعوة معلقة لهذا العضو بالفعل.'); return true; }
     current.invitations.push({ jid: target, by: sender, at: Date.now() });
-    await persist('📨 تم إرسال دعوة الانضمام إلى ' + mention(target) + '. يمكنه قبولها بالأمر .قبول انضمام أو رفضها بالأمر .رفض انضمام.');
+    saveDB(db);
+    try {
+      await sock.sendMessage(target, { text: '📨 لديك دعوة للانضمام إلى إمبراطورية «' + current.name + '». اكتب .قبول انضمام للقبول أو .رفض انضمام للرفض.' });
+    } catch {}
+    await send('📨 تم تسجيل دعوة الانضمام إلى ' + mention(target) + '. سيصل إليه إشعار خاص إذا كان واتساب يسمح بالمراسلة.');
     return true;
   }
 
