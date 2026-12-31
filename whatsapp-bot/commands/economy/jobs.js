@@ -55,6 +55,18 @@ export async function jobsCommand(sock, message, rawText) {
   const user = getUser(sender);
   let profile = getJob(user);
 
+  if (text === '.فرص العمل') {
+    const rank=Math.max(1,Number(user.rank||1));
+    const available=JOBS.filter(job=>job.level<=rank);
+    const next=JOBS.filter(job=>job.level>rank).sort((a,b)=>a.level-b.level)[0];
+    const lines=['💼 فرص العمل المناسبة لرتبتك','هذه فرص افتراضية داخل اللعبة فقط.',''];
+    if(available.length) lines.push(...available.map(job=>'• '+job.name+' — المستوى '+job.level+' — '+money(job.salary)+' أسبوعيًا'));
+    else lines.push('لا توجد فرصة متاحة لرتبتك الحالية.');
+    if(next) lines.push('','🎯 الفرصة التالية: '+next.name+' عند الرتبة '+next.level);
+    lines.push('','للتفاصيل: .وظيفة اسم الوظيفة','للتقديم: .تقديم وظيفة اسم الوظيفة');
+    await sock.sendMessage(jid,{text:lines.join('\\n')},{quoted:message});return true;
+  }
+
   if (text === '.وظائف') {
     const lines = ['💼 『 وظائف SON BOT الافتراضية 』', 'هذه وظائف داخل اللعبة وليست وظائف أو رواتب حقيقية.', ''];
     for (const job of JOBS) lines.push('• ' + job.name + ' — المستوى ' + job.level + ' — راتب أسبوعي ' + money(job.salary));
