@@ -184,7 +184,7 @@ export async function sonPollCommand(sock, message, rawText) {
   if (command === '.منع تغيير التصويت') { poll.allowChange = false; await persist('🔐 تم منع تغيير الأصوات.'); return true; }
   if (command === '.السماح بتغيير التصويت') { poll.allowChange = true; await persist('🔓 أصبح تغيير الأصوات مسموحًا.'); return true; }
   if (command === '.تمديد استطلاع') {
-    const hours = Number(args);
+    const hours = Number(second || args);
     if (!Number.isFinite(hours) || hours < 1 || hours > 720) { await send('اكتب عدد ساعات التمديد من 1 إلى 720 بعد رقم التصويت.'); return true; }
     poll.endsAt = Math.max(poll.endsAt || Date.now(), Date.now()) + hours * 3600000;
     poll.status = 'open';
