@@ -484,8 +484,7 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
           { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '👑 المطور', id: '.المطور' }) }
         ]
       }
-    },
-    mentions: [sender]
+    }
   }, { quoted });
 }
 async function sendDeveloperAccounts(sock,jid,quoted) {
