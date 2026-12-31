@@ -4,14 +4,14 @@ import { getPrayerSchedule } from '../prayer/prayer.js';
 import { reciters, surahs, parseSurahAudioRequest, sendSurahAudio } from './islamic.js';
 
 const COMMANDS=[
- '.مواقيت الصلاة','.صلاه','.تحديد البلد','.تحديد المدينة','.تغيير المدينة',
+ '.مواقيت الصلاة','.تحديد البلد','.تحديد المدينة','.تغيير المدينة',
  '.الفجر','.الشروق','.الظهر','.العصر','.المغرب','.العشاء',
  '.الصلاة القادمة','.الوقت المتبقي للصلاة','.إعدادات الصلاة','.اتجاه القبلة',
- '.التاريخ الهجري','.رمضان','.إمساكية','.أذكار الصباح','.أذكار المساء','.أذكار النوم',
- '.دعاء','.دعاء عشوائي','.سور','.آية','.بحث قرآن','.جزء','.صفحة قرآن',
- '.استماع قرآن','.قارئ','.قراء','.بحث حديث','.شرح حديث','.دعاء اليوم',
+ '.التاريخ الهجري','.رمضان','.أذكار الصباح','.أذكار المساء','.أذكار النوم',
+ '.دعاء','.سور','.آية','.بحث قرآن','.جزء','.صفحة قرآن',
+ '.استماع قرآن','.قارئ','.قراء','.بحث حديث','.شرح حديث',
  '.تسبيح','.عداد التسبيح','.إعادة التسبيح','.ورد يومي','.إنجاز الورد','.أذكار بعد الصلاة','.تذكير الأذكار تشغيل','.تذكير الأذكار إيقاف','.حديث اليوم',
- '.سجل الورد','.معلومات إسلامية','.مصدر ديني'
+ '.سجل الورد','.مصدر ديني'
 ];
 const PRAYERS=[['Fajr','الفجر'],['Sunrise','الشروق'],['Dhuhr','الظهر'],['Asr','العصر'],['Maghrib','المغرب'],['Isha','العشاء']];
 const DUAS=[
@@ -116,13 +116,13 @@ export async function sonIslamicCommand(sock,m,rawText){
   return true;
  }
  if(command==='.أذكار النوم'){await reply(duaText(DUAS.find(x=>x[0]==='دعاء النوم'))+'\n\nومن السنة قراءة آية الكرسي وخواتيم سورة البقرة والمعوذات.');return true;}
- if(command==='.دعاء'||command==='.دعاء عشوائي'||command==='.دعاء اليوم'){
+ if(command==='.دعاء'){
   await reply(duaText(chooseDua()));return true;
  }
- if(command==='.مواقيت الصلاة'||command==='.صلاه'||command==='.إمساكية'||PRAYERS.some(([,name])=>command==='.'+name)||command==='.الصلاة القادمة'||command==='.الوقت المتبقي للصلاة'){
+ if(command==='.مواقيت الصلاة'||PRAYERS.some(([,name])=>command==='.'+name)||command==='.الصلاة القادمة'||command==='.الوقت المتبقي للصلاة'){
   try{
    const data=await getPrayerSchedule(settings.city,settings.country),timings=data.timings;
-   if(command==='.مواقيت الصلاة'||command==='.صلاه'||command==='.إمساكية'){
+   if(command==='.مواقيت الصلاة'){
     await reply('🕌 '+(command==='.إمساكية'?'إمساكية اليوم':'مواقيت الصلاة اليوم')+'\n📍 '+settings.city+'، '+settings.country+'\n📅 '+data.date+'\n'+PRAYERS.map(([key,name])=>name+': '+clock(timings[key])).join('\n'));
     return true;
    }
@@ -236,7 +236,7 @@ export async function sonIslamicCommand(sock,m,rawText){
   await reply('📚 سجل الورد اليومي\n'+(history.length?history.map((x,i)=>(i+1)+'. '+x.date).join('\n'):'لا توجد إنجازات مسجلة بعد.'));
   return true;
  }
- if(command==='.معلومات إسلامية'||command==='.مصدر ديني'){
+ if(command==='.مصدر ديني'){
   await reply('📚 مصادر المحتوى الديني في SON BOT\n• القرآن الكريم: AlQuran Cloud API.\n• التفسير: QuranEnc — التفسير الميسر في الخدمة الحالية.\n• مواقيت الصلاة: AlAdhan API.\n• الأحاديث والأدعية: النصوص المعروضة مرفقة بمراجعها قدر الإمكان.\nيرجى الرجوع إلى المصادر الأصلية عند التحقق أو طلب فتوى.');
   return true;
  }
