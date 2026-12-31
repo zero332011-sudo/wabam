@@ -101,6 +101,7 @@ export async function sonEditorialCommand(sock, message, rawText) {
   }
 
   if (command === '.سجل المحتوى التحريري') {
+    if (!admin) { await send('⛔ سجل التغييرات متاح لمشرفي المجموعة فقط.'); return true; }
     const logs = group.sonEditorialLog.slice(-25).reverse();
     await send('📜 『 سجل المحتوى التحريري 』\n' +
       (logs.length ? logs.map((entry, i) => (i + 1) + '. ' + entry.action + ' — ' + mention(entry.sender) +
@@ -151,7 +152,7 @@ export async function sonEditorialCommand(sock, message, rawText) {
     const [id, title, body] = split(args);
     if (!title || !body) { await send('الصيغة: ' + command + ' رقم المحتوى | العنوان الجديد | النص الجديد'); return true; }
     if (!admin && !sameUser(item.createdBy, sender)) { await send('⛔ تعديل هذا المحتوى غير مسموح.'); return true; }
-    item.title = title; item.body = body; item.updatedAt = Date.now(); item.status = 'draft';
+    item.title = title; item.body = body; item.updatedAt = Date.now(); item.status = 'draft'; item.shared = false;
     logAction(group, item, sender, 'update');
     await persist('✏️ تم تحديث المحتوى وإعادته إلى المسودات للمراجعة.');
     return true;
@@ -176,6 +177,7 @@ export async function sonEditorialCommand(sock, message, rawText) {
   if (command === '.اعتماد المحتوى التحريري' || command === '.رفض المحتوى التحريري') {
     if (!admin) { await send('⛔ اعتماد أو رفض المحتوى متاح للمشرفين فقط.'); return true; }
     item.status = command === '.اعتماد المحتوى التحريري' ? 'approved' : 'rejected';
+    if (item.status === 'rejected') item.shared = false;
     item.rejectionReason = command === '.رفض المحتوى التحريري' ? split(args)[1] || 'لم يُذكر سبب' : '';
     item.reviewedBy = sender; item.reviewedAt = Date.now();
     logAction(group, item, sender, item.status, item.rejectionReason);
@@ -189,6 +191,7 @@ export async function sonEditorialCommand(sock, message, rawText) {
       await send('⚠️ يجب اعتماد المحتوى أولًا قبل تفعيله.'); return true;
     }
     item.status = command === '.تفعيل المحتوى التحريري' ? 'active' : 'disabled';
+    if (item.status === 'disabled') item.shared = false;
     logAction(group, item, sender, item.status);
     await persist(command === '.تفعيل المحتوى التحريري' ? '🟢 تم تفعيل المحتوى.' : '⏸️ تم تعطيل المحتوى.');
     return true;
