@@ -225,7 +225,7 @@ export async function sonFileManagerCommand(sock, message, rawText) {
       '\\nآخر نسخة: ' + (schedule.lastId || 'لم تُسجل بعد') +
       '\\nموعد النسخة التالية: ' + (schedule.nextAt ? new Date(schedule.nextAt).toLocaleString('ar-EG') : 'غير مجدول') +
       '\\nالفاصل: ' + (schedule.intervalDays ? schedule.intervalDays + ' يوم' : 'النسخ التلقائي متوقف') +
-      '\\nملاحظة: النسخة تشمل قاعدة بيانات البوت وإعداداته، ولا تشمل ملفات الوسائط المخزنة منفصلة.'));
+      '\\nملاحظة: النسخة تشمل قاعدة بيانات البوت وإعداداته، ولا تشمل ملفات الوسائط المخزنة منفصلة.');
     return true;
   }
   if (command === '.موعد النسخ الاحتياطي') {
