@@ -160,13 +160,15 @@ export async function sonDailyDashboardCommand(sock, message, rawText) {
   }
 
   if (command === '.تفعيل لوحة المتابعة اليومية') {
-    if (item.status !== 'approved' && item.status !== 'active') {
+    if (item.status !== 'approved' && item.status !== 'active' &&
+        !(item.status === 'disabled' && ['approved', 'active'].includes(item.disabledFromStatus))) {
       await send('⚠️ اعتمد اللوحة أولًا باستخدام .اعتماد لوحة المتابعة اليومية.'); return true;
     }
     for (const dashboard of data.dashboards) {
       if (dashboard.id !== item.id && dashboard.status === 'active') dashboard.status = 'approved';
     }
     item.status = 'active';
+    delete item.disabledFromStatus;
     item.activatedAt = Date.now();
     data.activeDashboardId = item.id;
     await persist('🟢 تم تفعيل لوحة المتابعة اليومية.');
@@ -175,6 +177,7 @@ export async function sonDailyDashboardCommand(sock, message, rawText) {
 
   if (command === '.تعطيل لوحة المتابعة اليومية') {
     if (item.status !== 'active') { await send('ℹ️ اللوحة غير نشطة.'); return true; }
+    item.disabledFromStatus = item.status;
     item.status = 'disabled';
     item.disabledAt = Date.now();
     if (data.activeDashboardId === item.id) delete data.activeDashboardId;
