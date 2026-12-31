@@ -444,8 +444,29 @@ async function sendSonSection(sock,jid,id,access,quoted) {
   }
 
 const catalogCommands = SON_COMMAND_CATALOG.find(item => item.id === id)?.commands || [];
+  if (!section.commands.length) {
+    const pendingCommands = catalogCommands.filter(command => !SON_IMPLEMENTED_COMMANDS.has(command));
+    const availableElsewhere = catalogCommands.filter(command =>
+      SON_IMPLEMENTED_COMMANDS.has(command) &&
+      SON_COMMAND_SECTIONS.some(other => other.id !== id && other.commands.includes(command))
+    );
+    const lines = [
+      '📂 ' + sectionEmoji(section.title) + ' ' + section.title,
+      '━━━━━━━━━━━━',
+      'هذا القسم مسجل في الكتالوج، لكن لا توجد له أوامر مفعّلة مباشرة حتى الآن.'
+    ];
+    if (pendingCommands.length) {
+      lines.push('', '⚠️ أوامر مسجلة لكنها غير مفعلة:', ...pendingCommands.map((command,index) => (index + 1) + '. ' + command));
+    }
+    if (availableElsewhere.length) {
+      lines.push('', 'ℹ️ أوامر مفعلة وموجودة في أقسام أخرى:', ...availableElsewhere.map((command,index) => (index + 1) + '. ' + command));
+    }
+    lines.push('', 'لن أعرض أوامر غير مفعّلة كأنها تعمل.', currentBotAppearance().footer);
+    await sock.sendMessage(jid, { text: lines.join('\\n') }, { quoted });
+    return;
+  }
   const sectionCommands = [
-    ...(section.commands.length ? section.commands : catalogCommands),
+    ...section.commands,
     ...(id === 'section-8' && !section.commands.includes('.المهام') ? ['.المهام'] : []),
     ...(id === 'section-1' ? ['.ادوات'] : [])
   ];
@@ -748,6 +769,7 @@ export async function generalCommand(sock, m, text) {
             title: '❨ ⚙️ نظام الأزرار ❩',
             sections: [{ title: 'طرق العرض', rows: [
               { id: '.نظام الازرار قائمة', title: 'قوائم تفاعلية', description: 'الأقسام والأوامر داخل أزرار القوائم الحالية' },
+              { id: '.نظام الازرار قسم نص', title: 'زر القسم + أوامره نص', description: 'تختار القسم من زر، ثم تصلك أوامره في رسالة نصية' },
               { id: '.نظام الازرار نص', title: 'رسائل نصية', description: 'الأقسام والأوامر رسائل عادية بدون أزرار' }
             ] }]
           })
@@ -764,6 +786,7 @@ export async function generalCommand(sock, m, text) {
     const choice = trimmed.split(/\s+/).slice(2).join(' ').trim();
     const aliases = new Map([
       ['قائمة', 'buttons'], ['ازرار', 'buttons'], ['أزرار', 'buttons'], ['قوائم', 'buttons'], ['buttons', 'buttons'],
+      ['قسم نص', 'buttons_text'], ['زر القسم نص', 'buttons_text'], ['قائمة نص', 'buttons_text'], ['buttons_text', 'buttons_text'],
       ['نص', 'text'], ['رسائل', 'text'], ['رسائل نصية', 'text'], ['بدون', 'text'], ['بدون أزرار', 'text'], ['text', 'text']
     ]);
     const selectedMode = aliases.get(choice);
@@ -773,7 +796,11 @@ export async function generalCommand(sock, m, text) {
     }
     try {
       saveSonMenuMode(process.env.SHARED_DATA_DIR || process.env.DATA_DIR || '.', process.env.INSTANCE_NUMBER, selectedMode);
-      const labels = { buttons: 'قوائم تفاعلية (الأقسام والأوامر بأزرار)', text: 'رسائل نصية (بدون أزرار)' };
+      const labels = {
+        buttons: 'قوائم تفاعلية (الأقسام والأوامر بأزرار)',
+        buttons_text: 'زر لاختيار القسم ثم رسالة نصية بأوامر القسم',
+        text: 'رسائل نصية (بدون أزرار)'
+      };
       await sock.sendMessage(jid, { text: '✅ تم حفظ نظام العرض لهذا الرقم: ' + labels[selectedMode] + '\nاكتب .اوامر لعرض القائمة بالنظام الجديد.' }, { quoted: m });
     } catch (error) {
       await sock.sendMessage(jid, { text: '❌ تعذر حفظ الإعداد: ' + String(error?.message || error) }, { quoted: m });
