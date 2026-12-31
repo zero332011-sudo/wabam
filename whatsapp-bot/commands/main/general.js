@@ -585,19 +585,19 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
   await sock.sendMessage(jid, { text: body });
 
   const buttons = [{
-    buttonId: '.اقسام',
+    buttonId: 'son:hub:menu',
     buttonText: { displayText: '☯ 『📜』 ━─𝙼𝙴𝙽𝚄─━ 『📜』 ☯' },
     type: 1
   }];
   if (access.isDeveloper || access.isOwner) {
     buttons.push({
-      buttonId: '.المطور',
+      buttonId: 'son:hub:dev',
       buttonText: { displayText: '☯ 『🔮』 ━─𝙳𝙴𝚅─━ 『🔮』 ☯' },
       type: 1
     });
   }
   buttons.push({
-    buttonId: '.البوت',
+    buttonId: 'son:hub:info',
     buttonText: { displayText: '☯ 『🌖』 ━─𝙸𝚗𝚏𝚘─━ 『🌖』 ☯' },
     type: 1
   });
