@@ -266,7 +266,7 @@ export async function commandHandler(sock, m, text) {
   }
 
   // Public section navigation must not be intercepted by legacy command guards.
-  if (['.اقسام', '.أقسام', '.قائمة أقسام', '.كل الاوامر', '.كل الأوامر', '.المطور', '.البوت', '.قائمة المطورين', '.المطورر', '.معلومات البوت'].includes(String(text).trim()) ||
+  if (['.اقسام', '.أقسام', '.قائمة أقسام', '.كل الاوامر', '.كل الأوامر', '.المطور', '.البوت', '.قائمة المطورين', '.المطورر', '.معلومات البوت'].includes(String(text).trim()) || String(text).trim().startsWith('.قائمة أقسام ') ||
       ['.قسم ', '.قائمة أوامر '].some(prefix => String(text).trim().startsWith(prefix))) {
     try {
       if (await generalCommand(sock, m, String(text).trim())) return true;
