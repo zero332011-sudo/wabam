@@ -4,7 +4,7 @@ import { SON_COMMAND_CATALOG } from '../main/commandCatalog.js';
 import { isDeveloper, isOwner } from '../../utils/permissions.js';
 import { canUseDeveloperTools } from '../../utils/groupAdmin.js';
 
-export const SON_WORKSPACE_SECTIONS = SON_COMMAND_CATALOG.slice(43, 67);
+export const SON_WORKSPACE_SECTIONS = SON_COMMAND_CATALOG.slice(43, 74);
 export const SON_WORKSPACE_COMMANDS = SON_WORKSPACE_SECTIONS.flatMap(section => section.commands);
 
 const ACTIONS = [
