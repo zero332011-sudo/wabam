@@ -34,7 +34,7 @@ function mentionedTarget(message, raw) {
   const mentioned = context.mentionedJid?.[0] || context.mentionedJids?.[0];
   if (mentioned) return mentioned;
   const value = String(raw || '').trim();
-  if (value.includes('@')) return value.replace(/[^\d@.a-z_-]/gi, '');
+  if (value.endsWith('@s.whatsapp.net')) return value;
   const digits = value.replace(/\D/g, '');
   return digits.length >= 10 && digits.length <= 15 ? digits + '@s.whatsapp.net' : null;
 }
@@ -46,8 +46,8 @@ function addHistory(record, action, actor, detail = '') {
   record.updatedAt = Date.now();
 }
 
-function canManage(record, sender, groupScoped, admin) {
-  return record.owner === sender || isDeveloper(sender) || isOwner(sender) || (groupScoped && admin);
+function canManage(record, sender, scope, groupScoped, admin) {
+  return record.owner === sender || (groupScoped && record.scope === scope && admin);
 }
 
 function formatRecord(record, index) {
@@ -78,7 +78,7 @@ export async function sonWorkspaceCommand(sock, message, rawText) {
   const admin = isDeveloper(sender) || isOwner(sender) ||
     (groupScoped && await canUseDeveloperTools(sock, message, sender));
   const visible = record => record.sectionId === section.id &&
-    (record.scope === scope || (record.sharedWith || []).includes(sender) || admin);
+    (record.scope === scope || (record.sharedWith || []).includes(sender));
   const records = () => db.sonWorkspaceRecords.filter(visible);
   const findRecord = id => records().find(record => record.id.toLowerCase() === String(id || '').toLowerCase());
   const save = async body => { saveDB(db); await send(body); };
@@ -208,7 +208,7 @@ export async function sonWorkspaceCommand(sock, message, rawText) {
     return true;
   }
   if (['تعديل', 'تحديث', 'حذف', 'تفعيل', 'تعطيل', 'اعتماد', 'رفض', 'أرشفة', 'استعادة', 'نسخ', 'تقييم', 'مشاركة', 'إلغاء مشاركة'].includes(action) &&
-      !canManage(record, sender, groupScoped, admin)) {
+      !canManage(record, sender, scope, groupScoped, admin)) {
     await send('⛔ لا تملك صلاحية تعديل هذا السجل.');
     return true;
   }
