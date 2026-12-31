@@ -30,6 +30,16 @@ async function run(command) {
 }
 test.after(() => fs.rmSync(temp, { recursive: true, force: true }));
 
+test('diagnostic commands deny ordinary members before exposing system details', async () => {
+  const member = '203111111112@s.whatsapp.net';
+  const before = sent.length;
+  const handled = await sonDiagnosticCommand(sock, { key: { remoteJid: member } }, '.معلومات النظام');
+  assert.equal(handled, true);
+  assert.equal(sent.length, before + 1);
+  assert.match(sent.at(-1).payload.text, /متاحة لمالك البوت والمطورين المعتمدين فقط/);
+  assert.doesNotMatch(sent.at(-1).payload.text, /Node.js|الذاكرة|المعالجات/);
+});
+
 test('all 25 section 41 diagnostic commands are registered and routed', () => {
   const section = SON_COMMAND_CATALOG.find(item => item.id === 'section-41');
   assert.ok(section);
