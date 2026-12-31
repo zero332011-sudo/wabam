@@ -359,19 +359,26 @@ function buildSonSectionRows() {
 
 async function sendSonSections(sock,jid,access,quoted) {
   const sections = buildSonSectionRows();
+  const body = [
+    '📚 *قائمة أقسام SON BOT*',
+    '━━━━━━━━━━━━',
+    'عدد الأقسام: ' + SON_COMMAND_SECTIONS.length,
+    'اختار القسم اللي عايزه من القائمة تحت 👇'
+  ].join('\\n');
   await sock.sendMessage(jid, {
     interactive: {
-      body: '📚 *قائمة أقسام SON BOT*\\n━━━━━━━━━━━━\\nعدد الأقسام: ' + SON_COMMAND_SECTIONS.length + '\\nاختار القسم اللي عايزه من القائمة تحت 👇',
+      body,
       footer: currentBotAppearance().footer,
       nativeFlow: {
         buttons: [{
           name: 'single_select',
-          buttonParamsJson: JSON.stringify({ title: '📚 جميع الأقسام', sections })
+          buttonParamsJson: JSON.stringify({ title: '❨ 📚 جميع الأقسام ❩', sections })
         }]
       }
     }
   }, { quoted });
 }
+
 async function sendAllSonCommands(sock,jid,quoted) {
   const lines = [
     '*📚 جميع أوامر SON BOT*',
@@ -518,9 +525,7 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '📜 عدد الأوامر: ' + count,
     '⏱️ مدة التشغيل: ' + duration,
     '',
-    'اختار من الأزرار التفاعلية بالأسفل 👇',
-    '',
-    currentBotAppearance().footer
+    'اختار من الأزرار التفاعلية بالأسفل 👇'
   ].join('\\n');
   const quickReply = (label, id) => ({
     name: 'quick_reply',
