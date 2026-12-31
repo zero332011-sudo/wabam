@@ -480,22 +480,16 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '🕒 الوقت: ' + time,
     '📅 التاريخ: ' + date,
     '📜 عدد الأوامر: ' + count,
-    '⏱️ مدة التشغيل: ' + duration
+    '⏱️ مدة التشغيل: ' + duration,
+    '',
+    '🌐 افتح واجهة SON BOT المخصصة من الرابط التالي:',
+    publicSiteUrl('son-menu.html'),
+    '',
+    currentBotAppearance().footer
   ].join('\n');
-  await sock.sendMessage(jid, {
-    interactive: {
-      body,
-      footer: currentBotAppearance().footer,
-      nativeFlow: {
-        buttons: [
-          { name: 'cta_url', buttonParamsJson: JSON.stringify({ display_text: '📚 الأقسام', url: publicSiteUrl('son-menu.html'), merchant_url: publicSiteUrl('son-menu.html') }) },
-          { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '🤖 البوت', id: '.البوت' }) },
-          { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '👑 المطور', id: '.المطور' }) }
-        ]
-      }
-    }
-  }, { quoted });
+  await sock.sendMessage(jid, { text: body }, { quoted });
 }
+
 async function sendDeveloperAccounts(sock,jid,quoted) {
   const accounts = [
     ['واتساب','SON_WHATSAPP_URL'],
