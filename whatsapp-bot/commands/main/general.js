@@ -587,24 +587,37 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     name: 'single_select',
     buttonParamsJson: JSON.stringify({
       title: '☯️『📜』-⧿-MENU-⧿-『📜』☯️',
-      sections: buildSonSectionRows(access),
-      has_multiple_buttons: true
+      sections: buildSonSectionRows(access)
     })
   }];
   if (access.isDeveloper || access.isOwner) {
     controls.push({
-      name: 'quick_reply',
+      name: 'single_select',
       buttonParamsJson: JSON.stringify({
-        display_text: '☯️『🔮』-⧿-DEV-⧿-『🔮』☯️',
-        id: '.المطور'
+        title: '☯️『🔮』-⧿-DEV-⧿-『🔮』☯️',
+        sections: [{
+          title: 'المطور',
+          rows: [{
+            title: '👑 التواصل مع المطور',
+            id: '.المطور',
+            description: 'فتح بيانات وحسابات المطور'
+          }]
+        }]
       })
     });
   }
   controls.push({
-    name: 'quick_reply',
+    name: 'single_select',
     buttonParamsJson: JSON.stringify({
-      display_text: '☯️『INFO』-⧿-『INFO』☯️',
-      id: '.البوت'
+      title: '☯️『INFO』-⧿-『INFO』☯️',
+      sections: [{
+        title: 'معلومات البوت',
+        rows: [{
+          title: 'ℹ️ معلومات وحالة البوت',
+          id: '.البوت',
+          description: 'عرض معلومات وحالة SON BOT'
+        }]
+      }]
     })
   });
 
