@@ -39,7 +39,7 @@ test('SON interactive sections expose only commands registered to implementation
   assert.match(menuSource, /أوامر مفعلة وموجودة في أقسام أخرى/);
   assert.match(menuSource, /pendingCommands\.map/);
   assert.match(menuSource, /if \(!commands\.length\)/, 'permission filtering must not send an empty list');
-  assert.match(menuSource, /id: '\\.نظام الازرار قسم نص'/, 'hybrid menu mode must be selectable');
+  assert.ok(menuSource.includes("id: '.نظام الازرار قسم نص'"), 'hybrid menu mode must be selectable');
   assert.match(menuSource, /menuMode === 'text' \|\| menuMode === 'buttons_text'/, 'hybrid mode must send section commands as text');
   assert.match(handlerSource, /catalogCommands = SON_COMMAND_CATALOG\.flatMap/);
   assert.match(handlerSource, /الأمر .* غير موجود/);
