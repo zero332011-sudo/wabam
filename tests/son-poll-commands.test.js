@@ -62,3 +62,24 @@ test('group polls support creation, voting, vote locks, and extension by hours',
   assert.ok(poll.endsAt > Date.now());
   assert.equal(sent.length, 5);
 });
+
+
+test('poll votes stay unique when the same phone uses different WhatsApp JID aliases', async () => {
+  const group = '120363000000000000@g.us';
+  const owner = '201333333333@s.whatsapp.net';
+  const voter = '201444444444@s.whatsapp.net';
+  const voterAlias = '201444444444@c.us';
+  const sock = { sendMessage: async () => {} };
+  const message = sender => ({ key: { remoteJid: group, participant: sender } });
+
+  await sonPollCommand(sock, message(owner), '.استطلاع جديد اختبار aliases | أول | ثاني');
+  const poll = getDB().groups[group].sonPolls.at(-1);
+  await sonPollCommand(sock, message(voter), '.تصويت ' + poll.id + ' | 1');
+  await sonPollCommand(sock, message(voterAlias), '.تصويت ' + poll.id + ' | ۲');
+
+  const stored = getDB().groups[group].sonPolls.find(item => item.id === poll.id);
+  assert.equal(Object.keys(stored.votes).length, 1);
+  assert.equal(stored.votes[voterAlias], 1);
+  assert.deepEqual(stored.options[0].votes, []);
+  assert.deepEqual(stored.options[1].votes, [voterAlias]);
+});
