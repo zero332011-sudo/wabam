@@ -148,7 +148,7 @@ export async function farmCommand(sock, message, rawText) {
   }
 
   if (text === '.مخزون الأعلاف') {
-    await reply('🌾 مخزون الأعلاف: ' + farm.feed + ' وحدة\\n🐾 الحيوانات: ' + farm.animals.length + '\\nلشراء الأعلاف: .شراء أعلاف عدد');
+    await reply('🌾 مخزون الأعلاف: ' + farm.feed + ' وحدة\n🐾 الحيوانات: ' + farm.animals.length + '\nلشراء الأعلاف: .شراء أعلاف عدد');
     return true;
   }
 
@@ -167,7 +167,7 @@ export async function farmCommand(sock, message, rawText) {
     farm.feed += count;
     farm.log.push({ action: 'buy-feed', count, cost, at: Date.now() });
     saveDB(db);
-    await reply('✅ اشتريت ' + count + ' وحدة علف مقابل ' + money(cost) + '.\\nالمخزون الحالي: ' + farm.feed);
+    await reply('✅ اشتريت ' + count + ' وحدة علف مقابل ' + money(cost) + '.\nالمخزون الحالي: ' + farm.feed);
     return true;
   }
 
@@ -175,10 +175,10 @@ export async function farmCommand(sock, message, rawText) {
     if (!farm.animals.length) { await reply('لا توجد حيوانات للبيع.'); return true; }
     const token = text.slice('.بيع حيوان'.length).trim();
     if (!token) {
-      await reply('🐾 حيواناتك الحالية:\\n' + farm.animals.map((animal, i) => {
+      await reply('🐾 حيواناتك الحالية:\n' + farm.animals.map((animal, i) => {
         const type = animalType(animal.animalId);
         return (i + 1) + '. ' + (type?.emoji || '🐾') + ' ' + animal.animalId + ' — سعر البيع ' + money(Math.floor((type?.price || 0) * 0.5));
-      }).join('\\n') + '\\nللبيع: .بيع حيوان رقم الحيوان');
+      }).join('\n') + '\nللبيع: .بيع حيوان رقم الحيوان');
       return true;
     }
     const index = Number(token.replace(/[٠-٩]/g, d => String('٠١٢٣٤٥٦٧٨٩'.indexOf(d)))) - 1;
@@ -199,21 +199,24 @@ export async function farmCommand(sock, message, rawText) {
     if (!farm.animals.length) { await reply('لا توجد حيوانات في المزرعة.'); return true; }
     const now = Date.now();
     let treated = 0, cost = 0;
-    for (const animal of farm.animals) {
+    const treatmentPlan = farm.animals.map(animal => {
       const lastCare = Number(animal.healthCheckedAt || animal.fedAt || animal.createdAt || now);
       const missedDays = Math.floor(Math.max(0, now - lastCare) / (24 * 60 * 60 * 1000));
       const health = Math.max(0, Math.min(100, Number(animal.health ?? 100) - missedDays * 10));
-      animal.health = health;
-      animal.healthCheckedAt = now;
-      if (health < 100) {
-        const fee = Math.ceil((100 - health) / 10) * 50;
-        cost += fee;
-        animal.health = 100;
-        treated++;
-      }
+      if (health >= 100) return { animal, health, fee: 0 };
+      const fee = Math.ceil((100 - health) / 10) * 50;
+      treated++;
+      cost += fee;
+      return { animal, health: 100, fee };
+    });
+    if (!treated) {
+      for (const item of treatmentPlan) { item.animal.health = item.health; item.animal.healthCheckedAt = now; }
+      saveDB(db);
+      await reply('✅ حيواناتك بصحة جيدة ولا تحتاج إلى علاج.');
+      return true;
     }
-    if (!treated) { await reply('✅ حيواناتك بصحة جيدة ولا تحتاج إلى علاج.'); return true; }
     if (!debit(user, cost)) { await reply('تحتاج ' + money(cost) + ' لعلاج الحيوانات. لم يتم تغيير صحتها.'); return true; }
+    for (const item of treatmentPlan) { item.animal.health = item.health; item.animal.healthCheckedAt = now; }
     farm.log.push({ action: 'treat-animals', count: treated, cost, at: now });
     saveDB(db);
     await reply('🩺 تم علاج ' + treated + ' حيوان مقابل ' + money(cost) + '.');
@@ -239,7 +242,7 @@ export async function farmCommand(sock, message, rawText) {
     }
     farm.log.push({ action: 'feed', count: farm.animals.length, cost: paidCost, feedUsed: paidCost ? 0 : farm.animals.length, at: now });
     saveDB(db);
-    await reply('🌿 تم إطعام الحيوانات. يمكن جمع المنتجات بعد 6 ساعات.\\n🌾 مخزون الأعلاف: ' + farm.feed); return true;
+    await reply('🌿 تم إطعام الحيوانات. يمكن جمع المنتجات بعد 6 ساعات.\n🌾 مخزون الأعلاف: ' + farm.feed); return true;
   }
 
   if (text === '.منتجات الحيوانات' || text === '.جمع المنتجات') {
