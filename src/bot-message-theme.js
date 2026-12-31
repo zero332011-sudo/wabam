@@ -82,7 +82,7 @@ function resolveThemePaths(rootOrShared) {
 }
 
 export const BOT_APPEARANCES = Object.freeze({
-  son: { id: 'son', name: 'SON BOT', header: '', footer: TELEGRAM_FOOTER, emblem: '🌀' }
+  son: { id: 'son', name: 'SON BOT', header: '', footer: SON_SIGNATURE, emblem: '🌀' }
 });
 
 function resolveAppearancePath(rootOrShared, instanceNumber) {
