@@ -8,7 +8,10 @@ const COMMANDS=[
   '.سبب الانذار','.سجل المخالفات','.رابط حماية تشغيل','.رابط حماية إيقاف',
   '.سبام تشغيل','.سبام إيقاف','.قفل الروابط','.فتح الروابط',
   '.قفل الوسائط','.فتح الوسائط','.قفل الملصقات','.فتح الملصقات',
-  '.قفل الأوامر','.فتح الأوامر','.تقرير الحماية'
+  '.قفل الأوامر','.فتح الأوامر','.تقرير الحماية',
+  '.منع التكرار تشغيل','.منع التكرار إيقاف','.منع الكلمات تشغيل','.منع الكلمات إيقاف',
+  '.قائمة الكلمات الممنوعة','.إضافة كلمة ممنوعة','.حذف كلمة ممنوعة',
+  '.قفل الدعوات','.فتح الدعوات','.قفل الملفات','.فتح الملفات','.وضع الطوارئ'
 ];
 const matchCommand=text=>COMMANDS.sort((a,b)=>b.length-a.length).find(command=>text===command||text.startsWith(command+' '));
 const mention=jid=>'@'+String(jid||'').split('@')[0].split(':')[0];
@@ -52,14 +55,54 @@ export async function sonGroupSecurityCommand(sock,message,rawText) {
     '.سبام تشغيل':['spamProtectionEnabled',true],'.سبام إيقاف':['spamProtectionEnabled',false],
     '.قفل الوسائط':['mediaLocked',true],'.فتح الوسائط':['mediaLocked',false],
     '.قفل الملصقات':['stickersLocked',true],'.فتح الملصقات':['stickersLocked',false],
-    '.قفل الأوامر':['commandsLocked',true],'.فتح الأوامر':['commandsLocked',false]
+    '.قفل الأوامر':['commandsLocked',true],'.فتح الأوامر':['commandsLocked',false],
+    '.منع التكرار تشغيل':['repeatProtectionEnabled',true],'.منع التكرار إيقاف':['repeatProtectionEnabled',false],
+    '.منع الكلمات تشغيل':['wordFilterEnabled',true],'.منع الكلمات إيقاف':['wordFilterEnabled',false],
+    '.قفل الدعوات':['inviteProtectionEnabled',true],'.فتح الدعوات':['inviteProtectionEnabled',false],
+    '.قفل الملفات':['filesLocked',true],'.فتح الملفات':['filesLocked',false]
   };
   if(settingMap[command]) {
     const [key,value]=settingMap[command];
     group[key]=value;
     saveDB(db);
-    const labels={protectionEnabled:'الحماية العامة',linkProtectionEnabled:'حماية الروابط',spamProtectionEnabled:'مكافحة السبام',mediaLocked:'قفل الوسائط',stickersLocked:'قفل الملصقات',commandsLocked:'قفل الأوامر'};
+    const labels={protectionEnabled:'الحماية العامة',linkProtectionEnabled:'حماية الروابط',spamProtectionEnabled:'مكافحة السبام',mediaLocked:'قفل الوسائط',stickersLocked:'قفل الملصقات',commandsLocked:'قفل الأوامر',repeatProtectionEnabled:'منع التكرار',wordFilterEnabled:'منع الكلمات',inviteProtectionEnabled:'حماية دعوات المجموعات',filesLocked:'قفل الملفات'};
     await send(sock,jid,message,(value?'✅ تم تشغيل ':'🔓 تم إيقاف ')+labels[key]+'.');
+    return true;
+  }
+  if(command==='.وضع الطوارئ') {
+    group.emergencyMode = !group.emergencyMode;
+    saveDB(db);
+    await send(sock,jid,message,group.emergencyMode
+      ? '🚨 تم تفعيل وضع الطوارئ. ستُحذف رسائل الأعضاء غير المشرفين حتى إيقافه.'
+      : '✅ تم إيقاف وضع الطوارئ وإعادة استقبال رسائل الأعضاء.');
+    return true;
+  }
+  if(command==='.قائمة الكلمات الممنوعة') {
+    const words=Array.isArray(group.blockedWords)?group.blockedWords:[];
+    await send(sock,jid,message,'🚫 الكلمات الممنوعة المخصصة لهذه المجموعة:\n'+(words.length?words.map((word,i)=>(i+1)+'. '+word).join('\n'):'لا توجد كلمات مخصصة. توجد قائمة الحماية الافتراضية أيضًا.'));
+    return true;
+  }
+  if(command==='.إضافة كلمة ممنوعة'||command==='.حذف كلمة ممنوعة') {
+    const word=text.slice(command.length).trim();
+    if(!word||word.length>40||/^[.]/.test(word)) {
+      await send(sock,jid,message,'اكتب كلمة من 1 إلى 40 حرفًا بعد الأمر.');
+      return true;
+    }
+    group.blockedWords=Array.isArray(group.blockedWords)?group.blockedWords:[];
+    const key=word.normalize('NFKC').toLocaleLowerCase('ar');
+    const index=group.blockedWords.findIndex(value=>String(value).normalize('NFKC').toLocaleLowerCase('ar')===key);
+    if(command==='.إضافة كلمة ممنوعة') {
+      if(index>=0) { await send(sock,jid,message,'هذه الكلمة موجودة بالفعل في القائمة.'); return true; }
+      if(group.blockedWords.length>=100) { await send(sock,jid,message,'وصلت القائمة إلى الحد الأقصى وهو 100 كلمة.'); return true; }
+      group.blockedWords.push(word);
+      saveDB(db);
+      await send(sock,jid,message,'✅ تمت إضافة الكلمة إلى قائمة هذه المجموعة.');
+    } else {
+      if(index<0) { await send(sock,jid,message,'الكلمة غير موجودة في القائمة المخصصة.'); return true; }
+      group.blockedWords.splice(index,1);
+      saveDB(db);
+      await send(sock,jid,message,'✅ تم حذف الكلمة من قائمة هذه المجموعة.');
+    }
     return true;
   }
   if(command==='.حماية') {
