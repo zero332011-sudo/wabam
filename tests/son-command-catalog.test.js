@@ -132,6 +132,9 @@ test('store, projects, and ranks expose one canonical command per repeated actio
 
 
 test('existing security, stats, AI, prayer, and Quran handlers are enabled in their sections', () => {
+  const groupSection = SON_COMMAND_SECTIONS.find(item => item.id === 'section-10');
+  assert.ok(groupSection?.commands.includes('.طلبات'));
+  assert.ok(fs.readFileSync(path.join(root, 'whatsapp-bot/commands/group/sonGroupManagementCommands.js'), 'utf8').includes("command==='.طلبات'"));
   const groups = [
     ['section-11', ['.منع التكرار تشغيل','.منع التكرار إيقاف','.منع الكلمات تشغيل','.منع الكلمات إيقاف','.قائمة الكلمات الممنوعة','.إضافة كلمة ممنوعة','.حذف كلمة ممنوعة','.قفل الدعوات','.فتح الدعوات','.قفل الملفات','.فتح الملفات','.وضع الطوارئ']],
     ['section-12', ['.بحث عضو','.معلومات المشرف','.سجل تغييرات المجموعة','.إحصائيات الرسائل']],
