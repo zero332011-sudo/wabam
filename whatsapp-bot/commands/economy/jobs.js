@@ -55,7 +55,7 @@ export async function jobsCommand(sock, message, rawText) {
   const user = getUser(sender);
   let profile = getJob(user);
 
-  if (text === '.وظائف' || text === '.فرص العمل' || text === '.قائمة الوظائف') {
+  if (text === '.وظائف') {
     const lines = ['💼 『 وظائف SON BOT الافتراضية 』', 'هذه وظائف داخل اللعبة وليست وظائف أو رواتب حقيقية.', ''];
     for (const job of JOBS) lines.push('• ' + job.name + ' — المستوى ' + job.level + ' — راتب أسبوعي ' + money(job.salary));
     lines.push('', 'للتفاصيل: .وظيفة اسم الوظيفة', 'للتقديم: .تقديم وظيفة اسم الوظيفة');
