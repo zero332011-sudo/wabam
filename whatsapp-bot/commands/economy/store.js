@@ -96,12 +96,12 @@ export async function storeCommand(sock, message, text) {
   const user = getUser(sender);
   const numberChoice = command.match(/^\.?([٠-٩\d]{1,3})$/);
   const storeSelectionUntil = Number(user.storeSelectionUntil || 0);
-  const recognized = command === '.متجر' || command === '.المتجر' ||
-    command === '.ممتلكاتي' || command === '.املاكي' || command === '.أملاكي' ||
-    ['.منتجات','.مشتريات','.فاتورتي','.فواتيري','.سعر','.بيع','.سوق','.سيارات','.سيارتي','.عقارات','.عقاراتي','.إلكترونيات','.ملابس','.مخزني','.صيانة','.تطوير المنتج','.تقييم المنتج','.عرض للبيع','.سحب العرض','.شراء من لاعب'].some(prefix => command === prefix || command.startsWith(prefix + ' ')) ||
+  const recognized = command === '.المتجر' ||
+    command === '.ممتلكاتي' ||
+    ['.منتجات','.فاتورتي','.فواتيري','.سعر','.بيع','.سوق','.سيارات','.سيارتي','.عقارات','.عقاراتي','.إلكترونيات','.ملابس','.مخزني','.صيانة','.تطوير المنتج','.تقييم المنتج','.عرض للبيع','.سحب العرض','.شراء من لاعب'].some(prefix => command === prefix || command.startsWith(prefix + ' ')) ||
     command.startsWith('.شراء') || command.startsWith('.متجر اضافة') || command.startsWith('.متجر_اضافة') ||
     command.startsWith('store:yes:') || command === 'store:no' ||
-    command === '.تأكيد شراء' || command === '.الغاء شراء' || command === '.تأكيد_شراء' || command === '.الغاء_شراء' || Boolean(numberChoice && storeSelectionUntil);
+    command === '.تأكيد شراء' || command === '.الغاء شراء' || Boolean(numberChoice && storeSelectionUntil);
   if (!recognized) return false;
   const items = catalog(db);
   const findItem = value => items.find(item => item.id === value || String(item.name).toLocaleLowerCase('ar') === String(value).toLocaleLowerCase('ar'));
@@ -109,7 +109,7 @@ export async function storeCommand(sock, message, text) {
   const itemCategory = name => /سيارة|مروحية|طائرة|يخت|سفينة|غواصة/.test(name)?'vehicles':/قصر|فيلا|شقة|جزيرة|مزرعة|عقار|بستان/.test(name)?'real-estate':/كمبيوتر|تلفزيون|ساعة|هاتف|جهاز|إلكترون/.test(name)?'electronics':/ملابس|قميص|حذاء|زي|قبعة/.test(name)?'clothing':'other';
   const listItems = (filter='all') => items.filter(item=>filter==='all'||itemCategory(item.name)===filter);
   const showInventory = (filter='all') => ownedEntries().map(([id,count])=>({item:items.find(x=>x.id===id),count})).filter(x=>x.item&&(filter==='all'||itemCategory(x.item.name)===filter));
-  if(command==='.منتجات'||command==='.مشتريات'){
+  if(command==='.منتجات'){
     const rows=items.map((item,i)=>(i+1)+'. '+item.emoji+' '+item.name+' — '+currency(item.price));
     await sock.sendMessage(jid,{text:'🛍️ منتجات SON BOT\n'+rows.join('\n')+'\nللشراء: .شراء رقم المنتج'},{quoted:message});return true;
   }
@@ -190,7 +190,7 @@ export async function storeCommand(sock, message, text) {
   }
 
 
-  if (command === '.متجر' || command === '.المتجر') {
+  if (command === '.المتجر') {
     const lines = ['🛒 متجر SON BOT', 'أرسل رقم السلعة لعرض التفاصيل وتأكيد الشراء، أو استخدم .شراء رقم السلعة:', ''];
     for (const [index, item] of items.entries()) {
       lines.push((index + 1) + '. ' + item.emoji + ' ' + item.name + ' — ' + currency(item.price));
@@ -203,11 +203,11 @@ export async function storeCommand(sock, message, text) {
     return true;
   }
 
-  if (command === '.ممتلكاتي' || command === '.املاكي' || command === '.أملاكي') {
+  if (command === '.ممتلكاتي') {
     const inventory = user.properties || {};
     const owned = Object.entries(inventory).filter(([, count]) => Number(count) > 0);
     const lines = ['🏠 ممتلكاتك في SON BOT', ''];
-    if (!owned.length) lines.push('لا تمتلك أي مقتنيات حتى الآن. ابدأ من .متجر');
+    if (!owned.length) lines.push('لا تمتلك أي مقتنيات حتى الآن. ابدأ من .المتجر');
     let total = 0;
     for (const [id, count] of owned) {
       const item = items.find(entry => entry.id === id);
@@ -220,18 +220,18 @@ export async function storeCommand(sock, message, text) {
     return true;
   }
 
-  if (command.startsWith('store:yes:') || command === '.تأكيد شراء' || command === '.تأكيد_شراء') {
+  if (command.startsWith('store:yes:') || command === '.تأكيد شراء') {
     const pending = user.pendingStorePurchase;
     if (pending && Date.now() - Number(pending.createdAt || 0) > 10 * 60 * 1000) {
       delete user.pendingStorePurchase;
       saveDB(db);
-      await sock.sendMessage(jid, { text: '⌛ انتهت صلاحية تأكيد الشراء. ابدأ من .متجر مرة أخرى.' }, { quoted: message });
+      await sock.sendMessage(jid, { text: '⌛ انتهت صلاحية تأكيد الشراء. ابدأ من .المتجر مرة أخرى.' }, { quoted: message });
       return true;
     }
     const id = command.startsWith('store:yes:') ? command.split(':')[2] : pending?.id;
     const item = items.find(entry => entry.id === id);
     if (!pending || !item || pending.id !== item.id) {
-      await sock.sendMessage(jid, { text: '⚠️ لا توجد عملية شراء معلّقة. افتح .متجر واختر السلعة من جديد.' }, { quoted: message });
+      await sock.sendMessage(jid, { text: '⚠️ لا توجد عملية شراء معلّقة. افتح .المتجر واختر السلعة من جديد.' }, { quoted: message });
       return true;
     }
     const price = Number(item.price);
@@ -265,7 +265,7 @@ export async function storeCommand(sock, message, text) {
     return true;
   }
 
-  if (command === 'store:no' || command === '.الغاء شراء' || command === '.الغاء_شراء') {
+  if (command === 'store:no' || command === '.الغاء شراء') {
     delete user.pendingStorePurchase;
     delete user.storeSelectionUntil;
     saveDB(db);
@@ -279,7 +279,7 @@ export async function storeCommand(sock, message, text) {
     if(token==='سيارة'||token==='عقار'){const filter=token==='سيارة'?'vehicles':'real-estate';const choices=items.filter(entry=>itemCategory(entry.name)===filter);await sock.sendMessage(jid,{text:'🛒 اختر '+token+'\n'+choices.map((entry,i)=>(i+1)+'. '+entry.name+' — '+currency(entry.price)).join('\n')+'\nللشراء: .شراء اسم المنتج'},{quoted:message});return true;}
     const item = items.find(entry => entry.id === token || entry.name === token) || items[index];
     if (!item) {
-      await sock.sendMessage(jid, { text: '⚠️ اختر رقمًا صحيحًا من قائمة .متجر.' }, { quoted: message });
+      await sock.sendMessage(jid, { text: '⚠️ اختر رقمًا صحيحًا من قائمة .المتجر.' }, { quoted: message });
       return true;
     }
     user.pendingStorePurchase = { id: item.id, createdAt: Date.now() };
@@ -295,7 +295,7 @@ export async function storeCommand(sock, message, text) {
     delete user.storeSelectionUntil;
     if (Date.now() > storeSelectionUntil) {
       saveDB(db);
-      await sock.sendMessage(jid, { text: '⌛ انتهت صلاحية اختيار المتجر. افتح .متجر من جديد ثم أرسل رقم السلعة.' }, { quoted: message });
+      await sock.sendMessage(jid, { text: '⌛ انتهت صلاحية اختيار المتجر. افتح .المتجر من جديد ثم أرسل رقم السلعة.' }, { quoted: message });
       return true;
     }
     const index = Number(normalizeStoreNumber(numberChoice[1])) - 1;
@@ -315,12 +315,12 @@ export async function storeCommand(sock, message, text) {
     return true;
   }
 
-  if (command.startsWith('.متجر اضافة') || command.startsWith('.متجر_اضافة')) {
+  if (command.startsWith('.متجر اضافة')) {
     if (!isDeveloper(sender)) {
       await sock.sendMessage(jid, { text: '⛔ إضافة سلع للمتجر متاحة للمطور فقط.' }, { quoted: message });
       return true;
     }
-    const addPrefix = command.startsWith('.متجر اضافة') ? '.متجر اضافة' : '.متجر_اضافة';
+    const addPrefix = '.متجر اضافة';
     const raw = command.slice(addPrefix.length).trim();
     const [priceText, name, emoji] = raw.split('|').map(value => value.trim());
     const price = Number(priceText);
