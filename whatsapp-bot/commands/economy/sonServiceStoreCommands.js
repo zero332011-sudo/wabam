@@ -321,11 +321,22 @@ export async function sonServiceStoreCommand(sock, message, rawText) {
   }
 
   if (command === '.حالة الاسترجاع') {
-    const refund = refundById(db, args);
+    const [refundId, nextStatus] = parts(args);
+    const refund = refundById(db, refundId);
     if (!refund || (refund.user !== sender && !developer)) { await send('❌ طلب الاسترجاع غير موجود أو لا تملك صلاحية عرضه.'); return true; }
-    await send('📩 حالة الاسترجاع ' + refund.id + '\nالفاتورة: ' + refund.invoiceId +
-      '\nالحالة: ' + (refund.status === 'pending' ? 'قيد المراجعة' : refund.status) +
-      '\nالسبب: ' + refund.reason);
+    if (nextStatus) {
+      if (!developer || !['مقبول', 'مرفوض', 'قيد المراجعة'].includes(nextStatus)) {
+        await send('⛔ تحديث حالة الاسترجاع للمطور فقط. الحالات: مقبول، مرفوض، قيد المراجعة.');
+        return true;
+      }
+      refund.status = nextStatus === 'مقبول' ? 'approved' : nextStatus === 'مرفوض' ? 'rejected' : 'pending';
+      refund.updatedAt = Date.now();
+      await persist('تم تحديث طلب الاسترجاع ' + refund.id + ' إلى ' + nextStatus + '.');
+      return true;
+    }
+    const status = { pending: 'قيد المراجعة', approved: 'مقبول', rejected: 'مرفوض' }[refund.status] || refund.status;
+    await send('📩 حالة الاسترجاع ' + refund.id + '\\nالفاتورة: ' + refund.invoiceId +
+      '\\nالحالة: ' + status + '\\nالسبب: ' + refund.reason);
     return true;
   }
 
