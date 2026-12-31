@@ -370,6 +370,25 @@ test('scheduled group broadcasts are restricted to group admins', () => {
   assert.match(source, /جدولة الرسائل داخل المجموعات متاحة للمشرفين فقط/);
 });
 
+test('install and info access codes are consumed under an exclusive shared-store lock', () => {
+  const install = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/install/installAccess.js'), 'utf8');
+  const info = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/install/infoAccess.js'), 'utf8');
+  for (const source of [install, info]) {
+    assert.match(source, /openSync\(lock, 'wx'\)/);
+    assert.match(source, /renameSync\(temp, file\)/);
+    assert.match(source, /fs\.unlinkSync\(lock\)/);
+  }
+  assert.match(install, /return withStoreLock\(\(\) =>/);
+  assert.equal((info.match(/return withStoreLock\(\(\) =>/g) || []).length, 2);
+});
+
+test('section 20 install commands stay routed through the admin command module', () => {
+  const missing = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/developer/sonMissingCommands.js'), 'utf8');
+  const handler = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/commandHandler.js'), 'utf8');
+  for (const command of ['.تنصيب رقم','.ارقام البوت','.تحديد الرقم الأساسي','.صلاحيات الرقم','.فصل الرقم','.مزامنة الأرقام','.مساعدة التنصيب']) assert.ok(missing.includes(command), command);
+  assert.match(handler, /sonMissingCommand\(sock, m, text\)/);
+});
+
 test('first-100 home alias opens the main section', () => {
   assert.match(handlerSource, /\['\.رئيسيه', 'section-1'\]/);
 });
