@@ -6,7 +6,7 @@ import { getTargetJid, jidNumber } from '../../utils/helpers.js';
 import { SON_COMMAND_COUNT, SON_COMMAND_CATALOG } from '../main/commandCatalog.js';
 import { SON_IMPLEMENTED_COMMANDS } from '../main/general.js';
 
-const COMMANDS=['.لوحة المطور','.إحصائيات المطور','.إعدادات البوت','.حالة الاستضافة','.فحص البوت','.فحص الأوامر','.قائمة المطورين','.إضافة مطور','.اضافه مطور','.حذف مطور','.مطور','.تست','.بنج','.ram'];
+const COMMANDS=['.لوحة المطور','.إحصائيات المطور','.إعدادات البوت','.حالة الاستضافة','.فحص البوت','.فحص الأوامر','.قائمة المطورين','.إضافة مطور','.اضافه مطور','.حذف مطور','.مطور','.بنج','.ram'];
 const commandOf=text=>COMMANDS.slice().sort((a,b)=>b.length-a.length).find(x=>text===x||text.startsWith(x+' '));
 const mention=id=>'@'+String(id||'').split('@')[0].split(':')[0];
 const formatUptime=seconds=>{const s=Math.floor(seconds||0);return Math.floor(s/86400)+' يوم، '+Math.floor(s%86400/3600)+' ساعة، '+Math.floor(s%3600/60)+' دقيقة';};
@@ -23,7 +23,7 @@ export async function sonDeveloperCommand(sock,m,rawText){
   return true;
  }
  const db=getDB();
- if(command==='.حالة الاستضافة'||command==='.تست'){
+ if(command==='.حالة الاستضافة'){
   const started=process.hrtime.bigint();
   const memory=process.memoryUsage();
   const storage='غير متاح (حصة الاستضافة غير مقاسة)';
