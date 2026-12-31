@@ -17,6 +17,7 @@ import { sonProductivityCommand } from '../commands/users/sonProductivityCommand
 import { sonDailyDashboardCommand } from '../commands/users/sonDailyDashboardCommands.js';
 import { sonKnowledgeCommand } from '../commands/knowledge/sonKnowledgeCommands.js';
 import { sonFileManagerCommand } from '../commands/files/sonFileManagerCommands.js';
+import { sonTeamCommand } from '../commands/community/sonTeamCommands.js';
 import { sonAnnouncementCommand } from '../commands/group/sonAnnouncementCommands.js';
 import { sonPollCommand } from '../commands/group/sonPollCommands.js';
 import { sonScheduleCommand } from '../commands/scheduler/sonScheduleCommands.js';
@@ -324,6 +325,7 @@ export async function commandHandler(sock, m, text) {
   if (await sonProductivityCommand(sock, m, text)) return true;
   if (await sonDailyDashboardCommand(sock, m, text)) return true;
   if (await sonKnowledgeCommand(sock, m, text)) return true;
+  if (await sonTeamCommand(sock, m, text)) return true;
   if (await sonFileManagerCommand(sock, m, text)) return true;
   if (await sonHelpCenterCommand(sock, m, text)) return true;
   if (await sonSupportTicketCommand(sock, m, text)) return true;
