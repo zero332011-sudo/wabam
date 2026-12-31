@@ -76,6 +76,7 @@ export async function sonEventCommand(sock, message, rawText) {
   }
 
   if (command === '.فعاليات قادمة' || command === '.فعاليات سابقة' || command === '.أرشيف الفعاليات') {
+    const past = command !== '.فعاليات قادمة';
     const rows = db.sonEvents.filter(event => command === '.أرشيف الفعاليات'
       ? event.status === 'ended'
       : command === '.فعاليات سابقة'
