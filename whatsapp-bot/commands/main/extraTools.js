@@ -165,7 +165,34 @@ const SON_EXTENDED_TEXT_COMMANDS = [
  '.عد الكلمات المكررة','.أطول كلمة','.أقصر كلمة','.تحويل النص لأحرف كبيرة','.تحويل النص لأحرف صغيرة',
  '.تبديل حالة الأحرف','.حذف علامات الترقيم','.تنسيق قائمة','.حذف التكرار من قائمة','.ترتيب أرقام',
  '.جمع أرقام','.متوسط أرقام','.وسيط أرقام','.منوال أرقام','.أكبر رقم','.أصغر رقم','.مدى الأرقام',
- '.تحويل حرارة','.تحويل طول','.تحويل وزن','.تحويل بيانات'
+ '.تحويل حرارة','.تحويل طول','.تحويل وزن','.تحويل بيانات',
+ ".استخراج التواريخ",
+ ".استخراج الألوان",
+ ".استخراج الاقتباسات",
+ ".تطبيع Unicode",
+ ".تحويل إلى عنوان",
+ ".تنسيق اقتباس",
+ ".تنسيق كود",
+ ".تحويل CSV إلى قائمة",
+ ".تحويل قائمة إلى CSV",
+ ".تنسيق JSON",
+ ".ضغط JSON",
+ ".فحص JSON",
+ ".استخراج مفاتيح JSON",
+ ".عدد بايتات النص",
+ ".بصمة النص",
+ ".توليد UUID",
+ ".توليد رمز عشوائي",
+ ".تحويل ثواني",
+ ".تحويل مدة إلى ثواني",
+ ".حساب الأيام بين تاريخين",
+ ".إضافة أيام لتاريخ",
+ ".اليوم من التاريخ",
+ ".حساب العمر",
+ ".حساب فرق الوقت",
+ ".تحويل تاريخ",
+ ".تنسيق قائمة نقطية",
+ ".تحويل نص إلى slug"
 ];
 function sonExtendedNumbers(value){
  const normalized=String(value||'').replace(/[٠-٩]/g,d=>'٠١٢٣٤٥٦٧٨٩'.indexOf(d)).replace(/٫/g,'.');
@@ -235,6 +262,32 @@ function sonExtendedTextResult(command,args){
   }else result=base/(to==='b'?1:to==='kb'?1024:to==='mb'?1024**2:to==='gb'?1024**3:to==='tb'?1024**4:to==='mm'?0.001:to==='cm'?0.01:to==='m'?1:to==='km'?1000:to==='in'?0.0254:to==='ft'?0.3048:to==='mg'?0.000001:to==='g'?0.001:to==='kg'?1:to==='t'?1000:to==='lb'?0.45359237:1);
   return value+' '+from.toUpperCase()+' = '+Number(result.toPrecision(10))+' '+to.toUpperCase();
  }
+
+  const dateOnly=v=>{const m=String(v).match(/^(\d{4})-(\d{2})-(\d{2})$/);if(!m)return null;const d=new Date(Date.UTC(+m[1],+m[2]-1,+m[3]));return d.getUTCFullYear()===+m[1]&&d.getUTCMonth()===+m[2]-1&&d.getUTCDate()===+m[3]?d:null;};
+  if(command==='.استخراج التواريخ')return [...new Set(requireText().match(/\b\d{4}-\d{2}-\d{2}\b|\b\d{1,2}[/-]\d{1,2}[/-]\d{2,4}\b/g)||[])].join('\n')||'لا توجد تواريخ.';
+  if(command==='.استخراج الألوان')return [...new Set(requireText().match(/#[0-9a-fA-F]{3,8}\b/g)||[])].join('\n')||'لا توجد أكواد ألوان.';
+  if(command==='.استخراج الاقتباسات')return [...new Set([...requireText().matchAll(/["“”«»](.+?)["“”«»]/g)].map(m=>m[1]))].join('\n')||'لا توجد اقتباسات.';
+  if(command==='.تطبيع Unicode'){const m=requireText().match(/^(NFC|NFD|NFKC|NFKD)\s*\|\s*([\s\S]+)$/i);if(!m)throw Error('الاستخدام: .تطبيع Unicode NFC | النص');return m[2].normalize(m[1].toUpperCase());}
+  if(command==='.تحويل إلى عنوان')return words().map(w=>w[0].toLocaleUpperCase('en')+w.slice(1).toLocaleLowerCase('en')).join(' ');
+  if(command==='.تنسيق اقتباس')return requireText().split(/\r?\n/).map(x=>'> '+x).join('\n');
+  if(command==='.تنسيق كود'){const f=String.fromCharCode(96).repeat(3);return f+'\n'+requireText()+'\n'+f;}
+  if(command==='.تحويل CSV إلى قائمة')return requireText().split(/\r?\n/).flatMap(x=>x.split(/[,،;]/)).map(x=>x.trim()).filter(Boolean).map((x,i)=>(i+1)+'. '+x).join('\n');
+  if(command==='.تحويل قائمة إلى CSV')return requireText().split(/\r?\n/).map(x=>x.replace(/^\s*(?:[-*•]|\d+[.)])\s*/,'').trim()).filter(Boolean).map(x=>'"'+x.replace(/"/g,'""')+'"').join(',');
+  if(['.تنسيق JSON','.ضغط JSON','.فحص JSON','.استخراج مفاتيح JSON'].includes(command)){let v;try{v=JSON.parse(requireText());}catch{throw Error('JSON غير صالح.');}if(command==='.فحص JSON')return 'JSON صالح.';if(command==='.تنسيق JSON')return JSON.stringify(v,null,2);if(command==='.ضغط JSON')return JSON.stringify(v);return v&&typeof v==='object'&&!Array.isArray(v)?Object.keys(v).join('\n'):'الجذر ليس كائنًا.';}
+  if(command==='.عدد بايتات النص')return 'الأحرف: '+Array.from(requireText()).length+'\nUTF-8: '+Buffer.byteLength(args,'utf8')+' بايت.';
+  if(command==='.بصمة النص')return crypto.createHash('sha256').update(requireText()).digest('hex');
+  if(command==='.توليد UUID')return crypto.randomUUID();
+  if(command==='.توليد رمز عشوائي'){const n=Number(args);if(!Number.isInteger(n)||n<8||n>64)throw Error('الطول من 8 إلى 64.');return crypto.randomBytes(Math.ceil(n/2)).toString('hex').slice(0,n);}
+  if(command==='.تحويل ثواني'){const n=Number(requireText());if(!Number.isFinite(n)||n<0)throw Error('أدخل عدد ثوانٍ موجبًا.');const s=Math.floor(n);return Math.floor(s/86400)+' يوم، '+Math.floor(s%86400/3600)+' ساعة، '+Math.floor(s%3600/60)+' دقيقة، '+s%60+' ثانية.';}
+  if(command==='.تحويل مدة إلى ثواني'){const m=requireText().match(/^(?:(\d+):)?(\d{1,2}):(\d{1,2})$/);if(!m||+m[2]>59||+m[3]>59)throw Error('الصيغة: HH:MM:SS أو MM:SS');return String((+(m[1]||0))*3600+(+m[2])*60+(+m[3]))+' ثانية.';}
+  if(command==='.حساب الأيام بين تاريخين'){const p=requireText().split('|').map(x=>dateOnly(x.trim()));if(p.length!==2||p.some(x=>!x))throw Error('استخدم YYYY-MM-DD | YYYY-MM-DD');return Math.abs(p[1]-p[0])/86400000+' يوم.';}
+  if(command==='.إضافة أيام لتاريخ'){const m=requireText().match(/^(\d{4}-\d{2}-\d{2})\s*\|\s*(-?\d+)$/),d=m&&dateOnly(m[1]);if(!m||!d)throw Error('استخدم YYYY-MM-DD | عدد الأيام');d.setUTCDate(d.getUTCDate()+Number(m[2]));return d.toISOString().slice(0,10);}
+  if(command==='.اليوم من التاريخ'){const d=dateOnly(requireText());if(!d)throw Error('استخدم YYYY-MM-DD');return new Intl.DateTimeFormat('ar-EG',{weekday:'long',timeZone:'UTC'}).format(d);}
+  if(command==='.حساب العمر'){const d=dateOnly(requireText()),n=new Date();if(!d||d>n)throw Error('تاريخ غير صالح؛ استخدم YYYY-MM-DD');let a=n.getUTCFullYear()-d.getUTCFullYear();if(n.getUTCMonth()<d.getUTCMonth()||(n.getUTCMonth()===d.getUTCMonth()&&n.getUTCDate()<d.getUTCDate()))a--;return a+' سنة.';}
+  if(command==='.حساب فرق الوقت'){const m=requireText().match(/^(\d{1,2}):(\d{2})\s*\|\s*(\d{1,2}):(\d{2})$/);if(!m||+m[1]>23||+m[3]>23||+m[2]>59||+m[4]>59)throw Error('استخدم 09:30 | 17:15');const n=Math.abs((+m[3]*60 + +m[4])-(+m[1]*60 + +m[2]));return Math.floor(n/60)+' ساعة و'+n%60+' دقيقة.';}
+  if(command==='.تحويل تاريخ'){const d=new Date(requireText());if(!Number.isFinite(d.getTime()))throw Error('تاريخ غير صالح.');return new Intl.DateTimeFormat('ar-EG',{dateStyle:'full',timeZone:'UTC'}).format(d);}
+  if(command==='.تنسيق قائمة نقطية')return requireText().split(/\r?\n|[،,]/).map(x=>x.trim()).filter(Boolean).map(x=>'• '+x).join('\n');
+  if(command==='.تحويل نص إلى slug')return requireText().normalize('NFKC').toLocaleLowerCase('en').trim().replace(/[^\p{L}\p{N}]+/gu,'-').replace(/^-+|-+$/g,'');
  return null;
 }
 async function sonExtendedTextUtility(text,reply){
