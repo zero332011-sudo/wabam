@@ -458,7 +458,6 @@ export async function sonLegacySectionMenuCommand(sock,m,text) {
 
 async function sendSonHub(sock,jid,botName,quoted,access) {
   const count = SON_COMMANDS.length;
-  const sender = quoted?.key?.participantPn || quoted?.key?.participant || quoted?.key?.remoteJid || jid;
   const now = new Date();
   const zone = config.timezone || 'Africa/Cairo';
   const hour = Number(new Intl.DateTimeFormat('en-GB', { timeZone: zone, hour: '2-digit', hourCycle: 'h23' }).format(now));
@@ -472,15 +471,22 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '🕒 الوقت: ' + time,
     '📅 التاريخ: ' + date,
     '📜 عدد الأوامر: ' + count,
-    '',
-    '📚 .اقسام',
-    '👑 .المطور',
-    '🤖 .البوت',
-    '',
-    '⏱️ مدة التشغيل: ' + duration,
-    currentBotAppearance().footer
+    '⏱️ مدة التشغيل: ' + duration
   ].join('\n');
-  await sock.sendMessage(jid, { text: body, mentions: [sender] }, { quoted });
+  await sock.sendMessage(jid, {
+    interactive: {
+      body,
+      footer: currentBotAppearance().footer,
+      nativeFlow: {
+        buttons: [
+          { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '📚 الأقسام', id: '.اقسام' }) },
+          { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '🤖 البوت', id: '.البوت' }) },
+          { name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: '👑 المطور', id: '.المطور' }) }
+        ]
+      }
+    },
+    mentions: [sender]
+  }, { quoted });
 }
 async function sendDeveloperAccounts(sock,jid,quoted) {
   const accounts = [
