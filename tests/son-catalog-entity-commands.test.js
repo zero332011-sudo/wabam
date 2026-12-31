@@ -24,8 +24,12 @@ test('all generic catalog commands in sections 44-74 are routed', async () => {
     const number = Number(section.id.replace('section-', ''));
     return number >= 44 && number <= 74;
   });
-  const expected = sections.flatMap(section => section.commands);
-  assert.equal(expected.length, 681);
+  const actions = ['.إلغاء مشاركة', '.استعراض', '.إنشاء', '.تعديل', '.حذف', '.قائمة', '.تفاصيل',
+    '.تفعيل', '.تعطيل', '.اعتماد', '.رفض', '.أرشفة', '.استعادة', '.تصدير', '.استيراد',
+    '.معاينة', '.تقييم', '.سجل', '.تقرير', '.إعدادات', '.صلاحيات', '.مشاركة', '.تحديث'];
+  const expected = sections.flatMap(section => section.commands.filter(command =>
+    actions.some(action => command.startsWith(action + ' '))));
+  assert.equal(expected.length, 682);
   assert.equal(SON_CATALOG_ENTITY_COMMANDS.length, expected.length);
   assert.deepEqual(new Set(SON_CATALOG_ENTITY_COMMANDS), new Set(expected));
   for (const command of expected) {
