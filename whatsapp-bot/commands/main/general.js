@@ -93,7 +93,7 @@ const mainMenu = botName => menuFrame('القائمة الرئيسية', 'أوا
     '🛒 .متجر', '📦 .ممتلكاتي'
   ] },
   { icon: '📖', title: 'القرآن والصلاة', lines: [
-    '📖 .قرآن', '📚 .تفسير 2:255', '🕌 .صلاه',
+    '📖 .قرآن', '📚 .تفسير 2:255',
     '📜 .سوره الفاتحة', '📿 .حديث', '🤲 .دعاء', '🤲 .دعاء عشوائي',
     '🔔 .تذكير الصلاة تشغيل | .تذكير الصلاة إيقاف'
   ] },
@@ -958,7 +958,7 @@ export async function generalCommand(sock, m, text) {
     return true;
   }
 
-  if (trimmed === '.صلاه' || trimmed === '.مواقيت الصلاة') {
+  if (trimmed === '.مواقيت الصلاة') {
     try {
       const location = getUserTimeZone(getUser(sender));
       const schedule = await getPrayerSchedule(location.prayerCity, location.country);
