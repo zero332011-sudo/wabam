@@ -87,7 +87,7 @@ export async function sonUserPreferenceCommand(sock, message, rawText) {
     'تنسيق التاريخ: ' + prefs.dateFormat,
     'الإشعارات: ' + (prefs.notificationsEnabled ? 'مفعلة' : 'متوقفة') +
       (prefs.notificationsMuted ? ' — مكتومة' : ''),
-    'من يمكنه مراسلتي عبر SON: ' + ({ everyone: 'الجميع', contacts: 'جهات الاتصال المحفوظة', nobody: 'لا أحد' }[prefs.whoCanMessageMe]),
+    'من يمكنه مراسلتي عبر رسائل SON: ' + ({ everyone: 'الجميع', nobody: 'لا أحد' }[prefs.whoCanMessageMe]),
     'السماح بالمنشن: ' + (prefs.allowMentions ? 'نعم' : 'لا'),
     'لغة الردود المفضلة: ' + (prefs.replyLanguage === 'en' ? 'English' : 'العربية'),
     'حجم الخط المفضل: ' + ({ small: 'صغير', medium: 'متوسط', large: 'كبير' }[prefs.fontSize]),
@@ -156,7 +156,7 @@ export async function sonUserPreferenceCommand(sock, message, rawText) {
 
   if (command === '.إعدادات الخصوصية') {
     await send('🔒 『 إعدادات الخصوصية داخل SON 』\nمن يمكنه مراسلتك عبر رسائل SON: ' +
-      ({ everyone: 'الجميع', contacts: 'جهات الاتصال المحفوظة', nobody: 'لا أحد' }[prefs.whoCanMessageMe]) +
+      ({ everyone: 'الجميع', nobody: 'لا أحد' }[prefs.whoCanMessageMe]) +
       '\nالسماح بذكر حسابك في رسائل المجموعات التي ينشئها SON: ' + (prefs.allowMentions ? 'نعم' : 'لا') +
       '\nهذه الخيارات لا تغيّر إعدادات واتساب الأصلية.');
     return true;
@@ -164,9 +164,8 @@ export async function sonUserPreferenceCommand(sock, message, rawText) {
 
   if (command === '.من يمكنه مراسلتي') {
     const value = ['الجميع', 'everyone'].includes(args.toLowerCase()) ? 'everyone' :
-      ['جهات الاتصال', 'جهات الاتصال المحفوظة', 'contacts'].includes(args.toLowerCase()) ? 'contacts' :
       ['لا أحد', 'nobody'].includes(args.toLowerCase()) ? 'nobody' : '';
-    if (!value) { await send('اختر: الجميع أو جهات الاتصال أو لا أحد.'); return true; }
+    if (!value) { await send('اختر: الجميع أو لا أحد. لا يستطيع SON التحقق من قائمة جهات اتصال واتساب.'); return true; }
     await set('whoCanMessageMe', value, 'تفضيل استقبال رسائل SON');
     return true;
   }
@@ -237,7 +236,7 @@ export async function sonUserPreferenceCommand(sock, message, rawText) {
     if (['dmy', 'mdy', 'iso'].includes(values.dateFormat)) restored.dateFormat = values.dateFormat;
     if (typeof values.notificationsEnabled === 'boolean') restored.notificationsEnabled = values.notificationsEnabled;
     if (typeof values.notificationsMuted === 'boolean') restored.notificationsMuted = values.notificationsMuted;
-    if (['everyone', 'contacts', 'nobody'].includes(values.whoCanMessageMe)) restored.whoCanMessageMe = values.whoCanMessageMe;
+    if (['everyone', 'nobody'].includes(values.whoCanMessageMe)) restored.whoCanMessageMe = values.whoCanMessageMe;
     if (typeof values.allowMentions === 'boolean') restored.allowMentions = values.allowMentions;
     if (['ar', 'en'].includes(values.replyLanguage)) restored.replyLanguage = values.replyLanguage;
     if (['small', 'medium', 'large'].includes(values.fontSize)) restored.fontSize = values.fontSize;
