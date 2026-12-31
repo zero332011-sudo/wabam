@@ -140,7 +140,7 @@ test('button settings accept Arabic command spelling variants and remain per lin
   for (const alias of ['.غير الازرار', '.غير ازرار', '.تغير الازرار', '.تغير ازرار', '.تغيير الازرار', '.تغيير ازرار']) {
     assert.ok(handlerSource.includes(alias), alias + ' must open the button settings');
   }
-  assert.match(handlerSource, /appearanceAuthorized\\(sender\\)/);
+  assert.ok(handlerSource.includes('appearanceAuthorized(sender)'));
   assert.ok(handlerSource.includes('saveSonMenuMode'));
   assert.ok(handlerSource.includes('process.env.INSTANCE_NUMBER'));
 });
