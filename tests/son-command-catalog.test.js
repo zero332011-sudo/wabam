@@ -33,7 +33,10 @@ test('SON interactive sections expose only commands registered to implementation
   assert.ok(visible.includes('.ملاحظاتي'));
   assert.ok(SON_COMMAND_SECTIONS.some(section => section.id === 'section-74'));
   assert.match(menuSource, /if \(!section\.commands\.length\)/, 'empty sections must not send an empty interactive list');
-  assert.match(menuSource, /لم تُربط بمعالجات تنفيذ فعلية بعد/);
+  assert.match(menuSource, /const pendingCommands = catalogCommands\.filter/);
+  assert.match(menuSource, /const availableElsewhere = catalogCommands\.filter/);
+  assert.match(menuSource, /أوامر مسجلة لكنها غير مفعلة/);
+  assert.match(menuSource, /أوامر مفعلة وموجودة في أقسام أخرى/);
   assert.match(menuSource, /pendingCommands\.map/);
   assert.match(menuSource, /if \(!commands\.length\)/, 'permission filtering must not send an empty list');
   assert.match(handlerSource, /catalogCommands = SON_COMMAND_CATALOG\.flatMap/);
