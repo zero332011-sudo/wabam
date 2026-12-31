@@ -91,6 +91,16 @@ export async function filterMessage(sock, m, text) {
   const messageTypes = Object.keys(m.message || {});
   const isSticker = messageTypes.includes('stickerMessage');
   const isMedia = messageTypes.some(type => ['imageMessage','videoMessage','audioMessage','documentMessage'].includes(type));
+  const isFile = messageTypes.includes('documentMessage');
+  if (group.emergencyMode && !await isGroupAdmin(sock, jid, sender)) {
+    try { await sock.sendMessage(jid, { delete: m.key }); } catch {}
+    return true;
+  }
+  if (group.filesLocked && isFile && !await isGroupAdmin(sock, jid, sender)) {
+    try { await sock.sendMessage(jid, { delete: m.key }); } catch {}
+    await sock.sendMessage(jid, { text: '🚫 إرسال الملفات مقفول في هذه المجموعة.' }, { quoted: m });
+    return true;
+  }
   if ((group.mediaLocked && isMedia) || (group.stickersLocked && isSticker)) {
     if (await isGroupAdmin(sock, jid, sender)) return false;
     try { await sock.sendMessage(jid, { delete: m.key }); }
@@ -98,13 +108,14 @@ export async function filterMessage(sock, m, text) {
     await sock.sendMessage(jid, { text: group.stickersLocked && isSticker ? '🚫 الملصقات مقفولة في هذه المجموعة.' : '🚫 إرسال الوسائط مقفول في هذه المجموعة.', mentions: [sender] }, { quoted: m });
     return true;
   }
-  const hasLink = group.linkProtectionEnabled !== false && LINK_PATTERN.test(String(text || ''));
+  const inviteLink = /(?:chat\\.whatsapp\\.com\\/|whatsapp\\.com\\/(?:channel|invite)\\/)/i.test(String(text || ''));
+  const hasLink = (group.linkProtectionEnabled !== false && LINK_PATTERN.test(String(text || ''))) || (group.inviteProtectionEnabled && inviteLink);
   const tokens = normalizedTokens(text), compact = tokens.join('');
-  const blocked = [...DEFAULT_BLOCKED_WORDS, ...(db.blockedWords || [])].map(normalize).filter(Boolean);
+  const blocked = [...DEFAULT_BLOCKED_WORDS, ...(db.blockedWords || []), ...(group.wordFilterEnabled ? (group.blockedWords || []) : [])].map(normalize).filter(Boolean);
   const badWord = blocked.some(word => word.length <= 3 ? tokens.includes(word) : compact.includes(word));
   const badEmoji = (db.blockedEmojis || []).some(e => e && String(text || '').includes(e));
   let spam = false;
-  if (group.spamProtectionEnabled && String(text || '').trim()) {
+  if ((group.spamProtectionEnabled || group.repeatProtectionEnabled) && String(text || '').trim()) {
     const key = jid + ':' + sender;
     const now = Date.now(), value = normalize(text);
     const previous = spamWindows.get(key);
