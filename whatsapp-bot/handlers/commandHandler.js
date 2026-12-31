@@ -4,6 +4,7 @@ import { messageEditor, editedSocket } from '../commands/developer/messageEditor
 import { extraUtilityCommand } from '../commands/main/extraUtilityCommands.js';
 import { generalCommand, isRetiredSonLegacyCommand, sonLegacySectionMenuCommand } from '../commands/main/general.js';
 import { catalogCommand } from '../commands/main/catalogCommands.js';
+import { catalogWorkspaceCommand } from '../commands/main/catalogWorkspace.js';
 import { sonCommunityCommand } from '../commands/stats/sonCommunityCommands.js';
 import { sonGroupSecurityCommand } from '../commands/security/sonGroupSecurityCommands.js';
 import { sonGroupManagementCommand } from '../commands/group/sonGroupManagementCommands.js';
@@ -511,6 +512,7 @@ export async function commandHandler(sock, m, text) {
     () => rankCommand(sock, m, text.startsWith('.تغيير لقبي') ? '.لقبي' + text.slice('.تغيير لقبي'.length) : text.startsWith('.صورتي') ? '.بروفايل' : text.startsWith('.تغيير صورتي') ? '.تعديل بروفايل' + text.slice('.تغيير صورتي'.length) : text),
     () => animeCommand(sock, m, text),
     () => sonCommunityCommand(sock, m, text),
+    () => trimmed.startsWith('.') ? catalogWorkspaceCommand(sock, m, text) : false,
     () => trimmed.startsWith('.') ? catalogCommand(sock, m, text) : false,
     () => marriageCommand(sock, m, ({ 'الزواج': 'زواج', 'الطلاق': 'طلاق' })[cmd.slice(1)] || cmd.slice(1)),
     () => generalCommand(sock, m, trimmed.startsWith('.ملصق صوت') ? '.ملصق' + trimmed.slice('.ملصق صوت'.length) : text)
