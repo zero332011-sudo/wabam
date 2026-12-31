@@ -502,9 +502,12 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '',
     'اختار من الأزرار التفاعلية بالأسفل 👇'
   ].join('\n');
-  const quickReply = (label, id) => ({
-    name: 'quick_reply',
-    buttonParamsJson: JSON.stringify({ display_text: label, id })
+  const singleSelect = (title, sectionTitle, rows) => ({
+    name: 'single_select',
+    buttonParamsJson: JSON.stringify({
+      title,
+      sections: [{ title: sectionTitle, rows }]
+    })
   });
   await sock.sendMessage(jid, {
     interactive: {
@@ -512,15 +515,28 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
       footer: currentBotAppearance().footer,
       nativeFlow: {
         buttons: [
-          {
-            name: 'single_select',
-            buttonParamsJson: JSON.stringify({
-              title: '❨ 📚 الأقسام ❩',
-              sections: buildSonSectionRows()
-            })
-          },
-          quickReply('❨ 🤖 البوت ❩', '.البوت'),
-          quickReply('❨ 👑 المطور ❩', '.المطور')
+          singleSelect('❨ 📚 الأقسام ❩', 'أقسام SON BOT', buildSonSectionRows().flatMap(section =>
+            (section.rows || []).map(row => ({
+              title: row.title,
+              description: row.description,
+              id: row.id
+            }))
+          ).reduce((groups, row, index) => {
+            const groupIndex = Math.floor(index / 10);
+            if (!groups[groupIndex]) groups[groupIndex] = { title: 'الأقسام ' + (groupIndex * 10 + 1) + ' - ' + (groupIndex * 10 + 10), rows: [] };
+            groups[groupIndex].rows.push(row);
+            return groups;
+          }, [])),
+          singleSelect('❨ 🤖 البوت ❩', 'خدمات البوت', [{
+            title: 'معلومات البوت',
+            description: 'عرض حالة البوت ومعلومات التشغيل',
+            id: '.البوت'
+          }]),
+          singleSelect('❨ 👑 المطور ❩', 'خدمات المطور', [{
+            title: 'حسابات المطور',
+            description: 'عرض حسابات التواصل الخاصة بالمطور',
+            id: '.المطور'
+          }])
         ]
       }
     }
