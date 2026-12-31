@@ -575,29 +575,23 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '',
     'اختار من الأزرار التفاعلية بالأسفل 👇'
   ].join('\n');
-  const singleSelect = (title, sections) => ({
-    name: 'single_select',
-    buttonParamsJson: JSON.stringify({ title, sections })
-  });
-  const buttons = [
-    singleSelect('--- الأقسام ---', buildSonSectionRows(access)),
-    singleSelect('--- المطور ---', [{
-      title: 'خدمات المطور',
-      rows: [{
-        title: 'حسابات المطور',
-        description: 'عرض حسابات التواصل الخاصة بالمطور',
+  const buttons = [];
+  if (access.isDeveloper || access.isOwner) {
+    buttons.push({
+      name: 'quick_reply',
+      buttonParamsJson: JSON.stringify({
+        display_text: '👑 OWNER',
         id: '.المطور'
-      }]
-    }]),
-    singleSelect('--- معلومات البوت ---', [{
-      title: 'معلومات البوت',
-      rows: [{
-        title: 'معلومات البوت',
-        description: 'عرض حالة البوت ومعلومات التشغيل',
-        id: '.البوت'
-      }]
-    }])
-  ];
+      })
+    });
+  }
+  buttons.push({
+    name: 'single_select',
+    buttonParamsJson: JSON.stringify({
+      title: '📂 MENU',
+      sections: buildSonSectionRows(access)
+    })
+  });
 
   // Build the native-flow menu using Baileys protobuf helpers.
   const message = generateWAMessageFromContent(jid, {
