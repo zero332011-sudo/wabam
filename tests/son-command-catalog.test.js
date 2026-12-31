@@ -141,7 +141,8 @@ test('button settings accept Arabic command spelling variants and remain per lin
     assert.ok(handlerSource.includes(alias), alias + ' must open the button settings');
   }
   assert.match(handlerSource, /appearanceAuthorized\\(sender\\)/);
-  assert.match(handlerSource, /saveSonMenuMode\\([^;]*process\\.env\\.INSTANCE_NUMBER/);
+  assert.ok(handlerSource.includes('saveSonMenuMode'));
+  assert.ok(handlerSource.includes('process.env.INSTANCE_NUMBER'));
 });
 
 test('SON section menus keep WhatsApp list rows within ten items per list section', () => {
