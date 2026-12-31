@@ -73,6 +73,28 @@ test('teams support creation, invitations, member lists, leadership, and leaving
   assert.equal(getDB().sonTeams.length, 0);
 });
 
+test('ordinary team members cannot change team leadership or leader-only settings', async () => {
+  await run(leader, '.إنشاء فريق فريق الصلاحيات');
+  await run(leader, '.دعوة للفريق 201777777772');
+  const record = saveUserFileBuffer(getDB(), leader, Buffer.from('permission test'), { name: 'permission.txt', mimeType: 'text/plain' });
+  await run(leader, '.ملفات الفريق ' + record.id);
+  const commands = [
+    '.تعديل فريق اسم غير مصرح',
+    '.تعيين قائد فريق 201777777772',
+    '.إعلان للفريق إعلان غير مصرح',
+    '.ملفات الفريق إزالة|' + record.id,
+    '.حذف فريق'
+  ];
+  for (const command of commands) {
+    assert.match((await run(member, command)).payload.text, /متاح لقائد الفريق فقط/);
+  }
+  assert.equal(getDB().sonTeams[0].name, 'فريق الصلاحيات');
+  assert.equal(getDB().sonTeams[0].leader, leader);
+  assert.ok(getDB().sonTeams[0].files.some(file => file.id === record.id));
+  assert.equal(getDB().sonTeams.length, 1);
+  await run(leader, '.حذف فريق');
+});
+
 test('team tasks, meetings, announcements, and team file permissions persist', async () => {
   await run(leader, '.إنشاء فريق فريق المهام');
   await run(leader, '.دعوة للفريق 201777777772');
