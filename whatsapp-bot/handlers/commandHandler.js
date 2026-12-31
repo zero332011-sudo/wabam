@@ -5,6 +5,7 @@ import { extraUtilityCommand } from '../commands/main/extraUtilityCommands.js';
 import { generalCommand, isRetiredSonLegacyCommand, sonLegacySectionMenuCommand } from '../commands/main/general.js';
 import { catalogCommand } from '../commands/main/catalogCommands.js';
 import { sonCommunityCommand } from '../commands/stats/sonCommunityCommands.js';
+import { sonScheduleCommand } from '../commands/scheduler/sonScheduleCommands.js';
 import { sonDocumentCommand } from '../commands/documents/sonDocumentCommands.js';
 import { sonStudyCommand } from '../commands/study/sonStudyCommands.js';
 import { sonEmpireCommand } from '../commands/community/sonEmpireCommands.js';
@@ -531,6 +532,7 @@ export async function commandHandler(sock, m, text) {
     () => sonCommunityCommand(sock, m, text),
     () => sonStudyCommand(sock, m, text),
     () => sonDocumentCommand(sock, m, text),
+    () => sonScheduleCommand(sock, m, text),
     () => sonEmpireCommand(sock, m, text),
     () => trimmed.startsWith('.') ? catalogCommand(sock, m, text) : false,
     () => marriageCommand(sock, m, ({ 'الزواج': 'زواج', 'الطلاق': 'طلاق' })[cmd.slice(1)] || cmd.slice(1)),
