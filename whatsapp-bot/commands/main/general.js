@@ -402,7 +402,7 @@ async function sendAllSonCommands(sock,jid,quoted) {
   // Send the complete catalog in exactly one WhatsApp text message.
   await sock.sendMessage(jid, { text: body }, { quoted });
 }
-async function sendSonSection(sock,jid,id,access,quoted,page=0) {
+async function sendSonSection(sock,jid,id,access,quoted) {
   const section = SON_COMMAND_SECTIONS.find(item => item.id === id);
   if (!section ||
       (section.adminOnly && !access.canAdmin) ||
@@ -422,56 +422,31 @@ async function sendSonSection(sock,jid,id,access,quoted,page=0) {
     (!(section.ownerCommands || []).includes(command) || access.isOwner)
   );
 
-  const pageSize = 7;
-  const pageCount = Math.max(1, Math.ceil(commands.length / pageSize));
-  if (!Number.isInteger(page) || page < 0 || page >= pageCount) {
-    await sock.sendMessage(jid, { text: '⚠️ صفحة الأوامر المطلوبة غير موجودة. افتح القسم من .اقسام مرة أخرى.' }, { quoted });
-    return;
-  }
-
-  const start = page * pageSize;
-  const rows = commands.slice(start, start + pageSize).map((command, index) => {
-    const number = start + index + 1;
-    const label = '〔' + String(number).padStart(2, '0') + '〕 ' + command;
+  // Send every command for this section in one interactive list message.
+  // WhatsApp supports up to 10 rows per list section, so group rows without pagination.
+  const rows = commands.map((command, index) => {
+    const label = '〔' + String(index + 1).padStart(2, '0') + '〕 ' + command;
     return {
       id: command,
       title: Array.from(label).slice(0, 24).join(''),
-      description: ('اضغط لإرسال الأمر: ' + command).slice(0, 72)
+      description: ('اضغط لاختيار الأمر: ' + command).slice(0, 72)
     };
   });
-
-  if (page > 0) {
-    rows.push({
-      id: '.قائمة أوامر ' + id + ' ' + (page - 1),
-      title: '❨ الصفحة السابقة ❩',
-      description: 'العودة إلى الأوامر السابقة'
-    });
-  }
-  rows.push({
-    id: '.اقسام',
-    title: '❨ رجوع للأقسام ❩',
-    description: 'العودة إلى قائمة الأقسام الرئيسية'
-  });
-  if (page + 1 < pageCount) {
-    rows.push({
-      id: '.قائمة أوامر ' + id + ' ' + (page + 1),
-      title: '❨ الصفحة التالية ❩',
-      description: 'عرض المزيد من أوامر القسم'
+  const listSections = [];
+  for (let i = 0; i < rows.length; i += 10) {
+    listSections.push({
+      title: listSections.length === 0 ? String(section.title || 'أوامر القسم').slice(0, 24) : 'تكملة الأوامر',
+      rows: rows.slice(i, i + 10)
     });
   }
 
-  const sections = [{
-    title: String(section.title || 'أوامر القسم').slice(0, 24),
-    rows
-  }];
   const body = [
-    '📂 ' + section.title,
+    '📂 ' + sectionEmoji(section.title) + ' ' + section.title,
     '━━━━━━━━━━━━',
     'عدد الأوامر: ' + commands.length,
-    'الصفحة: ' + (page + 1) + ' من ' + pageCount,
     '',
     'اختار الأمر من القائمة 👇'
-  ].join('\n');
+  ].join('\\n');
 
   await sock.sendMessage(jid, {
     interactive: {
@@ -482,7 +457,7 @@ async function sendSonSection(sock,jid,id,access,quoted,page=0) {
           name: 'single_select',
           buttonParamsJson: JSON.stringify({
             title: '❨ 📋 أوامر القسم ❩',
-            sections
+            sections: listSections
           })
         }]
       }
