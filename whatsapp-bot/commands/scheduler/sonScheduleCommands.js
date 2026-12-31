@@ -24,7 +24,7 @@ const currentInstance = sock => String(process.env.INSTANCE_NUMBER || sock.user?
 
 export function parseTimerDuration(value) {
   const raw = String(value || '').trim().replace(/[٠-٩]/g, digit => String('٠١٢٣٤٥٦٧٨٩'.indexOf(digit)));
-  const match = raw.match(/^(\d+(?:\.\d+)?)\s*(s|sec|ث|ثانية|m|min|د|دقيقة|h|hr|س|ساعة)?$/i);
+  const match = raw.match(/^(\d+(?:\.\d+)?)\s*(s|sec|ثانية|ث|m|min|دقيقة|د|h|hr|ساعة|س)?$/i);
   if (!match) throw new Error('اكتب مدة مثل 30 أو 30s أو 5m أو 1h.');
   const amount = Number(match[1]);
   const unit = String(match[2] || 's').toLowerCase();
@@ -289,12 +289,13 @@ export async function dispatchDueScheduleItems(sock, now = Date.now()) {
   const instanceId = currentInstance(sock);
   let changed = false;
   const dueMessages = [];
-  const enqueue = (item, body) => {
-    if (!item || item.sentAt || !item.dueAt || item.dueAt > now || (item.instanceId && item.instanceId !== instanceId)) return false;
-    dueMessages.push({ item, body });
+  const enqueue = (item, body, fallbackJid) => {
+    const target = item?.chatJid || fallbackJid;
+    if (!item || !target || !String(target).includes('@') || item.sentAt || !item.dueAt || item.dueAt > now || (item.instanceId && item.instanceId !== instanceId)) return false;
+    dueMessages.push({ item, body, target });
     return true;
   };
-  for (const user of Object.values(db.users || {})) {
+  for (const [userJid, user] of Object.entries(db.users || {})) {
     const schedule = user?.schedule;
     if (!schedule) continue;
     for (const item of schedule.appointments || []) {
@@ -303,13 +304,13 @@ export async function dispatchDueScheduleItems(sock, now = Date.now()) {
     for (const item of schedule.reminders || []) {
       if (item.active) enqueue(item, '🔔 تذكير: ' + item.title + '\n' + dateText(item.dueAt));
     }
-    for (const item of schedule.alarms || []) enqueue(item, '⏰ المنبه: ' + item.title);
-    for (const item of schedule.scheduledMessages || []) enqueue(item, item.title);
-    if (schedule.activeTimer) enqueue(schedule.activeTimer, '⏳ انتهى المؤقت الذي بدأته.');
+    for (const item of schedule.alarms || []) enqueue(item, '⏰ المنبه: ' + item.title, userJid);
+    for (const item of schedule.scheduledMessages || []) enqueue(item, item.title, userJid);
+    if (schedule.activeTimer) enqueue(schedule.activeTimer, '⏳ انتهى المؤقت الذي بدأته.', userJid);
   }
   for (const entry of dueMessages) {
     try {
-      await sock.sendMessage(entry.item.chatJid || 'status@broadcast', { text: entry.body });
+      await sock.sendMessage(entry.target, { text: entry.body });
       entry.item.sentAt = now;
       if (entry.item.repeat === 'daily' && entry.item.active) {
         entry.item.lastSentAt = now;
