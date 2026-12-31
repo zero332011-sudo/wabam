@@ -8,6 +8,7 @@ import { messageHandler } from './handlers/messageHandler.js';
 import { config, ranks } from './config/settings.js';
 import { isDeveloper } from './utils/permissions.js';
 import { startPrayerSystem } from './commands/prayer/prayer.js';
+import { startSonScheduler } from './commands/scheduler/sonScheduleCommands.js';
 import { startCommunityAwards } from './commands/competitions/communityAwards.js';
 import { startBroadcastReceiver } from './commands/group/broadcast.js';
 import { trackBotMessages } from './commands/stats/messageTracker.js';
@@ -23,6 +24,7 @@ const RECONNECT_DELAY_MS = 30_000;
 let starting = false;
 let prayerStarted = false;
 let stopCommunityAwards = null;
+let stopSonScheduler = null;
 let stopOnboardingSweep = null;
 let stopBroadcastReceiver = null;
 let processMessageHandler = null;
@@ -609,6 +611,7 @@ async function startBot() {
           startPrayerSystem(sock);
         }
         if (!stopCommunityAwards) stopCommunityAwards = startCommunityAwards(sock);
+        if (!stopSonScheduler) stopSonScheduler = startSonScheduler(sock);
         if (!stopOnboardingSweep) stopOnboardingSweep = await startOnboardingSweep(sock);
       }
 
@@ -627,6 +630,10 @@ async function startBot() {
         if (stopCommunityAwards) {
           stopCommunityAwards();
           stopCommunityAwards = null;
+        }
+        if (stopSonScheduler) {
+          stopSonScheduler();
+          stopSonScheduler = null;
         }
         if (stopOnboardingSweep) {
           stopOnboardingSweep();
