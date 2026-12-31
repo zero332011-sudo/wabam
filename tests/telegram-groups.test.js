@@ -62,7 +62,7 @@ test('Telegram group XP and automatic ranks follow WhatsApp message milestones',
     x.ctx.message={message_id:101,text:'.نقاطي',entities:[]};
     await handleTelegramGroupMessage(x.ctx,x.config);
     assert.match(x.calls.replies.at(-1).message,/10 XP/);
-    assert.match(x.calls.replies.at(-1).message,/100/);
+    assert.match(x.calls.replies.at(-1).message,/101/);
     assert.equal(JSON.parse(fs.readFileSync(path.join(x.root,'shared','telegram-groups.json'),'utf8')).users['tg:101'].rank,2);
   }finally{x.cleanup();}
 });
