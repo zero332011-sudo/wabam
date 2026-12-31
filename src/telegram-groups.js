@@ -19,21 +19,33 @@ const digits = value => String(value || '').replace(/[٠-٩]/g, d => String('٠�
 const keyOf = id => 'tg:' + String(id);
 const groupChat = ctx => ['group', 'supergroup'].includes(ctx.chat?.type);
 let lastFlushAt = 0;
+const storeCache = new Map();
 const allPermissions = { can_send_messages:true, can_send_audios:true, can_send_documents:true, can_send_photos:true, can_send_videos:true, can_send_video_notes:true, can_send_voice_notes:true, can_send_polls:true, can_send_other_messages:true, can_add_web_page_previews:true };
 
 function fileOf(config) { return path.resolve(config.dataDir, 'shared', 'telegram-groups.json'); }
 function readStore(config) {
   const file = fileOf(config);
+  if (storeCache.has(file)) return storeCache.get(file);
   const parse = target => {
     const data = JSON.parse(fs.readFileSync(target, 'utf8'));
     if (!data || typeof data !== 'object' || Array.isArray(data)) throw new Error('Invalid Telegram group database');
-    return { schemaVersion:1, groups:data.groups || {}, users:data.users || {}, transfers:data.transfers || [] };
+    return { schemaVersion:1, groups:data.groups || {}, users:data.users || {}, transfers:Array.isArray(data.transfers) ? data.transfers : [] };
   };
-  try { return parse(file); }
-  catch (error) {
-    try { return parse(file + '.bak'); }
-    catch (backupError) {
-      if (error?.code === 'ENOENT' && backupError?.code === 'ENOENT') return { schemaVersion:1, groups:{}, users:{}, transfers:[] };
+  try {
+    const data = parse(file);
+    storeCache.set(file, data);
+    return data;
+  } catch (error) {
+    try {
+      const data = parse(file + '.bak');
+      storeCache.set(file, data);
+      return data;
+    } catch (backupError) {
+      if (error?.code === 'ENOENT' && backupError?.code === 'ENOENT') {
+        const empty = { schemaVersion:1, groups:{}, users:{}, transfers:[] };
+        storeCache.set(file, empty);
+        return empty;
+      }
       throw error;
     }
   }
@@ -49,6 +61,7 @@ function writeStore(config, data) {
   const temp = file + '.tmp';
   fs.writeFileSync(temp, JSON.stringify(data, null, 2), { mode:0o600 });
   fs.renameSync(temp, file);
+  storeCache.set(file, data);
 }
 function getUser(data, from) {
   const id = keyOf(from.id);
