@@ -25,7 +25,7 @@ import { consumeInfoAccess } from '../install/infoAccess.js';
 import { getUserTimeZone } from '../prayer/worldTime.js';
 import { canUseDeveloperTools } from '../../utils/groupAdmin.js';
 import { withSonMessageLinks, sonMessageLinkButtons, sendSonConfiguredImage } from '../developer/sonMissingCommands.js';
-import { BOT_APPEARANCES, readBotMessageTheme, saveBotMessageAppearance } from '../../../src/bot-message-theme.js';
+import { BOT_APPEARANCES, SON_SIGNATURE, readBotMessageTheme, saveBotMessageAppearance } from '../../../src/bot-message-theme.js';
 import { publicSiteUrl } from '../../../src/public-url.js';
 import { readSonMenuMode, saveSonMenuMode } from '../../../src/son-menu-settings.js';
 const currentBotAppearance = () => readBotMessageTheme(process.env.SHARED_DATA_DIR || process.env.DATA_DIR || '.', process.env.INSTANCE_NUMBER);
@@ -797,7 +797,7 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '📚 إجمالي الأوامر المسجلة: ' + SON_COMMAND_COUNT,
     '⏱️ مدة التشغيل: ' + duration,
     '',
-    currentBotAppearance().footer
+    SON_SIGNATURE
   ].join('\n');
 
   // Status text remains separate; all available controls are sent in one interactive message.
