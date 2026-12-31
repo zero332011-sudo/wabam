@@ -63,7 +63,7 @@ export async function competitionCommand(sock, m, text) {
   const sender = m.key.participantPn || m.key.participantAlt || m.key.senderPn || m.key.participant || jid;
   const trimmed = String(text || '').trim();
   if (!jid.endsWith('@g.us')) {
-    const groupOnly = /^\.(?:مسابقة|اشتراك مسابقة|انسحاب مسابقة|نتائج المسابقات|الفائزون|تحديات|تحدي|تحدي صديق|قبول تحدي|رفض تحدي|تحدياتي|إنهاء تحدي|نتيجة تحدي|تحدي يومي|تحدي أسبوعي|تقدم التحدي|مكافأة التحدي|ترتيب المسابقة|جوائز المسابقة|سجل المسابقات|تحديات المجموعة|مشاركة النتيجة)(?:\s|$)/;
+    const groupOnly = /^\.(?:مسابقة|فعالية|فعالية أسرع إجابة|فعالية تفكيك|اشتراك|انسحاب|اشتراك مسابقة|انسحاب مسابقة|نتائج المسابقات|ترتيب اللاعبين|سجل ألعابي|جولة جديدة|تخطي السؤال|تشكيل فريق|الفائزون|تحديات|تحدي|تحدي صديق|قبول تحدي|رفض تحدي|تحدياتي|إنهاء تحدي|نتيجة تحدي|تحدي يومي|تحدي أسبوعي|تقدم التحدي|مكافأة التحدي|ترتيب المسابقة|جوائز المسابقة|سجل المسابقات|تحديات المجموعة|مشاركة النتيجة)(?:\s|$)/;
     if (groupOnly.test(trimmed)) {
       await sock.sendMessage(jid, { text: '👥 المسابقات والتحديات تعمل داخل المجموعات فقط. أضف البوت لمجموعة واستخدم الأمر هناك.' }, { quoted: m });
       return true;
@@ -80,6 +80,85 @@ export async function competitionCommand(sock, m, text) {
   const ranked = Object.entries(scores).sort((a,b)=>Number(b[1])-Number(a[1]));
   const participantList = db.competitionParticipants[jid] ||= [];
   db.friendChallenges ||= [];
+  if (trimmed === '.اشتراك') return competitionCommand(sock, m, '.اشتراك مسابقة');
+  if (trimmed === '.انسحاب') return competitionCommand(sock, m, '.انسحاب مسابقة');
+  if (trimmed === '.ترتيب اللاعبين') return competitionCommand(sock, m, '.نتائج المسابقات');
+  if (trimmed === '.فعالية') return competitionCommand(sock, m, '.مسابقة');
+
+  if (trimmed === '.سجل ألعابي') {
+    const history = db.competitionHistory.filter(row => row.winner === sender).slice(-20).reverse();
+    const score = Number(scores[sender] || 0);
+    await sock.sendMessage(jid, { text: '🎮 سجل ألعابي\nالنقاط: ' + score +
+      '\nالجولات الفائزة: ' + history.length + '\n' +
+      (history.length ? history.map((row, index) => (index + 1) + '. ' + row.category + ' — ' + new Date(row.at).toLocaleDateString('ar-EG')).join('\n') : 'لم تسجل لك جولات فائزة بعد.') }, { quoted: m });
+    return true;
+  }
+
+  if (trimmed === '.تشكيل فريق') {
+    const players = [...new Set(participantList)];
+    if (players.length < 2) { await sock.sendMessage(jid, { text: '👥 يلزم اشتراك لاعبين على الأقل. استخدم .اشتراك أولًا.' }, { quoted: m }); return true; }
+    const shuffled = players.slice().sort(() => Math.random() - 0.5);
+    const teams = [[], []];
+    shuffled.forEach((player, index) => teams[index % 2].push(player));
+    await sock.sendMessage(jid, { text: '⚽ تشكيل الفرق\nالفريق الأول:\n' + teams[0].map((id, index) => (index + 1) + '. @' + id.split('@')[0]).join('\n') +
+      '\n\nالفريق الثاني:\n' + teams[1].map((id, index) => (index + 1) + '. @' + id.split('@')[0]).join('\n'),
+      mentions: players }, { quoted: m });
+    return true;
+  }
+
+  if (trimmed === '.جولة جديدة') {
+    const previous = active.get(jid);
+    if (!previous) { await sock.sendMessage(jid, { text: 'لا توجد جولة سابقة. ابدأ باستخدام .مسابقة أو .فعالية.' }, { quoted: m }); return true; }
+    clearTimeout(previous.timer);
+    active.delete(jid);
+    const category = categories.find(row => row.name === previous.category) || categories[0];
+    const question = category.questions[Math.floor(Math.random() * category.questions.length)];
+    const round = { category: category.name, answer: question[1].map(normalize), displayAnswer: question[1][0], timer: null };
+    active.set(jid, round);
+    await sock.sendMessage(jid, { text: '🔄 جولة جديدة — ' + category.name + '\n❓ ' + question[0] + '\nاكتب: .اجابة إجابتك\n⏱️ 45 ثانية.' }, { quoted: m });
+    round.timer = setTimeout(async () => {
+      if (active.get(jid) !== round) return;
+      active.delete(jid);
+      await sock.sendMessage(jid, { text: '⏰ انتهى وقت الجولة. الإجابة: ' + round.displayAnswer });
+    }, 45_000);
+    return true;
+  }
+
+  if (trimmed === '.تخطي السؤال') {
+    const round = active.get(jid);
+    if (!round) { await sock.sendMessage(jid, { text: 'لا يوجد سؤال نشط لتخطيه.' }, { quoted: m }); return true; }
+    const { isDeveloper } = await import('../../utils/permissions.js');
+    let allowed = isDeveloper(sender);
+    try { const meta = await sock.groupMetadata(jid); allowed ||= meta.participants.some(p => (p.id === sender || p.lid === sender) && ['admin','superadmin'].includes(p.admin)); } catch {}
+    if (!allowed) { await sock.sendMessage(jid, { text: '⛔ تخطي السؤال متاح لمشرفي المجموعة فقط.' }, { quoted: m }); return true; }
+    clearTimeout(round.timer);
+    active.delete(jid);
+    await sock.sendMessage(jid, { text: '⏭️ تم تخطي السؤال. الإجابة كانت: ' + round.displayAnswer }, { quoted: m });
+    return true;
+  }
+
+  if (trimmed === '.فعالية أسرع إجابة' || trimmed.startsWith('.فعالية أسرع إجابة ')) {
+    if (active.has(jid)) { await sock.sendMessage(jid, { text: 'توجد جولة نشطة بالفعل. استخدم .جولة جديدة بعد انتهائها.' }, { quoted: m }); return true; }
+    const category = categories[Math.floor(Math.random() * categories.length)];
+    const question = category.questions[Math.floor(Math.random() * category.questions.length)];
+    const round = { category: 'أسرع إجابة', answer: question[1].map(normalize), displayAnswer: question[1][0], timer: null };
+    active.set(jid, round);
+    await sock.sendMessage(jid, { text: '⚡ فعالية أسرع إجابة\n❓ ' + question[0] + '\nاكتب: .اجابة إجابتك\n⏱️ أمامكم 45 ثانية.' }, { quoted: m });
+    round.timer = setTimeout(async () => { if (active.get(jid) !== round) return; active.delete(jid); await sock.sendMessage(jid, { text: '⏰ انتهى الوقت. الإجابة: ' + round.displayAnswer }); }, 45_000);
+    return true;
+  }
+
+  if (trimmed === '.فعالية تفكيك' || trimmed.startsWith('.فعالية تفكيك ')) {
+    if (active.has(jid)) { await sock.sendMessage(jid, { text: 'توجد جولة نشطة بالفعل. استخدم .جولة جديدة بعد انتهائها.' }, { quoted: m }); return true; }
+    const words = ['مدرسة', 'مكتبة', 'حاسوب', 'مغامرة', 'بطولة', 'معلومة', 'تحديات'];
+    const answer = words[Math.floor(Math.random() * words.length)];
+    const round = { category: 'تفكيك الكلمات', answer: [normalize(answer)], displayAnswer: answer, timer: null };
+    active.set(jid, round);
+    await sock.sendMessage(jid, { text: '🧩 فعالية تفكيك الكلمات\nرتّب الحروف: ' + answer.split('').reverse().join('') + '\nاكتب: .اجابة إجابتك\n⏱️ أمامكم 45 ثانية.' }, { quoted: m });
+    round.timer = setTimeout(async () => { if (active.get(jid) !== round) return; active.delete(jid); await sock.sendMessage(jid, { text: '⏰ انتهى الوقت. الكلمة: ' + round.displayAnswer }); }, 45_000);
+    return true;
+  }
+
   if(trimmed==='.تحدي'){
     await sock.sendMessage(jid,{text:'🎯 تحديات SON BOT\n• .تحدي صديق مع منشن لاعب لإرسال تحدٍ.\n• .تحدياتي لعرض طلباتك.\n• .قبول تحدي رقم أو .رفض تحدي رقم.\n• .نتيجة تحدي رقم لعرض الحالة.\n• .إنهاء تحدي رقم لإلغاء التحدي.'},{quoted:m});return true;
   }
