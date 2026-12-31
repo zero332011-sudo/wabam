@@ -684,6 +684,26 @@ async function sendSonInfo(sock,jid,quoted) {
   const memoryInfo=memoryLimit && memoryLimit < 1152921504606846976n
     ? (memoryCurrent !== null ? mb(Number(memoryCurrent))+' / ' : '')+mb(Number(memoryLimit))
     : 'غير متاح';
+  const readCpuLimit = async () => {
+    try {
+      const raw = (await (await import('node:fs/promises')).readFile('/sys/fs/cgroup/cpu.max','utf8')).trim().split(/\\s+/);
+      if (raw.length >= 2 && raw[0] !== 'max') {
+        const quota = Number(raw[0]), period = Number(raw[1]);
+        if (quota > 0 && period > 0) return quota / period;
+      }
+    } catch {}
+    try {
+      const fsPromises = await import('node:fs/promises');
+      const [quotaRaw, periodRaw] = await Promise.all([
+        fsPromises.readFile('/sys/fs/cgroup/cpu/cpu.cfs_quota_us','utf8'),
+        fsPromises.readFile('/sys/fs/cgroup/cpu/cpu.cfs_period_us','utf8')
+      ]);
+      const quota = Number(quotaRaw.trim()), period = Number(periodRaw.trim());
+      if (quota > 0 && period > 0) return quota / period;
+    } catch {}
+    return null;
+  };
+  const cpuLimit = await readCpuLimit();
   let diskInfo='نظام الملفات: غير متاح';
   try {
     const {statfs}=await import('node:fs/promises');
@@ -711,8 +731,11 @@ async function sendSonInfo(sock,jid,quoted) {
     '• البيئة: '+(process.env.HOSTNAME?'Hosting':'Local'),'',
     '*💻 النظام*',
     '• النظام: '+os.platform()+' '+os.arch(),
+    '• Node.js: '+process.version,
+    '• معرّف العملية: '+process.pid,
     '• المعالج: '+(cpus[0]?.model||'غير متاح'),
     '• المعالجات المنطقية الظاهرة: '+cpus.length,
+    '• حد المعالج للحاوية: '+(cpuLimit ? cpuLimit.toFixed(2)+' vCPU' : 'غير متاح'),
     '• متوسط الحمل (دقيقة): '+os.loadavg()[0].toFixed(2),'',
     '*🧠 الذاكرة والتخزين*',
     '• ذاكرة عملية البوت (RSS): '+mb(mem.rss),
