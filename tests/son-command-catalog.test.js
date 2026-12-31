@@ -389,7 +389,8 @@ test('section 20 install commands stay routed through the admin command module',
   for (const command of ['.ارقام البوت','.تحديد الرقم الأساسي','.صلاحيات الرقم','.فصل الرقم','.مزامنة الأرقام','.مساعدة التنصيب']) assert.ok(missing.includes(command), command);
   assert.match(handler, /sonMissingCommand\(sock, m, text\)/);
   assert.match(messageHandler, /\['\.تنصيب', '\.تنصيب رقم'\]\.includes\(text\.trim\(\)\)/, 'public number-install commands must be handled by the dedicated pairing flow');
-  assert.match(messageHandler, /requestPairingCode|pairing-code-to-wa|pairing code/i);
+  assert.match(messageHandler, /pendingAuthorityVerifications\.set\(installSenderNumber/);
+  assert.match(messageHandler, /type: 'install-secondary'/);
 });
 
 test('sections 25–28 keep every catalog command connected to its dedicated implementation', () => {
@@ -542,4 +543,21 @@ test('private group commands retain their originating group and expire stale men
   assert.match(handlerSource, /isGroupScopedSonCommand\(sonText\)/);
   assert.match(handlerSource, /return commandHandler\(sock, groupMessage, text\)/);
   assert.ok(handlerSource.includes('sonLegacySectionMenuCommand(sock, m, sonText)'));
+});
+
+
+test('section 34 file and backup commands are implemented and routed', () => {
+  const section = SON_COMMAND_SECTIONS.find(item => item.id === 'section-34');
+  const fileCommands = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/files/sonFileManagerCommands.js'), 'utf8');
+  const general = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/main/general.js'), 'utf8');
+  assert.ok(section);
+  for (const command of section.commands) {
+    assert.ok(SON_IMPLEMENTED_COMMANDS.has(command), command + ' must be registered as implemented');
+    assert.ok(fileCommands.includes(command), command + ' must be handled by the file manager');
+    assert.ok(general.includes(command), command + ' must be included in the visible command set');
+  }
+  for (const marker of [
+    'createDatabaseBackup', 'listBackups()', 'saveDB(wrapper.database)',
+    'backupTimerTick', 'isOwner(sender)', "item.shared = true", "own.shared = false"
+  ]) assert.ok(fileCommands.includes(marker), marker + ' must exist in the implementation');
 });
