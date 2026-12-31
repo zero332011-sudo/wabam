@@ -12,10 +12,10 @@ const handlerSource = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/com
 const extraToolsSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/main/extraTools.js'), 'utf8');
 const developerSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/developer/sonDeveloperCommands.js'), 'utf8');
 
-test('SON canonical catalogue contains 74 sections and 2016 unique commands', () => {
+test('SON canonical catalogue contains 74 sections and 2007 unique commands', () => {
   assert.equal(SON_COMMAND_CATALOG.length, 74);
-  assert.equal(SON_COMMAND_COUNT, 2016);
-  assert.equal(SON_COMMANDS.length, 2016);
+  assert.equal(SON_COMMAND_COUNT, 2007);
+  assert.equal(SON_COMMANDS.length, 2007);
   assert.equal(SON_COMMANDS.includes('.حالة الخدمات'), false, 'unrouted placeholder must not be counted');
   assert.equal(new Set(SON_COMMANDS).size, SON_COMMANDS.length);
   assert.equal(new Set(SON_COMMAND_CATALOG.map(section => section.id)).size, 74);
@@ -50,6 +50,17 @@ test('profile section keeps one achievements list command', () => {
   const source = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/main/catalogCommands.js'), 'utf8');
   assert.ok(source.includes("if(cmd==='.إنجازاتي')"));
   assert.equal(source.includes("cmd==='.أوسمتي'"), false);
+});
+
+
+test('group, prayer, and developer sections keep one command per identical output', () => {
+  const all = new Set(SON_COMMANDS);
+  for (const duplicate of ['.ريكوستات', '.إحصائيات', '.نشاط المجموعة', '.تقرير العضو', '.صلاه', '.إمساكية', '.معلومات إسلامية', '.دعاء اليوم', '.تست']) {
+    assert.equal(all.has(duplicate), false, duplicate + ' is a duplicate alias');
+  }
+  for (const canonical of ['.طلبات', '.عضو', '.تقرير المجموعة', '.مواقيت الصلاة', '.دعاء', '.مصدر ديني', '.حالة الاستضافة']) {
+    assert.ok(all.has(canonical), canonical + ' is the canonical command');
+  }
 });
 
 test('SON interactive sections expose only commands registered to implementation handlers', () => {
@@ -140,7 +151,7 @@ test('legacy aliases are not counted as separate catalogue commands', () => {
   }
   assert.ok(SON_COMMANDS.includes('.تقييم العمل'));
   assert.ok(SON_COMMANDS.includes('.رفض وظيفة'));
-  assert.ok(SON_COMMANDS.includes('.دعاء اليوم'));
+  assert.ok(SON_COMMANDS.includes('.دعاء'));
   assert.ok(SON_RETIRED_LEGACY_COMMANDS instanceof Set);
   assert.ok(SON_RETIRED_LEGACY_COMMANDS.has('.محفظه'));
   assert.ok(SON_COMMAND_SECTIONS.some(section => section.commands.includes('.بنك')));
@@ -190,7 +201,7 @@ test('command audit batch 3 routes AI text tools and Islamic reminders', () => {
   const reminders = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/prayer/prayer.js'), 'utf8');
   const quran = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/islamic/islamic.js'), 'utf8');
   for (const command of ['.اختصار نص','.تدقيق لغوي','.توليد عنوان','.نقاط رئيسية','.جدول من نص','.تنسيق نص']) assert.ok(ai.includes(command), command + ' must be routed');
-  for (const command of ['.صلاه','.أذكار بعد الصلاة','.تذكير الأذكار تشغيل','.تذكير الأذكار إيقاف','.حديث اليوم']) assert.ok(islamic.includes(command), command + ' must be routed');
+  for (const command of ['.مواقيت الصلاة','.أذكار بعد الصلاة','.تذكير الأذكار تشغيل','.تذكير الأذكار إيقاف','.حديث اليوم']) assert.ok(islamic.includes(command), command + ' must be routed');
   assert.match(reminders, /settings\.adhkarEnabled/);
   assert.match(quran, /trimmed === '\.تفسير آية'/);
 });

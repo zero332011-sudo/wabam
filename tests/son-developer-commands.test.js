@@ -9,8 +9,8 @@ const router=fs.readFileSync(new URL('../whatsapp-bot/handlers/commandHandler.js
 test('SON BOT developer section exposes implemented commands behind developer access',()=>{
   const section=SON_COMMAND_SECTIONS.find(item=>item.id==='section-19');
   assert.ok(section);
-  assert.equal(section.commands.length,32);
-  assert.equal(new Set(section.commands).size,32);
+  assert.equal(section.commands.length,31);
+  assert.equal(new Set(section.commands).size,31);
   assert.ok(section.commands.every(command=>SON_IMPLEMENTED_COMMANDS.has(command)));
   assert.equal(section.developerOnly,true);
 });
