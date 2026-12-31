@@ -136,13 +136,13 @@ test('main menu distinguishes active commands from the full catalog total', () =
 });
 
 test('.اوامر uses separate MENU, restricted OWNER, and INFO native-flow actions', () => {
-  assert.match(menuSource, /title: '📂 MENU'/);
+  assert.match(menuSource, /title: '☯️『📜』-⧿-Men-⧿-『📜』☯️'/);
   assert.match(menuSource, /sections: buildSonSectionRows\(access\)/);
   assert.match(menuSource, /name: 'single_select'/);
-  assert.match(menuSource, /display_text: '👑 OWNER'/);
+  assert.match(menuSource, /display_text: '☯️『🔮』-⧿-DEV-⧿-『🔮』☯️'/);
   assert.match(menuSource, /id: '\.المطور'/);
   assert.match(menuSource, /if \(access\.isDeveloper \|\| access\.isOwner\)/);
-  assert.match(menuSource, /display_text: 'ℹ️ INFO'/);
+  assert.match(menuSource, /display_text: '☯️『Info』☯️'/);
   assert.match(menuSource, /id: '\.البوت'/);
   assert.match(menuSource, /name: 'quick_reply'/);
   assert.doesNotMatch(menuSource, /--- معلومات البوت ---/);
