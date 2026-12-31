@@ -1,5 +1,6 @@
 import { randomBytes } from 'node:crypto';
 import { getDB, getUser, saveDB } from '../../database/db.js';
+import { buildGroupReportText, nextReportAt } from '../stats/sonReportCommands.js';
 
 export const SON_SCHEDULE_COMMANDS = [
   '.جدولي', '.موعد جديد', '.مواعيدي', '.تعديل موعد', '.حذف موعد',
@@ -313,6 +314,14 @@ export async function dispatchDueScheduleItems(sock, now = Date.now()) {
     for (const item of schedule.scheduledMessages || []) enqueue(item, item.title, userJid);
     if (schedule.activeTimer) enqueue(schedule.activeTimer, '⏳ انتهى المؤقت الذي بدأته.', userJid);
   }
+  const dueGroupReports = [];
+  for (const [groupJid, group] of Object.entries(db.groups || {})) {
+    const plan = group?.sonReportSchedule;
+    if (!plan?.active || !plan.nextAt || plan.nextAt > now ||
+        (plan.instanceId && plan.instanceId !== instanceId)) continue;
+    const days = plan.frequency === 'daily' ? 1 : plan.frequency === 'monthly' ? 30 : 7;
+    dueGroupReports.push({ groupJid, group, plan, days });
+  }
   for (const entry of dueMessages) {
     try {
       await sock.sendMessage(entry.target, { text: entry.body });
@@ -336,8 +345,22 @@ export async function dispatchDueScheduleItems(sock, now = Date.now()) {
       console.warn('SON scheduled delivery failed:', entry.item.id, error?.message || error);
     }
   }
+  for (const entry of dueGroupReports) {
+    try {
+      await sock.sendMessage(entry.groupJid, {
+        text: buildGroupReportText(db, entry.groupJid, entry.days, now, 'تقرير دوري للمجموعة')
+      });
+      entry.plan.lastSentAt = now;
+      entry.plan.nextAt = nextReportAt(entry.plan.frequency, entry.plan.time, now + 1000);
+      changed = true;
+    } catch (error) {
+      entry.plan.nextAt = now + 60_000;
+      changed = true;
+      console.warn('SON scheduled group report failed:', entry.groupJid, error?.message || error);
+    }
+  }
   if (changed) saveDB(db);
-  return dueMessages.length;
+  return dueMessages.length + dueGroupReports.length;
 }
 
 export function startSonScheduler(sock) {

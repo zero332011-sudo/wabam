@@ -25,7 +25,7 @@ export async function activityReportCommand(sock, message, text) {
     ? (message.key.participantPn || message.key.participantAlt || message.key.participant || jid)
     : (message.key.remoteJidAlt || message.key.senderPn || message.key.participantPn || message.key.participantAlt || jid);
   const trimmed = String(text || '').trim();
-  if (!/^\.تقرير(?:\s|$)/u.test(trimmed)) return false;
+  if (!['.تقرير', '.تقرير 7', '.تقرير شهر'].includes(trimmed)) return false;
 
   if (!isDeveloper(sender)) {
     await sock.sendMessage(jid, { text: '⛔ أمر التقرير للمطورين المعتمدين فقط.' }, { quoted: message });
