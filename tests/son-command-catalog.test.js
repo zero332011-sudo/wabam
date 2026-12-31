@@ -12,10 +12,10 @@ const handlerSource = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/com
 const extraToolsSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/main/extraTools.js'), 'utf8');
 const developerSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/developer/sonDeveloperCommands.js'), 'utf8');
 
-test('SON canonical catalogue contains 74 sections and 2007 unique commands', () => {
+test('SON canonical catalogue contains 74 sections and 2004 unique commands', () => {
   assert.equal(SON_COMMAND_CATALOG.length, 74);
-  assert.equal(SON_COMMAND_COUNT, 2007);
-  assert.equal(SON_COMMANDS.length, 2007);
+  assert.equal(SON_COMMAND_COUNT, 2004);
+  assert.equal(SON_COMMANDS.length, 2004);
   assert.equal(SON_COMMANDS.includes('.حالة الخدمات'), false, 'unrouted placeholder must not be counted');
   assert.equal(new Set(SON_COMMANDS).size, SON_COMMANDS.length);
   assert.equal(new Set(SON_COMMAND_CATALOG.map(section => section.id)).size, 74);
@@ -75,6 +75,31 @@ test('profile keeps one account summary and one account card command', () => {
   assert.ok(source.includes("if(cmd==='.بطاقتي')"));
   assert.equal(source.includes("cmd==='.معلوماتي'"), false);
   assert.equal(source.includes("cmd==='.تقييم حسابي'"), false);
+});
+
+
+test('rank section keeps one XP view and one leaderboard command', () => {
+  const ranks = SON_COMMAND_CATALOG.find(section => section.id === 'section-3');
+  assert.ok(ranks?.commands.includes('.الخبرة'));
+  assert.ok(ranks?.commands.includes('.لوحة الصدارة'));
+  assert.equal(SON_COMMANDS.includes('.مستواي'), false);
+  assert.equal(SON_COMMANDS.includes('.المتصدرين'), false);
+  const source = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/main/catalogCommands.js'), 'utf8');
+  assert.ok(source.includes("if(cmd==='.الخبرة')"));
+  assert.ok(source.includes("cmd==='.لوحة الصدارة'"));
+  assert.equal(source.includes("cmd==='.مستواي'"), false);
+  assert.equal(source.includes("cmd==='.المتصدرين'"), false);
+});
+
+test('jobs section keeps one canonical job-list command', () => {
+  const jobs = SON_COMMAND_CATALOG.find(section => section.id === 'section-6');
+  assert.ok(jobs?.commands.includes('.وظائف'));
+  assert.equal(SON_COMMANDS.includes('.فرص العمل'), false);
+  assert.equal(SON_COMMANDS.includes('.قائمة الوظائف'), false);
+  const source = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/economy/jobs.js'), 'utf8');
+  assert.ok(source.includes("if (text === '.وظائف')"));
+  assert.equal(source.includes("text === '.فرص العمل'"), false);
+  assert.equal(source.includes("text === '.قائمة الوظائف'"), false);
 });
 
 test('SON interactive sections expose only commands registered to implementation handlers', () => {
