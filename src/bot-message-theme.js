@@ -4,7 +4,7 @@ import path from 'node:path';
 
 const commandReplyContext = new AsyncLocalStorage();
 const TELEGRAM_BORDER = '╭━━━━━━━━━━━━━━━━━━━━━━╮';
-export const SON_SIGNATURE = '> _⌬ 𝐔𝐋𝐓𝐑𝐀 ⏤͟͟͞͞ 𝐒𝐎𝐍⃝⃕🐉𝆺𝅥_';
+export const SON_SIGNATURE = '⌬ ULTRA ⏤͟͟͞͞ SON⃝⃕🐉𝆺𝅥';
 const TELEGRAM_FOOTER = SON_SIGNATURE;
 const TELEGRAM_FOOTER_PLAIN = SON_SIGNATURE;
 const TELEGRAM_FOOTERS = [TELEGRAM_FOOTER, TELEGRAM_FOOTER_PLAIN];
