@@ -9,8 +9,8 @@ const handler=fs.readFileSync(new URL('../whatsapp-bot/handlers/commandHandler.j
 test('SON BOT community statistics section exposes unique implemented commands',()=>{
   const section=SON_COMMAND_SECTIONS.find(item=>item.id==='section-12');
   assert.ok(section,'section 12 must exist');
-  assert.equal(section.commands.length,20);
-  assert.equal(new Set(section.commands).size,20);
+  assert.equal(section.commands.length,24);
+  assert.equal(new Set(section.commands).size,24);
   assert.ok(section.commands.every(command=>SON_IMPLEMENTED_COMMANDS.has(command)));
 });
 
