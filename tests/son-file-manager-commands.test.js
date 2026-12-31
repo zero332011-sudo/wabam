@@ -122,7 +122,7 @@ test('database backup commands create, list, schedule, restore, and delete backu
   const message = { key: { remoteJid: owner } };
   const run = text => sonFileManagerCommand(sock, message, text);
 
-  await run('.إنشاء نسخة احتياطية');
+  await run('.نسخة احتياطية');\n  assert.match(sent.at(-1).payload.text, /قائمة النسخ الاحتياطية/);\n  await run('.إنشاء نسخة احتياطية');
   const created = sent.at(-1).payload.text;
   assert.match(created, /تم إنشاء نسخة احتياطية/);
   const id = created.match(/B-[A-Z0-9-]+/i)?.[0];
