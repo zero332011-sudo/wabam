@@ -583,78 +583,85 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
   // Keep the SON BOT status message standalone; it must not quote the .اوامر trigger.
   await sock.sendMessage(jid, { text: body });
 
-  const botNumber = String(sock.user?.id || '').split('@')[0].split(':')[0].replace(/\D/g, '');
-  if (!botNumber) {
-    throw new Error('Cannot build SON menu links: WhatsApp bot number is unavailable');
-  }
-  const makePrivateCommandUrl = command => 'https://wa.me/' + botNumber + '?text=' + encodeURIComponent(command);
-  const controls = [{
-    name: 'cta_url',
-    buttonParamsJson: JSON.stringify({
-      display_text: '☯️『📜』-⧿-MENU-⧿-『📜』☯️',
-      url: makePrivateCommandUrl('.اقسام'),
-      merchant_url: makePrivateCommandUrl('.اقسام')
-    })
+  const hubControls = [{
+    label: '☯️『📜』-⧿-MENU-⧿-『📜』☯️',
+    title: '❨ 📋 أقسام SON BOT ❩',
+    rowTitle: '📚 عرض الأقسام',
+    command: '.اقسام'
   }];
   if (access.isDeveloper || access.isOwner) {
-    controls.push({
-      name: 'cta_url',
-      buttonParamsJson: JSON.stringify({
-        display_text: '☯️『🔮』-⧿-DEV-⧿-『🔮』☯️',
-        url: makePrivateCommandUrl('.المطور'),
-        merchant_url: makePrivateCommandUrl('.المطور')
-      })
+    hubControls.push({
+      label: '☯️『🔮』-⧿-DEV-⧿-『🔮』☯️',
+      title: '❨ 👑 المطور ❩',
+      rowTitle: '👑 فتح لوحة المطور',
+      command: '.المطور'
     });
   }
-  controls.push({
-    name: 'cta_url',
-    buttonParamsJson: JSON.stringify({
-      display_text: '☯️『INFO』-⧿-『INFO』☯️',
-      url: makePrivateCommandUrl('.البوت'),
-      merchant_url: makePrivateCommandUrl('.البوت')
-    })
+  hubControls.push({
+    label: '☯️『INFO』-⧿-『INFO』☯️',
+    title: '❨ ℹ️ معلومات البوت ❩',
+    rowTitle: '🤖 عرض معلومات البوت',
+    command: '.البوت'
   });
 
-  const message = generateWAMessageFromContent(jid, {
-    viewOnceMessage: {
-      message: {
-        interactiveMessage: proto.Message.InteractiveMessage.create({
-          body: proto.Message.InteractiveMessage.Body.create({ text: '' }),
-          footer: proto.Message.InteractiveMessage.Footer.create({ text: '' }),
-          header: proto.Message.InteractiveMessage.Header.create({
-            title: '',
-            hasMediaAttachment: false
-          }),
-          nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
-            buttons: controls,
-            messageParamsJson: JSON.stringify({
-              bottom_sheet: {
-                in_thread_buttons_limit: controls.length
-              }
+  // Send each single_select as a separate interactive message, one button per message.
+  // This tests WhatsApp's standalone capsule rendering while preserving command selection.
+  for (let index = 0; index < hubControls.length; index += 1) {
+    const control = hubControls[index];
+    const message = generateWAMessageFromContent(jid, {
+      viewOnceMessage: {
+        message: {
+          interactiveMessage: proto.Message.InteractiveMessage.create({
+            body: proto.Message.InteractiveMessage.Body.create({ text: '' }),
+            footer: proto.Message.InteractiveMessage.Footer.create({ text: '' }),
+            header: proto.Message.InteractiveMessage.Header.create({
+              title: '',
+              hasMediaAttachment: false
+            }),
+            nativeFlowMessage: proto.Message.InteractiveMessage.NativeFlowMessage.create({
+              buttons: [{
+                name: 'single_select',
+                buttonParamsJson: JSON.stringify({
+                  title: control.label,
+                  sections: [{
+                    title: control.title,
+                    rows: [{
+                      id: control.command,
+                      title: control.rowTitle,
+                      description: 'اضغط لاختيار الأمر'
+                    }]
+                  }]
+                })
+              }],
+              messageParamsJson: JSON.stringify({
+                bottom_sheet: { in_thread_buttons_limit: 1 }
+              })
             })
           })
-        })
+        }
       }
-    }
-  // CTA URL buttons open the bot's private chat with the selected command prefilled.
-  // Do not attach the original .اوامر command as quoted context.
-  }, { userJid: sock.user?.id });
+    }, { userJid: sock.user?.id });
 
-  await sock.relayMessage(jid, message.message, {
-    messageId: message.key.id,
-    additionalNodes: [{
-      tag: 'biz',
-      attrs: {},
-      content: [{
-        tag: 'interactive',
-        attrs: { type: 'native_flow', v: '1' },
+    await sock.relayMessage(jid, message.message, {
+      messageId: message.key.id,
+      additionalNodes: [{
+        tag: 'biz',
+        attrs: {},
         content: [{
-          tag: 'native_flow',
-          attrs: { v: '9', name: 'mixed' }
+          tag: 'interactive',
+          attrs: { type: 'native_flow', v: '1' },
+          content: [{
+            tag: 'native_flow',
+            attrs: { v: '9', name: 'mixed' }
+          }]
         }]
       }]
-    }]
-  });
+    });
+
+    if (index < hubControls.length - 1) {
+      await new Promise(resolve => setTimeout(resolve, 350));
+    }
+  }
 }
 
 async function sendDeveloperAccounts(sock,jid,quoted) {
