@@ -432,7 +432,8 @@ async function sendAllSonCommands(sock,jid,quoted) {
   lines.push('━━━━━━━━━━━━━━━━━━', '📚 الأقسام: .اقسام', currentBotAppearance().footer);
   const body = lines.join('\n');
   // Send the complete catalog in exactly one WhatsApp text message.
-  await sock.sendMessage(jid, { text: body }, { quoted });
+  // Keep the status card standalone; it must not quote the .اوامر trigger.
+  await sock.sendMessage(jid, { text: body });
 }
 async function sendSonSection(sock,jid,id,access,quoted) {
   const section = SON_COMMAND_SECTIONS.find(item => item.id === id);
@@ -623,7 +624,8 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
           })
         }
       }
-    }, { quoted, userJid: sock.user?.id });
+    // Do not attach the original command as a quoted context to interactive buttons.
+    }, { userJid: sock.user?.id });
 
     await sock.relayMessage(jid, message.message, {
       messageId: message.key.id,
