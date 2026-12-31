@@ -135,6 +135,15 @@ test('main menu distinguishes active commands from the full catalog total', () =
   assert.match(menuSource, /SON_COMMAND_COUNT/);
 });
 
+test('button settings accept Arabic command spelling variants and remain per linked bot number', () => {
+  assert.match(handlerSource, /normalizeButtonCommand/);
+  for (const alias of ['.غير الازرار', '.غير ازرار', '.تغير الازرار', '.تغير ازرار', '.تغيير الازرار', '.تغيير ازرار']) {
+    assert.ok(handlerSource.includes(alias), alias + ' must open the button settings');
+  }
+  assert.match(handlerSource, /appearanceAuthorized\\(sender\\)/);
+  assert.match(handlerSource, /saveSonMenuMode\\([^;]*process\\.env\\.INSTANCE_NUMBER/);
+});
+
 test('SON section menus keep WhatsApp list rows within ten items per list section', () => {
   assert.match(menuSource, /for \(let i = 0; i < rows\.length; i \+= 10\)/);
   assert.match(menuSource, /rows: rows\.slice\(i, i \+ 10\)/);
