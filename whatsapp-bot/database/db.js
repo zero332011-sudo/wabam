@@ -42,7 +42,8 @@ function normalize(data = {}) {
   }
   return {
     ...base, ...safeData, schemaVersion: 5,
-    users, groups, sonTeams: Array.isArray(data.sonTeams) ? data.sonTeams : [],\n    sonServices: Array.isArray(data.sonServices) ? data.sonServices : [],\n    sonServiceOrders: Array.isArray(data.sonServiceOrders) ? data.sonServiceOrders : [],\n    sonServicePackages: Array.isArray(data.sonServicePackages) ? data.sonServicePackages : [],\n    sonServiceSubscriptions: Array.isArray(data.sonServiceSubscriptions) ? data.sonServiceSubscriptions : [],\n    sonServiceInvoices: Array.isArray(data.sonServiceInvoices) ? data.sonServiceInvoices : [],\n    sonServiceRefunds: Array.isArray(data.sonServiceRefunds) ? data.sonServiceRefunds : [],\n    sonServiceCoupons: Array.isArray(data.sonServiceCoupons) ? data.sonServiceCoupons : [],
+    users, groups, sonTeams: Array.isArray(data.sonTeams) ? data.sonTeams : [],
+    sonServices: Array.isArray(data.sonServices) ? data.sonServices : [],\n    sonServiceOrders: Array.isArray(data.sonServiceOrders) ? data.sonServiceOrders : [],\n    sonServicePackages: Array.isArray(data.sonServicePackages) ? data.sonServicePackages : [],\n    sonServiceSubscriptions: Array.isArray(data.sonServiceSubscriptions) ? data.sonServiceSubscriptions : [],\n    sonServiceInvoices: Array.isArray(data.sonServiceInvoices) ? data.sonServiceInvoices : [],\n    sonServiceRefunds: Array.isArray(data.sonServiceRefunds) ? data.sonServiceRefunds : [],\n    sonServiceCoupons: Array.isArray(data.sonServiceCoupons) ? data.sonServiceCoupons : [],
     developers: data.developers || [], ownerJids: data.ownerJids || [],
     botName: data.botName || '', messageStats: Number(data.schemaVersion || 1) < 5 ? {} : (data.messageStats || {}), welcomedPrivate: data.welcomedPrivate || [],
     packageInvites: data.packageInvites || {},
