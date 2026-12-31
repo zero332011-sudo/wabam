@@ -125,7 +125,7 @@ export async function catalogCommand(sock,message,rawText){
   return true;
  }
 
- if(['.إيداع','.سحب','.رصيدي','.يومي','.أسبوعي','.شهري','.مكافآتي','.سجل المعاملات','.آخر تحويل','.أعلى رصيد','.ثروتي','.قرض','.طلب قرض','.سداد قرض','.قروضي','.فوائد البنك','.استلام الفوائد','.ميزانيتي','.مصروفاتي','.دخلي','.كشف حساب'].includes(cmd)){
+ if(['.إيداع','.سحب','.بنك','.يومي','.أسبوعي','.شهري','.مكافآتي','.سجل المعاملات','.آخر تحويل','.أعلى رصيد','.ثروتي','.قرض','.طلب قرض','.سداد قرض','.قروضي','.فوائد البنك','.استلام الفوائد'].includes(cmd)){
   if(cmd==='.رصيدي'||cmd==='.ثروتي'||cmd==='.كشف حساب'){await send('💰 كشف الحساب\nالمحفظة: '+money(user.wallet)+'\nالبنك: '+money(user.bank)+'\nالإجمالي: '+money(Number(user.wallet||0)+Number(user.bank||0))+'\nالمعاملات المسجلة: '+(user.transactions||[]).length);return true;}
   if(cmd==='.إيداع'||cmd==='.سحب'){
    const amount=parseAmount(text,cmd);
@@ -141,7 +141,7 @@ export async function catalogCommand(sock,message,rawText){
    user.dailyClaims[period]=now;user.wallet=Number(user.wallet||0)+reward;record(user,cmd,reward,'مكافأة دورية');saveDB(db);await send('🎁 استلمت '+money(reward)+' بنجاح.');return true;
   }
   if(cmd==='.مكافآتي'){await send('🎁 المكافآت: يومية 250 ج، أسبوعية 1,500 ج، شهرية 6,000 ج.');return true;}
-  if(cmd==='.سجل المعاملات'||cmd==='.آخر تحويل'||cmd==='.مصروفاتي'||cmd==='.دخلي'||cmd==='.ميزانيتي'){
+  if(cmd==='.سجل المعاملات'||cmd==='.آخر تحويل'){
    const rows=(user.transactions||[]).slice(-15).reverse();
    await send('📜 سجل المعاملات\n'+(rows.length?rows.map(x=>'• '+x.kind+' — '+money(x.amount)+' — '+new Date(x.at).toLocaleDateString('ar-EG')).join('\n'):'لا توجد معاملات مسجلة.'));return true;
   }
