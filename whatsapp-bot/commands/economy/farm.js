@@ -42,7 +42,7 @@ export async function farmCommand(sock, message, rawText) {
   const farm = ensureFarm(user);
   const reply = body => send(sock, jid, message, body);
 
-  if (text === '.المزرعة' || text === '.أرضي' || text === '.مخزن المزرعة') {
+  if (text === '.المزرعة') {
     const planted = farm.crops.length;
     const animals = farm.animals.length;
     await reply('🌴 『 مزرعة SON الافتراضية 』\n⭐ المستوى: ' + farm.level + '\n🌱 مساحة الأرض: ' + farm.land + ' خانات\n🌾 المحاصيل المزروعة: ' + planted + '\n🐾 الحيوانات: ' + animals + '\n🌰 البذور: ' + Object.entries(farm.seeds).map(([k,v]) => k + ' × ' + v).join('، ') .replace(/^$/, 'لا يوجد') + '\n📦 المنتجات: ' + Object.entries(farm.products).map(([k,v]) => k + ' × ' + v).join('، ').replace(/^$/, 'لا يوجد') + '\n💰 المحفظة: ' + money(user.wallet) + '\nاستخدم .بذور أو .حيوانات لبدء المزرعة.');
@@ -91,7 +91,7 @@ export async function farmCommand(sock, message, rawText) {
     await reply('💧 تم ري ' + farm.crops.length + ' من المحاصيل.'); return true;
   }
 
-  if (text === '.محصولي' || text === '.حالة المحاصيل') {
+  if (text === '.محصولي') {
     if (!farm.crops.length) { await reply('لا توجد محاصيل مزروعة حاليًا.'); return true; }
     const lines = farm.crops.map((item, i) => {
       const type = cropType(item.cropId);
@@ -245,7 +245,7 @@ export async function farmCommand(sock, message, rawText) {
     await reply('🌿 تم إطعام الحيوانات. يمكن جمع المنتجات بعد 6 ساعات.\n🌾 مخزون الأعلاف: ' + farm.feed); return true;
   }
 
-  if (text === '.منتجات الحيوانات' || text === '.جمع المنتجات') {
+  if (text === '.جمع المنتجات') {
     const now = Date.now();
     let total = 0, count = 0;
     const lines = [];
