@@ -584,10 +584,10 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
   await sock.sendMessage(jid, { text: body });
 
   const controls = [{
-    name: 'quick_reply',
+    name: 'single_select',
     buttonParamsJson: JSON.stringify({
-      display_text: '☯️『📜』-⧿-MENU-⧿-『📜』☯️',
-      id: '.اقسام'
+      title: '☯️『📜』-⧿-MENU-⧿-『📜』☯️',
+      sections: buildSonSectionRows(access)
     })
   }];
   if (access.isDeveloper || access.isOwner) {
