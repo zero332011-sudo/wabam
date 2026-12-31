@@ -237,6 +237,21 @@ export async function sonScheduleCommand(sock, message, rawText) {
   }
 
   if (command === '.جدولة رسالة') {
+    if (jid.endsWith('@g.us')) {
+      let isAdmin = false;
+      try {
+        const metadata = await sock.groupMetadata(jid);
+        const participant = (metadata.participants || []).find(item =>
+          [item.id, item.jid, item.lid].filter(Boolean).some(value =>
+            String(value) === String(sender) ||
+            String(value).split('@')[0].split(':')[0] === String(sender).split('@')[0].split(':')[0]));
+        isAdmin = participant?.admin === 'admin' || participant?.admin === 'superadmin';
+      } catch { isAdmin = false; }
+      if (!isAdmin) {
+        await send('⛔ جدولة الرسائل داخل المجموعات متاحة للمشرفين فقط.');
+        return true;
+      }
+    }
     const separator = args.indexOf('|');
     const body = separator >= 0 ? clean(args.slice(0, separator)) : '';
     const dueAt = separator >= 0 ? dateValue(args.slice(separator + 1)) : null;

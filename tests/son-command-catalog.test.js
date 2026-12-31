@@ -339,6 +339,37 @@ test('command audit batch 3 routes AI text tools and Islamic reminders', () => {
   assert.match(quran, /trimmed === '\.تفسير آية'/);
 });
 
+test('sections 21–24 commands are routed to their dedicated handlers', () => {
+  const catalog = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/main/commandCatalog.js'), 'utf8');
+  const handler = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/commandHandler.js'), 'utf8');
+  const modules = [
+    ['community/sonEmpireCommands.js', 'sonEmpireCommand', '.الإمبراطورية'],
+    ['study/sonStudyCommands.js', 'sonStudyCommand', '.مذاكرة'],
+    ['documents/sonDocumentCommands.js', 'sonDocumentCommand', '.دفتر'],
+    ['scheduler/sonScheduleCommands.js', 'sonScheduleCommand', '.جدولي']
+  ];
+  for (const [file, fn, sample] of modules) {
+    const source = fs.readFileSync(path.join(root, 'whatsapp-bot/commands', file), 'utf8');
+    assert.ok(source.includes(sample), sample + ' must be declared in its module');
+    assert.ok(handler.includes(fn + '(sock, m, text)'), fn + ' must be called by the command handler');
+  }
+  for (const command of ['.تأسيس إمبراطورية','.اختبرني','.دفتر جديد','.تذكير متكرر']) assert.ok(catalog.includes(command), command + ' must remain catalogued');
+});
+
+test('legacy empire records are normalized before member and alliance views', () => {
+  const source = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/community/sonEmpireCommands.js'), 'utf8');
+  for (const field of ['members','sections','invitations','requests','alliances']) {
+    assert.match(source, new RegExp('empire\\.' + field + ' = Array.isArray\\(empire\\.' + field));
+  }
+});
+
+test('scheduled group broadcasts are restricted to group admins', () => {
+  const source = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/scheduler/sonScheduleCommands.js'), 'utf8');
+  assert.match(source, /if \(jid\.endsWith\('@g\.us'\)\)/);
+  assert.match(source, /sock\.groupMetadata\(jid\)/);
+  assert.match(source, /جدولة الرسائل داخل المجموعات متاحة للمشرفين فقط/);
+});
+
 test('first-100 home alias opens the main section', () => {
   assert.match(handlerSource, /\['\.رئيسيه', 'section-1'\]/);
 });

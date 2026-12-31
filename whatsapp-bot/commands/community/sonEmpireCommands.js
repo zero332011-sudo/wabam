@@ -21,7 +21,17 @@ const memberFor = (empire, user) => empire?.members?.find(member => sameUser(mem
 const targetFor = message => getTargetJid(message) ||
   message?.message?.extendedTextMessage?.contextInfo?.mentionedJid?.[0] || null;
 const roleLabel = role => role === 'owner' ? 'المؤسس' : role === 'leader' ? 'قائد' : 'عضو';
-const ensureStore = db => { db.sonEmpires = Array.isArray(db.sonEmpires) ? db.sonEmpires : []; return db.sonEmpires; };
+const ensureStore = db => {
+  db.sonEmpires = Array.isArray(db.sonEmpires) ? db.sonEmpires : [];
+  for (const empire of db.sonEmpires) {
+    empire.members = Array.isArray(empire.members) ? empire.members : [];
+    empire.sections = Array.isArray(empire.sections) ? empire.sections : [];
+    empire.invitations = Array.isArray(empire.invitations) ? empire.invitations : [];
+    empire.requests = Array.isArray(empire.requests) ? empire.requests : [];
+    empire.alliances = Array.isArray(empire.alliances) ? empire.alliances : [];
+  }
+  return db.sonEmpires;
+};
 
 export async function sonEmpireCommand(sock, message, rawText) {
   const jid = message.key.remoteJid;
