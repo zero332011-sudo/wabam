@@ -47,6 +47,10 @@ test('bank deposits and withdrawals fund store purchases and every action appear
   assert.match(sent.at(-1).payload.text, /فيلا/);
   assert.equal(await runStore('.فواتيري'), true);
   assert.match(sent.at(-1).payload.text, /فيلا/);
+  assert.equal(await runStore('.إحصائيات مشترياتي'), true);
+  assert.match(sent.at(-1).payload.text, /عدد عمليات الشراء: 1/);
+  assert.match(sent.at(-1).payload.text, /إجمالي ما أنفقته/);
+  assert.equal(await runStore('.فاتورتي'), false);
 
   assert.equal(await runBank('.سجل المعاملات'), true);
   const history = sent.at(-1).payload.text;
