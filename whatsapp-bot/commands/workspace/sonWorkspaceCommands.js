@@ -75,8 +75,9 @@ export async function sonWorkspaceCommand(sock, message, rawText) {
   if (!Array.isArray(db.sonWorkspaceRecords)) db.sonWorkspaceRecords = [];
   if (!db.sonWorkspaceSettings || typeof db.sonWorkspaceSettings !== 'object') db.sonWorkspaceSettings = {};
   const send = body => sock.sendMessage(jid, { text: body }, { quoted: message });
+  const needsManager = ['تعديل', 'تحديث', 'حذف', 'تفعيل', 'تعطيل', 'اعتماد', 'رفض', 'أرشفة', 'استعادة', 'نسخ', 'تقييم', 'مشاركة', 'إلغاء مشاركة'].includes(action);
   const admin = isDeveloper(sender) || isOwner(sender) ||
-    (groupScoped && await canUseDeveloperTools(sock, message, sender));
+    (groupScoped && needsManager && await canUseDeveloperTools(sock, message, sender));
   const visible = record => record.sectionId === section.id &&
     (record.scope === scope || (record.sharedWith || []).includes(sender));
   const records = () => db.sonWorkspaceRecords.filter(visible);
