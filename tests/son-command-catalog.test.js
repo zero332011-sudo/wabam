@@ -12,10 +12,10 @@ const handlerSource = fs.readFileSync(path.join(root, 'whatsapp-bot/handlers/com
 const extraToolsSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/main/extraTools.js'), 'utf8');
 const developerSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/developer/sonDeveloperCommands.js'), 'utf8');
 
-test('SON canonical catalogue contains 74 sections and 2004 unique commands', () => {
+test('SON canonical catalogue contains 74 sections and 2000 unique commands', () => {
   assert.equal(SON_COMMAND_CATALOG.length, 74);
-  assert.equal(SON_COMMAND_COUNT, 2004);
-  assert.equal(SON_COMMANDS.length, 2004);
+  assert.equal(SON_COMMAND_COUNT, 2000);
+  assert.equal(SON_COMMANDS.length, 2000);
   assert.equal(SON_COMMANDS.includes('.حالة الخدمات'), false, 'unrouted placeholder must not be counted');
   assert.equal(new Set(SON_COMMANDS).size, SON_COMMANDS.length);
   assert.equal(new Set(SON_COMMAND_CATALOG.map(section => section.id)).size, 74);
@@ -100,6 +100,17 @@ test('jobs section keeps one canonical job-list command', () => {
   assert.ok(source.includes("if (text === '.وظائف')"));
   assert.equal(source.includes("text === '.فرص العمل'"), false);
   assert.equal(source.includes("text === '.قائمة الوظائف'"), false);
+});
+
+
+test('farm section keeps one command for each identical overview and collection action', () => {
+  const farmSection = SON_COMMAND_CATALOG.find(section => section.id === 'section-7');
+  for (const command of ['.المزرعة', '.محصولي', '.جمع المنتجات']) assert.ok(farmSection?.commands.includes(command));
+  for (const duplicate of ['.أرضي', '.مخزن المزرعة', '.حالة المحاصيل', '.منتجات الحيوانات']) assert.equal(SON_COMMANDS.includes(duplicate), false, duplicate);
+  const source = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/economy/farm.js'), 'utf8');
+  assert.ok(source.includes("text === '.المزرعة'"));
+  assert.ok(source.includes("text === '.محصولي'"));
+  assert.ok(source.includes("text === '.جمع المنتجات'"));
 });
 
 test('SON interactive sections expose only commands registered to implementation handlers', () => {
@@ -203,7 +214,8 @@ test('command audit batch 1 routes every missing catalog command in sections 1-7
   for (const command of ['.منح لقب', '.سحب لقب']) assert.ok(rankSource.includes(command), command + ' must be routed');
   for (const command of ['.إلغاء التقديم', '.ساعات العمل', '.إجازة', '.طلب إجازة', '.سجل الرواتب']) assert.ok(jobsSource.includes(command), command + ' must be routed');
   assert.equal(jobsSource.includes("text === '.قائمة الوظائف'"), false, 'duplicate job-list alias must be retired');
-  for (const command of ['.حالة المحاصيل', '.علاج حيوان', '.بيع حيوان', '.مخزون الأعلاف', '.شراء أعلاف']) assert.ok(farmSource.includes(command), command + ' must be routed');
+  for (const command of ['.علاج حيوان', '.بيع حيوان', '.مخزون الأعلاف', '.شراء أعلاف']) assert.ok(farmSource.includes(command), command + ' must be routed');
+  for (const duplicate of ["text === '.أرضي'", "text === '.مخزن المزرعة'", "text === '.حالة المحاصيل'", "text === '.منتجات الحيوانات'"]) assert.equal(farmSource.includes(duplicate), false, duplicate + ' must be retired');
   assert.match(handlerSource, /jobsCommand\(sock, m, text\)/);
   assert.match(handlerSource, /farmCommand\(sock, m, text\)/);
   assert.match(handlerSource, /rankCommand\(sock, m, text/);
