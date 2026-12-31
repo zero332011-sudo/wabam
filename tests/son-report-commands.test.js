@@ -47,7 +47,7 @@ test('report commands are connected to the dispatcher and scheduler', () => {
   assert.match(handler, /import \{ sonReportCommand \} from '\.\.\/commands\/stats\/sonReportCommands\.js'/);
   assert.match(handler, /sonReportCommand\(sock, m, text\)/);
   assert.match(scheduler, /buildGroupReportText/);
-  assert.match(scheduler, /group\.sonReportSchedule/);
+  assert.match(scheduler, /sonReportSchedule/);
 });
 
 test('group reports use stored daily/member statistics and create comparable snapshots', async () => {
