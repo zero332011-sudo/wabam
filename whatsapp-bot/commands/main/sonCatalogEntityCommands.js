@@ -31,13 +31,16 @@ const ACTIONS = [
 
 const entitySection = id => {
   const number = Number(String(id || '').replace('section-', ''));
-  return Number.isInteger(number) && number >= 44 && number <= 74;
+  return Number.isInteger(number) && ((number >= 44 && number <= 74) || number === 9);
 };
 const commandMap = new Map();
 for (const section of SON_COMMAND_CATALOG.filter(item => entitySection(item.id))) {
   for (const command of section.commands || []) {
     const action = ACTIONS.find(([prefix]) => command.startsWith(prefix + ' '));
-    if (action) commandMap.set(command, { sectionId: section.id, sectionTitle: section.title, entity: command.slice(action[0].length).trim(), action: action[1] });
+    if (!action) continue;
+    const entity = command.slice(action[0].length).trim();
+    if (section.id === 'section-9' && entity !== 'تشغيل الفعاليات') continue;
+    commandMap.set(command, { sectionId: section.id, sectionTitle: section.title, entity, action: action[1] });
   }
 }
 export const SON_CATALOG_ENTITY_COMMANDS = [...commandMap.keys()];
