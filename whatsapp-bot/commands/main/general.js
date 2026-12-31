@@ -1,6 +1,7 @@
 import os from 'node:os';
 import { generateWAMessageFromContent, proto } from 'baileys';
 import { SON_COMMAND_CATALOG, SON_COMMANDS } from './commandCatalog.js';
+import { SON_CATALOG_WORKSPACE_COMMANDS } from './catalogWorkspace.js';
 import { SON_FIRST_100 } from './first100.js';
 import { SON_SECOND_100 } from './second100.js';
 import { getDB, getUser, saveDB } from '../../database/db.js';
@@ -257,7 +258,8 @@ export const SON_IMPLEMENTED_COMMANDS = new Set([
   ...SON_PROFILE_EXTRA_COMMANDS,
   ...SON_RANK_EXTRA_COMMANDS,
   ...SON_PROJECT_COMMANDS,
-  ...SON_GAME_EXTRA_COMMANDS
+  ...SON_GAME_EXTRA_COMMANDS,
+  ...SON_CATALOG_WORKSPACE_COMMANDS
 ]);
 const SON_COMMAND_NAMES = new Set([...SON_COMMAND_CATALOG.flatMap(section => section.commands), ...SON_COMPETITION_COMMANDS, ...SON_GROUP_COMMANDS, ...SON_SECURITY_COMMANDS, ...SON_MEDIA_COMMANDS, ...SON_DOWNLOAD_COMMANDS, ...SON_ANIME_COMMANDS, ...SON_AI_COMMANDS, ...SON_PRAYER_COMMANDS, ...SON_QURAN_COMMANDS, ...SON_DEVELOPER_COMMANDS, ...SON_PAIRING_COMMANDS]);
 const canonicalCommandNames = new Set(SON_COMMAND_CATALOG.flatMap(section => section.commands));
