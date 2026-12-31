@@ -174,14 +174,14 @@ export function formatWhatsAppCommandContent(content, theme = {}, active = isCom
   for (const key of ['text', 'caption']) {
     if (typeof next[key] !== 'string' || !next[key].trim()) continue;
     const original = next[key];
-    const hasPlainSonSignature = original.split('\\n').some(line =>
-      line.normalize('NFKC').trim().replace(/^>\\s*/, '').replace(/^_+|_+$/g, '') === SON_SIGNATURE.normalize('NFKC')
+    const hasPlainSonSignature = original.split('\n').some(line =>
+      line.normalize('NFKC').trim().replace(/^>\s*/, '').replace(/^_+|_+$/g, '') === SON_SIGNATURE.normalize('NFKC')
     );
     const messageFooter = hasPlainSonSignature ? SON_SIGNATURE : footer;
     let body = normalizeEgyptianReply(stripSignatures(original, [footer, messageFooter]));
     if (!live && body === original.trim()) continue;
     if (header && body.startsWith(header)) body = body.slice(header.length).trim();
-    next[key] = [...(header ? [header, ''] : []), body, '', messageFooter].join('\\n');
+    next[key] = [...(header ? [header, ''] : []), body, '', messageFooter].join('\n');
   }
   return next;
 }
