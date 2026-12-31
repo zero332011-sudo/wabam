@@ -87,8 +87,8 @@ test('rank section keeps one XP view and one leaderboard command', () => {
   const source = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/main/catalogCommands.js'), 'utf8');
   assert.ok(source.includes("if(cmd==='.الخبرة')"));
   assert.ok(source.includes("cmd==='.لوحة الصدارة'"));
-  assert.equal(source.includes("cmd==='.مستواي'"), false);
-  assert.equal(source.includes("cmd==='.المتصدرين'"), false);
+  assert.equal(source.includes("'.مستواي'"), false);
+  assert.equal(source.includes("'.المتصدرين'"), false);
 });
 
 test('jobs section keeps one canonical job-list command', () => {
