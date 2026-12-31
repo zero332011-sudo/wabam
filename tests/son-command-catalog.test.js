@@ -98,11 +98,12 @@ test('implemented SON feature families remain connected to their existing handle
 });
 
 test('legacy aliases are not counted as separate catalogue commands', () => {
-  for (const alias of ['.الاوامر','.رئيسيه','.مساعدة','.الساعة','.تقدم العمل','.خبرة العمل','.موعد الراتب','.دورات','.طلبات التوظيف','.شهادة','.تغيير المدينة','.دعاء عشوائي','.دعاء اليوم','.أعلى متفاعل','.ترتيب النشاط']) {
+  for (const alias of ['.الاوامر','.رئيسيه','.مساعدة','.الساعة','.تقدم العمل','.خبرة العمل','.موعد الراتب','.دورات','.طلبات التوظيف','.شهادة','.تغيير المدينة','.دعاء عشوائي','.أعلى متفاعل','.ترتيب النشاط']) {
     assert.equal(SON_COMMANDS.includes(alias), false, alias + ' remains a handler alias');
   }
   assert.ok(SON_COMMANDS.includes('.تقييم العمل'));
   assert.ok(SON_COMMANDS.includes('.رفض وظيفة'));
+  assert.ok(SON_COMMANDS.includes('.دعاء اليوم'));
   assert.ok(SON_RETIRED_LEGACY_COMMANDS instanceof Set);
   assert.ok(SON_RETIRED_LEGACY_COMMANDS.has('.محفظه'));
   assert.ok(SON_COMMAND_SECTIONS.some(section => section.commands.includes('.محفظة')));
@@ -117,7 +118,7 @@ test('admin and developer-only controls stay restricted in the section model', (
 });
 
 test('main menu distinguishes active commands from the full catalog total', () => {
-  assert.match(menuSource, /const count = countHubCommands\\(SON_COMMAND_SECTIONS, access\\)/);
+  assert.match(menuSource, /const count = countHubCommands\(SON_COMMAND_SECTIONS, access\)/);
   assert.match(menuSource, /الأوامر المتاحة حاليًا:/);
   assert.match(menuSource, /إجمالي الأوامر المسجلة:/);
   assert.match(menuSource, /SON_COMMAND_COUNT/);
