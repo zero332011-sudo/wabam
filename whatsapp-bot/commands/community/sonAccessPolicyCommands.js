@@ -35,7 +35,7 @@ const ensureGroup = (db, jid) => {
   group.sonMembership ||= {};
   group.sonMembership.policies = Array.isArray(group.sonMembership.policies) ? group.sonMembership.policies : [];
   group.sonMembership.policyLog = Array.isArray(group.sonMembership.policyLog) ? group.sonMembership.policyLog : [];
-  group.sonMembership.settings ||= { approvalRequired: true };
+  group.sonMembership.settings = { approvalRequired: true, ...(group.sonMembership.settings || {}) };
   return group;
 };
 async function isGroupAdmin(sock, jid, sender) {
@@ -63,7 +63,7 @@ const logAction = (group, item, sender, action, details = '') => {
 
 export function sonAccessPolicyPermissionEnabled(db, groupJid, permission) {
   const policies = db.groups?.[groupJid]?.sonMembership?.policies || [];
-  const policy = policies.find(item => item.permission === permission && item.status !== 'archived');
+  const policy = policies.find(item => item.permission === permission);
   return !policy || policy.status === 'active';
 }
 
@@ -99,7 +99,7 @@ export async function sonAccessPolicyCommand(sock, message, rawText) {
       return true;
     }
     if (permission.length > 100 || /[\r\n]/.test(permission)) { await send('اسم الصلاحية غير صالح.'); return true; }
-    if (policies.some(value => value.permission === permission && value.status !== 'archived')) {
+    if (policies.some(value => value.permission === permission)) {
       await send('⚠️ توجد سياسة أخرى مرتبطة بهذه الصلاحية. عدّل السياسة الموجودة أو أرشفها أولًا.');
       return true;
     }
@@ -196,7 +196,7 @@ export async function sonAccessPolicyCommand(sock, message, rawText) {
       return true;
     }
     if (!admin && !sameUser(item.createdBy, sender)) { await send('⛔ لا يمكنك تعديل سياسة لا تملكها.'); return true; }
-    if (policies.some(value => value.id !== item.id && value.permission === permission && value.status !== 'archived')) {
+    if (policies.some(value => value.id !== item.id && value.permission === permission)) {
       await send('⚠️ توجد سياسة أخرى مرتبطة بهذه الصلاحية.'); return true;
     }
     item.title = title;
@@ -214,6 +214,12 @@ export async function sonAccessPolicyCommand(sock, message, rawText) {
   if (command === '.حذف الوصول والصلاحيات') {
     if (!await requireAdmin()) return true;
     policies.splice(policies.findIndex(value => value.id === item.id), 1);
+    for (const [user, permissions] of Object.entries(group.sonMembership.directPermissions || {})) {
+      group.sonMembership.directPermissions[user] = (permissions || []).filter(value => value !== item.permission);
+    }
+    for (const role of group.sonMembership.roles || []) {
+      role.permissions = (role.permissions || []).filter(value => value !== item.permission);
+    }
     logAction(group, item, sender, 'delete');
     await persist('🗑️ تم حذف سياسة الوصول نهائيًا.');
     return true;
@@ -274,7 +280,7 @@ export async function sonAccessPolicyCommand(sock, message, rawText) {
   if (command === '.نسخ الوصول والصلاحيات') {
     const [id, title] = split(args);
     if (!title) { await send('الصيغة: .نسخ الوصول والصلاحيات رقم السياسة | الاسم الجديد'); return true; }
-    if (policies.some(value => value.permission === item.permission && value.status !== 'archived')) {
+    if (policies.some(value => value.permission === item.permission)) {
       await send('⚠️ توجد سياسة بالفعل لهذه الصلاحية؛ لا يمكن إنشاء نسخة مكررة لها.'); return true;
     }
     const copy = { ...item, id: makeId(), title, createdBy: sender, createdAt: Date.now(),
