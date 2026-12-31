@@ -283,6 +283,9 @@ test('legacy aliases are not counted as separate catalogue commands', () => {
   assert.equal(SON_COMMANDS.includes('.تقييم العمل'), false);
   assert.ok(SON_COMMANDS.includes('.أفضل الموظفين'));
   assert.ok(SON_COMMANDS.includes('.سجل مهام الموظف'));
+  const jobsSection = SON_COMMAND_SECTIONS.find(section => section.id === 'section-6');
+  assert.ok(jobsSection?.commands.includes('.أفضل الموظفين'));
+  assert.ok(jobsSection?.commands.includes('.سجل مهام الموظف'));
   assert.ok(SON_COMMANDS.includes('.رفض وظيفة'));
   assert.ok(SON_COMMANDS.includes('.دعاء'));
   assert.ok(SON_RETIRED_LEGACY_COMMANDS instanceof Set);
@@ -295,7 +298,7 @@ test('command audit batch 1 routes every missing catalog command in sections 1-7
   const jobsSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/economy/jobs.js'), 'utf8');
   const farmSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/economy/farm.js'), 'utf8');
   for (const command of ['.منح لقب', '.سحب لقب']) assert.ok(rankSource.includes(command), command + ' must be routed');
-  for (const command of ['.إلغاء التقديم', '.ساعات العمل', '.إجازة', '.طلب إجازة', '.سجل الرواتب']) assert.ok(jobsSource.includes(command), command + ' must be routed');
+  for (const command of ['.إلغاء التقديم', '.ساعات العمل', '.إجازة', '.طلب إجازة', '.سجل الرواتب', '.أفضل الموظفين', '.سجل مهام الموظف', '.رفض وظيفة']) assert.ok(jobsSource.includes(command), command + ' must be routed');
   assert.equal(jobsSource.includes("text === '.قائمة الوظائف'"), false, 'duplicate job-list alias must be retired');
   for (const command of ['.علاج حيوان', '.بيع حيوان', '.مخزون الأعلاف', '.شراء أعلاف']) assert.ok(farmSource.includes(command), command + ' must be routed');
   for (const duplicate of ["text === '.أرضي'", "text === '.مخزن المزرعة'", "text === '.حالة المحاصيل'", "text === '.منتجات الحيوانات'"]) assert.equal(farmSource.includes(duplicate), false, duplicate + ' must be retired');
