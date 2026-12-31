@@ -255,6 +255,11 @@ export async function commandHandler(sock, m, text) {
     return true;
   }
 
+  if (['.نظام الازرار', '.نظام الأزرار'].includes(String(text || '').trim()) ||
+      String(text || '').trim().startsWith('.نظام الازرار ') || String(text || '').trim().startsWith('.نظام الأزرار ')) {
+    if (await generalCommand(sock, m, String(text).trim())) return true;
+  }
+
   // Route the public menu before unrelated command handlers.
   // Group-scoped actions still perform their own permission checks.
   const publicMenuAliases = ['.اوامر', '.الأوامر', '.الاوامر', '.القائمة', '.رجوع', '.تحديث القائمة', '.ازرار', '.أزرار'];
