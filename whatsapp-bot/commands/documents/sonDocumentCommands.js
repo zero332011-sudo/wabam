@@ -9,7 +9,7 @@ export const SON_DOCUMENT_COMMANDS = [
   '.نسخ ملف', '.إعادة تسمية ملف', '.وصف ملف', '.وسوم الملف', '.بحث ملف'
 ];
 
-const clean = value => String(value || '').trim().replace(/\s+/g, ' ').slice(0, 1200);
+const clean = value => String(value || '').trim().slice(0, 1200);
 const id = prefix => prefix + '-' + Date.now().toString(36) + '-' + randomBytes(3).toString('hex');
 const commandOf = text => [...SON_DOCUMENT_COMMANDS].sort((a, b) => b.length - a.length)
   .find(command => text === command || text.startsWith(command + ' '));
@@ -30,6 +30,13 @@ const fileBy = (docs, value) => docs.files.find(item => item.id === value || ite
 const draftBy = (docs, value) => docs.drafts.find(item => item.id === value || item.title.toLocaleLowerCase() === String(value || '').toLocaleLowerCase());
 const formatDate = value => value ? new Date(value).toLocaleString('ar-EG') : 'غير محدد';
 const rowList = (items, render, empty) => items.length ? items.map((item, i) => (i + 1) + '. ' + render(item)).join('\n') : empty;
+
+export function parseImportedNotebookContent(raw) {
+  return String(raw || '').split(/\n\s*---\s*\n/).map(value => value.trim()).filter(Boolean).map((chunk, index) => {
+    const [first, ...rest] = chunk.split('\n');
+    return { title: first.replace(/^#+\s*/, '').replace(/\s+/g, ' ').slice(0, 120) || 'صفحة ' + (index + 1), content: rest.join('\n').trim() || chunk };
+  });
+}
 
 export async function sonDocumentCommand(sock, message, rawText) {
   const jid = message.key.remoteJid;
@@ -159,12 +166,8 @@ export async function sonDocumentCommand(sock, message, rawText) {
     if (notebookBy(docs, name)) { await send('⚠️ يوجد دفتر بهذا الاسم بالفعل.'); return true; }
     const created = { id: id('book'), name, fileIds: [], createdAt: Date.now(), updatedAt: Date.now() };
     docs.notebooks.push(created);
-    const chunks = rawContent.split(/\n\s*---\s*\n/).map(value => value.trim()).filter(Boolean);
-    for (let i = 0; i < chunks.length; i++) {
-      const [first, ...rest] = chunks[i].split('\n');
-      const title = first.replace(/^#+\s*/, '').slice(0, 120) || 'صفحة ' + (i + 1);
-      createPage(created, title, rest.join('\n').trim() || chunks[i]);
-    }
+    const chunks = parseImportedNotebookContent(rawContent);
+    for (const page of chunks) createPage(created, page.title, page.content);
     docs.activeNotebookId = created.id;
     await persist('📥 تم استيراد دفتر «' + name + '» بعدد ' + chunks.length + ' صفحة وفتحه.');
     return true;
