@@ -61,6 +61,7 @@ test('due events deliver only to their saved chat and persist sent/repeating sta
   const now = Date.now();
   const target = '120363000000000000@g.us';
   const instanceId = '201000000000@s.whatsapp.net';
+  process.env.INSTANCE_NUMBER = instanceId;
   const db = getDB();
   db.users['201111111111@s.whatsapp.net'] = {
     jid: '201111111111@s.whatsapp.net',
