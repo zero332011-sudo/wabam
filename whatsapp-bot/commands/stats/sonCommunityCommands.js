@@ -8,7 +8,7 @@ const COMMANDS = new Set([
   '.تقرير المجموعة','.تقرير العضو','.تاريخ الانضمام','.الأعضاء الجدد',
   '.الأعضاء المغادرون','.عدد الرسائل','.أعلى متفاعل','.ترتيب النشاط',
   '.سجل الإدارة','.سجل الطرد','.سجل الكتم','.سجل الترحيب','.سجل الانضمام',
-  '.إحصائيات البوت','.تصدير التقرير'
+  '.إحصائيات البوت','.تصدير التقرير','.بحث عضو','.معلومات المشرف','.سجل تغييرات المجموعة','.إحصائيات الرسائل'
 ]);
 const number = value => Number.isFinite(Number(value)) ? Number(value) : 0;
 const mention = jid => '@' + String(jid || '').split('@')[0].split(':')[0];
@@ -75,7 +75,7 @@ export async function sonCommunityCommand(sock, message, rawText) {
   const {members,total}=getGroupStats(db,jid);
   const ranked=[...members].sort((a,b)=>b[1]-a[1]);
   const selfCount=number(db.messageStats?.[jid]?.members?.[sender]);
-  const adminOnly=new Set(['.سجل الإدارة','.سجل الطرد','.سجل الكتم','.سجل الترحيب','.سجل الانضمام','.تصدير التقرير']);
+  const adminOnly=new Set(['.سجل الإدارة','.سجل الطرد','.سجل الكتم','.سجل الترحيب','.سجل الانضمام','.سجل تغييرات المجموعة','.تصدير التقرير']);
   if(adminOnly.has(command)&&(!groupOnly(jid)||!await canManage(sock,jid,sender,metadata))) {
     await send('⛔ هذا التقرير متاح لمشرفي المجموعة أو المطور المعتمد فقط.');
     return true;
@@ -109,6 +109,32 @@ export async function sonCommunityCommand(sock, message, rawText) {
   if(command==='.المالك') {
     const owner=metadata.owner||metadata.subjectOwner;
     await send(owner?'👑 مالك المجموعة: '+mention(owner):'ℹ️ واتساب لم يوفّر هوية مالك المجموعة في بياناتها الحالية.',owner?{mentions:[owner]}:{});
+    return true;
+  }
+  if(command==='.بحث عضو') {
+    const query=text.slice(command.length).trim().replace(/^@/,'').toLowerCase();
+    if(!query){await send('اكتب رقم العضو أو اعمل منشن له بعد الأمر: .بحث عضو 201...');return true;}
+    const matches=(metadata.participants||[]).filter(member=>{
+      const ids=[member.id,member.lid,member.phoneNumber].filter(Boolean);
+      return ids.some(id=>String(id).toLowerCase().includes(query)||jidNumber(id).includes(query));
+    }).slice(0,15);
+    await send('🔎 نتائج البحث عن العضو ('+matches.length+')\n'+(matches.length?matches.map((member,i)=>(i+1)+'. '+mention(member.id||member.lid||member.phoneNumber)+' — '+(member.admin==='superadmin'?'مالك':member.admin==='admin'?'مشرف':'عضو')).join('\n'):'لم يتم العثور على عضو مطابق.'),{mentions:matches.map(x=>x.id||x.lid||x.phoneNumber).filter(Boolean)});
+    return true;
+  }
+  if(command==='.معلومات المشرف') {
+    const admins=(metadata.participants||[]).filter(p=>['admin','superadmin'].includes(p.admin));
+    await send('🛡️ معلومات مشرفي المجموعة ('+admins.length+')\n'+(admins.length?admins.map((p,i)=>(i+1)+'. '+mention(p.id||p.lid||p.phoneNumber)+' — '+(p.admin==='superadmin'?'مالك المجموعة':'مشرف')).join('\n'):'لا يوجد مشرفون ظاهرون.'),{mentions:admins.map(p=>p.id||p.lid||p.phoneNumber).filter(Boolean)});
+    return true;
+  }
+  if(command==='.سجل تغييرات المجموعة') {
+    const rows=logRows(db,['groupAuditLogs','groupSettingsHistory','adminLogs'],jid).slice(0,30);
+    await send('🧾 سجل تغييرات المجموعة\n'+formatLogs(rows,'لا توجد تغييرات محفوظة في السجل الحالي.'));
+    return true;
+  }
+  if(command==='.إحصائيات الرسائل') {
+    const daily=Object.entries(db.messageStats?.[jid]?.daily||{}).sort((a,b)=>a[0].localeCompare(b[0])).slice(-7);
+    const lines=daily.map(([date,value])=>date+' — '+number(value?.total)+' رسالة');
+    await send('📈 إحصائيات الرسائل\n💬 الإجمالي المسجل: '+total.toLocaleString('en-US')+'\n👥 أعضاء نشطون: '+members.length+'\n📅 آخر 7 أيام:\n'+(lines.length?lines.join('\n'):'لا توجد بيانات يومية محفوظة.'));
     return true;
   }
   if(command==='.عضو'||command==='.تقرير العضو'||command==='.تاريخ الانضمام') {
