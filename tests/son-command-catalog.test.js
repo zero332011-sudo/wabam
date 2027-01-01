@@ -599,6 +599,14 @@ test('website configuration status is a distinct canonical command', () => {
 });
 
 
+test('YouTube access errors do not assume configured cookies are expired', () => {
+  const mediaSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/downloads/mediaSearch.js'), 'utf8');
+  assert.ok(mediaSource.includes("import { youtubeCookieArgs, youtubeCookieStatus } from './youtubeCookies.js';"));
+  assert.ok(mediaSource.includes('cookieStatus.expired > 0'));
+  assert.ok(mediaSource.includes('هذا لا يثبت انتهاءها'));
+  assert.ok(!mediaSource.includes('غالبًا انتهت صلاحيتها'));
+});
+
 test('YouTube query commands use the dedicated video search and download flow before AI routing', () => {
   const downloadSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/downloads/sonDownloadCommands.js'), 'utf8');
   assert.ok(downloadSource.includes("command==='.بحث يوتيوب' || (command==='.يوتيوب' && args"));
