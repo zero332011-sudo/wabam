@@ -550,9 +550,9 @@ export async function commandHandler(sock, m, text) {
   if (await competitionCommand(sock, m, text)) return true;
   // islamicMessage already runs once in messageHandler so numeric menu replies
   // are handled before command routing. Do not invoke it a second time here.
-  // Keep the dedicated YouTube search command ahead of the generic .بحث AI handler.
-  // Otherwise `.بحث يوتيوب ...` is consumed as a normal web/AI search.
-  if (/^\.بحث (?:يوتيوب|اغنية|أغنية|اغنيه)(?:\s|$)/.test(trimmed)) {
+  // Route media/download commands before the generic AI search handler.
+  // Otherwise `.يوتيوب query` can be mistaken for a web/AI search and return prose.
+  if (/^\.(?:تحميل|يوتيوب|فيديو|فديو|صوت|بحث (?:يوتيوب|اغنية|أغنية|اغنيه|فيديو|صوت)|تيك توك|انستجرام|فيسبوك|تويتر|اكس|ساوند كلاود|سبوتيفاي|اغنيه|أغنية|اغنية|اغاني|أغاني)(?:\s|$)/.test(trimmed)) {
     if (await sonDownloadCommand(sock, m, text)) return true;
   }
   const nightAiAlias = trimmed.startsWith('.استرا') ? '.ذكاء' + trimmed.slice('.استرا'.length) : text;
