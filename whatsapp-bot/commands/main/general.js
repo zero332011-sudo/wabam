@@ -989,7 +989,7 @@ export async function generalCommand(sock, m, text) {
             messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 },
             interactiveMessage: {
               header: { title: 'SON BOT', hasMediaAttachment: false },
-              body: { text: '🧪 اختبار أزرار Quick Reply الكبسولية — SON BOT\\nاضغط أي زر لتنفيذ الأمر مباشرة.\\nالقائمة الأساسية لم تتغير.' },
+              body: { text: '🧪 اختبار أزرار Quick Reply الكبسولية — SON BOT\nاضغط أي زر لتنفيذ الأمر مباشرة.\nالقائمة الأساسية لم تتغير.' },
               footer: { text: currentBotAppearance().footer },
               nativeFlowMessage: {
                 buttons: nativeButtons,
