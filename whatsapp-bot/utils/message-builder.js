@@ -28,7 +28,8 @@ export async function sendSonQuickReplies(sock, jid, { body, footer, buttons, qu
       text: String(body || ''),
       ...(footer ? { footer: String(footer) } : {}),
       buttons: normalized,
-      quoted
+      quoted,
+      ai: false
     });
   };
 
