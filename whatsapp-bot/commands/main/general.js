@@ -31,7 +31,6 @@ import { withSonMessageLinks, sonMessageLinkButtons, sendSonConfiguredImage } fr
 import { BOT_APPEARANCES, readBotMessageTheme, saveBotMessageAppearance } from '../../../src/bot-message-theme.js';
 import { publicSiteUrl } from '../../../src/public-url.js';
 import { readSonMenuMode, saveSonMenuMode } from '../../../src/son-menu-settings.js';
-import { sendSonQuickReplies } from '../../utils/message-builder.js';
 const currentBotAppearance = () => readBotMessageTheme(process.env.SHARED_DATA_DIR || process.env.DATA_DIR || '.', process.env.INSTANCE_NUMBER);
 const appearanceAuthorized = sender => isDeveloper(sender) || isOwner(sender);
 async function sendAppearanceMenu(sock, jid, sender, quoted) {
@@ -810,20 +809,34 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '⏱️ مدة التشغيل: ' + duration,
   ].join('\n');
 
-  // One native-flow message with up to three quick replies. Each tap returns
-  // the command ID and continues through the existing command router.
-  const buttons = [{ displayText: '📚 الأقسام', id: '.اقسام' }];
+  // Restore the sections control as a native list selector. Keep the
+  // developer and bot-info controls as quick replies in the same message.
+  const sections = buildSonSectionRows(access);
+  const buttons = [{
+    name: 'single_select',
+    buttonParamsJson: JSON.stringify({
+      title: '❨ 📚 جميع الأقسام ❩',
+      sections
+    })
+  }];
   if (access.isDeveloper || access.isOwner) {
-    buttons.push({ displayText: '⚙️ المطور', id: '.المطور' });
+    buttons.push({
+      name: 'quick_reply',
+      buttonParamsJson: JSON.stringify({ display_text: '⚙️ المطور', id: '.المطور' })
+    });
   }
-  buttons.push({ displayText: 'ℹ️ معلومات البوت', id: '.البوت' });
-
-  await sendSonQuickReplies(sock, jid, {
-    body,
-    footer: 'اختار من الأزرار تحت 🌖',
-    buttons,
-    quoted
+  buttons.push({
+    name: 'quick_reply',
+    buttonParamsJson: JSON.stringify({ display_text: 'ℹ️ معلومات البوت', id: '.البوت' })
   });
+
+  await sock.sendMessage(jid, {
+    interactive: {
+      body,
+      footer: 'اختار من الأزرار تحت 🌖',
+      nativeFlow: { buttons }
+    }
+  }, { quoted });
 }
 
 async function sendDeveloperAccounts(sock,jid,quoted) {
