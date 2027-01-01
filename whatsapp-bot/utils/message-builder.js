@@ -34,7 +34,8 @@ export async function sendSonQuickReplies(sock, jid, { body, footer, buttons, qu
   };
 
   // Keep native-flow sends inside the same per-socket rate-limit queue as text.
-  return typeof sock.__sonQueueNativeFlow === 'function'
-    ? sock.__sonQueueNativeFlow(send)
+  const queue = sock.__sonQueueNativeFlow;
+  return typeof queue === 'function' && queue.isSONQueue === true
+    ? queue(send)
     : send();
 }
