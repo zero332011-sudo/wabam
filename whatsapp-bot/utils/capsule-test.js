@@ -15,7 +15,46 @@ const TESTS = {
   ]
 };
 
+// يلخص نوع رسالة تم الرد عليها وأنواع أزرارها، دون نسخ نصها.
+function describeMessage(message) {
+  let inner = message || {};
+  const wrappers = [];
+  for (let found = true; found;) {
+    found = false;
+    for (const key of ['ephemeralMessage', 'viewOnceMessage', 'viewOnceMessageV2', 'viewOnceMessageV2Extension', 'documentWithCaptionMessage']) {
+      if (inner[key]?.message) { wrappers.push(key); inner = inner[key].message; found = true; }
+    }
+  }
+  const types = Object.keys(inner).filter(key => key !== 'messageContextInfo');
+  const interactive = inner.interactiveMessage;
+  const legacy = inner.buttonsMessage;
+  const template = inner.templateMessage?.hydratedTemplate || inner.templateMessage?.hydratedFourRowTemplate;
+  const lines = ['🔎 تركيبة الرسالة', 'الغلاف: ' + (wrappers.join(' > ') || 'بدون'), 'النوع: ' + (types.join(', ') || 'غير معروف')];
+  if (interactive) {
+    lines.push('الرأس: ' + (Object.keys(interactive.header || {}).join(', ') || 'بدون'));
+    lines.push('أزرار nativeFlow: ' + ((interactive.nativeFlowMessage?.buttons || []).map(b => b.name).join(', ') || 'لا يوجد'));
+    lines.push('messageParams: ' + Object.keys(safeJson(interactive.nativeFlowMessage?.messageParamsJson)).join(', '));
+    if (interactive.carouselMessage) lines.push('كاروسيل: نعم');
+  }
+  if (legacy) {
+    lines.push('headerType: ' + legacy.headerType);
+    lines.push('أنواع الأزرار: ' + (legacy.buttons || []).map(b => b.nativeFlowInfo?.name || b.type).join(', '));
+  }
+  if (template) lines.push('أزرار القالب: ' + (template.hydratedButtons || []).map(b => Object.keys(b).filter(k => k !== 'index').join('+')).join(', '));
+  return lines.join('\n');
+}
+
+function safeJson(value) {
+  try { return JSON.parse(value || '{}') || {}; } catch { return {}; }
+}
+
 export async function capsuleTestCommand(sock, jid, text, _sections, quoted) {
+  if (String(text || '').trim() === '.قسم فحص') {
+    const target = quoted?.message?.extendedTextMessage?.contextInfo?.quotedMessage;
+    await sock.sendMessage(jid, { text: target ? describeMessage(target) : 'رد على رسالة أزرار البوت التاني واكتب: .قسم فحص' }, { quoted });
+    return true;
+  }
+
   const selected = TESTS[String(text || '').trim()];
   if (!selected) return false;
 
