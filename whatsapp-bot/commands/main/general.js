@@ -809,7 +809,7 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '│ 📚 إجمالي الأوامر المسجلة: ' + SON_COMMAND_COUNT,
     '│ ⏱️ مدة التشغيل: ' + duration,
     '╰━━━━━━━━━━━━━━━━╯'
-  ].join('\\n');
+  ].join(String.fromCharCode(10));
 
   // Restore the sections control as a native list selector. Keep the
   // developer and bot-info controls as quick replies in the same message.
