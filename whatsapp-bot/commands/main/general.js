@@ -985,7 +985,7 @@ export async function generalCommand(sock, m, text) {
           'اضغط الزر لنسخ الأمر، ثم أرسله في المحادثة لتنفيذه.',
           'هذه أزرار نسخ وليست أزرار تنفيذ مباشر.',
           'القائمة الأساسية لم تتغير.'
-        ].join('\\n'),
+        ].join('\n'),
         footer: currentBotAppearance().footer,
         buttons: capsuleButtons,
         quoted: m,
