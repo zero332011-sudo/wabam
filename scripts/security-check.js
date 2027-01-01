@@ -43,7 +43,7 @@ export function inspectProject(root = PROJECT_ROOT) {
 
   const lock = readJson(path.join(root, 'package-lock.json'));
   for (const [key, entry] of Object.entries(lock?.packages || {})) {
-    const normalized = key.replaceAll('\\\\', '/');
+    const normalized = key.replaceAll('\\', '/');
     if (normalized.endsWith('node_modules/@kropa/mbuilder') || entry?.name === '@kropa/mbuilder') {
       detected.add('@kropa/mbuilder');
     }
