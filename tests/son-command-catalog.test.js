@@ -623,11 +623,11 @@ test('YouTube query commands use the dedicated video search and download flow be
 });
 
 test('.تجربة الكبسولة uses baileys-buttons CTA copy builders without changing the main menu', () => {
-  assert.match(menuSource, /import \\{ sendInteractive, ctaCopy \\} from 'baileys-buttons'/);
-  assert.match(menuSource, /if \\(trimmed === '\\.تجربة الكبسولة'\\)/);
-  assert.match(menuSource, /ctaCopy\\('📚 الأقسام', '\\.اقسام'\\)/);
-  assert.match(menuSource, /ctaCopy\\('ℹ️ معلومات البوت', '\\.البوت'\\)/);
-  assert.match(menuSource, /sendInteractive\\(sock, jid/);
-  assert.match(menuSource, /القائمة الأساسية لم تتغير/);
-  assert.match(menuSource, /أزرار نسخ وليست أزرار تنفيذ مباشر/);
+  assert.ok(menuSource.includes("import { sendInteractive, ctaCopy } from 'baileys-buttons'"));
+  assert.ok(menuSource.includes("if (trimmed === '.تجربة الكبسولة')"));
+  assert.ok(menuSource.includes("ctaCopy('📚 الأقسام', '.اقسام')"));
+  assert.ok(menuSource.includes("ctaCopy('ℹ️ معلومات البوت', '.البوت')"));
+  assert.ok(menuSource.includes("sendInteractive(sock, jid"));
+  assert.ok(menuSource.includes("القائمة الأساسية لم تتغير"));
+  assert.ok(menuSource.includes("أزرار نسخ وليست أزرار تنفيذ مباشر"));
 });
