@@ -333,7 +333,7 @@ async function startBot() {
 
     // Native-flow builders relay directly instead of calling sendMessage.
     // Route their sends through the same queue and rate-limit guard.
-    sock.__sonQueueNativeFlow = operation => {
+    const nativeFlowQueue = operation => {
       const task = sendQueue.then(async () => {
         if (Date.now() < sendPausedUntil) {
           throw new Error('إرسال واتساب متوقف مؤقتًا بعد استجابة تحديد المعدل؛ لن تتم إعادة المحاولة تلقائيًا خلال فترة التهدئة.');
@@ -356,6 +356,8 @@ async function startBot() {
       sendQueue = task.catch(() => {});
       return task;
     };
+    nativeFlowQueue.isSONQueue = true;
+    sock.__sonQueueNativeFlow = nativeFlowQueue;
     trackBotMessages(sock);
     if (stopBroadcastReceiver) stopBroadcastReceiver();
     stopBroadcastReceiver = startBroadcastReceiver(sock, {
