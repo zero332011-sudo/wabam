@@ -1,0 +1,37 @@
+name: Sync npm lockfile
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'whatsapp-bot/package.json'
+      - 'package.json'
+permissions:
+  contents: write
+concurrency:
+  group: lockfile-sync-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+jobs:
+  sync:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.head.ref }}
+          persist-credentials: true
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Resolve dependencies and generate lockfile
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+      - name: Commit updated lockfile
+        run: |
+          if ! git diff --quiet -- package-lock.json; then
+            git config user.name "github-actions[bot]"
+            git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+            git add package-lock.json
+            git commit -m "chore: sync npm lockfile for RabbitXmd engine"
+            git push
+          else
+            echo "package-lock.json is already synchronized"
+          fi

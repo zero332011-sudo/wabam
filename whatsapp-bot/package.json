@@ -22,10 +22,11 @@
     "@ffmpeg-installer/ffmpeg": "^1.1.0",
     "chess.js": "^1.4.0",
     "baileys-buttons": "^1.3.2",
-    "sharp": "^0.34.5",
+    "sharp": "^0.35.6",
     "youtubei.js": "^18.3.0",
     "link-preview-js": "^3.0.0",
     "ytdl-core": "^4.11.5",
-    "@distube/ytdl-core": "^4.16.12"
+    "@distube/ytdl-core": "^4.16.12",
+    "rabbitxmd-baileys": "https://codeload.github.com/RabbitXmd/baileys/tar.gz/be8749bd4af30c49eeeeda41fc471229f875af4f"
   }
 }

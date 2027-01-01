@@ -1,4 +1,3 @@
-import makeWASocket, { DisconnectReason, fetchLatestBaileysVersion, fetchLatestWaWebVersion, makeCacheableSignalKeyStore, useMultiFileAuthState } from 'baileys';
 import { ensureSingleSonFooter, formatWhatsAppCommandContent, isCommandReplyFormattingActive, normalizeEgyptianReply, readBotMessageTheme } from '../src/bot-message-theme.js';
 import pino from 'pino';
 import path from 'node:path';
@@ -196,22 +195,34 @@ async function startBot() {
 
     const dataRoot = process.env.DATA_DIR || process.env.RAILWAY_VOLUME_MOUNT_PATH || '.';
     const instanceNumber = String(process.env.INSTANCE_NUMBER || phoneNumber).replace(/\D/g, '');
-    const authDir = path.join(dataRoot, 'instances', instanceNumber, 'auth_info_baileys');
-    const pairingStateFile = pairingGuardPath(dataRoot, instanceNumber);
+    const configuredEngine = String(getDB().whatsappEngine || 'baileys').toLowerCase();
+    const engine = configuredEngine === 'rabbitxmd' ? 'rabbitxmd' : 'baileys';
+    const baileysModule = await import(engine === 'rabbitxmd' ? 'rabbitxmd-baileys' : 'baileys');
+    const makeWASocket = baileysModule.default || baileysModule.makeWASocket;
+    const { DisconnectReason, fetchLatestBaileysVersion, fetchLatestWaWebVersion, makeCacheableSignalKeyStore, useMultiFileAuthState } = baileysModule;
+    if (typeof makeWASocket !== 'function' || typeof useMultiFileAuthState !== 'function') {
+      throw new Error('محرك واتساب المحدد لا يوفّر واجهة Baileys المطلوبة: ' + engine);
+    }
+    const authName = engine === 'rabbitxmd' ? 'auth_info_baileys-rabbitxmd' : 'auth_info_baileys';
+    const authDir = path.join(dataRoot, 'instances', instanceNumber, authName);
+    const pairingStateFile = pairingGuardPath(dataRoot, instanceNumber + (engine === 'rabbitxmd' ? '-rabbitxmd' : ''));
     const authBackupDir = `${authDir}.backup-before-baileys7`;
     await fs.mkdir(path.dirname(authDir), { recursive: true });
-    try {
-      await fs.access(authDir);
+    if (engine === 'baileys') {
       try {
-        await fs.access(authBackupDir);
-        console.log('🔐 توجد نسخة احتياطية سابقة لجلسة واتساب قبل ترقية Baileys 7.');
-      } catch {
-        await fs.cp(authDir, authBackupDir, { recursive: true, errorOnExist: true, force: false });
-        console.log('🔐 تم حفظ نسخة احتياطية من جلسة واتساب الحالية قبل ترقية Baileys 7.');
+        await fs.access(authDir);
+        try {
+          await fs.access(authBackupDir);
+          console.log('🔐 توجد نسخة احتياطية سابقة لجلسة واتساب قبل ترقية Baileys 7.');
+        } catch {
+          await fs.cp(authDir, authBackupDir, { recursive: true, errorOnExist: true, force: false });
+          console.log('🔐 تم حفظ نسخة احتياطية من جلسة واتساب الحالية قبل ترقية Baileys 7.');
+        }
+      } catch (error) {
+        if (error?.code !== 'ENOENT') throw error;
       }
-    } catch (error) {
-      if (error?.code !== 'ENOENT') throw error;
     }
+    console.log('🧩 محرك واتساب المحدد: ' + engine + ' | جلسة مستقلة: ' + authName);
     const { state, saveCreds } = await useMultiFileAuthState(authDir);
 
     // Prefer the live WhatsApp Web version endpoint. The bundled/repository
