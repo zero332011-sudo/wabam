@@ -1,4 +1,5 @@
 import os from 'node:os';
+import { sendSonFireworks } from './sonFireworks.js';
 
 import { SON_COMMAND_CATALOG, SON_COMMAND_COUNT, SON_COMMANDS } from './commandCatalog.js';
 import { SON_TEAM_COMMANDS } from '../community/sonTeamCommands.js';
@@ -801,13 +802,14 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
   const body = [
     'SON BOT',
     '╭━━━  SON  ━━━╮',
-    '✨ ' + (hour < 12 ? 'صباح الخير ☀️' : 'مساء الخير 🌙'),
-    '🕒 الوقت: ' + time,
-    '📅 التاريخ: ' + date,
-    '📜 الأوامر المتاحة حاليًا: ' + count,
-    '📚 إجمالي الأوامر المسجلة: ' + SON_COMMAND_COUNT,
-    '⏱️ مدة التشغيل: ' + duration,
-  ].join('\n');
+    '│ ✨ ' + (hour < 12 ? 'صباح الخير ☀️' : 'مساء الخير 🌙'),
+    '│ 🕒 الوقت: ' + time,
+    '│ 📅 التاريخ: ' + date,
+    '│ 📜 الأوامر المتاحة حاليًا: ' + count,
+    '│ 📚 إجمالي الأوامر المسجلة: ' + SON_COMMAND_COUNT,
+    '│ ⏱️ مدة التشغيل: ' + duration,
+    '╰━━━━━━━━━━━━━━━━╯'
+  ].join(String.fromCharCode(10));
 
   // Restore the sections control as a native list selector. Keep the
   // developer and bot-info controls as quick replies in the same message.
@@ -959,6 +961,12 @@ export async function generalCommand(sock, m, text) {
   const trimmed = text.trim();
   const cmd = trimmed.split(/\s+/)[0];
   const db = getDB();
+
+  if (['.العاب نارية', '.ألعاب نارية', '.العاب_نارية', '.ألعاب_نارية'].some(prefix => trimmed === prefix || trimmed.startsWith(prefix + ' '))) {
+    const prefix = ['.العاب نارية', '.ألعاب نارية', '.العاب_نارية', '.ألعاب_نارية'].find(value => trimmed === value || trimmed.startsWith(value + ' '));
+    const name = trimmed.slice(prefix.length).trim();
+    return sendSonFireworks(sock, jid, m, name);
+  }
 
   if (trimmed === '.تبديل النظام') {
     if (!isDeveloper(sender) && !isOwner(sender)) {
