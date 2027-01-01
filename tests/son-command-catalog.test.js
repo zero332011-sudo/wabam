@@ -621,3 +621,13 @@ test('YouTube query commands use the dedicated video search and download flow be
   assert.ok(handlerSource.includes('Route media/download commands before the generic AI search handler'));
   assert.ok(handlerSource.includes('if (/^\\.(?:تحميل|يوتيوب'));
 });
+
+test('.تجربة الكبسولة uses baileys-buttons CTA copy builders without changing the main menu', () => {
+  assert.ok(menuSource.includes("import { sendInteractive, ctaCopy } from 'baileys-buttons'"));
+  assert.ok(menuSource.includes("if (trimmed === '.تجربة الكبسولة')"));
+  assert.ok(menuSource.includes("ctaCopy('📚 الأقسام', '.اقسام')"));
+  assert.ok(menuSource.includes("ctaCopy('ℹ️ معلومات البوت', '.البوت')"));
+  assert.ok(menuSource.includes("sendInteractive(sock, jid"));
+  assert.ok(menuSource.includes("القائمة الأساسية لم تتغير"));
+  assert.ok(menuSource.includes("أزرار نسخ وليست أزرار تنفيذ مباشر"));
+});

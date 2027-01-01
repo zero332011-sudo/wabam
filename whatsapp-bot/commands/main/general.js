@@ -1,5 +1,5 @@
 import os from 'node:os';
-import { generateWAMessageFromContent, proto } from 'baileys';
+import { sendInteractive, ctaCopy } from 'baileys-buttons';
 
 import { SON_COMMAND_CATALOG, SON_COMMAND_COUNT, SON_COMMANDS } from './commandCatalog.js';
 import { SON_TEAM_COMMANDS } from '../community/sonTeamCommands.js';
@@ -969,29 +969,32 @@ export async function generalCommand(sock, m, text) {
   const savedBotName = String(db.botName || '').trim();
   const botName = 'SON BOT';
 
-  // اختبار معزول لنوع أزرار WhatsApp القديم؛ لا يغيّر قائمة .اوامر الحالية.
+  // اختبار معزول لأزرار CTA Copy عبر baileys-buttons؛ لا يغيّر قائمة .اوامر الحالية.
   if (trimmed === '.تجربة الكبسولة') {
     try {
-      if (typeof sock.relayMessage !== 'function') {
-        throw new Error('relayMessage is unavailable on this socket');
+      const capsuleButtons = [
+        ctaCopy('📚 الأقسام', '.اقسام'),
+        ctaCopy('ℹ️ معلومات البوت', '.البوت')
+      ];
+      if (isDeveloper(sender) || isOwner(sender)) {
+        capsuleButtons.push(ctaCopy('⚙️ المطور', '.المطور'));
       }
-      const testMessage = generateWAMessageFromContent(jid, proto.Message.fromObject({
-        buttonsMessage: {
-          contentText: '🧪 اختبار شكل الأزرار المنفصلة — SON BOT',
-          footerText: 'اختبار فقط؛ القائمة الأساسية لم تتغير.',
-          headerType: 1,
-          buttons: [
-            { buttonId: '.اقسام', buttonText: { displayText: 'MENU' }, type: 1 },
-            { buttonId: '.البوت', buttonText: { displayText: 'Info' }, type: 1 },
-            { buttonId: '.المطور', buttonText: { displayText: 'DEV' }, type: 1 }
-          ]
-        }
-      }), { userJid: sock.user?.id, quoted: m });
-      await sock.relayMessage(jid, testMessage.message, { messageId: testMessage.key.id });
+      await sendInteractive(sock, jid, {
+        text: [
+          '🧪 اختبار أزرار Button V2 — SON BOT',
+          'اضغط الزر لنسخ الأمر، ثم أرسله في المحادثة لتنفيذه.',
+          'هذه أزرار نسخ وليست أزرار تنفيذ مباشر.',
+          'القائمة الأساسية لم تتغير.'
+        ].join('\n'),
+        footer: currentBotAppearance().footer,
+        buttons: capsuleButtons,
+        quoted: m,
+        ai: false
+      });
     } catch (error) {
-      console.warn('SON capsule button experiment failed:', error?.message || error);
+      console.warn('SON capsule button experiment failed:', error?.stack || error?.message || error);
       await sock.sendMessage(jid, {
-        text: '❌ تعذر إرسال نوع الأزرار التجريبي على اتصال Baileys الحالي. لم يتم تغيير قائمة .اوامر.'
+        text: '❌ تعذر إرسال أزرار CTA Copy التجريبية. القائمة الأساسية لم تتغير. راجع سجل البوت لمعرفة السبب.'
       }, { quoted: m });
     }
     return true;
