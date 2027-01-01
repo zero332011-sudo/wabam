@@ -224,6 +224,7 @@ async function startBot() {
     }
     console.log('🧩 محرك واتساب المحدد: ' + engine + ' | جلسة مستقلة: ' + authName);
     const { state, saveCreds } = await useMultiFileAuthState(authDir);
+    console.log(`[WA SESSION] engine=${engine} registered=${Boolean(state.creds.registered)} authDir=${authDir}`);
 
     // Prefer the live WhatsApp Web version endpoint. The bundled/repository
     // helper can lag behind WhatsApp rollouts and still report isLatest=true,
@@ -659,7 +660,13 @@ async function startBot() {
     });
 
     sock.ev.on('connection.update', async ({ connection, lastDisconnect, qr }) => {
-      console.log('حالة اتصال واتساب:', connection || 'تحديث');
+      console.log('حالة اتصال واتساب:', connection || 'تحديث', {
+        credsRegistered: Boolean(state.creds.registered),
+        hasQr: Boolean(qr),
+        hasLastDisconnect: Boolean(lastDisconnect),
+        disconnectStatusCode: Number(lastDisconnect?.error?.output?.statusCode || lastDisconnect?.error?.statusCode || 0) || null,
+        disconnectMessage: lastDisconnect?.error?.message || null
+      });
       if (connection === 'connecting' && !state.creds.registered) {
         requestPairingCode().catch(error => console.error('Pairing code:', error?.message || error));
       }
