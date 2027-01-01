@@ -497,7 +497,7 @@ test('main menu distinguishes active commands from the full catalog total', () =
 
 test('.اوامر keeps the section dropdown and sends the three quick-reply controls through the builder', () => {
   assert.match(menuSource, /const sections = buildSonSectionRows\(access\)/);
-  assert.match(menuSource, /const buttons = \[\{ displayText: '📚 الأقسام', id: '\.اقسام' \} \]/);
+  assert.ok(menuSource.includes("const buttons = [{ displayText: '📚 الأقسام', id: '.اقسام' }];"));
   assert.match(menuSource, /buttons\.push\(\{ displayText: '⚙️ المطور', id: '\.المطور' \}\)/);
   assert.match(menuSource, /if \(access\.isDeveloper \|\| access\.isOwner\)/);
   assert.match(menuSource, /buttons\.push\(\{ displayText: 'ℹ️ معلومات البوت', id: '\.البوت' \}\)/);
