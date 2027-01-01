@@ -567,6 +567,7 @@ export function getWhatsAppInstanceDetails(number, config = activeConfig) {
     label: String(instance.label || ''), addedAt: instance.addedAt || null,
     authorityNumber: String(instance.authorityNumber || store.authorityNumber || ''),
     authorityJid: String(instance.authorityJid || store.authorityJid || ''),
+    engine: String(database.whatsappEngine || 'baileys').toLowerCase() === 'rabbitxmd' ? 'rabbitxmd' : 'baileys',
     groups: groups.map(group => ({ id: group.id, name: group.name, inviteUrl: group.inviteUrl || '' })),
     developers: Array.isArray(database.developers) ? database.developers : [],
     communityGroups: database.communityGroups || {}
@@ -597,6 +598,22 @@ function updateInstanceDatabase(number, updater, config = activeConfig) {
   fs.renameSync(temp, file);
   return database;
 }
+export function setWhatsAppInstanceEngine(number, engine, config = activeConfig) {
+  const value = digits(number);
+  const selected = String(engine || '').toLowerCase();
+  if (!['baileys', 'rabbitxmd'].includes(selected)) {
+    throw new Error('محرك واتساب غير معروف. اختر Baileys أو RabbitXmd.');
+  }
+  if (!readStore(config).instances[value]) {
+    throw new Error('الرقم غير موجود ضمن الأرقام المرتبطة.');
+  }
+  updateInstanceDatabase(value, database => {
+    database.whatsappEngine = selected;
+    database.whatsappEngineUpdatedAt = Date.now();
+  }, config);
+  return getWhatsAppInstanceDetails(value, config);
+}
+
 export function setWhatsAppInstanceGroup(number, groupId, kind, config = activeConfig) {
   const value = digits(number);
   if (!['primary', 'welcome'].includes(kind)) throw new Error('نوع المجموعة يجب أن يكون primary أو welcome.');
