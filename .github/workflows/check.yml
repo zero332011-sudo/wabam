@@ -23,6 +23,19 @@ jobs:
               process.exit(1);
             });
           "
+      - name: RabbitXmd Baileys load and API test
+        run: |
+          node --input-type=module -e "
+            import('rabbitxmd-baileys').then((m) => {
+              const required = ['default', 'makeWASocket', 'DisconnectReason', 'fetchLatestBaileysVersion', 'fetchLatestWaWebVersion', 'makeCacheableSignalKeyStore', 'useMultiFileAuthState', 'ButtonV2', 'MessageBuilder'];
+              const missing = required.filter((name) => !(name in m));
+              if (missing.length) throw new Error('RabbitXmd exports missing: ' + missing.join(', '));
+              console.log('RabbitXmd Baileys loaded; required exports OK');
+            }).catch((e) => {
+              console.error('RabbitXmd Baileys load FAILED:', e);
+              process.exit(1);
+            });
+          "
       - name: libsignal load test
         run: |
           node --input-type=module -e "
