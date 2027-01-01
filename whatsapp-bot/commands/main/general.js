@@ -1,5 +1,4 @@
 import os from 'node:os';
-import { generateWAMessageFromContent } from 'baileys';
 
 import { SON_COMMAND_CATALOG, SON_COMMAND_COUNT, SON_COMMANDS } from './commandCatalog.js';
 import { SON_TEAM_COMMANDS } from '../community/sonTeamCommands.js';
@@ -810,20 +809,22 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '⏱️ مدة التشغيل: ' + duration,
   ].join('\n');
 
-  // النص والأزرار في رسالة تفاعلية واحدة حتى تظهر الأزرار أسفلها مباشرة.
-  const buttons = [{
-    name: 'single_select',
-    buttonParamsJson: JSON.stringify({
-      title: '☯ 『📜』 ━─𝙼𝙴𝙽𝚄─━ 『📜』 ☯',
-      sections: buildSonSectionRows(access)
-    })
-  }];
+  // ثلاثة أزرار Quick Reply كبسولية في نفس الرسالة؛ كل ضغطة ترسل الأمر مباشرة.
+  const buttons = [
+    {
+      name: 'quick_reply',
+      buttonParamsJson: JSON.stringify({
+        display_text: '📚 الأقسام',
+        id: '.اقسام'
+      })
+    }
+  ];
 
   if (access.isDeveloper || access.isOwner) {
     buttons.push({
       name: 'quick_reply',
       buttonParamsJson: JSON.stringify({
-        display_text: '☯ 『🔮』 ━─𝙳𝙴𝚅─━ 『🔮』 ☯',
+        display_text: '⚙️ المطور',
         id: '.المطور'
       })
     });
@@ -832,7 +833,7 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
   buttons.push({
     name: 'quick_reply',
     buttonParamsJson: JSON.stringify({
-      display_text: '☯ 『🌖』 ━─𝙸𝚗𝚏𝚘─━ 『🌖』 ☯',
+      display_text: 'ℹ️ معلومات البوت',
       id: '.البوت'
     })
   });
@@ -968,62 +969,6 @@ export async function generalCommand(sock, m, text) {
   const db = getDB();
   const savedBotName = String(db.botName || '').trim();
   const botName = 'SON BOT';
-
-  // اختبار Native Flow Quick Reply مستوحى من كود MessageBuilder؛ الضغط يرسل الأمر مباشرة.
-  if (trimmed === '.تجربة الكبسولة') {
-    try {
-      const capsuleButtons = [
-        { display_text: '📚 الأقسام', id: '.اقسام' },
-        { display_text: 'ℹ️ معلومات البوت', id: '.البوت' }
-      ];
-      if (isDeveloper(sender) || isOwner(sender)) {
-        capsuleButtons.push({ display_text: '⚙️ المطور', id: '.المطور' });
-      }
-      const nativeButtons = capsuleButtons.map(button => ({
-        name: 'quick_reply',
-        buttonParamsJson: JSON.stringify(button)
-      }));
-      const testMessage = generateWAMessageFromContent(jid, {
-        viewOnceMessage: {
-          message: {
-            messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 },
-            interactiveMessage: {
-              header: { title: 'SON BOT', hasMediaAttachment: false },
-              body: { text: '🧪 اختبار أزرار Quick Reply الكبسولية — SON BOT\nاضغط أي زر لتنفيذ الأمر مباشرة.\nالقائمة الأساسية لم تتغير.' },
-              footer: { text: currentBotAppearance().footer },
-              nativeFlowMessage: {
-                buttons: nativeButtons,
-                messageParamsJson: '{}',
-                messageVersion: 1
-              }
-            }
-          }
-        }
-      }, { userJid: sock.user?.id, quoted: m });
-      const additionalNodes = [
-        {
-          tag: 'biz',
-          attrs: {},
-          content: [{
-            tag: 'interactive',
-            attrs: { type: 'native_flow', v: '1' },
-            content: [{ tag: 'native_flow', attrs: { v: '9', name: 'mixed' } }]
-          }]
-        }
-      ];
-      if (!jid.endsWith('@g.us')) additionalNodes.unshift({ tag: 'bot', attrs: { biz_bot: '1' } });
-      await sock.relayMessage(jid, testMessage.message, {
-        messageId: testMessage.key.id,
-        additionalNodes
-      });
-    } catch (error) {
-      console.warn('SON capsule quick-reply experiment failed:', error?.stack || error?.message || error);
-      await sock.sendMessage(jid, {
-        text: '❌ تعذر إرسال أزرار Quick Reply التجريبية. القائمة الأساسية لم تتغير. راجع سجل البوت لمعرفة السبب.'
-      }, { quoted: m });
-    }
-    return true;
-  }
 
   const originMessage = m._sonOriginMessage || null;
   const hubAccess = async () => {

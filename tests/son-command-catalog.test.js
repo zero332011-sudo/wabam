@@ -622,16 +622,19 @@ test('YouTube query commands use the dedicated video search and download flow be
   assert.ok(handlerSource.includes('if (/^\\.(?:تحميل|يوتيوب'));
 });
 
-test('.تجربة الكبسولة sends native-flow quick replies that execute commands directly', () => {
-  assert.ok(menuSource.includes("import { generateWAMessageFromContent } from 'baileys'"));
-  assert.ok(menuSource.includes("if (trimmed === '.تجربة الكبسولة')"));
-  assert.ok(menuSource.includes("name: 'quick_reply'"));
-  assert.ok(menuSource.includes("display_text: '📚 الأقسام', id: '.اقسام'"));
-  assert.ok(menuSource.includes("display_text: 'ℹ️ معلومات البوت', id: '.البوت'"));
-  assert.ok(menuSource.includes("display_text: '⚙️ المطور', id: '.المطور'"));
-  assert.ok(menuSource.includes("type: 'native_flow'"));
-  assert.ok(menuSource.includes("name: 'mixed'"));
-  assert.ok(menuSource.includes("sock.relayMessage(jid, testMessage.message"));
-  assert.ok(menuSource.includes("القائمة الأساسية لم تتغير"));
-  assert.doesNotMatch(menuSource, /ctaCopy|sendInteractive\(sock, jid/);
+test('main SON menu uses capsule quick-reply buttons instead of the old section dropdown', () => {
+  const hubStart = menuSource.indexOf('async function sendSonHub(');
+  const hubEnd = menuSource.indexOf('async function sendDeveloperAccounts(', hubStart);
+  assert.ok(hubStart >= 0 && hubEnd > hubStart, 'sendSonHub must exist');
+  const hubSource = menuSource.slice(hubStart, hubEnd);
+  assert.match(hubSource, /name: 'quick_reply'/);
+  assert.match(hubSource, /display_text: '📚 الأقسام'/);
+  assert.match(hubSource, /id: '\.اقسام'/);
+  assert.match(hubSource, /display_text: '⚙️ المطور'/);
+  assert.match(hubSource, /id: '\.المطور'/);
+  assert.match(hubSource, /display_text: 'ℹ️ معلومات البوت'/);
+  assert.match(hubSource, /id: '\.البوت'/);
+  assert.match(hubSource, /nativeFlow: \{ buttons \}/);
+  assert.doesNotMatch(hubSource, /name: 'single_select'/);
+  assert.doesNotMatch(menuSource, /تجربة الكبسولة|generateWAMessageFromContent/);
 });
