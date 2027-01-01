@@ -11,9 +11,11 @@ test('SON quick replies use RabbitXmd MessageBuilder and preserve reply IDs', as
     addReply(label, id) { calls.push(['reply', label, id]); return this; }
     async send(jid) { calls.push(['send', jid]); return { key: { id: 'test-message' } }; }
   }
+  const nativeFlowQueue = async operation => { calls.push(['queued']); return operation(); };
+  nativeFlowQueue.isSONQueue = true;
   const sock = {
     __sonMessageBuilder: { Button: FakeButton },
-    __sonQueueNativeFlow: async operation => { calls.push(['queued']); return operation(); }
+    __sonQueueNativeFlow: nativeFlowQueue
   };
   const result = await sendSonQuickReplies(sock, '120000000000000000@g.us', {
     body: 'SON BOT',
@@ -41,4 +43,24 @@ test('SON quick reply adapter rejects more than three buttons', async () => {
     }),
     /زر واحد إلى ثلاثة/
   );
+});
+
+test('SON quick replies do not mistake an unrelated proxy method for the send queue', async () => {
+  let sent = false;
+  const sock = {
+    __sonMessageBuilder: {
+      Button: class {
+        setBody() { return this; }
+        addReply() { return this; }
+        async send() { sent = true; return { key: { id: 'fallback-send' } }; }
+      }
+    },
+    // Simulates a permissive Proxy returning a function for unknown properties.
+    __sonQueueNativeFlow: async () => ({})
+  };
+  await sendSonQuickReplies(sock, '120000000000000000@g.us', {
+    body: 'test',
+    buttons: [{ displayText: 'Open', id: '.open' }]
+  });
+  assert.equal(sent, true);
 });
