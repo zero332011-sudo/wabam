@@ -1397,7 +1397,7 @@ bot.callbackQuery('wa:engine', async ctx => {
   kb.text('↩️ إدارة واتساب', 'admin:whatsapp');
   await ctx.reply('🧩 اختر رقم واتساب لتغيير محرك التشغيل الخاص به:', { reply_markup: kb });
 });
-bot.callbackQuery(/^wa:engine:number:(\\d{7,15})$/, async ctx => {
+bot.callbackQuery(/^wa:engine:number:(\d{7,15})$/, async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
   try {
@@ -1409,13 +1409,13 @@ bot.callbackQuery(/^wa:engine:number:(\\d{7,15})$/, async ctx => {
       .text(item.engine === 'rabbitxmd' ? '🟢 RabbitXmd الحالي' : 'RabbitXmd', 'wa:engine:set:' + item.number + ':rabbitxmd')
       .row()
       .text('↩️ اختيار رقم آخر', 'wa:engine');
-    await ctx.reply('📱 الرقم: +' + item.number + '\\n🧩 المحرك الحالي: ' + current +
-      '\\n\\nكل محرك يحتفظ بجلسة مستقلة. أول انتقال إلى RabbitXmd قد يحتاج ربطًا جديدًا، ولن تُحذف جلسة Baileys.', { reply_markup: kb });
+    await ctx.reply('📱 الرقم: +' + item.number + '\n🧩 المحرك الحالي: ' + current +
+      '\n\nكل محرك يحتفظ بجلسة مستقلة. أول انتقال إلى RabbitXmd قد يحتاج ربطًا جديدًا، ولن تُحذف جلسة Baileys.', { reply_markup: kb });
   } catch (error) {
     await ctx.reply('❌ ' + (error?.message || error), { reply_markup: whatsappKeyboard() });
   }
 });
-bot.callbackQuery(/^wa:engine:set:(\\d{7,15}):(baileys|rabbitxmd)$/, async ctx => {
+bot.callbackQuery(/^wa:engine:set:(\d{7,15}):(baileys|rabbitxmd)$/, async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
   const number = ctx.match[1], selected = ctx.match[2];
@@ -1435,8 +1435,8 @@ bot.callbackQuery(/^wa:engine:set:(\\d{7,15}):(baileys|rabbitxmd)$/, async ctx =
       }
     }
     await ctx.reply('✅ تم اختيار ' + (saved.engine === 'rabbitxmd' ? 'RabbitXmd' : 'Baileys') +
-      ' للرقم +' + number + '.\\n' + restartMessage +
-      (selected === 'rabbitxmd' ? '\\n🔐 جلسة RabbitXmd مستقلة وقد تحتاج إلى ربط أول مرة. جلسة Baileys محفوظة كما هي.' : '\\n🔐 ستُستخدم جلسة Baileys الحالية؛ جلسة RabbitXmd ستظل محفوظة كما هي.'), { reply_markup: whatsappKeyboard() });
+      ' للرقم +' + number + '.\n' + restartMessage +
+      (selected === 'rabbitxmd' ? '\n🔐 جلسة RabbitXmd مستقلة وقد تحتاج إلى ربط أول مرة. جلسة Baileys محفوظة كما هي.' : '\n🔐 ستُستخدم جلسة Baileys الحالية؛ جلسة RabbitXmd ستظل محفوظة كما هي.'), { reply_markup: whatsappKeyboard() });
   } catch (error) {
     await ctx.reply('❌ تعذر تغيير محرك واتساب: ' + (error?.message || error), { reply_markup: whatsappKeyboard() });
   }
@@ -1514,7 +1514,7 @@ bot.callbackQuery('wa:start', async ctx => {
   await ctx.reply('▶️ نتائج تشغيل الأرقام:\n' + results.join('\n'), { reply_markup: whatsappKeyboard() });
 });
 
-bot.callbackQuery(/^wa:instance:(start|stop|restart):(\\d{7,15})$/, async ctx => {
+bot.callbackQuery(/^wa:instance:(start|stop|restart):(\d{7,15})$/, async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
   const action = ctx.match[1], number = ctx.match[2];
