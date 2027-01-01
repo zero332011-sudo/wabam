@@ -305,7 +305,7 @@ const SON_MEDIA_LIBRARY = [
 import { getDB, saveDB } from '../../database/db.js';
 import { aiCommand } from '../ai/ai.js';
 import { mediaSearchCommand, cancelMediaSearch, downloadDirectMediaUrl, sendDirectMediaLink, downloadPlatformMedia, classifyPlatformMediaUrl, getMediaEngineStatus } from './mediaSearch.js';
-import { searchYouTubeVideos, createYouTubeResultsSheet } from './youtubeSearch.js';
+import { searchYouTubeVideos } from './youtubeSearch.js';
 import { isDeveloper } from '../../utils/permissions.js';
 import { downloadMediaMessage } from '@whiskeysockets/baileys';
 import { youtubeCookieStatus } from './youtubeCookies.js';
@@ -481,12 +481,12 @@ export async function sonDownloadCommand(sock,m,rawText){
   let heading;
   if(args){
    if(args.length>120){await replyText('⚠️ اجعل عبارة البحث أقل من 120 حرفًا.');return true;}
-   await replyText('🔎 جاري البحث في YouTube عن: '+args+' — أول 40 نتيجة متاحة.');
+   await replyText('🔎 جاري البحث في YouTube عن: '+args+' — حتى 20 نتيجة.');
    try{
-    items=await searchYouTubeVideos(args,40);
+    items=await searchYouTubeVideos(args,20);
     if(!items.length){await replyText('لم تظهر نتائج فيديو عامة لهذا البحث. جرّب عبارة أخرى.');return true;}
     db.youtubeSearches||={};
-    db.youtubeSearches[jid]={updatedAt:Date.now(),query:args,items:items.slice(0,40)};
+    db.youtubeSearches[jid]={updatedAt:Date.now(),query:args,items:items.slice(0,20)};
     saveDB(db);
     heading='🔎 نتائج YouTube لعبارة: '+args;
    }catch(error){
@@ -499,14 +499,11 @@ export async function sonDownloadCommand(sock,m,rawText){
     return true;
    }
   }else{
-   items=Array.isArray(previous)?previous.slice(0,40):[];
-   if(!items.length){await replyText('📺 لا توجد نتائج محفوظة ظهرت للبوت بعد. ابدأ بكتابة: .بحث يوتيوب اسم الفيديو\nبعد أول بحث، سيعرض الأمر بدون كلمات آخر 40 فيديو ظهرت في نتائج البحث السابقة داخل هذه المحادثة.');return true;}
-   heading='📺 آخر 40 فيديو ظهرت في نتائج بحث البوت';
+   items=Array.isArray(previous)?previous.slice(0,20):[];
+   if(!items.length){await replyText('📺 لا توجد نتائج محفوظة ظهرت للبوت بعد. ابدأ بكتابة: .بحث يوتيوب اسم الفيديو\nبعد أول بحث، سيعرض الأمر بدون كلمات آخر 20 فيديو ظهرت في نتائج البحث السابقة داخل هذه المحادثة.');return true;}
+   heading='📺 آخر 20 فيديو ظهرت في نتائج بحث البوت';
   }
-  const sheet=await createYouTubeResultsSheet(items).catch(error=>{console.warn('[SON YOUTUBE THUMBNAILS]',error?.message||error);return null;});
-  if(sheet) await sock.sendMessage(jid,{image:sheet,caption:heading+'\n🖼️ معاينة مصغرة للنتائج 1–'+items.length},{quoted:m});
-  else await replyText(heading+'\nتعذر تجهيز لوحة الصور؛ ستظهر قائمة النتائج نصيًا.');
-  const lines=items.map((item,index)=>{
+  const lines=items.slice(0,20).map((item,index)=>{
    const details=[];
    if(item.channel)details.push('القناة: '+item.channel);
    if(item.duration)details.push('المدة: '+item.duration);
@@ -514,9 +511,8 @@ export async function sonDownloadCommand(sock,m,rawText){
    if(item.viewCount)details.push('المشاهدات: '+item.viewCount.toLocaleString('en-US'));
    return (index+1)+'. '+item.title+(details.length?'\n   '+details.join(' • '):'');
   });
-  for(let offset=0;offset<lines.length;offset+=10){
-   await sock.sendMessage(jid,{text:lines.slice(offset,offset+10).join('\n\n')+'\n\n📥 للتنزيل: .يوتيوب رقم الفيديو'},{quoted:m});
-  }
+  const resultsMessage=heading+'\n\n'+lines.join('\n\n')+'\n\n📥 للتنزيل: .يوتيوب رقم الفيديو\n'+choiceSignature;
+  await sock.sendMessage(jid,{text:resultsMessage},{quoted:m});
   return true;
  }
  if(command==='.يوتيوب' && isYouTubePageUrl(args)){
