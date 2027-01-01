@@ -24,6 +24,7 @@ jobs:
             });
           "
       - name: RabbitXmd Baileys load and API test
+        working-directory: whatsapp-bot
         run: |
           node --input-type=module -e "
             import('rabbitxmd-baileys').then((m) => {
