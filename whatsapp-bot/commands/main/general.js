@@ -814,28 +814,28 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
   await sock.sendMessage(jid, { text: body }, { quoted });
 
   const buttons = [{
-    name: 'single_select',
+    name: 'cta_copy',
     buttonParamsJson: JSON.stringify({
-      title: '☯ 『📜』 ━─𝙼𝙴𝙽𝚄─━ 『📜』 ☯',
-      sections: buildSonSectionRows(access)
+      display_text: '☯ 『📜』 ━─𝙼𝙴𝙽𝚄─━ 『📜』 ☯',
+      copy_code: '.اقسام'
     })
   }];
 
   if (access.isDeveloper || access.isOwner) {
     buttons.push({
-      name: 'quick_reply',
+      name: 'cta_copy',
       buttonParamsJson: JSON.stringify({
         display_text: '☯ 『🔮』 ━─𝙳𝙴𝚅─━ 『🔮』 ☯',
-        id: '.المطور'
+        copy_code: '.المطور'
       })
     });
   }
 
   buttons.push({
-    name: 'quick_reply',
+    name: 'cta_copy',
     buttonParamsJson: JSON.stringify({
       display_text: '☯ 『🌖』 ━─𝙸𝚗𝚏𝚘─━ 『🌖』 ☯',
-      id: '.البوت'
+      copy_code: '.البوت'
     })
   });
 
