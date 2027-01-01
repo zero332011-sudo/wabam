@@ -810,9 +810,7 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '⏱️ مدة التشغيل: ' + duration,
   ].join('\n');
 
-  // Status text remains separate; all available controls are sent in one interactive message.
-  await sock.sendMessage(jid, { text: body }, { quoted });
-
+  // النص والأزرار في رسالة تفاعلية واحدة حتى تظهر الأزرار أسفلها مباشرة.
   const buttons = [{
     name: 'single_select',
     buttonParamsJson: JSON.stringify({
@@ -841,11 +839,11 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
 
   await sock.sendMessage(jid, {
     interactive: {
-      body: '',
-      footer: '',
+      body,
+      footer: 'اختار من الأزرار تحت 🌖',
       nativeFlow: { buttons }
     }
-  });
+  }, { quoted });
 }
 
 async function sendDeveloperAccounts(sock,jid,quoted) {
