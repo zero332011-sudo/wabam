@@ -1,7 +1,5 @@
-import { sendSonQuickReplies } from './message-builder.js';
-
-// Mobile compatibility test: reuse the same quick-reply builder used by the
-// main SON menu instead of legacy buttonsMessage wrappers that clients reject.
+// Phone-focused capsule test using the exact nativeFlow quick_reply shape
+// already used by the SON menu in commands/main/general.js.
 const TESTS = {
   '.قسم كبسولة 1': [
     { displayText: '📚 جميع الأقسام', id: '.اقسام' }
@@ -18,18 +16,28 @@ const TESTS = {
 };
 
 export async function capsuleTestCommand(sock, jid, text, _sections, quoted) {
-  const buttons = TESTS[String(text || '').trim()];
-  if (!buttons) return false;
+  const selected = TESTS[String(text || '').trim()];
+  if (!selected) return false;
 
-  await sendSonQuickReplies(sock, jid, {
-    body: [
-      '✨ SON BOT — اختبار كبسولات الهاتف',
-      'عدد الأزرار: ' + buttons.length,
-      'اضغط على أي كبسولة لاختبار تنفيذ الأمر.'
-    ].join('\n'),
-    footer: 'اختبار عرض الهاتف',
-    buttons,
-    quoted
-  });
+  const buttons = selected.map(button => ({
+    name: 'quick_reply',
+    buttonParamsJson: JSON.stringify({
+      display_text: button.displayText,
+      id: button.id
+    })
+  }));
+
+  await sock.sendMessage(jid, {
+    interactive: {
+      body: [
+        '✨ SON BOT — اختبار كبسولات الهاتف',
+        'عدد الأزرار: ' + selected.length,
+        'اضغط على أي كبسولة لاختبار تنفيذ الأمر.'
+      ].join('\\n'),
+      footer: 'اختبار عرض الهاتف',
+      nativeFlow: { buttons }
+    }
+  }, { quoted });
+
   return true;
 }
