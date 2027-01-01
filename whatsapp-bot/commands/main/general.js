@@ -31,6 +31,7 @@ import { withSonMessageLinks, sonMessageLinkButtons, sendSonConfiguredImage } fr
 import { BOT_APPEARANCES, readBotMessageTheme, saveBotMessageAppearance } from '../../../src/bot-message-theme.js';
 import { publicSiteUrl } from '../../../src/public-url.js';
 import { readSonMenuMode, saveSonMenuMode } from '../../../src/son-menu-settings.js';
+import { sendSonQuickReplies } from '../../utils/message-builder.js';
 const currentBotAppearance = () => readBotMessageTheme(process.env.SHARED_DATA_DIR || process.env.DATA_DIR || '.', process.env.INSTANCE_NUMBER);
 const appearanceAuthorized = sender => isDeveloper(sender) || isOwner(sender);
 async function sendAppearanceMenu(sock, jid, sender, quoted) {
@@ -809,42 +810,20 @@ async function sendSonHub(sock,jid,botName,quoted,access) {
     '⏱️ مدة التشغيل: ' + duration,
   ].join('\n');
 
-  // ثلاثة أزرار Quick Reply كبسولية في نفس الرسالة؛ كل ضغطة ترسل الأمر مباشرة.
-  const buttons = [
-    {
-      name: 'quick_reply',
-      buttonParamsJson: JSON.stringify({
-        display_text: '📚 الأقسام',
-        id: '.اقسام'
-      })
-    }
-  ];
-
+  // One native-flow message with up to three quick replies. Each tap returns
+  // the command ID and continues through the existing command router.
+  const buttons = [{ displayText: '📚 الأقسام', id: '.اقسام' }];
   if (access.isDeveloper || access.isOwner) {
-    buttons.push({
-      name: 'quick_reply',
-      buttonParamsJson: JSON.stringify({
-        display_text: '⚙️ المطور',
-        id: '.المطور'
-      })
-    });
+    buttons.push({ displayText: '⚙️ المطور', id: '.المطور' });
   }
+  buttons.push({ displayText: 'ℹ️ معلومات البوت', id: '.البوت' });
 
-  buttons.push({
-    name: 'quick_reply',
-    buttonParamsJson: JSON.stringify({
-      display_text: 'ℹ️ معلومات البوت',
-      id: '.البوت'
-    })
+  await sendSonQuickReplies(sock, jid, {
+    body,
+    footer: 'اختار من الأزرار تحت 🌖',
+    buttons,
+    quoted
   });
-
-  await sock.sendMessage(jid, {
-    interactive: {
-      body,
-      footer: 'اختار من الأزرار تحت 🌖',
-      nativeFlow: { buttons }
-    }
-  }, { quoted });
 }
 
 async function sendDeveloperAccounts(sock,jid,quoted) {

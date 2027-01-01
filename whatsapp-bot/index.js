@@ -269,6 +269,8 @@ async function startBot() {
       defaultQueryTimeoutMs: 60_000,
       keepAliveIntervalMs: 30_000
     });
+    sock.__sonEngine = engine;
+    sock.__sonMessageBuilder = baileysModule.MB || baileysModule.default?.MB || null;
 
     // Serialize all outgoing traffic. A rate-limit response opens a temporary
     // circuit breaker instead of immediately retrying the same account.
@@ -328,6 +330,34 @@ async function startBot() {
       sendQueue = task.catch(() => {});
       return task;
     };
+
+    // Native-flow builders relay directly instead of calling sendMessage.
+    // Route their sends through the same queue and rate-limit guard.
+    const nativeFlowQueue = operation => {
+      const task = sendQueue.then(async () => {
+        if (Date.now() < sendPausedUntil) {
+          throw new Error('إرسال واتساب متوقف مؤقتًا بعد استجابة تحديد المعدل؛ لن تتم إعادة المحاولة تلقائيًا خلال فترة التهدئة.');
+        }
+        const waitMs = Math.max(0, MIN_SEND_GAP_MS - (Date.now() - lastSendAt));
+        if (waitMs) await new Promise(resolve => setTimeout(resolve, waitMs));
+        try {
+          const result = await operation();
+          lastSendAt = Date.now();
+          return result;
+        } catch (error) {
+          lastSendAt = Date.now();
+          if (isRateLimitError(error)) {
+            sendPausedUntil = Date.now() + SEND_RATE_LIMIT_PAUSE_MS;
+            console.error('WhatsApp rate limit detected; outgoing sends paused for 15 minutes. No automatic retry will be attempted.');
+          }
+          throw error;
+        }
+      });
+      sendQueue = task.catch(() => {});
+      return task;
+    };
+    nativeFlowQueue.isSONQueue = true;
+    sock.__sonQueueNativeFlow = nativeFlowQueue;
     trackBotMessages(sock);
     if (stopBroadcastReceiver) stopBroadcastReceiver();
     stopBroadcastReceiver = startBroadcastReceiver(sock, {

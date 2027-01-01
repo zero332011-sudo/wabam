@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import crypto from 'node:crypto';
 import { config } from './config.js';
-import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, listWhatsAppInstances, setPrimaryWhatsApp, setPairingNotifier, setLinkedNotifier, resendPairingCode, startWhatsApp, startWhatsAppNumber, stopWhatsAppNumber, restartWhatsAppNumber, normalizeInternationalNumber, sendTelegramChessFile, stopWhatsApp, restartWhatsApp, unlinkWhatsApp, resetAllWhatsAppSessions, clearLogs } from './process-manager.js';
+import { configureWhatsApp, getStatus, getLogs, getPrimaryNumber, getWhatsAppInstanceDetails, listWhatsAppInstances, setPrimaryWhatsApp, setWhatsAppInstanceEngine, setPairingNotifier, setLinkedNotifier, resendPairingCode, startWhatsApp, startWhatsAppNumber, stopWhatsAppNumber, restartWhatsAppNumber, normalizeInternationalNumber, sendTelegramChessFile, stopWhatsApp, restartWhatsApp, unlinkWhatsApp, resetAllWhatsAppSessions, clearLogs } from './process-manager.js';
 import { commandPreviewGroups, hiddenOtherPreview } from '../games-app/command-previews.js';
 import { getTelegramAnimeEntries as mapTelegramAnimeEntries } from './anime-library.js';
 import { formatTelegramMessage, readBotMessageTheme } from './bot-message-theme.js';
@@ -397,6 +397,7 @@ const whatsappKeyboard = () => new InlineKeyboard()
   .text('✏️ تغيير الاسم', 'admin:rename-bot').text('➕ ربط رقم', 'wa:pair').row()
   .text('🔐 كود المعلومات', 'admin:info-codes').row()
   .text('📱 الأرقام المرتبطة', 'wa:list').text('🔓 إلغاء ربط', 'wa:unlink').row()
+  .text('🧩 محرك واتساب', 'wa:engine').row()
   .text('⭐ اختيار الأساسي', 'wa:primary:choose').row()
   .text('📊 الحالة', 'wa:status').text('📜 السجلات', 'wa:logs').row()
   .text('▶️ تشغيل الكل', 'wa:start').text('⏹ إيقاف الكل', 'wa:stop').row()
@@ -1382,6 +1383,65 @@ bot.callbackQuery('wa:list', async ctx => {
   const lines = items.map(x => (x.primary ? '⭐ الأساسي' : '📱 توجيهي') + ' — +' + x.number + ' — ' + (x.running ? '🟢 يعمل' : '⚪ متوقف'));
   await ctx.reply('📱 الأرقام المرتبطة\n\n' + (lines.join('\n') || 'لا توجد أرقام مرتبطة بعد.') + (primary ? '\n\n⭐ الرقم الأساسي الحالي: +' + primary : '') + '\n\nاختر إجراءً لكل رقم من الأزرار التالية:', { reply_markup: whatsappInstanceControlsKeyboard(items) });
 });
+bot.callbackQuery('wa:engine', async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  const items = listWhatsAppInstances(config);
+  if (!items.length) return ctx.reply('لا توجد أرقام واتساب مرتبطة لاختيار المحرك.', { reply_markup: whatsappKeyboard() });
+  const kb = new InlineKeyboard();
+  for (const item of items) {
+    const current = getWhatsAppInstanceDetails(item.number, config).engine;
+    const label = current === 'rabbitxmd' ? 'RabbitXmd' : 'Baileys';
+    kb.text((item.primary ? '⭐ ' : '📱 ') + '+' + item.number + ' — ' + label, 'wa:engine:number:' + item.number).row();
+  }
+  kb.text('↩️ إدارة واتساب', 'admin:whatsapp');
+  await ctx.reply('🧩 اختر رقم واتساب لتغيير محرك التشغيل الخاص به:', { reply_markup: kb });
+});
+bot.callbackQuery(/^wa:engine:number:(\d{7,15})$/, async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  try {
+    const item = getWhatsAppInstanceDetails(ctx.match[1], config);
+    const current = item.engine === 'rabbitxmd' ? 'RabbitXmd' : 'Baileys';
+    const kb = new InlineKeyboard()
+      .text(item.engine === 'baileys' ? '🟢 Baileys الحالي' : 'Baileys', 'wa:engine:set:' + item.number + ':baileys')
+      .row()
+      .text(item.engine === 'rabbitxmd' ? '🟢 RabbitXmd الحالي' : 'RabbitXmd', 'wa:engine:set:' + item.number + ':rabbitxmd')
+      .row()
+      .text('↩️ اختيار رقم آخر', 'wa:engine');
+    await ctx.reply('📱 الرقم: +' + item.number + '\n🧩 المحرك الحالي: ' + current +
+      '\n\nكل محرك يحتفظ بجلسة مستقلة. أول انتقال إلى RabbitXmd قد يحتاج ربطًا جديدًا، ولن تُحذف جلسة Baileys.', { reply_markup: kb });
+  } catch (error) {
+    await ctx.reply('❌ ' + (error?.message || error), { reply_markup: whatsappKeyboard() });
+  }
+});
+bot.callbackQuery(/^wa:engine:set:(\d{7,15}):(baileys|rabbitxmd)$/, async ctx => {
+  if (!ownerOnly(ctx)) return ownerDeny(ctx);
+  await ctx.answerCallbackQuery();
+  const number = ctx.match[1], selected = ctx.match[2];
+  try {
+    const before = getWhatsAppInstanceDetails(number, config);
+    if (before.engine === selected) {
+      return ctx.reply('ℹ️ المحرك المحدد بالفعل هو ' + (selected === 'rabbitxmd' ? 'RabbitXmd' : 'Baileys') + '.', { reply_markup: whatsappKeyboard() });
+    }
+    const saved = setWhatsAppInstanceEngine(number, selected, config);
+    let restartMessage = 'تم حفظ الاختيار؛ سيُطبّق عند تشغيل الرقم التالي.';
+    if (before.running && before.enabled) {
+      try {
+        await restartWhatsAppNumber(number, config);
+        restartMessage = 'تم حفظ الاختيار وطلب إعادة تشغيل الرقم بالمحرك الجديد.';
+      } catch (restartError) {
+        restartMessage = 'تم حفظ الاختيار، لكن تعذرت إعادة التشغيل الآن. المحرك الجديد سيُستخدم عند التشغيل التالي: ' + String(restartError?.message || restartError).slice(0, 300);
+      }
+    }
+    await ctx.reply('✅ تم اختيار ' + (saved.engine === 'rabbitxmd' ? 'RabbitXmd' : 'Baileys') +
+      ' للرقم +' + number + '.\n' + restartMessage +
+      (selected === 'rabbitxmd' ? '\n🔐 جلسة RabbitXmd مستقلة وقد تحتاج إلى ربط أول مرة. جلسة Baileys محفوظة كما هي.' : '\n🔐 ستُستخدم جلسة Baileys الحالية؛ جلسة RabbitXmd ستظل محفوظة كما هي.'), { reply_markup: whatsappKeyboard() });
+  } catch (error) {
+    await ctx.reply('❌ تعذر تغيير محرك واتساب: ' + (error?.message || error), { reply_markup: whatsappKeyboard() });
+  }
+});
+
 bot.callbackQuery('wa:unlink', async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
@@ -1454,7 +1514,7 @@ bot.callbackQuery('wa:start', async ctx => {
   await ctx.reply('▶️ نتائج تشغيل الأرقام:\n' + results.join('\n'), { reply_markup: whatsappKeyboard() });
 });
 
-bot.callbackQuery(/^wa:instance:(start|stop|restart):(\\d{7,15})$/, async ctx => {
+bot.callbackQuery(/^wa:instance:(start|stop|restart):(\d{7,15})$/, async ctx => {
   if (!ownerOnly(ctx)) return ownerDeny(ctx);
   await ctx.answerCallbackQuery();
   const action = ctx.match[1], number = ctx.match[2];
