@@ -1,12 +1,9 @@
-name: Regenerate RabbitXmd npm lockfile
+name: One-time RabbitXmd lockfile repair
 
 on:
-  pull_request:
-    types: [opened, synchronize, reopened]
+  push:
+    branches: [main]
     paths:
-      - 'package.json'
-      - 'whatsapp-bot/package.json'
-      - 'package-lock.json'
       - '.github/workflows/regenerate-rabbitxmd-lock.yml'
 
 permissions:
@@ -14,14 +11,12 @@ permissions:
 
 jobs:
   regenerate-and-verify:
-    if: github.event.pull_request.head.repo.full_name == github.repository
     runs-on: ubuntu-latest
     steps:
-      - name: Check out pull request branch
+      - name: Check out main
         uses: actions/checkout@v4
         with:
-          repository: ${{ github.event.pull_request.head.repo.full_name }}
-          ref: ${{ github.event.pull_request.head.ref }}
+          ref: main
           token: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Set up Node.js
@@ -33,19 +28,14 @@ jobs:
       - name: Regenerate workspace lockfile from npm registry
         run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
 
-      - name: Verify clean installation from lockfile
+      - name: Verify clean install from lockfile
         run: npm ci --ignore-scripts --no-audit --no-fund
 
-      - name: Commit regenerated lockfile
-        env:
-          BRANCH_NAME: ${{ github.event.pull_request.head.ref }}
+      - name: Save verified lockfile and remove one-time workflow
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          if git diff --quiet -- package-lock.json; then
-            echo "Lockfile is already current."
-          else
-            git add package-lock.json
-            git commit -m "fix: regenerate RabbitXmd npm lockfile"
-            git push origin "HEAD:$BRANCH_NAME"
-          fi
+          git add package-lock.json
+          git rm .github/workflows/regenerate-rabbitxmd-lock.yml
+          git commit -m "fix: regenerate and verify RabbitXmd npm lockfile"
+          git push origin HEAD:main
