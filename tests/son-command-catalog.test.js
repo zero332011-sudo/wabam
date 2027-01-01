@@ -622,12 +622,16 @@ test('YouTube query commands use the dedicated video search and download flow be
   assert.ok(handlerSource.includes('if (/^\\.(?:تحميل|يوتيوب'));
 });
 
-test('.تجربة الكبسولة uses baileys-buttons CTA copy builders without changing the main menu', () => {
-  assert.ok(menuSource.includes("import { sendInteractive, ctaCopy } from 'baileys-buttons'"));
+test('.تجربة الكبسولة sends native-flow quick replies that execute commands directly', () => {
+  assert.ok(menuSource.includes("import { generateWAMessageFromContent } from 'baileys'"));
   assert.ok(menuSource.includes("if (trimmed === '.تجربة الكبسولة')"));
-  assert.ok(menuSource.includes("ctaCopy('📚 الأقسام', '.اقسام')"));
-  assert.ok(menuSource.includes("ctaCopy('ℹ️ معلومات البوت', '.البوت')"));
-  assert.ok(menuSource.includes("sendInteractive(sock, jid"));
+  assert.ok(menuSource.includes("name: 'quick_reply'"));
+  assert.ok(menuSource.includes("display_text: '📚 الأقسام', id: '.اقسام'"));
+  assert.ok(menuSource.includes("display_text: 'ℹ️ معلومات البوت', id: '.البوت'"));
+  assert.ok(menuSource.includes("display_text: '⚙️ المطور', id: '.المطور'"));
+  assert.ok(menuSource.includes("type: 'native_flow'"));
+  assert.ok(menuSource.includes("name: 'mixed'"));
+  assert.ok(menuSource.includes("sock.relayMessage(jid, testMessage.message"));
   assert.ok(menuSource.includes("القائمة الأساسية لم تتغير"));
-  assert.ok(menuSource.includes("أزرار نسخ وليست أزرار تنفيذ مباشر"));
+  assert.doesNotMatch(menuSource, /ctaCopy|sendInteractive\(sock, jid/);
 });
