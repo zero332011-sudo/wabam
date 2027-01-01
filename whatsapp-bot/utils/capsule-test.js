@@ -33,7 +33,7 @@ export async function capsuleTestCommand(sock, jid, text, _sections, quoted) {
         '✨ SON BOT — اختبار كبسولات الهاتف',
         'عدد الأزرار: ' + selected.length,
         'اضغط على أي كبسولة لاختبار تنفيذ الأمر.'
-      ].join('\\n'),
+      ].join('\n'),
       footer: 'اختبار عرض الهاتف',
       nativeFlow: { buttons }
     }
