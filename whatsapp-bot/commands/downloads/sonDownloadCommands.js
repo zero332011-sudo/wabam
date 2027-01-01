@@ -524,7 +524,7 @@ export async function sonDownloadCommand(sock,m,rawText){
   return downloadPlatformMedia(sock, m, args, 'video', sender);
  }
  if(command==='.يوتيوب' && !args){
-  await replyText('▶️ YouTube في SON BOT\n• للبحث عن فيديو: .يوتيوب اسم الفيديو\n• لعرض آخر النتائج: .بحث يوتيوب\n• لتنزيل نتيجة: .يوتيوب رقم النتيجة\n• لتنزيل رابط مباشر: .يوتيوب https://youtu.be/...');;
+  await replyText('▶️ YouTube في SON BOT\n• للبحث عن فيديو: .يوتيوب اسم الفيديو\n• لعرض آخر النتائج: .بحث يوتيوب\n• لتنزيل نتيجة: .يوتيوب رقم النتيجة\n• لتنزيل رابط مباشر: .يوتيوب https://youtu.be/...');
   return true;
  }
  if(directUrlCommands.has(command)&&/^https?:\/\//i.test(args)){
