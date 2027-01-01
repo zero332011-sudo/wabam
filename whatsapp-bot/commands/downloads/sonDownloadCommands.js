@@ -509,9 +509,9 @@ export async function sonDownloadCommand(sock,m,rawText){
    if(item.duration)details.push('المدة: '+item.duration);
    if(item.uploadDate)details.push('النشر: '+item.uploadDate);
    if(item.viewCount)details.push('المشاهدات: '+item.viewCount.toLocaleString('en-US'));
-   return (index+1)+'. '+item.title+(details.length?'\\n   '+details.join(' • '):'');
+   return (index+1)+'. '+item.title+(details.length?'\n   '+details.join(' • '):'');
   });
-  const resultsMessage=heading+'\\n\\n'+lines.join('\\n\\n')+'\\n\\n📥 للتنزيل: .يوتيوب رقم الفيديو\\n'+choiceSignature;
+  const resultsMessage=heading+'\n\n'+lines.join('\n\n')+'\n\n📥 للتنزيل: .يوتيوب رقم الفيديو\n'+choiceSignature;
   await sock.sendMessage(jid,{text:resultsMessage},{quoted:m});
   return true;
  }
