@@ -622,18 +622,19 @@ test('YouTube query commands use the dedicated video search and download flow be
   assert.ok(handlerSource.includes('if (/^\\.(?:تحميل|يوتيوب'));
 });
 
-test('main SON menu uses the engine-aware capsule quick-reply builder', () => {
+test('main SON menu uses a list selector for sections and quick replies for developer/info', () => {
   const hubStart = menuSource.indexOf('async function sendSonHub(');
   const hubEnd = menuSource.indexOf('async function sendDeveloperAccounts(', hubStart);
   assert.ok(hubStart >= 0 && hubEnd > hubStart, 'sendSonHub must exist');
   const hubSource = menuSource.slice(hubStart, hubEnd);
-  assert.match(hubSource, /sendSonQuickReplies\(sock, jid/);
-  assert.match(hubSource, /displayText: '📚 الأقسام'/);
-  assert.match(hubSource, /id: '\.اقسام'/);
-  assert.match(hubSource, /displayText: '⚙️ المطور'/);
-  assert.match(hubSource, /id: '\.المطور'/);
-  assert.match(hubSource, /displayText: 'ℹ️ معلومات البوت'/);
-  assert.match(hubSource, /id: '\.البوت'/);
-  assert.doesNotMatch(hubSource, /name: 'single_select'/);
+  assert.match(hubSource, /const sections = buildSonSectionRows\\(access\\)/);
+  assert.match(hubSource, /name: 'single_select'/);
+  assert.match(hubSource, /title: '❨ 📚 جميع الأقسام ❩'/);
+  assert.match(hubSource, /name: 'quick_reply'/);
+  assert.match(hubSource, /display_text: '⚙️ المطور'/);
+  assert.match(hubSource, /id: '\\.المطور'/);
+  assert.match(hubSource, /display_text: 'ℹ️ معلومات البوت'/);
+  assert.match(hubSource, /id: '\\.البوت'/);
+  assert.doesNotMatch(hubSource, /sendSonQuickReplies/);
   assert.doesNotMatch(menuSource, /تجربة الكبسولة|generateWAMessageFromContent/);
 });
