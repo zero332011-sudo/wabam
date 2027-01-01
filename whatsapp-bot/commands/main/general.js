@@ -958,7 +958,7 @@ export async function generalCommand(sock, m, text) {
   const jid = m.key.remoteJid;
   const sender = m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid;
   const trimmed = text.trim();
-  if (await capsuleTestCommand(sock, jid, trimmed, buildSonSectionRows({ canAdmin: false, isDeveloper: isDeveloper(sender), isOwner: isOwner(sender) }))) return true;
+  if (await capsuleTestCommand(sock, jid, trimmed, buildSonSectionRows({ canAdmin: false, isDeveloper: isDeveloper(sender), isOwner: isOwner(sender) }), m)) return true;
   const cmd = trimmed.split(/\s+/)[0];
   const db = getDB();
 
