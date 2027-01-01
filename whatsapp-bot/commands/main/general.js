@@ -1,5 +1,4 @@
 import os from 'node:os';
-import { generateWAMessageFromContent, proto } from 'baileys';
 import { sendInteractive, ctaCopy } from 'baileys-buttons';
 
 import { SON_COMMAND_CATALOG, SON_COMMAND_COUNT, SON_COMMANDS } from './commandCatalog.js';
