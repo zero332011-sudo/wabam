@@ -496,7 +496,6 @@ test('main menu distinguishes active commands from the full catalog total', () =
 });
 
 test('.اوامر sends one interactive message containing MENU, DEV, and INFO controls', () => {
-  assert.match(menuSource, /await sock\.sendMessage\(jid, \{ text: body \}, \{ quoted \}\)/);
   assert.match(menuSource, /const buttons = \[\{/);
   assert.match(menuSource, /name: 'single_select'/);
   assert.match(menuSource, /sections: buildSonSectionRows\(access\)/);
@@ -507,8 +506,8 @@ test('.اوامر sends one interactive message containing MENU, DEV, and INFO c
   assert.match(menuSource, /if \(access\.isDeveloper \|\| access\.isOwner\)/);
   assert.match(menuSource, /display_text: '☯ 『🌖』 ━─𝙸𝚗𝚏𝚘─━ 『🌖』 ☯'/);
   assert.match(menuSource, /id: '\.البوت'/);
-  assert.match(menuSource, /body: ''/);
-  assert.match(menuSource, /footer: ''/);
+  assert.match(menuSource, /\n      body,\n/);
+  assert.match(menuSource, /footer: 'اختار من الأزرار تحت 🌖'/);
   assert.match(menuSource, /nativeFlow: \{ buttons \}/);
   assert.doesNotMatch(menuSource, /sendListButton/);
 });
