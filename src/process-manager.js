@@ -52,14 +52,55 @@ async function assertPairingCooldown(number, config = activeConfig) {
     throw new Error(`تم إيقاف طلب رمز الربط لهذا الرقم مؤقتًا لتجنب تقييد واتساب. انتظر نحو ${minutes} دقيقة قبل المحاولة التالية.`);
   }
 }
+function normalizeInstanceStore(value, source) {
+  if (!value || typeof value !== 'object' || Array.isArray(value)) {
+    throw new Error(`ملف سجل أرقام واتساب غير صالح (${source}): البنية الرئيسية ليست كائنًا.`);
+  }
+  const instances = value.instances === undefined ? {} : value.instances;
+  if (!instances || typeof instances !== 'object' || Array.isArray(instances)) {
+    throw new Error(`ملف سجل أرقام واتساب غير صالح (${source}): قائمة الأرقام ليست كائنًا.`);
+  }
+  const savedHistory = Array.isArray(value.history) && value.history.length
+    ? value.history.slice(-100)
+    : Object.entries(instances).map(([number, item]) => ({ type: 'linked', number, at: item?.addedAt || null }));
+  return {
+    primaryNumber: digits(value.primaryNumber),
+    authorityNumber: digits(value.authorityNumber),
+    authorityJid: String(value.authorityJid || ''),
+    instances,
+    history: savedHistory
+  };
+}
+
 function readStore(config = activeConfig) {
   const file = storePath(config);
+  const backupFile = file + '.bak';
+  let primaryError;
+
   try {
-    const value = JSON.parse(fs.readFileSync(file, 'utf8'));
-    const instances = value.instances && typeof value.instances === 'object' ? value.instances : {};
-    const savedHistory = Array.isArray(value.history) && value.history.length ? value.history.slice(-100) : Object.entries(instances).map(([number, item]) => ({ type: 'linked', number, at: item?.addedAt || null }));
-    return { primaryNumber: digits(value.primaryNumber), authorityNumber: digits(value.authorityNumber), authorityJid: String(value.authorityJid || ''), instances, history: savedHistory };
-  } catch { return { primaryNumber: '', authorityNumber: '', instances: {}, history: [] }; }
+    return normalizeInstanceStore(JSON.parse(fs.readFileSync(file, 'utf8')), file);
+  } catch (error) {
+    primaryError = error;
+  }
+
+  try {
+    const recovered = normalizeInstanceStore(JSON.parse(fs.readFileSync(backupFile, 'utf8')), backupFile);
+    const temp = file + '.tmp';
+    fs.mkdirSync(path.dirname(file), { recursive: true });
+    fs.writeFileSync(temp, JSON.stringify(recovered, null, 2));
+    fs.renameSync(temp, file);
+    console.warn('تم استرجاع سجل أرقام واتساب من النسخة الاحتياطية:', primaryError?.message || primaryError);
+    return recovered;
+  } catch (backupError) {
+    if (primaryError?.code === 'ENOENT' && backupError?.code === 'ENOENT') {
+      return { primaryNumber: '', authorityNumber: '', authorityJid: '', instances: {}, history: [] };
+    }
+    throw new Error(
+      'تعذرت قراءة سجل أرقام واتساب أو نسخته الاحتياطية؛ أوقفت عمليات التعديل لحماية الأرقام المرتبطة. السبب: ' +
+      (primaryError?.message || primaryError) + ' | النسخة الاحتياطية: ' +
+      (backupError?.message || backupError)
+    );
+  }
 }
 function clearRememberedOwnerIdentities(config) {
   const file = path.join(path.resolve(config.dataDir, 'whatsapp'), 'database', 'data.json');
@@ -76,10 +117,29 @@ function clearRememberedOwnerIdentities(config) {
 }
 function writeStore(value, config = activeConfig) {
   const file = storePath(config);
+  const backupFile = file + '.bak';
   fs.mkdirSync(path.dirname(file), { recursive: true });
   const temp = file + '.tmp';
-  fs.writeFileSync(temp, JSON.stringify(value, null, 2));
-  fs.renameSync(temp, file);
+  const serialized = JSON.stringify(value, null, 2);
+
+  // Preserve the last known-good store before replacing it.
+  try {
+    normalizeInstanceStore(JSON.parse(fs.readFileSync(file, 'utf8')), file);
+    fs.copyFileSync(file, backupFile);
+  } catch (error) {
+    if (error?.code !== 'ENOENT') {
+      try { fs.unlinkSync(temp); } catch {}
+      throw new Error('رفضت تحديث سجل أرقام واتساب لأن الملف الحالي غير سليم؛ تم إيقاف الكتابة لحماية البيانات. السبب: ' + (error?.message || error));
+    }
+  }
+
+  fs.writeFileSync(temp, serialized);
+  try {
+    fs.renameSync(temp, file);
+  } catch (error) {
+    try { fs.unlinkSync(temp); } catch {}
+    throw error;
+  }
 }
 function recordInstanceHistory(store, type, number, details = {}) {
   store.history = Array.isArray(store.history) ? store.history : [];
