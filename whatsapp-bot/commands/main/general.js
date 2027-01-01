@@ -1,5 +1,6 @@
 import os from 'node:os';
 
+import { capsuleTestCommand } from '../../utils/capsule-test.js';
 import { SON_COMMAND_CATALOG, SON_COMMAND_COUNT, SON_COMMANDS } from './commandCatalog.js';
 import { SON_TEAM_COMMANDS } from '../community/sonTeamCommands.js';
 import { SON_ENTERTAINMENT_COMMANDS } from '../community/sonEntertainmentCommands.js';
@@ -957,6 +958,7 @@ export async function generalCommand(sock, m, text) {
   const jid = m.key.remoteJid;
   const sender = m.key.remoteJidAlt || m.key.senderPn || m.key.participantPn || m.key.participantAlt || m.key.participant || jid;
   const trimmed = text.trim();
+  if (await capsuleTestCommand(sock, jid, trimmed, buildSonSectionRows({ canAdmin: false, isDeveloper: isDeveloper(sender), isOwner: isOwner(sender) }))) return true;
   const cmd = trimmed.split(/\s+/)[0];
   const db = getDB();
 
