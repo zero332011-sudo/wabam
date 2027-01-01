@@ -604,7 +604,7 @@ test('YouTube query commands use the dedicated video search and download flow be
   assert.ok(downloadSource.includes("command==='.بحث يوتيوب' || (command==='.يوتيوب' && args"));
   assert.ok(downloadSource.includes('searchYouTubeVideos(args,20)'));
   assert.match(downloadSource, /items\.slice\(0,20\)\.map/);
-  assert.match(downloadSource, /lines\.join\('\\\\n\\\\n'\)/);
+  assert.ok(downloadSource.includes("lines.join('\\n\\n')"));
   assert.match(downloadSource, /await sock\.sendMessage\(jid,\{text:resultsMessage\}/);
   assert.doesNotMatch(downloadSource, /createYouTubeResultsSheet|for\(let offset=0;offset<lines\.length/);
   assert.ok(downloadSource.includes("command==='.يوتيوب' && isYouTubePageUrl(args)"));
