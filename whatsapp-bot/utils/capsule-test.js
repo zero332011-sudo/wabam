@@ -9,6 +9,15 @@ export async function capsuleTestCommand(sock, jid, text, sections) {
     { buttonId: '.المطور', buttonText: { displayText: '☯ 『🔮』 DEV 『🔮』 ☯' }, type: 1 },
     { buttonId: '.البوت', buttonText: { displayText: '☯ 『🌖』 Info 『🌖』 ☯' }, type: 1 }
   ];
+  // محرك RabbitXmd يوفر ButtonV2 جاهزًا، فنستخدمه إن كان هو الشغال.
+  const ButtonV2 = sock.__sonMessageBuilder?.ButtonV2;
+  if (ButtonV2) {
+    const builder = new ButtonV2(sock).setTitle('SON BOT').setSubtitle('تجربة الكبسولة')
+      .setBody('تجربة أزرار الكبسولة').setFooter('اختار من الأزرار تحت 🌖');
+    for (const button of buttons) builder.addRawButton(button);
+    await builder.send(jid);
+    return true;
+  }
   const message = generateWAMessageFromContent(jid, { buttonsMessage: {
     headerType: 6,
     locationMessage: { degreesLatitude: 0, degreesLongitude: 0, name: 'SON BOT', address: 'تجربة الكبسولة' },
