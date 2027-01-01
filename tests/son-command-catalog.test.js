@@ -627,7 +627,7 @@ test('main SON menu uses a list selector for sections and quick replies for deve
   const hubEnd = menuSource.indexOf('async function sendDeveloperAccounts(', hubStart);
   assert.ok(hubStart >= 0 && hubEnd > hubStart, 'sendSonHub must exist');
   const hubSource = menuSource.slice(hubStart, hubEnd);
-  assert.match(hubSource, /const sections = buildSonSectionRows\\(access\\)/);
+  assert.ok(hubSource.includes('const sections = buildSonSectionRows(access)'));
   assert.match(hubSource, /name: 'single_select'/);
   assert.match(hubSource, /title: '❨ 📚 جميع الأقسام ❩'/);
   assert.match(hubSource, /name: 'quick_reply'/);
