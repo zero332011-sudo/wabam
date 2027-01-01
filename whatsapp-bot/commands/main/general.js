@@ -969,6 +969,34 @@ export async function generalCommand(sock, m, text) {
   const savedBotName = String(db.botName || '').trim();
   const botName = 'SON BOT';
 
+  // اختبار معزول لنوع أزرار WhatsApp القديم؛ لا يغيّر قائمة .اوامر الحالية.
+  if (trimmed === '.تجربة الكبسولة') {
+    try {
+      if (typeof sock.relayMessage !== 'function') {
+        throw new Error('relayMessage is unavailable on this socket');
+      }
+      const testMessage = generateWAMessageFromContent(jid, proto.Message.fromObject({
+        buttonsMessage: {
+          contentText: '🧪 اختبار شكل الأزرار المنفصلة — SON BOT',
+          footerText: 'اختبار فقط؛ القائمة الأساسية لم تتغير.',
+          headerType: 1,
+          buttons: [
+            { buttonId: '.اقسام', buttonText: { displayText: 'MENU' }, type: 1 },
+            { buttonId: '.البوت', buttonText: { displayText: 'Info' }, type: 1 },
+            { buttonId: '.المطور', buttonText: { displayText: 'DEV' }, type: 1 }
+          ]
+        }
+      }), { userJid: sock.user?.id, quoted: m });
+      await sock.relayMessage(jid, testMessage.message, { messageId: testMessage.key.id });
+    } catch (error) {
+      console.warn('SON capsule button experiment failed:', error?.message || error);
+      await sock.sendMessage(jid, {
+        text: '❌ تعذر إرسال نوع الأزرار التجريبي على اتصال Baileys الحالي. لم يتم تغيير قائمة .اوامر.'
+      }, { quoted: m });
+    }
+    return true;
+  }
+
   const originMessage = m._sonOriginMessage || null;
   const hubAccess = async () => {
     const isDev = isDeveloper(sender), owner = isOwner(sender);
