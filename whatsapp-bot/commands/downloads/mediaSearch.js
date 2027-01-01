@@ -14,7 +14,7 @@ import { promisify } from 'node:util';
 import { stripSearchUrls } from '../ai/webSearchFallback.js';
 import { getDB } from '../../database/db.js';
 import { markCommandFailure } from '../../../src/command-reactions.js';
-import { youtubeCookieArgs } from './youtubeCookies.js';
+import { youtubeCookieArgs, youtubeCookieStatus } from './youtubeCookies.js';
 
 const execFileAsync = promisify(execFile);
 const mediaModuleDirectory = path.dirname(fileURLToPath(import.meta.url));
@@ -778,7 +778,16 @@ export async function downloadPlatformMedia(sock, m, value, kind, requestedSende
     } else if (['MEDIA_TOO_LARGE', 'CONVERTED_AUDIO_TOO_LARGE', 'CONVERTED_VIDEO_TOO_LARGE'].includes(error?.message)) {
       await sock.sendMessage(jid, { text: '⚠️ الملف أكبر من حد واتساب بعد اختيار الجودة والتحويل. جرّب .جودة منخفضة أو مصدرًا آخر.' }, { quoted: m });
     } else if (error?.code === 'YOUTUBE_ACCESS_RESTRICTED') {
-      await sock.sendMessage(jid, { text: (youtubeCookieArgs().length ? '⚠️ YouTube رفض الطلب رغم وجود الكوكيز؛ غالبًا انتهت صلاحيتها. على المطور تصدير ملف cookies.txt جديد وإرساله بأمر .تعيين كوكيز يوتيوب.' : '⚠️ YouTube طلب تأكيد أنك لست روبوت لهذه الاستضافة. يمكن للمطور إضافة كوكيز يوتيوب بأمر .تعيين كوكيز يوتيوب ثم إعادة المحاولة.') }, { quoted: m });
+      const cookieStatus = youtubeCookieStatus();
+      let message;
+      if (!cookieStatus.configured) {
+        message = '⚠️ YouTube رفض طلب الاستضافة. لا توجد كوكيز يوتيوب مضبوطة؛ يمكن للمطور فحص الحالة بالأمر .كوكيز يوتيوب وإضافة ملف صالح عند الحاجة.';
+      } else if (cookieStatus.ok && cookieStatus.expired > 0) {
+        message = '⚠️ YouTube رفض الطلب، وفحص الكوكيز وجد ' + cookieStatus.expired + ' منتهية. على المطور مراجعة ملف cookies.txt وتجديده إذا لزم، ثم فحصه بالأمر .كوكيز يوتيوب.';
+      } else {
+        message = '⚠️ YouTube رفض الطلب رغم وجود كوكيز بصيغة مقروءة. هذا لا يثبت انتهاءها؛ قد يكون السبب رفض عنوان IP الخاص بالاستضافة أو طلب تحقق إضافي من Google. افحص الحالة بالأمر .كوكيز يوتيوب، ثم جرّب لاحقًا أو من شبكة/استضافة مسموح بها.';
+      }
+      await sock.sendMessage(jid, { text: message }, { quoted: m });
     } else if (error?.code === 'YOUTUBE_FORMAT_UNAVAILABLE') {
       await sock.sendMessage(jid, { text: '⚠️ لم يجد محرك YouTube صيغة متوافقة مع الجودة المطلوبة. جرّب .جودة تلقائية أو جودة أقل.' }, { quoted: m });
     } else if (error?.code === 'YOUTUBE_VIDEO_UNAVAILABLE') {
