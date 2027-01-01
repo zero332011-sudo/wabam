@@ -100,7 +100,7 @@ export async function sendSonFireworks(sock, jid, quoted, rawName = '') {
     return true;
   } catch (error) {
     console.error('[SON FIREWORKS ERROR]', error?.stack || error);
-    await sock.sendMessage(jid, { text: '🎆 ' + name + '\\nتعذر فتح اللوحة التفاعلية على هذا الاتصال.' }, { quoted });
+    await sock.sendMessage(jid, { text: '🎆 ' + name + String.fromCharCode(10) + 'تعذر فتح اللوحة التفاعلية على هذا الاتصال.' }, { quoted });
     return true;
   }
 }
