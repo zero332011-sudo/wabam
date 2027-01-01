@@ -632,9 +632,9 @@ test('main SON menu uses a list selector for sections and quick replies for deve
   assert.match(hubSource, /title: '❨ 📚 جميع الأقسام ❩'/);
   assert.match(hubSource, /name: 'quick_reply'/);
   assert.match(hubSource, /display_text: '⚙️ المطور'/);
-  assert.match(hubSource, /id: '\\.المطور'/);
+  assert.ok(hubSource.includes("id: '.المطور'"));
   assert.match(hubSource, /display_text: 'ℹ️ معلومات البوت'/);
-  assert.match(hubSource, /id: '\\.البوت'/);
+  assert.ok(hubSource.includes("id: '.البوت'"));
   assert.doesNotMatch(hubSource, /sendSonQuickReplies/);
   assert.doesNotMatch(menuSource, /تجربة الكبسولة|generateWAMessageFromContent/);
 });
