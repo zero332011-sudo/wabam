@@ -1,5 +1,5 @@
 import os from 'node:os';
-import { sendInteractive, ctaCopy } from 'baileys-buttons';
+import { generateWAMessageFromContent } from 'baileys';
 
 import { SON_COMMAND_CATALOG, SON_COMMAND_COUNT, SON_COMMANDS } from './commandCatalog.js';
 import { SON_TEAM_COMMANDS } from '../community/sonTeamCommands.js';
@@ -969,32 +969,57 @@ export async function generalCommand(sock, m, text) {
   const savedBotName = String(db.botName || '').trim();
   const botName = 'SON BOT';
 
-  // اختبار معزول لأزرار CTA Copy عبر baileys-buttons؛ لا يغيّر قائمة .اوامر الحالية.
+  // اختبار Native Flow Quick Reply مستوحى من كود MessageBuilder؛ الضغط يرسل الأمر مباشرة.
   if (trimmed === '.تجربة الكبسولة') {
     try {
       const capsuleButtons = [
-        ctaCopy('📚 الأقسام', '.اقسام'),
-        ctaCopy('ℹ️ معلومات البوت', '.البوت')
+        { display_text: '📚 الأقسام', id: '.اقسام' },
+        { display_text: 'ℹ️ معلومات البوت', id: '.البوت' }
       ];
       if (isDeveloper(sender) || isOwner(sender)) {
-        capsuleButtons.push(ctaCopy('⚙️ المطور', '.المطور'));
+        capsuleButtons.push({ display_text: '⚙️ المطور', id: '.المطور' });
       }
-      await sendInteractive(sock, jid, {
-        text: [
-          '🧪 اختبار أزرار Button V2 — SON BOT',
-          'اضغط الزر لنسخ الأمر، ثم أرسله في المحادثة لتنفيذه.',
-          'هذه أزرار نسخ وليست أزرار تنفيذ مباشر.',
-          'القائمة الأساسية لم تتغير.'
-        ].join('\n'),
-        footer: currentBotAppearance().footer,
-        buttons: capsuleButtons,
-        quoted: m,
-        ai: false
+      const nativeButtons = capsuleButtons.map(button => ({
+        name: 'quick_reply',
+        buttonParamsJson: JSON.stringify(button)
+      }));
+      const testMessage = generateWAMessageFromContent(jid, {
+        viewOnceMessage: {
+          message: {
+            messageContextInfo: { deviceListMetadata: {}, deviceListMetadataVersion: 2 },
+            interactiveMessage: {
+              header: { title: 'SON BOT', hasMediaAttachment: false },
+              body: { text: '🧪 اختبار أزرار Quick Reply الكبسولية — SON BOT\\nاضغط أي زر لتنفيذ الأمر مباشرة.\\nالقائمة الأساسية لم تتغير.' },
+              footer: { text: currentBotAppearance().footer },
+              nativeFlowMessage: {
+                buttons: nativeButtons,
+                messageParamsJson: '{}',
+                messageVersion: 1
+              }
+            }
+          }
+        }
+      }, { userJid: sock.user?.id, quoted: m });
+      const additionalNodes = [
+        {
+          tag: 'biz',
+          attrs: {},
+          content: [{
+            tag: 'interactive',
+            attrs: { type: 'native_flow', v: '1' },
+            content: [{ tag: 'native_flow', attrs: { v: '9', name: 'mixed' } }]
+          }]
+        }
+      ];
+      if (!jid.endsWith('@g.us')) additionalNodes.unshift({ tag: 'bot', attrs: { biz_bot: '1' } });
+      await sock.relayMessage(jid, testMessage.message, {
+        messageId: testMessage.key.id,
+        additionalNodes
       });
     } catch (error) {
-      console.warn('SON capsule button experiment failed:', error?.stack || error?.message || error);
+      console.warn('SON capsule quick-reply experiment failed:', error?.stack || error?.message || error);
       await sock.sendMessage(jid, {
-        text: '❌ تعذر إرسال أزرار CTA Copy التجريبية. القائمة الأساسية لم تتغير. راجع سجل البوت لمعرفة السبب.'
+        text: '❌ تعذر إرسال أزرار Quick Reply التجريبية. القائمة الأساسية لم تتغير. راجع سجل البوت لمعرفة السبب.'
       }, { quoted: m });
     }
     return true;
