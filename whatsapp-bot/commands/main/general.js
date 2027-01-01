@@ -1,4 +1,5 @@
 import os from 'node:os';
+import { sendSonFireworks } from './sonFireworks.js';
 
 import { SON_COMMAND_CATALOG, SON_COMMAND_COUNT, SON_COMMANDS } from './commandCatalog.js';
 import { SON_TEAM_COMMANDS } from '../community/sonTeamCommands.js';
@@ -959,6 +960,11 @@ export async function generalCommand(sock, m, text) {
   const trimmed = text.trim();
   const cmd = trimmed.split(/\s+/)[0];
   const db = getDB();
+
+  if (trimmed === '.العاب نارية' || trimmed.startsWith('.العاب نارية ')) {
+    const name = trimmed.slice('.العاب نارية'.length).trim();
+    return sendSonFireworks(sock, jid, m, name);
+  }
 
   if (trimmed === '.تبديل النظام') {
     if (!isDeveloper(sender) && !isOwner(sender)) {
