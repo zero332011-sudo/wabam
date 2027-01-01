@@ -1,0 +1,51 @@
+name: Regenerate RabbitXmd npm lockfile
+
+on:
+  pull_request:
+    types: [opened, synchronize, reopened]
+    paths:
+      - 'package.json'
+      - 'whatsapp-bot/package.json'
+      - 'package-lock.json'
+      - '.github/workflows/regenerate-rabbitxmd-lock.yml'
+
+permissions:
+  contents: write
+
+jobs:
+  regenerate-and-verify:
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out pull request branch
+        uses: actions/checkout@v4
+        with:
+          repository: ${{ github.event.pull_request.head.repo.full_name }}
+          ref: ${{ github.event.pull_request.head.ref }}
+          token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Regenerate workspace lockfile from npm registry
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+
+      - name: Verify clean installation from lockfile
+        run: npm ci --ignore-scripts --no-audit --no-fund
+
+      - name: Commit regenerated lockfile
+        env:
+          BRANCH_NAME: ${{ github.event.pull_request.head.ref }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          if git diff --quiet -- package-lock.json; then
+            echo "Lockfile is already current."
+          else
+            git add package-lock.json
+            git commit -m "fix: regenerate RabbitXmd npm lockfile"
+            git push origin "HEAD:$BRANCH_NAME"
+          fi
