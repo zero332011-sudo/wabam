@@ -27,6 +27,6 @@
     "link-preview-js": "^3.0.0",
     "ytdl-core": "^4.11.5",
     "@distube/ytdl-core": "^4.16.12",
-    "rabbitxmd-baileys": "github:RabbitXmd/baileys#be8749bd4af30c49eeeeda41fc471229f875af4f"
+    "rabbitxmd-baileys": "git+https://github.com/RabbitXmd/baileys.git#be8749bd4af30c49eeeeda41fc471229f875af4f"
   }
 }
