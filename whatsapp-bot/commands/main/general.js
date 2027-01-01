@@ -967,6 +967,25 @@ export async function generalCommand(sock, m, text) {
   const trimmed = text.trim();
   const cmd = trimmed.split(/\s+/)[0];
   const db = getDB();
+
+  if (trimmed === '.تبديل النظام') {
+    if (!isDeveloper(sender) && !isOwner(sender)) {
+      await sock.sendMessage(jid, { text: '⛔ تبديل محرك واتساب متاح للمالك والمطور فقط.' }, { quoted: m });
+      return true;
+    }
+    const currentEngine = String(db.whatsappEngine || 'baileys').toLowerCase() === 'rabbitxmd' ? 'rabbitxmd' : 'baileys';
+    const nextEngine = currentEngine === 'baileys' ? 'rabbitxmd' : 'baileys';
+    db.whatsappEngine = nextEngine;
+    saveDB(db);
+    await sock.sendMessage(jid, {
+      text: '✅ تم حفظ اختيار محرك واتساب: ' + (nextEngine === 'rabbitxmd' ? 'RabbitXmd' : 'Baileys الأصلية') +
+        '\\n🔄 يلزم إعادة تشغيل البوت لتطبيق التغيير.' +
+        (nextEngine === 'rabbitxmd'
+          ? '\\n🔐 سيستخدم RabbitXmd مجلد جلسة مستقلًا، ولن تُنسخ أو تُنقل مفاتيح الجلسة الحالية. قد يطلب ربطًا جديدًا.'
+          : '\\n🔐 ستظل جلسة Baileys الأصلية في مجلدها الحالي دون نقل أو حذف.')
+    }, { quoted: m });
+    return true;
+  }
   const savedBotName = String(db.botName || '').trim();
   const botName = 'SON BOT';
 
