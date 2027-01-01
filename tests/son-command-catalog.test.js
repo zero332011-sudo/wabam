@@ -495,20 +495,14 @@ test('main menu distinguishes active commands from the full catalog total', () =
   assert.match(menuSource, /SON_COMMAND_COUNT/);
 });
 
-test('.اوامر sends one interactive message containing MENU, DEV, and INFO controls', () => {
-  assert.match(menuSource, /const buttons = \[\{/);
-  assert.match(menuSource, /name: 'single_select'/);
-  assert.match(menuSource, /sections: buildSonSectionRows\(access\)/);
-  assert.match(menuSource, /buttons\.push\(\{/);
-  assert.match(menuSource, /name: 'quick_reply'/);
-  assert.match(menuSource, /display_text: '☯ 『🔮』 ━─𝙳𝙴𝚅─━ 『🔮』 ☯'/);
-  assert.match(menuSource, /id: '\.المطور'/);
+test('.اوامر keeps the section dropdown and sends the three quick-reply controls through the builder', () => {
+  assert.match(menuSource, /const sections = buildSonSectionRows\(access\)/);
+  assert.match(menuSource, /const buttons = \[\{ displayText: '📚 الأقسام', id: '\.اقسام' \} \]/);
+  assert.match(menuSource, /buttons\.push\(\{ displayText: '⚙️ المطور', id: '\.المطور' \}\)/);
   assert.match(menuSource, /if \(access\.isDeveloper \|\| access\.isOwner\)/);
-  assert.match(menuSource, /display_text: '☯ 『🌖』 ━─𝙸𝚗𝚏𝚘─━ 『🌖』 ☯'/);
-  assert.match(menuSource, /id: '\.البوت'/);
-  assert.match(menuSource, /\n      body,\n/);
+  assert.match(menuSource, /buttons\.push\(\{ displayText: 'ℹ️ معلومات البوت', id: '\.البوت' \}\)/);
+  assert.match(menuSource, /await sendSonQuickReplies\(sock, jid, \{/);
   assert.match(menuSource, /footer: 'اختار من الأزرار تحت 🌖'/);
-  assert.match(menuSource, /nativeFlow: \{ buttons \}/);
   assert.doesNotMatch(menuSource, /sendListButton/);
 });
 
@@ -622,19 +616,18 @@ test('YouTube query commands use the dedicated video search and download flow be
   assert.ok(handlerSource.includes('if (/^\\.(?:تحميل|يوتيوب'));
 });
 
-test('main SON menu uses capsule quick-reply buttons instead of the old section dropdown', () => {
+test('main SON menu uses the engine-aware capsule quick-reply builder', () => {
   const hubStart = menuSource.indexOf('async function sendSonHub(');
   const hubEnd = menuSource.indexOf('async function sendDeveloperAccounts(', hubStart);
   assert.ok(hubStart >= 0 && hubEnd > hubStart, 'sendSonHub must exist');
   const hubSource = menuSource.slice(hubStart, hubEnd);
-  assert.match(hubSource, /name: 'quick_reply'/);
-  assert.match(hubSource, /display_text: '📚 الأقسام'/);
+  assert.match(hubSource, /sendSonQuickReplies\(sock, jid/);
+  assert.match(hubSource, /displayText: '📚 الأقسام'/);
   assert.match(hubSource, /id: '\.اقسام'/);
-  assert.match(hubSource, /display_text: '⚙️ المطور'/);
+  assert.match(hubSource, /displayText: '⚙️ المطور'/);
   assert.match(hubSource, /id: '\.المطور'/);
-  assert.match(hubSource, /display_text: 'ℹ️ معلومات البوت'/);
+  assert.match(hubSource, /displayText: 'ℹ️ معلومات البوت'/);
   assert.match(hubSource, /id: '\.البوت'/);
-  assert.match(hubSource, /nativeFlow: \{ buttons \}/);
   assert.doesNotMatch(hubSource, /name: 'single_select'/);
   assert.doesNotMatch(menuSource, /تجربة الكبسولة|generateWAMessageFromContent/);
 });
