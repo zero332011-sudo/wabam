@@ -597,3 +597,15 @@ test('website configuration status is a distinct canonical command', () => {
   assert.match(catalogSource, /if\(cmd===\'\.حالة الموقع\'\)/);
   assert.match(catalogSource, /publicSiteUrl\(\)/);
 });
+
+
+test('YouTube query commands use the dedicated video search and download flow before AI routing', () => {
+  const downloadSource = fs.readFileSync(path.join(root, 'whatsapp-bot/commands/downloads/sonDownloadCommands.js'), 'utf8');
+  assert.ok(downloadSource.includes("command==='.بحث يوتيوب' || (command==='.يوتيوب' && args"));
+  assert.ok(downloadSource.includes('searchYouTubeVideos(args,40)'));
+  assert.ok(downloadSource.includes("command==='.يوتيوب' && isYouTubePageUrl(args)"));
+  assert.ok(downloadSource.includes("command==='.يوتيوب' && !args"));
+  assert.ok(!downloadSource.includes("'.يوتيوب':'YouTube'"));
+  assert.ok(handlerSource.includes('Route media/download commands before the generic AI search handler'));
+  assert.ok(handlerSource.includes('if (/^\\.(?:تحميل|يوتيوب'));
+});

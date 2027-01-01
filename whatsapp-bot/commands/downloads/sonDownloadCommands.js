@@ -475,7 +475,7 @@ export async function sonDownloadCommand(sock,m,rawText){
   '.صورة':'image','.بحث صور':'image',
   '.اغنيه':'audio','.أغنية':'audio','.اغنية':'audio','.اغاني':'audio','.أغاني':'audio','.بحث اغنية':'audio','.بحث أغنية':'audio'
  };
- if(command==='.بحث يوتيوب'){
+ if(command==='.بحث يوتيوب' || (command==='.يوتيوب' && args && !/^https?:\/\//i.test(args) && !/^\d+$/.test(args))){
   const previous=db.youtubeSearches?.[jid]?.items;
   let items;
   let heading;
@@ -522,6 +522,10 @@ export async function sonDownloadCommand(sock,m,rawText){
  if(command==='.يوتيوب' && isYouTubePageUrl(args)){
   remember(db,sender,command,args);
   return downloadPlatformMedia(sock, m, args, 'video', sender);
+ }
+ if(command==='.يوتيوب' && !args){
+  await replyText('▶️ YouTube في SON BOT\n• للبحث عن فيديو: .يوتيوب اسم الفيديو\n• لعرض آخر النتائج: .بحث يوتيوب\n• لتنزيل نتيجة: .يوتيوب رقم النتيجة\n• لتنزيل رابط مباشر: .يوتيوب https://youtu.be/...');
+  return true;
  }
  if(directUrlCommands.has(command)&&/^https?:\/\//i.test(args)){
   remember(db,sender,command,args);
@@ -624,9 +628,8 @@ export async function sonDownloadCommand(sock,m,rawText){
   return true;
  }
  const platform={
-  '.يوتيوب':'YouTube','.تيك توك':'TikTok',
-  '.انستجرام':'Instagram','.فيسبوك':'Facebook','.تويتر':'X','.اكس':'X',
-  '.ساوند كلاود':'SoundCloud','.سبوتيفاي':'Spotify'
+  '.تيك توك':'TikTok', '.انستجرام':'Instagram', '.فيسبوك':'Facebook',
+  '.تويتر':'X', '.اكس':'X', '.ساوند كلاود':'SoundCloud', '.سبوتيفاي':'Spotify'
  };
  if(platform[command]){
   if(!args){await replyText('🔎 اكتب اسم المقطع أو رابطًا بعد الأمر.');return true;}
