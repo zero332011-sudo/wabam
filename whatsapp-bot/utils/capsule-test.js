@@ -1,7 +1,21 @@
-// Three phone-display tests based on the nativeFlow structures in /general.js.
-// Test 1: category single_select only.
-// Test 2: quick_reply capsules only.
-// Test 3: the mixed SON hub (single_select + quick_reply).
+// Phone-focused capsule test using the exact nativeFlow quick_reply shape
+// already used by the SON menu in commands/main/general.js.
+const TESTS = {
+  '.قسم كبسولة 1': [
+    { displayText: '📚 جميع الأقسام', id: '.اقسام' }
+  ],
+  '.قسم كبسولة 2': [
+    { displayText: '📚 جميع الأقسام', id: '.اقسام' },
+    { displayText: 'ℹ️ معلومات البوت', id: '.البوت' }
+  ],
+  '.قسم كبسولة 3': [
+    { displayText: '📚 جميع الأقسام', id: '.اقسام' },
+    { displayText: '⚙️ المطور', id: '.المطور' },
+    { displayText: 'ℹ️ معلومات البوت', id: '.البوت' }
+  ]
+};
+
+// يلخص نوع رسالة تم الرد عليها وأنواع أزرارها، دون نسخ نصها.
 function describeMessage(message) {
   let inner = message || {};
   const wrappers = [];
@@ -34,61 +48,32 @@ function safeJson(value) {
   try { return JSON.parse(value || '{}') || {}; } catch { return {}; }
 }
 
-function quickReply(displayText, id) {
-  return {
-    name: 'quick_reply',
-    buttonParamsJson: JSON.stringify({ display_text: displayText, id })
-  };
-}
-
-function singleSelect(title, sections) {
-  return {
-    name: 'single_select',
-    buttonParamsJson: JSON.stringify({ title, sections })
-  };
-}
-
-export async function capsuleTestCommand(sock, jid, text, sections = [], quoted, access = {}) {
-  const command = String(text || '').trim();
-
-  if (command === '.قسم فحص') {
+export async function capsuleTestCommand(sock, jid, text, _sections, quoted) {
+  if (String(text || '').trim() === '.قسم فحص') {
     const target = quoted?.message?.extendedTextMessage?.contextInfo?.quotedMessage;
-    await sock.sendMessage(jid, {
-      text: target ? describeMessage(target) : 'رد على رسالة أزرار البوت التاني واكتب: .قسم فحص'
-    }, { quoted });
+    await sock.sendMessage(jid, { text: target ? describeMessage(target) : 'رد على رسالة أزرار البوت التاني واكتب: .قسم فحص' }, { quoted });
     return true;
   }
 
-  let buttons;
-  let body;
+  const selected = TESTS[String(text || '').trim()];
+  if (!selected) return false;
 
-  if (command === '.قسم كبسولة 1') {
-    // Same category picker structure as sendSonSections() in general.js.
-    buttons = [singleSelect('❨ 📚 جميع الأقسام ❩', sections)];
-    body = '🧪 الاختبار 1 — قائمة الأقسام\nزر قائمة واحد من نوع single_select.';
-  } else if (command === '.قسم كبسولة 2') {
-    // Quick replies only, matching the quick_reply buttons in sendSonHub().
-    buttons = [
-      quickReply('📚 جميع الأقسام', '.اقسام'),
-      quickReply('ℹ️ معلومات البوت', '.البوت')
-    ];
-    body = '🧪 الاختبار 2 — كبسولات مباشرة\nزران من نوع quick_reply بدون قائمة اختيار.';
-  } else if (command === '.قسم كبسولة 3') {
-    // Exact mixed layout used by sendSonHub(): selector + quick replies.
-    buttons = [singleSelect('❨ 📚 جميع الأقسام ❩', sections)];
-    if (access.isDeveloper || access.isOwner) {
-      buttons.push(quickReply('⚙️ المطور', '.المطور'));
-    }
-    buttons.push(quickReply('ℹ️ معلومات البوت', '.البوت'));
-    body = '🧪 الاختبار 3 — التركيبة المختلطة\nقائمة single_select مع كبسولات quick_reply في نفس الرسالة.';
-  } else {
-    return false;
-  }
+  const buttons = selected.map(button => ({
+    name: 'quick_reply',
+    buttonParamsJson: JSON.stringify({
+      display_text: button.displayText,
+      id: button.id
+    })
+  }));
 
   await sock.sendMessage(jid, {
     interactive: {
-      body: '✨ SON BOT — اختبار شكل الأزرار\n' + body,
-      footer: 'اختبر شكل الأزرار والضغط عليها',
+      body: [
+        '✨ SON BOT — اختبار كبسولات الهاتف',
+        'عدد الأزرار: ' + selected.length,
+        'اضغط على أي كبسولة لاختبار تنفيذ الأمر.'
+      ].join('\n'),
+      footer: 'اختبار عرض الهاتف',
       nativeFlow: { buttons }
     }
   }, { quoted });
