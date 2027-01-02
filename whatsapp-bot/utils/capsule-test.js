@@ -1,19 +1,8 @@
-// Phone-focused capsule test using the exact nativeFlow quick_reply shape
-// already used by the SON menu in commands/main/general.js.
-const TESTS = {
-  '.قسم كبسولة 1': [
-    { displayText: '📚 جميع الأقسام', id: '.اقسام' }
-  ],
-  '.قسم كبسولة 2': [
-    { displayText: '📚 جميع الأقسام', id: '.اقسام' },
-    { displayText: 'ℹ️ معلومات البوت', id: '.البوت' }
-  ],
-  '.قسم كبسولة 3': [
-    { displayText: '📚 جميع الأقسام', id: '.اقسام' },
-    { displayText: '⚙️ المطور', id: '.المطور' },
-    { displayText: 'ℹ️ معلومات البوت', id: '.البوت' }
-  ]
-};
+// تجارب أزرار الأقسام. زر MENU يفتح قائمة اختيار (single_select) وليس اختصارًا.
+const MENU_TITLE = '☯ 『📜』 MENU 『📜』 ☯';
+const DEV = ['☯ 『🔮』 DEV 『🔮』 ☯', '.المطور'];
+const INFO = ['☯ 『🌖』 Info 『🌖』 ☯', '.البوت'];
+const TESTS = { '.قسم كبسولة 1': [], '.قسم كبسولة 2': [INFO], '.قسم كبسولة 3': [DEV, INFO] };
 
 // يلخص نوع رسالة تم الرد عليها وأنواع أزرارها، دون نسخ نصها.
 function describeMessage(message) {
@@ -48,48 +37,39 @@ function safeJson(value) {
   try { return JSON.parse(value || '{}') || {}; } catch { return {}; }
 }
 
-export async function capsuleTestCommand(sock, jid, text, _sections, quoted) {
-  if (String(text || '').trim() === '.قسم فحص') {
+export async function capsuleTestCommand(sock, jid, text, sections = [], quoted) {
+  const command = String(text || '').trim();
+  if (command === '.قسم فحص') {
     const target = quoted?.message?.extendedTextMessage?.contextInfo?.quotedMessage;
     await sock.sendMessage(jid, { text: target ? describeMessage(target) : 'رد على رسالة أزرار البوت التاني واكتب: .قسم فحص' }, { quoted });
     return true;
   }
 
-  // الاختبار 4: ButtonV2 من محرك RabbitXmd نفسه (يحتاج تحويل المحرك).
-  if (String(text || '').trim() === '.قسم كبسولة 4') {
+  const list = { name: 'single_select', paramsJson: JSON.stringify({ title: MENU_TITLE, sections }) };
+
+  // الاختبار 4: ButtonV2 من محرك RabbitXmd (يظهر على واتساب ويب، والموبايل قد يرفضه).
+  if (command === '.قسم كبسولة 4') {
     const ButtonV2 = sock.__sonMessageBuilder?.ButtonV2;
     if (!ButtonV2) {
       await sock.sendMessage(jid, { text: '⚠️ محرك RabbitXmd مش شغال على الرقم ده. حوّله من زر «محرك واتساب» في تيليجرام.' }, { quoted });
       return true;
     }
-    await new ButtonV2(sock).setTitle('SON BOT').setSubtitle('اختبار 4').setBody('تجربة أزرار الكبسولة رقم 4')
-      .setFooter('اختار من الأزرار تحت 🌖').addButton('☯ MENU ☯', '.اقسام').addButton('☯ DEV ☯', '.المطور')
-      .addButton('☯ Info ☯', '.البوت').send(jid);
+    const builder = new ButtonV2(sock).setTitle('SON BOT').setSubtitle('اختبار 4')
+      .setBody('تجربة أزرار الكبسولة رقم 4').setFooter('اختار من الأزرار تحت 🌖')
+      .addRawButton({ buttonId: 'son-menu', buttonText: { displayText: MENU_TITLE }, type: 4, nativeFlowInfo: list });
+    for (const [title, id] of [DEV, INFO]) builder.addButton(title, id);
+    await builder.send(jid);
     return true;
   }
 
-  const selected = TESTS[String(text || '').trim()];
-  if (!selected) return false;
-
-  const buttons = selected.map(button => ({
-    name: 'quick_reply',
-    buttonParamsJson: JSON.stringify({
-      display_text: button.displayText,
-      id: button.id
-    })
-  }));
-
+  const extra = TESTS[command];
+  if (!extra) return false;
+  const buttons = [
+    { name: 'single_select', buttonParamsJson: list.paramsJson },
+    ...extra.map(([title, id]) => ({ name: 'quick_reply', buttonParamsJson: JSON.stringify({ display_text: title, id }) }))
+  ];
   await sock.sendMessage(jid, {
-    interactive: {
-      body: [
-        '✨ SON BOT — اختبار كبسولات الهاتف',
-        'عدد الأزرار: ' + selected.length,
-        'اضغط على أي كبسولة لاختبار تنفيذ الأمر.'
-      ].join('\n'),
-      footer: 'اختبار عرض الهاتف',
-      nativeFlow: { buttons }
-    }
+    interactive: { body: '✨ SON BOT — تجربة ' + command.slice(-1), footer: 'اختار من الأزرار تحت 🌖', nativeFlow: { buttons } }
   }, { quoted });
-
   return true;
 }
