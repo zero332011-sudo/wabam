@@ -55,6 +55,19 @@ export async function capsuleTestCommand(sock, jid, text, _sections, quoted) {
     return true;
   }
 
+  // الاختبار 4: ButtonV2 من محرك RabbitXmd نفسه (يحتاج تحويل المحرك).
+  if (String(text || '').trim() === '.قسم كبسولة 4') {
+    const ButtonV2 = sock.__sonMessageBuilder?.ButtonV2;
+    if (!ButtonV2) {
+      await sock.sendMessage(jid, { text: '⚠️ محرك RabbitXmd مش شغال على الرقم ده. حوّله من زر «محرك واتساب» في تيليجرام.' }, { quoted });
+      return true;
+    }
+    await new ButtonV2(sock).setTitle('SON BOT').setSubtitle('اختبار 4').setBody('تجربة أزرار الكبسولة رقم 4')
+      .setFooter('اختار من الأزرار تحت 🌖').addButton('☯ MENU ☯', '.اقسام').addButton('☯ DEV ☯', '.المطور')
+      .addButton('☯ Info ☯', '.البوت').send(jid);
+    return true;
+  }
+
   const selected = TESTS[String(text || '').trim()];
   if (!selected) return false;
 
